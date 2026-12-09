@@ -1,0 +1,40 @@
+-- =====================================================================
+-- STSO Inventory & Loan Database
+-- 00_drop_all.sql  (DDL: DROP)
+--
+-- Removes every STSO object so the whole build can be re-run from a
+-- clean schema. Objects that do not exist yet are skipped, so this is
+-- safe to run on an empty schema too.
+-- Children are dropped before parents (PAYMENT before LOAN, etc.).
+-- =====================================================================
+DECLARE
+    PROCEDURE drop_if_exists (p_sql IN VARCHAR2) IS
+    BEGIN
+        EXECUTE IMMEDIATE p_sql;
+    EXCEPTION
+        WHEN OTHERS THEN
+            -- -942: table/view does not exist, -4043: object does not exist
+            IF SQLCODE NOT IN (-942, -4043) THEN
+                RAISE;
+            END IF;
+    END;
+BEGIN
+    drop_if_exists('DROP VIEW v_committee_loans');
+    drop_if_exists('DROP VIEW v_committee_members');
+    drop_if_exists('DROP VIEW v_loan_register');
+    drop_if_exists('DROP VIEW v_stock_dashboard');
+    drop_if_exists('DROP VIEW v_open_items');
+
+    drop_if_exists('DROP TABLE payment     PURGE');
+    drop_if_exists('DROP TABLE rental_rate PURGE');
+    drop_if_exists('DROP TABLE loan_item   PURGE');
+    drop_if_exists('DROP TABLE loan        PURGE');
+    drop_if_exists('DROP TABLE teacher     PURGE');
+    drop_if_exists('DROP TABLE member      PURGE');
+    drop_if_exists('DROP TABLE instrument  PURGE');
+    drop_if_exists('DROP TABLE section     PURGE');
+
+    -- Triggers are dropped with their tables; the shared rule check is not
+    drop_if_exists('DROP PROCEDURE check_loan_rules');
+END;
+/

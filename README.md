@@ -1,0 +1,159 @@
+# STSO Inventory & Loan Database
+
+An Oracle database for **Sam Tet Symphony Orchestra (STSO)** at SMJK Sam Tet, Ipoh. It keeps track of the orchestra's school-owned instruments, its members, instrument loans and the rental fee paid for each loan.
+
+This is Part 2 of our WIA2001 Database group project (OCC1, Group 1). It builds the 3NF design from our Part 1 poster.
+
+## Design
+
+8 entities, 8 tables:
+
+```mermaid
+erDiagram
+    SECTION     ||--o{ INSTRUMENT : groups
+    SECTION     ||--o{ MEMBER     : "belongs to"
+    MEMBER      ||--o{ LOAN       : submits
+    TEACHER     |o--o{ LOAN       : approves
+    LOAN        ||--|{ LOAN_ITEM  : contains
+    INSTRUMENT  ||--o{ LOAN_ITEM  : "lent in"
+    LOAN        ||--o| PAYMENT    : "paid by"
+    RENTAL_RATE ||--o{ PAYMENT    : prices
+
+    SECTION {
+        NUMBER section_id PK
+        VARCHAR2 section_name UK
+    }
+    INSTRUMENT {
+        VARCHAR2 instrument_code PK "e.g. Violin-1"
+        NUMBER section_id FK
+        VARCHAR2 brand
+        VARCHAR2 serial_no UK
+        NUMBER price_rm
+        VARCHAR2 condition_grade "Good, Fair, Damaged, Written Off"
+        VARCHAR2 remark
+    }
+    MEMBER {
+        NUMBER member_id PK
+        VARCHAR2 ic_no UK
+        VARCHAR2 full_name
+        VARCHAR2 class_name
+        VARCHAR2 phone_no
+        VARCHAR2 address
+        VARCHAR2 attire_size "XS to XXL"
+        VARCHAR2 committee_post "NULL = ordinary member"
+        NUMBER section_id FK
+    }
+    TEACHER {
+        NUMBER teacher_id PK
+        VARCHAR2 full_name
+        VARCHAR2 username UK
+        VARCHAR2 email UK
+        VARCHAR2 phone_no
+    }
+    LOAN {
+        NUMBER loan_id PK
+        NUMBER member_id FK
+        NUMBER teacher_id FK "NULL while Pending"
+        DATE request_date
+        VARCHAR2 status "Pending, Approved, Rejected, Closed"
+        DATE decision_date
+        DATE due_date "last day of a month"
+    }
+    LOAN_ITEM {
+        NUMBER loan_id PK, FK
+        VARCHAR2 instrument_code PK, FK
+        DATE borrow_date
+        VARCHAR2 borrow_sign
+        DATE return_date
+        VARCHAR2 return_sign
+        VARCHAR2 remark
+    }
+    PAYMENT {
+        NUMBER payment_id PK
+        NUMBER loan_id FK, UK
+        VARCHAR2 rate_code FK
+        DATE paid_date
+    }
+    RENTAL_RATE {
+        VARCHAR2 rate_code PK
+        NUMBER min_months
+        NUMBER max_months
+        NUMBER fee_rm
+    }
+```
+
+## Files
+
+Run them in number order. Each file says at the top what it covers.
+
+| File | What it does | SQL type |
+|---|---|---|
+| `sql/00_drop_all.sql` | Removes all STSO objects so the build can be re-run | DDL: DROP |
+| `sql/01_create_tables.sql` | The 8 tables with primary, unique, CHECK and foreign keys | DDL: CREATE, ALTER |
+| `sql/02_triggers.sql` | Business rules that need to look at other rows | PL/SQL triggers |
+| `sql/03_views.sql` | Stock dashboard, loan register and read-only committee views | DDL: CREATE VIEW |
+| `sql/04_sample_data.sql` | Sample sections, instruments, members, teachers, loans and payments | DML: INSERT; DDL: ALTER |
+| `sql/05_daily_operations.sql` | Everyday jobs: register, request, approve, hand over, pay, return, close, reject, withdraw | DML: INSERT, UPDATE, DELETE |
+| `sql/06_queries.sql` | 13 reports and searches for the user requirements | SELECT: joins, aggregates, nested queries |
+| `sql/07_tests.sql` | 32 tests that try to break every rule, with PASS/FAIL output | Testing |
+| `sql/08_roles_dba_only.sql` | Teacher and committee roles and grants (needs DBA rights) | DCL: GRANT |
+| `run_all.sql` | Runs 00 to 07 in one go | |
+
+## How to run
+
+**SQL Developer or SQLcl.** Open `run_all.sql` and press **F5** (Run Script), or type `@run_all.sql`. Turn on server output to see the test results.
+
+**Oracle APEX (SQL Workshop) or FreeSQL.** Open each file in `sql/` in number order, paste it in and run it as a script.
+
+`08_roles_dba_only.sql` is separate because creating roles needs DBA rights. Run it as `SYSTEM` on Oracle XE.
+
+## Where each business rule is enforced
+
+| Rule | Enforced by |
+|---|---|
+| BR1 unique code, one section | `pk_instrument`, `fk_instrument_section` |
+| BR2 each instrument has its own price | `price_rm NOT NULL`, `ck_instrument_price` |
+| BR3 brand and condition, optional remark | `brand NOT NULL`, `ck_instrument_cond` |
+| BR4 one profile per member | `uq_member_ic`, `ck_member_ic`, `ck_member_attire` |
+| BR5 teachers change data, committee views only | `03_views.sql` (`WITH READ ONLY`), `08_roles_dba_only.sql` |
+| BR6 1–2 instruments per request, at most 2 held | `check_loan_rules` (errors -20001, -20003, -20005) |
+| BR7 one teacher approves or rejects; Pending until then | `ck_loan_decision`, `trg_loan_rules` (error -20008) |
+| BR8 one open loan per instrument, usable condition only | `check_loan_rules` (errors -20002, -20004) |
+| BR9 up to 1 year, due on the last day of a month | `ck_loan_due_last_day`, `ck_loan_due_range` |
+| BR10 borrow and return date with signature | `ck_item_borrow_signed`, `ck_item_return_signed`, `ck_item_return_after`, `check_loan_rules` (errors -20006, -20007) |
+| BR11 rent once, pay once: RM 10 under 3 months, RM 20 up to 1 year | `uq_payment_loan`, `trg_payment_rules` (errors -20009 to -20011) |
+
+An instrument is **open** when it is on an `Approved` loan and has no return date. The triggers use compound triggers to avoid Oracle's "mutating table" error (ORA-04091).
+
+## Error codes from the triggers
+
+| Code | Meaning |
+|---|---|
+| -20001 | More than 2 instruments on one request |
+| -20002 | Instrument is not in usable condition |
+| -20003 | Approving a request with no instruments |
+| -20004 | Instrument is already on another open loan |
+| -20005 | Member would hold more than 2 instruments |
+| -20006 | Instrument handed over before the request is approved |
+| -20007 | Closing a loan while an instrument is still out |
+| -20008 | Status change not allowed (e.g. reopening a closed loan) |
+| -20009 | Payment for a loan that is not approved |
+| -20010 | Payment rate does not match the loan length |
+| -20011 | No rate band covers the loan length |
+
+## Sample data
+
+All names, IC numbers, phone numbers and e-mails in `04_sample_data.sql` are made up. The dates follow the 2026 school year. Results that depend on today's date, such as overdue loans, change depending on when you run the queries.
+
+## Team
+
+The roles below are for reference only.
+
+| Member | Role |
+|---|---|
+| Emmanuel Heng Zi Teng | Project Director · Backend & Repository · Quality Review |
+| Chew Wei Jian | Database Administrator (Oracle) · Quality Review · Client Liaison |
+| Ku Jian Cheng | Database Developer (Schema & SQL) |
+| Lee Zi Ying | Database Developer (Schema & SQL) |
+| Ammar Rusyaidi | Data Management (Data & SQL) |
+| Samio Ayman | Data Management (Data & SQL) |
