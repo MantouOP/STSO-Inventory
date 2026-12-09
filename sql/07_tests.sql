@@ -79,7 +79,7 @@ BEGIN
            VALUES ('090314-08-0001', 'Copy of Lim Jia Hui', '5 Bestari', '012-3999999', 1)]');
 
     expect_error('T07 BR4  attire size must be XS to XXL', -2290,
-        q'[UPDATE member SET attire_size = 'XXXL' WHERE member_id = 1]');
+        q'[UPDATE member SET attire_size = 'XXS' WHERE member_id = 1]');
 
     expect_error('T08 BR4  IC number must look like 090314-08-0001', -2290,
         q'[UPDATE member SET ic_no = '12345' WHERE member_id = 1]');

@@ -4,6 +4,8 @@ An Oracle database for **Sam Tet Symphony Orchestra (STSO)** at SMJK Sam Tet, Ip
 
 This is Part 2 of our WIA2001 Database group project (OCC1, Group 1). It builds the 3NF design from our Part 1 poster.
 
+**Live demo:** https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home (Oracle APEX app on these tables; sign-in needed). The schema there was built from `sql/00` to `sql/05`, and all 32 tests in `sql/07_tests.sql` pass on it.
+
 ## Design
 
 8 entities, 8 tables:
