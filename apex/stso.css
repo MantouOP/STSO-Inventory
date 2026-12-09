@@ -1,0 +1,223 @@
+/* STSO Inventory, the teachers' APEX app (166554): the website's look on the Universal Theme.
+   Blue accent, DM Sans, a light header and side menu, white cards on a pale ground, and smooth page changes.
+
+   Install: Shared Components > Static Application Files > Create File "stso.css", paste this file,
+   then Shared Components > User Interface Attributes > CSS > File URLs: #APP_FILES#stso#MIN#.css
+   Works on the Iris theme style. Colours match web/app.css. */
+
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap");
+
+:root {
+  --stso-ground: #f9fafb;
+  --stso-surface: #ffffff;
+  --stso-raised: #f3f4f6;
+  --stso-border: #e5e7eb;
+  --stso-rule: #eff0f2;
+  --stso-text: #111827;
+  --stso-muted: #5f6672;
+  --stso-accent: #2a5db0;
+  --stso-accent-hover: #234f97;
+  --stso-accent-soft: #eff4fb;
+  --stso-accent-track: #d3e0f3;
+  --stso-accent-ink: #1b3d73;
+  --stso-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* type */
+  --a-base-font-family: "DM Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --a-base-font-weight-semibold: 600;
+
+  /* one hue, and the status colours of the website */
+  --ut-palette-primary: var(--stso-accent);
+  --ut-palette-primary-contrast: #fff;
+  --ut-palette-primary-shade: var(--stso-accent-soft);
+  --ut-palette-primary-text: var(--stso-accent);
+  --ut-palette-primary-alt: var(--stso-accent-ink);
+  --ut-palette-primary-alt-contrast: #fff;
+  --ut-palette-primary-alt-shade: var(--stso-accent-soft);
+  --ut-palette-primary-alt-text: var(--stso-accent-ink);
+  --ut-palette-info: var(--stso-accent);
+  --ut-palette-info-shade: var(--stso-accent-soft);
+  --ut-palette-info-text: var(--stso-accent-ink);
+  --ut-palette-success: #247b50;
+  --ut-palette-success-shade: #e8f4ee;
+  --ut-palette-success-text: #1d6441;
+  --ut-palette-warning: #92400e;
+  --ut-palette-warning-shade: #fffbeb;
+  --ut-palette-warning-text: #92400e;
+  --ut-palette-danger: #c4242a;
+  --ut-palette-danger-shade: #ffedea;
+  --ut-palette-danger-text: #831c1e;
+  --ut-link-text-color: var(--stso-accent);
+  --a-base-link-text-color: var(--stso-accent);
+  --ut-focus-outline-color: var(--stso-accent);
+  --a-field-input-focus-border-color: var(--stso-accent);
+  --a-field-input-focus-outline-color: var(--stso-accent);
+  --ut-field-input-focus-icon-color: var(--stso-accent);
+  --ut-field-fl-input-focus-icon-background-color: var(--stso-accent);
+  --a-report-controls-input-focus-border-color: var(--stso-accent);
+
+  /* the shell: light header and menu, pale ground, white cards */
+  --ut-body-background-color: var(--stso-ground);
+  --ut-body-text-color: var(--stso-text);
+  --ut-body-title-background-color: rgba(249, 250, 251, 0.86);
+  --ut-body-title-border-color: var(--stso-border);
+  --ut-body-title-text-color: var(--stso-text);
+  --ut-header-background-color: var(--stso-surface);
+  --ut-header-text-color: var(--stso-text);
+  --ut-header-border-color: var(--stso-border);
+  --ut-header-box-shadow: none;
+  --ut-body-nav-background-color: var(--stso-surface);
+  --ut-body-nav-text-color: var(--stso-text);
+  --ut-body-nav-border-color: var(--stso-border);
+  --ut-body-nav-scrollbar-track-background-color: var(--stso-surface);
+  --ut-body-nav-scrollbar-thumb-background-color: #d1d5db;
+  --ut-navtabs-background-color: var(--stso-surface);
+  --ut-navtabs-text-color: var(--stso-text);
+  --ut-navtabs-item-active-background-color: var(--stso-accent-soft);
+  --ut-navtabs-item-hover-background-color: var(--stso-raised);
+  --ut-navtabs-item-border-color: var(--stso-border);
+  --ut-body-actions-background-color: var(--stso-surface);
+  --ut-body-sidebar-background-color: var(--stso-surface);
+  --ut-region-background-color: var(--stso-surface);
+  --ut-region-border-color: var(--stso-border);
+  --ut-region-box-shadow: none;
+  --ut-button-region-box-shadow: none;
+  --ut-region-header-border-color: var(--stso-rule);
+  --ut-region-text-color: var(--stso-text);
+  --ut-component-border-color: var(--stso-border);
+  --ut-component-border-radius: 8px;
+  --ut-border-radius-lg: 8px;
+  --ut-shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
+  --a-button-border-radius: 6px;
+  --a-field-input-border-radius: 6px;
+  --ut-login-page-background-color: var(--stso-accent-soft);
+  --ut-login-region-background-color: var(--stso-surface);
+  --ut-login-region-filter: none;
+  --ut-login-region-box-shadow: 0 24px 48px -28px rgba(27, 61, 115, 0.35);
+}
+
+body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialiased; }
+
+/* header: the website's top bar, without the theme's colour strip */
+.t-Header { border-bottom: 1px solid var(--stso-border); }
+.t-Header::before { display: none; }
+.t-Header-logo, .t-Header-logo-link { color: var(--stso-text); font-weight: 700; letter-spacing: -0.01em; }
+.t-Header .t-Button--header, .t-Header .t-Button--headerTree { color: var(--stso-muted); }
+.t-Header .t-Button--header:hover, .t-Header .t-Button--headerTree:hover { color: var(--stso-text); background-color: var(--stso-raised); }
+
+/* side menu: quiet rows, the open page in the accent (the theme's own tree-view settings) */
+.t-Body-nav { border-right: 1px solid var(--stso-border); }
+.t-Body-nav .t-TreeNav {
+  --a-treeview-node-font-size: 0.875rem;
+  --a-treeview-node-font-weight: 600;
+  --a-treeview-node-padding-y: 0.5rem;
+  --a-treeview-node-hover-background-color: var(--stso-raised);
+  --a-treeview-node-selected-background-color: var(--stso-accent-soft);
+  --a-treeview-node-selected-background-override-color: var(--stso-accent-soft);
+  --a-treeview-node-selected-text-color: var(--stso-accent-ink);
+  --a-treeview-node-selected-icon-color: var(--stso-accent);
+  --a-treeview-node-focused-background-color: var(--stso-accent-soft);
+  --a-treeview-node-focused-text-color: var(--stso-accent-ink);
+  --a-treeview-node-focused-shadow: inset 0 0 0 1px var(--stso-accent-track);
+  --a-treeview-node-icon-color: var(--stso-muted);
+  --ut-treeview-badge-background-color: var(--stso-accent);
+}
+.t-TreeNav .a-TreeView-node--topLevel > .a-TreeView-row { margin: 2px 8px; width: auto; border-radius: 6px; transition: background-color 0.15s ease; }
+.t-TreeNav .a-TreeView-label { font-weight: 500; }
+.t-TreeNav .a-TreeView-label.is-current { font-weight: 600; }
+/* Iris writes the dark menu's row colours as fixed values, so they are replaced here */
+.t-Body-nav .t-TreeNav .a-TreeView-node .a-TreeView-row { box-shadow: none !important; }
+.t-Body-nav .t-TreeNav .a-TreeView-node .a-TreeView-row.is-focused { box-shadow: inset 0 0 0 2px var(--stso-accent) !important; }
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel { border-block-end: 0; }
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel ul { background-color: transparent; }
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-hover { background-color: var(--stso-raised) !important; }
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-current,
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-current--top,
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected,
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected.is-hover { background-color: var(--stso-accent-soft) !important; color: var(--stso-accent-ink); }
+
+/* the home page's hero: the website's pale blue banner */
+.t-HeroRegion { margin: 16px 16px 0; padding: 24px 28px; border: 1px solid var(--stso-accent-track); border-radius: 8px; background-color: var(--stso-accent-soft); }
+/* the banner lives in the title bar: the bar loses its own fill and rule, and the banner lines up with the regions below */
+.t-Body-title:has(.t-HeroRegion) { --ut-body-title-background-color: transparent; --ut-body-title-border-width: 0px; --ut-body-title-box-shadow: none; --ut-body-title-backdrop-filter: none; }
+@media (max-width: 639px) {
+  .t-HeroRegion { margin: 8px 8px 0; padding: 18px 20px; }
+  .t-HeroRegion-title { font-size: 24px; line-height: 30px; }
+}
+.t-HeroRegion-col--left { display: none; }
+.t-HeroRegion-title { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--stso-text); }
+.t-HeroRegion-text { margin-top: 6px; color: var(--stso-muted); font-size: 15px; line-height: 22px; }
+
+/* page title bar */
+.t-Body-title { border-bottom: 1px solid var(--stso-border); }
+.t-Breadcrumb-label, .t-BreadcrumbRegion-titleText { font-weight: 700; letter-spacing: -0.01em; }
+
+/* cards and regions */
+.t-Region, .t-IRR-region, .t-Cards .t-Card-wrap, .a-CardView, .t-ContentBlock, .t-Form--stretchInputs .t-Region {
+  border-radius: 8px;
+}
+.t-Region { border: 1px solid var(--stso-border); box-shadow: none; }
+.t-Region-header { border-bottom-color: var(--stso-rule); }
+.t-Region-title { font-weight: 600; letter-spacing: -0.005em; }
+.t-Card-wrap, .a-CardView { transition: border-color 0.2s ease, box-shadow 0.2s var(--stso-ease), transform 0.2s var(--stso-ease); }
+.t-Card-wrap:hover, .a-CardView-item:hover .a-CardView { border-color: var(--stso-accent-track); box-shadow: 0 8px 24px -18px rgba(27, 61, 115, 0.45); transform: translateY(-1px); }
+
+/* buttons */
+.t-Button { font-weight: 600; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease; }
+.t-Button:not(.t-Button--noUI):not(.t-Button--link):active { transform: translateY(1px); }
+/* main buttons, grid toolbar Save, dialog buttons and chosen radio pills in the accent (Iris paints them near-black) */
+.a-Button--hot, .a-CardView-button--hot, .apex-button-group input:checked + label, .t-Button--hot,
+.t-Form-fieldContainer--radioButtonGroup .apex-item-group--rc input:checked + label, .ui-button--hot {
+  --a-button-background-color: var(--stso-accent);
+  --a-button-text-color: #fff;
+  --a-button-hover-background-color: var(--stso-accent-hover);
+  --a-button-active-background-color: var(--stso-accent-ink);
+}
+.a-Button--hot.t-Button--simple, .t-Button--hot.t-Button--simple { --a-button-border-color: var(--stso-accent); --a-button-text-color: var(--stso-accent); --a-button-hover-text-color: #fff; }
+.a-Button--hot.t-Button--link, .t-Button--hot.t-Button--link, .a-Button--hot.a-Button--noUI, .t-Button--hot.t-Button--noUI { --a-button-text-color: var(--stso-accent); color: var(--stso-accent); }
+
+/* reports and grids */
+.a-IRR-header, .a-GV-header, .t-Report-colHead { font-weight: 600; }
+.a-IRR-table tr:hover td, .a-GV-row:hover .a-GV-cell { background-color: var(--stso-accent-soft); }
+.a-IRR-table td, .a-GV-cell { transition: background-color 0.12s ease; }
+
+/* badges and the value tiles on the dashboard */
+.t-BadgeList-value, .t-BadgeList .t-BadgeList-value a { font-weight: 700; color: var(--stso-accent-ink); font-variant-numeric: tabular-nums; }
+
+/* login: one white card on the pale blue */
+.t-PageBody--login .t-Login-region { border: 1px solid var(--stso-accent-track); border-radius: 12px; }
+.t-PageBody--login .t-Login-title { font-weight: 700; letter-spacing: -0.01em; }
+
+/* ---------- motion ----------
+   Page changes cross-fade: the header and the menu stay put, only the page moves.
+   Browsers without view transitions (Firefox today) get a short fade on load instead. */
+@view-transition { navigation: auto; }
+.t-Header { view-transition-name: stso-header; }
+.t-Body-nav { view-transition-name: stso-nav; }
+::view-transition-old(root) { animation: 140ms ease-out both stso-out; }
+::view-transition-new(root) { animation: 280ms var(--stso-ease) both stso-in; }
+::view-transition-group(stso-header), ::view-transition-group(stso-nav) { animation-duration: 0s; }
+
+@supports not (view-transition-name: none) {
+  .t-Body-contentInner, .t-Login-container { animation: 280ms var(--stso-ease) both stso-in; }
+}
+
+/* dialogs and menus open softly */
+.ui-dialog.ui-dialog--apex { animation: 240ms var(--stso-ease) both stso-pop; }
+.ui-widget-overlay { animation: 200ms ease-out both stso-fade; }
+.a-Menu.a-Menu--current, .a-Menu:not(.a-MenuBar) { animation: 160ms var(--stso-ease) both stso-drop; }
+.t-Alert--page { animation: 320ms var(--stso-ease) both stso-in; }
+
+@keyframes stso-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes stso-out { to { opacity: 0; } }
+@keyframes stso-fade { from { opacity: 0; } }
+@keyframes stso-pop { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes stso-drop { from { opacity: 0; transform: translateY(-4px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  *, *::before, *::after, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
