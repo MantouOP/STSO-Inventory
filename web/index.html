@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>STSO Instruments · Sam Tet Symphony Orchestra</title>
-  <meta name="description" content="Which of the Sam Tet Symphony Orchestra's instruments are free to borrow, who holds the rest and what is overdue. Read-only, live from the STSO Oracle database.">
+  <meta name="description" content="The Sam Tet Symphony Orchestra's instrument store: what is free to borrow, the borrowing form, form responses and the loan record, live from the STSO Oracle database.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M9.5 3v8.5a4.5 4.5 0 0 0 9 0V3M14 16v9' fill='none' stroke='%232a5db0' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,17 +39,25 @@
       </div>
 
       <nav class="nav" aria-label="Screens">
-        <a class="nav-item" href="#/" data-route="overview">
+        <a class="nav-item" href="#/" data-route="home">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></svg>
+          Home
+        </a>
+        <a class="nav-item" href="#/stock" data-route="stock">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>
-          Overview
+          Stock
         </a>
-        <a class="nav-item" href="#/instruments" data-route="instruments">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-          Instruments
+        <a class="nav-item" href="#/form" data-route="form">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7M8.5 16h7M8.5 12.5h3"/><path d="m18.2 3.8 2 2L13 13l-2.7.7.7-2.7z"/></svg>
+          Borrowing form
         </a>
-        <a class="nav-item" href="#/loans" data-route="loans">
+        <a class="nav-item" href="#/responses" data-route="responses">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13.5 6.4 6a1 1 0 0 1 1-.7h9.2a1 1 0 0 1 1 .7l2.4 7.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/></svg>
+          Form responses
+        </a>
+        <a class="nav-item" href="#/record" data-route="record">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>
-          Loan register
+          Loan record
         </a>
       </nav>
 
@@ -65,7 +73,7 @@
         </a>
       </nav>
 
-      <p class="side-note">Read-only. Teachers approve and edit loans in the teachers' app. Every name here is made-up sample data.</p>
+      <p class="side-note">Students ask with the borrowing form. Teachers approve, hand over and record returns in the teachers' app. Every name here is made-up sample data.</p>
     </aside>
 
     <main class="canvas" id="canvas" tabindex="-1"></main>

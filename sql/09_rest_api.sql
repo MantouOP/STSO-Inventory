@@ -2,28 +2,187 @@
 -- STSO Inventory & Loan Database
 -- 09_rest_api.sql  (ORDS REST API for the public website)
 --
--- Read-only GET endpoints that the STSO website (web/) calls.
+-- Endpoints that the STSO website (web/) calls.
 -- Base URL on oracleapex.com:
 --   https://oracleapex.com/ords/stso-inventory/api/<endpoint>
 --
---   summary      one row of headline numbers
---   stock        v_stock_dashboard (R3)
---   instruments  every instrument with its state and current holder (R7)
---   loans        v_committee_loans, the committee-safe register (R7, R8)
+--   GET  summary      one row of headline numbers
+--   GET  stock        v_stock_dashboard (R3)
+--   GET  instruments  every instrument with its state, current holder and remark (R7)
+--   GET  loans        the loan register as on the paper slip: dates, signatures,
+--                     brand and remark, without contact details (R4, R7, R8)
+--   POST request      the borrowing form: a member asks for 1 or 2 instruments (R9)
 --
 -- Only names, classes and instrument data leave the database.
--- IC numbers, phone numbers and addresses are never selected here.
+-- IC numbers, phone numbers and addresses are never selected here. The form
+-- sends only the last 4 digits of the member's IC, to check who is asking.
+-- The form can only create a Pending request; approving, handing over and
+-- returning stay with the teachers (BR5, BR7).
 -- Run after 03_views.sql. Needs the schema to be REST-enabled
--- (on apex.oracle.com it already is). Safe to re-run.
+-- (on oracleapex.com it already is). Safe to re-run.
 -- =====================================================================
 
+-- ---------------------------------------------------------------------
+-- submit_request: the borrowing form (R9)
+-- Checks who is asking (name and class as on the profile, plus the last
+-- 4 digits of the IC), then adds a Pending loan with its 1 or 2 items.
+-- Returns the new loan_id, or a message the member can act on.
+-- It does not commit; the caller does.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE submit_request (
+    p_name     IN  VARCHAR2,
+    p_class    IN  VARCHAR2,
+    p_ic4      IN  VARCHAR2,
+    p_codes    IN  VARCHAR2,   -- 1 or 2 instrument codes, comma-separated
+    p_due      IN  VARCHAR2,   -- YYYY-MM; the loan ends on the last day of that month (BR9)
+    p_remark   IN  VARCHAR2,
+    o_loan_id  OUT NUMBER,
+    o_due      OUT DATE,
+    o_error    OUT VARCHAR2)
+IS
+    v_member   member.member_id%TYPE;
+    v_code1    instrument.instrument_code%TYPE;
+    v_code2    instrument.instrument_code%TYPE;
+    v_extra    VARCHAR2(100);
+    v_asked    PLS_INTEGER;
+    v_held     PLS_INTEGER;
+    v_waiting  loan.loan_id%TYPE;
+    v_remark   loan_item.remark%TYPE;
+
+    -- why an instrument cannot be asked for, or NULL when it can
+    FUNCTION not_lendable (p_code IN VARCHAR2) RETURN VARCHAR2 IS
+        v_cond  instrument.condition_grade%TYPE;
+        v_out   PLS_INTEGER;
+    BEGIN
+        SELECT condition_grade INTO v_cond
+          FROM instrument
+         WHERE instrument_code = p_code;
+        IF v_cond NOT IN ('Good', 'Fair') THEN                          -- BR8
+            RETURN p_code || ' is ' || LOWER(v_cond) || ' and cannot be lent.';
+        END IF;
+        SELECT COUNT(*) INTO v_out
+          FROM v_open_items
+         WHERE instrument_code = p_code;
+        IF v_out > 0 THEN                                               -- BR8
+            RETURN p_code || ' is out on loan. Choose a free instrument.';
+        END IF;
+        RETURN NULL;
+    EXCEPTION
+        WHEN NO_DATA_FOUND THEN
+            RETURN p_code || ' is not in the instrument list.';
+    END not_lendable;
 BEGIN
-    ORDS.DEFINE_MODULE(
-        p_module_name    => 'stso.api',
-        p_base_path      => '/api/',
-        p_items_per_page => 0,
-        p_status         => 'PUBLISHED',
-        p_comments       => 'Read-only API for the STSO website. No IC, phone or address.');
+    -- 1. who is asking
+    IF NOT REGEXP_LIKE(p_ic4, '^[0-9]{4}$') THEN
+        o_error := 'Type the last 4 digits of your IC number.';
+        RETURN;
+    END IF;
+    BEGIN
+        SELECT member_id INTO v_member
+          FROM member
+         WHERE UPPER(REGEXP_REPLACE(TRIM(full_name), '\s+', ' '))
+             = UPPER(REGEXP_REPLACE(TRIM(p_name), '\s+', ' '))
+           AND UPPER(REPLACE(class_name, ' ')) = UPPER(REPLACE(p_class, ' '))
+           AND SUBSTR(REPLACE(ic_no, '-'), -4) = p_ic4;
+    EXCEPTION
+        WHEN NO_DATA_FOUND OR TOO_MANY_ROWS THEN
+            o_error := 'No member matches that name, class and IC. Check the spelling, '
+                    || 'or ask a teacher to add your member profile first.';
+            RETURN;
+    END;
+
+    -- 2. what they ask for: 1 or 2 different instruments (BR6)
+    v_code1 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 1));
+    v_code2 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 2));
+    v_extra := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 3));
+    IF v_code1 IS NULL THEN
+        o_error := 'Choose at least one instrument.';
+        RETURN;
+    ELSIF v_extra IS NOT NULL THEN
+        o_error := 'One request covers at most 2 instruments.';
+        RETURN;
+    ELSIF v_code1 = v_code2 THEN
+        v_code2 := NULL;
+    END IF;
+    o_error := not_lendable(v_code1);
+    IF o_error IS NULL AND v_code2 IS NOT NULL THEN
+        o_error := not_lendable(v_code2);
+    END IF;
+    IF o_error IS NOT NULL THEN
+        RETURN;
+    END IF;
+    v_asked := CASE WHEN v_code2 IS NULL THEN 1 ELSE 2 END;
+
+    -- 3. one waiting request at a time, and never more than 2 held (BR6)
+    SELECT MIN(loan_id) INTO v_waiting
+      FROM loan
+     WHERE member_id = v_member
+       AND status = 'Pending';
+    IF v_waiting IS NOT NULL THEN
+        o_error := 'Your request ' || v_waiting || ' is still waiting for a teacher. '
+                || 'Ask the teacher to decide it before you send another.';
+        RETURN;
+    END IF;
+    SELECT COUNT(*) INTO v_held
+      FROM v_open_items
+     WHERE member_id = v_member;
+    IF v_held + v_asked > 2 THEN
+        o_error := 'You already hold ' || v_held || ' instrument'
+                || CASE WHEN v_held = 1 THEN '' ELSE 's' END
+                || '. Nobody holds more than 2 at a time.';
+        RETURN;
+    END IF;
+
+    -- 4. until when: the last day of a month, within a year (BR9)
+    BEGIN
+        o_due := LAST_DAY(TO_DATE(p_due || '-01', 'YYYY-MM-DD'));
+    EXCEPTION
+        WHEN OTHERS THEN
+            o_due := NULL;
+    END;
+    IF o_due IS NULL OR o_due <= TRUNC(SYSDATE) OR o_due > ADD_MONTHS(TRUNC(SYSDATE), 12) THEN
+        o_error := 'Choose a return month within the next 12 months.';
+        o_due := NULL;
+        RETURN;
+    END IF;
+
+    -- 5. the request: Pending until a teacher decides (BR7)
+    v_remark := SUBSTR(TRIM(p_remark), 1, 200);
+    INSERT INTO loan (member_id, request_date, status, due_date)
+    VALUES (v_member, TRUNC(SYSDATE), 'Pending', o_due)
+    RETURNING loan_id INTO o_loan_id;
+
+    INSERT INTO loan_item (loan_id, instrument_code, remark)
+    VALUES (o_loan_id, v_code1, v_remark);
+    IF v_code2 IS NOT NULL THEN
+        INSERT INTO loan_item (loan_id, instrument_code, remark)
+        VALUES (o_loan_id, v_code2, v_remark);
+    END IF;
+EXCEPTION
+    WHEN OTHERS THEN
+        o_loan_id := NULL;
+        o_due := NULL;
+        o_error := 'The database refused the request: '
+                || REGEXP_REPLACE(REGEXP_SUBSTR(SQLERRM, '[^' || CHR(10) || ']+'),
+                                  '^ORA-[0-9]+: (BR[0-9]+: )?');
+END submit_request;
+/
+
+-- The module is created only once. On a re-run, the templates and handlers
+-- below replace the old ones: on oracleapex.com, redefining or deleting an
+-- existing module fails inside ORDS (ORA-00060).
+DECLARE
+    v_exists  PLS_INTEGER;
+BEGIN
+    SELECT COUNT(*) INTO v_exists FROM user_ords_modules WHERE name = 'stso.api';
+    IF v_exists = 0 THEN
+        ORDS.DEFINE_MODULE(
+            p_module_name    => 'stso.api',
+            p_base_path      => '/api/',
+            p_items_per_page => 0,
+            p_status         => 'PUBLISHED',
+            p_comments       => 'API for the STSO website. No IC, phone or address leaves it.');
+    END IF;
 
     -- Headline numbers for the top of the website
     ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'summary');
@@ -65,7 +224,7 @@ SELECT no, instrument AS section, codes, total, available, on_loan, damaged
   FROM v_stock_dashboard
  ORDER BY no]');
 
-    -- R7: every instrument, its state and who holds it now
+    -- R7: every instrument, its state, who holds it now and its remark
     ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'instruments');
     ORDS.DEFINE_HANDLER(
         p_module_name    => 'stso.api',
@@ -79,6 +238,7 @@ SELECT i.instrument_code AS code,
        i.brand,
        i.condition_grade AS condition,
        i.price_rm,
+       i.remark,
        CASE
            WHEN o.instrument_code IS NOT NULL
                 AND o.due_date < TRUNC(SYSDATE)   THEN 'Overdue'
@@ -98,7 +258,7 @@ SELECT i.instrument_code AS code,
   LEFT JOIN member m       ON m.member_id = o.member_id
  ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code]');
 
-    -- R7/R8: loan register without contact details
+    -- R4/R7/R8: the loan register as on the paper slip, without contact details
     ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'loans');
     ORDS.DEFINE_HANDLER(
         p_module_name    => 'stso.api',
@@ -108,11 +268,42 @@ SELECT i.instrument_code AS code,
         p_items_per_page => 0,
         p_source         => q'[
 SELECT loan_id, member_name, class_name, instrument_code, section_name, brand,
-       status, request_date, borrow_date, due_date, return_date, item_state,
+       status, request_date, decided_by, decision_date,
+       borrow_date, borrow_sign, due_date, return_date, return_sign, remark,
+       item_state,
        CASE WHEN item_state = 'Overdue'
             THEN TRUNC(SYSDATE) - due_date END AS days_overdue
-  FROM v_committee_loans
+  FROM v_loan_register
  ORDER BY request_date DESC, loan_id DESC, instrument_code]');
+
+    -- R9: the borrowing form. Sent as an HTML form post, so browsers need no preflight.
+    ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'request');
+    ORDS.DEFINE_HANDLER(
+        p_module_name    => 'stso.api',
+        p_pattern        => 'request',
+        p_method         => 'POST',
+        p_source_type    => ORDS.source_type_plsql,
+        p_source         => q'[
+DECLARE
+    v_loan   NUMBER;
+    v_due    DATE;
+    v_error  VARCHAR2(400);
+BEGIN
+    submit_request(:full_name, :class_name, :ic4, :codes, :due_month, :remark,
+                   v_loan, v_due, v_error);
+    IF v_error IS NULL THEN
+        COMMIT;
+    ELSE
+        ROLLBACK;
+    END IF;
+    OWA_UTIL.MIME_HEADER('application/json', TRUE);
+    APEX_JSON.OPEN_OBJECT;
+    APEX_JSON.WRITE('ok', v_error IS NULL);
+    APEX_JSON.WRITE('loan_id', v_loan);
+    APEX_JSON.WRITE('due_date', TO_CHAR(v_due, 'YYYY-MM-DD'));
+    APEX_JSON.WRITE('message', v_error);
+    APEX_JSON.CLOSE_OBJECT;
+END;]');
 
     COMMIT;
 END;
