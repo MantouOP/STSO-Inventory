@@ -139,14 +139,17 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 /* the home page's hero: the website's pale blue banner */
 .t-HeroRegion { margin: 16px 16px 0; padding: 24px 28px; border: 1px solid var(--stso-accent-track); border-radius: 8px; background-color: var(--stso-accent-soft); }
 /* the banner lives in the title bar: the bar loses its own fill and rule, and the banner lines up with the regions below */
-.t-Body-title:has(.t-HeroRegion) { --ut-body-title-background-color: transparent; --ut-body-title-border-width: 0px; --ut-body-title-box-shadow: none; --ut-body-title-backdrop-filter: none; }
-@media (max-width: 639px) {
-  .t-HeroRegion { margin: 8px 8px 0; padding: 18px 20px; }
-  .t-HeroRegion-title { font-size: 24px; line-height: 30px; }
-}
+.t-Body-title:has(.t-HeroRegion) { border-bottom: 0; --ut-body-title-background-color: transparent; --ut-body-title-border-width: 0px; --ut-body-title-box-shadow: none; --ut-body-title-backdrop-filter: none; }
 .t-HeroRegion-col--left { display: none; }
 .t-HeroRegion-title { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--stso-text); }
 .t-HeroRegion-text { margin-top: 6px; color: var(--stso-muted); font-size: 15px; line-height: 22px; }
+/* the school across the top of the home banner, as on the website (the banner region carries the class stso-hero-photo) */
+.stso-hero-photo::before { content: ""; display: block; margin: -24px -28px 20px; aspect-ratio: 43 / 10; max-height: 260px; border-bottom: 1px solid var(--stso-accent-track); border-radius: 7px 7px 0 0; background: var(--stso-accent-track) url("sam-tet.webp") 50% 46% / cover no-repeat; }
+@media (max-width: 639px) {
+  .t-HeroRegion { margin: 8px 8px 0; padding: 18px 20px; }
+  .t-HeroRegion-title { font-size: 24px; line-height: 30px; }
+  .stso-hero-photo::before { margin: -18px -20px 16px; aspect-ratio: 12 / 5; background-position: 2% 50%; }
+}
 
 /* page title bar */
 .t-Body-title { border-bottom: 1px solid var(--stso-border); }
