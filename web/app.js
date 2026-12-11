@@ -316,6 +316,7 @@
     const fig = (label, v) => `<div><dt>${label}</dt><dd class="num">${m ? v : sk('48px', 30)}</dd></div>`;
     const out = m ? m.c.out + m.c.overdue : 0;
     return `<section class="banner" aria-labelledby="banner-h">
+      <figure class="b-photo"><img src="sam-tet.webp" width="819" height="244" alt="SMJK Sam Tet, Ipoh: the school buildings seen across the playing field"></figure>
       <div class="b-main">
         <h1 id="banner-h">Sam Tet Symphony Orchestra</h1>
         <p class="b-sub">The orchestra's instrument store at SMJK Sam Tet, Ipoh. See what is free, then fill in the borrowing form; a teacher approves every request.</p>

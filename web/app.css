@@ -136,6 +136,9 @@ h1 { font-size: var(--fs-title); line-height: 40px; font-weight: 700; letter-spa
 /* ---------- the banner: the Sam Tet page ---------- */
 .banner { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 48px; align-items: end; margin-bottom: var(--gap); padding: 28px 32px 0; border: 1px solid var(--accent-track); border-radius: var(--radius-card); background: var(--accent-soft); }
 .banner h1 { font-size: 32px; line-height: 40px; }
+/* the school across the top of the card, edge to edge; the crop keeps the whole building and trims sky and field */
+.b-photo { grid-column: 1 / -1; margin: -28px -32px 4px; overflow: hidden; border-bottom: 1px solid var(--accent-track); border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0; background: var(--accent-track); }
+.b-photo img { display: block; width: 100%; height: auto; aspect-ratio: 43 / 10; max-height: 280px; object-fit: cover; object-position: 50% 46%; }
 .b-sub { margin-top: 8px; max-width: 54ch; font-size: 16px; line-height: 24px; color: #4b5563; }
 .b-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .b-figs { display: grid; grid-template-columns: repeat(2, minmax(140px, auto)); gap: 18px 40px; }
@@ -326,6 +329,7 @@ td.remark { min-width: 140px; max-width: 220px; color: var(--muted); }
   .stamp { width: 100%; text-align: left; }
   .banner { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 22px 20px 0; }
   .banner h1 { font-size: 28px; line-height: 34px; }
+  .b-photo { margin: -22px -20px 2px; }
   .b-figs { grid-template-columns: repeat(4, minmax(0, auto)); justify-content: start; gap: 12px 28px; }
   .b-figs dd { font-size: 24px; line-height: 30px; }
   .b-foot .stamp { width: auto; }
@@ -347,6 +351,7 @@ td.remark { min-width: 140px; max-width: 220px; color: var(--muted); }
   .legend .match { margin-left: 0; }
   .toolbar { flex-wrap: wrap; }
   .toolbar .search { flex: 1 1 100%; }
+  .b-photo img { aspect-ratio: 12 / 5; object-position: 2% 50%; }
   .b-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .b-actions .btn { flex: 1 1 100%; }
   .fields.three, .fields.two { grid-template-columns: minmax(0, 1fr); }
