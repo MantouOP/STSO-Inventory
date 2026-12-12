@@ -1,7 +1,7 @@
-/* STSO Instruments: Apple Daylight web UI for the STSO Inventory & Loan database (sql/09_rest_api.sql).
-   Built for non-technical secondary school students and ~60yo teachers: plain language, high contrast,
-   A+ Larger Text toggle, interactive KPI tiles, instrument/member history drawer, guided borrowing form
-   with quick-pick duration chips, and one-click CSV/Print exports. */
+/* STSO Instruments: Concert Hall Editorial UI for the STSO Inventory & Loan database (sql/09_rest_api.sql).
+   Built for Form 1–5 students and ~60yo teachers: warm gallery ivory + velvet concert dark mode,
+   Fraunces editorial headings, section instrument icons + meters, embossed digital loan slip,
+   A+ Larger Text toggle, interactive drawers, and RFC-4180 CSV / official print exports. */
 (() => {
   'use strict';
 
@@ -77,27 +77,65 @@
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>',
+    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>',
   };
 
-  function readTextPref() {
-    try { return typeof localStorage !== 'undefined' && localStorage.getItem('stso-text-lg') === '1'; } catch (e) { return false; }
+  /* Fine-line orchestral section SVG emblems */
+  const SEC_ICON = {
+    Violin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m18.5 3.5-2 2m-1.5 1.5c1.5 1.5 1 3.5-.5 4.5s-1.5 2-.5 3.5c1.5 2-.5 5-3.5 5.5s-5.5-2-5-5c.5-3 3.5-5 5.5-3.5 1.5 1 2.5 1 3.5-.5s3-2 4.5-.5z"/><path d="m4 20 15-15"/></svg>',
+    Viola: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19 3-2.2 2.2m-1.3 1.3c1.8 1.6 1.2 4-.5 5s-1.6 2.2-.5 3.8c1.6 2.2-.6 5.4-4 5.9s-5.9-2.2-5.4-5.4c.5-3.4 3.7-5.6 5.9-4 1.6 1.1 2.8 1.1 3.8-.5s3.4-2.3 5-.5z"/><path d="m3.5 20.5 16-16"/></svg>',
+    Cello: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18m-2-15h4m-5.5 4.5c0-1.8 1.6-3 3.5-3s3.5 1.2 3.5 3c0 1.2-.8 2-.8 2.8s1.8 1.8 1.8 3.7c0 2.5-2 4-4.5 4s-4.5-1.5-4.5-4c0-1.9 1.8-2.9 1.8-3.7s-.8-1.6-.8-2.8z"/></svg>',
+    'Double Bass': '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20m-2.5-17h5M7.8 9.2c0-2 1.9-3.4 4.2-3.4s4.2 1.4 4.2 3.4c0 1.4-1 2.2-1 3.1s2.2 1.9 2.2 4.2c0 2.8-2.3 4.5-5.4 4.5s-5.4-1.7-5.4-4.5c0-2.3 2.2-3.3 2.2-4.2s-1-1.7-1-3.1z"/></svg>',
+    Flute: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5 19.5 5l1.5 2.3L4.5 17.8z"/><circle cx="10.5" cy="12" r=".7" fill="currentColor"/><circle cx="13.5" cy="10.1" r=".7" fill="currentColor"/><circle cx="16.5" cy="8.2" r=".7" fill="currentColor"/></svg>',
+    Clarinet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3.5 18 6 8.5 17.5 6 20l-2-2 2.5-2.5z"/><circle cx="13" cy="8.5" r=".7" fill="currentColor"/><circle cx="11" cy="11" r=".7" fill="currentColor"/><circle cx="9" cy="13.5" r=".7" fill="currentColor"/></svg>',
+    Trumpet: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h9.5l5.5-4v8l-5.5-4H5.5a2 2 0 1 0 0 4H12m-3-4v-3m2 3v-3m2 3v-3"/></svg>',
+    Percussion: '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="9" rx="8" ry="3.5"/><path d="M4 9v6c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V9M8 12v5.5M16 12v5.5M6 4l4 4m8-4-4 4"/></svg>',
+    default: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>',
+  };
+
+  function readPref(key, def) {
+    try { return typeof localStorage !== 'undefined' ? (localStorage.getItem(key) ?? def) : def; } catch (e) { return def; }
   }
-  function saveTextPref(v) {
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem('stso-text-lg', v ? '1' : '0'); } catch (e) { /* ignore */ }
+  function savePref(key, val) {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, val); } catch (e) { /* ignore */ }
   }
 
   const BLANK = { name: '', cls: '', ic4: '', c1: '', c2: '', due: '', remark: '' };
   const S = {
     status: 'loading', m: null, source: null, at: null, refreshFailed: null, busy: false,
-    textLg: readTextPref(),
+    textLg: readPref('stso-text-lg', '0') === '1',
+    theme: readPref('stso-theme', 'auto'),
     drawer: null,
     lastFocus: null,
-    shelf: { q: '', freeOnly: false, selected: null },
+    shelf: { q: '', mode: 'all', selected: null },
     stock: { q: '', tab: 'all', sec: 'all' },
     resp: { q: '', tab: 'all' },
     rec: { q: '', tab: 'all' },
     form: { v: { ...BLANK }, bad: null, error: null, sending: false, sent: null },
   };
+
+  function effectiveTheme() {
+    if (S.theme === 'light' || S.theme === 'dark') return S.theme;
+    return (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+
+  function applyTheme(announce = false) {
+    const root = document.documentElement;
+    if (root && typeof root.setAttribute === 'function') {
+      if (S.theme === 'light' || S.theme === 'dark') root.setAttribute('data-theme', S.theme);
+      else if (typeof root.removeAttribute === 'function') root.removeAttribute('data-theme');
+    }
+    const eff = effectiveTheme();
+    const nextDark = eff === 'light';
+    const icon = $('#theme-icon');
+    const lbl = $('#theme-label');
+    const btn = $('#theme-btn');
+    if (icon) icon.innerHTML = nextDark ? ICON.moon : ICON.sun;
+    if (lbl) lbl.textContent = nextDark ? 'Dark Mode' : 'Light Mode';
+    if (btn) btn.setAttribute('aria-pressed', String(eff === 'dark'));
+    if (announce) showToast(eff === 'dark' ? 'Velvet Dark Mode' : 'Gallery Light Mode');
+  }
 
   function applyTextSize(announce = false) {
     if (document.documentElement && document.documentElement.classList) {
@@ -238,7 +276,6 @@
       return { no: s.no, name: s.section, cells, total: cells.length, free: cells.filter((i) => i.state === 'Available').length };
     });
 
-    // Consistency assertions across summary, stock dashboard, and instrument rows
     const sum = (a, k) => a.reduce((t, x) => t + x[k], 0);
     console.assert(c.free === d.summary.available && c.free === sum(d.stock, 'available'), 'free count', c.free, d.summary.available);
     console.assert(c.out + c.overdue === d.summary.on_loan && c.out + c.overdue === sum(d.stock, 'on_loan'), 'on-loan count');
@@ -415,62 +452,72 @@
   function banner(m) {
     const out = m ? m.c.out + m.c.overdue : 0;
     const fees = m ? m.summary.fees_collected_rm : 0;
+    const pct = m && m.c.active ? Math.round((m.c.free / m.c.active) * 100) : 0;
+    const waitCount = m && m.waiting.length ? ` <span class="nav-badge">${m.waiting.length}</span>` : '';
     const tile = (cls, jump, label, val, hint) => `<button type="button" class="kpi-tile ${cls}" data-jump="${jump}">
       <span class="kpi-label">${label}</span>
       <span class="kpi-val num">${m ? val : sk('56px', 30)}</span>
       <span class="kpi-hint">${m ? hint : sk('96px', 12)}</span>
     </button>`;
-    return `<section class="hero-card" aria-labelledby="banner-h">
-      <figure class="b-photo">
-        <img src="sam-tet.webp" width="819" height="244" alt="SMJK Sam Tet, Ipoh: the school buildings seen across the playing field">
-        <div class="hero-badge">
-          <img src="assets/stso-mark.png" width="24" height="24" alt="">
-          <span>SMJK Sam Tet · Est. 2006 <span class="gold">#STSOFOREVER</span></span>
+    return `<div class="hero-wrap">
+      <section class="hero-masthead" aria-labelledby="banner-h">
+        <div class="hero-bg">
+          <img src="sam-tet.webp" width="819" height="244" alt="SMJK Sam Tet, Ipoh: the school buildings seen across the playing field">
         </div>
-      </figure>
-      <div class="hero-body">
-        <div class="hero-top">
-          <div class="hero-copy">
-            <h1 id="banner-h">Sam Tet Symphony Orchestra</h1>
-            <p class="b-sub">Check which school instruments are free, submit your borrowing request online, or track returns. A teacher approves every loan.</p>
+        <svg class="hero-stave" viewBox="0 0 800 180" fill="none" aria-hidden="true">
+          <path d="M0 32 Q 200 10, 400 32 T 800 32 M0 52 Q 200 30, 400 52 T 800 52 M0 72 Q 200 50, 400 72 T 800 72 M0 92 Q 200 70, 400 92 T 800 92 M0 112 Q 200 90, 400 112 T 800 112" stroke="currentColor" stroke-width="1.2"/>
+        </svg>
+        <div class="hero-inner">
+          <div class="hero-eyebrow">
+            <img src="assets/stso-mark.png" width="44" height="44" alt="">
+            <div>
+              <span>SMJK Sam Tet, Ipoh · Est. 2006</span>
+              <small>怡保三德国民型中学交响乐团 · #STSOFOREVER</small>
+            </div>
           </div>
-          <div class="b-actions">
-            <a class="btn primary lg" href="#/form">Borrow an Instrument</a>
-            <a class="btn lg" href="#/responses">Form Responses</a>
+          <div>
+            <h1 id="banner-h" class="hero-title">Sam Tet Symphony Orchestra</h1>
+            <p class="hero-sub">See which school instruments are ready in the store, send your borrowing request in one minute, or check loan returns. A teacher reviews every request.</p>
+            <div class="b-actions">
+              <a class="btn gold-cta lg" href="#/form">Borrow an Instrument &rarr;</a>
+              <a class="btn glass lg" href="#/responses">Form Responses${waitCount}</a>
+              <a class="btn glass lg" href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' App${ICON.out}</a>
+            </div>
+          </div>
+          <div class="hero-meter-bar">
+            <div class="hero-meter-left">
+              ${stamp()}
+              ${m ? `<div class="avail-meter" title="${pct}% of active instruments available"><span class="meter-track"><i class="meter-fill" style="width:${pct}%"></i></span><span class="num"><b>${pct}%</b> free</span></div>` : ''}
+              ${m ? `<span class="foot-stat">Store Value: <b class="num">${moneyText(m.c.value)}</b></span>` : ''}
+              ${m ? `<span class="foot-stat">Fees Collected: <b class="num">${moneyText(fees)}</b></span>` : ''}
+            </div>
+            <button class="btn glass sm" type="button" data-action="refresh"${S.busy ? ' aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
           </div>
         </div>
-        <div class="kpi-grid" aria-label="Store overview">
-          ${tile('free', 'stock:Available', 'Free to Borrow', m && `${m.c.free}<span class="u"> / ${m.c.active}</span>`, 'Click to see free stock')}
-          ${tile('', 'stock:On loan', 'Out on Loan', m && out, 'Currently with members')}
-          ${tile(m && m.waiting.length ? 'warn' : '', 'responses:Waiting', 'Waiting Approval', m && m.waiting.length, 'Teacher review needed')}
-          ${tile(m && m.c.overdue ? 'neg' : 'free', 'record:Overdue', 'Overdue Loans', m && m.c.overdue, m && m.c.overdue ? 'Past month-end due date' : 'All loans on time')}
-        </div>
+      </section>
+      <div class="kpi-ribbon" aria-label="Store overview">
+        ${tile('free', 'stock:Available', 'Free to Borrow', m && `${m.c.free}<span class="u"> / ${m.c.active}</span>`, 'Tap to browse free stock')}
+        ${tile('', 'stock:On loan', 'Out on Loan', m && out, 'Currently with members')}
+        ${tile(m && m.waiting.length ? 'warn' : '', 'responses:Waiting', 'Waiting Approval', m && m.waiting.length, 'Teacher review needed')}
+        ${tile(m && m.c.overdue ? 'neg' : 'free', 'record:Overdue', 'Overdue Loans', m && m.c.overdue, m && m.c.overdue ? 'Past month-end due date' : 'All loans on time')}
       </div>
-      <div class="b-foot">
-        <div class="b-foot-meta">
-          ${stamp()}
-          ${m ? `<span class="foot-stat">Store Value: <b class="num">${moneyText(m.c.value)}</b></span>` : ''}
-          ${m ? `<span class="foot-stat">Rental Fees Collected: <b class="num">${moneyText(fees)}</b></span>` : ''}
-        </div>
-        <button class="btn sm" type="button" data-action="refresh"${S.busy ? ' aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
-      </div>
-    </section>`;
+    </div>`;
   }
 
   function guideStrip() {
     return `<section class="guide-strip" aria-label="How borrowing works in three steps">
-      <div class="guide-card"><span class="guide-num">1</span><div><strong>Pick a free instrument</strong><p>Tap any blue tile below to check its brand, condition, and remarks.</p></div></div>
+      <div class="guide-card"><span class="guide-num">1</span><div><strong>Pick a green free instrument</strong><p>Tap any green tile below to check its brand, condition, and remarks.</p></div></div>
       <div class="guide-card"><span class="guide-num">2</span><div><strong>Fill in the borrowing form</strong><p>Enter your name, class, and last 4 IC digits. Request up to 2 instruments.</p></div></div>
       <div class="guide-card"><span class="guide-num">3</span><div><strong>Teacher approves &amp; signs</strong><p>Collect at the store, sign the slip, and pay RM10 (&le;2 mo) or RM20 (3–12 mo).</p></div></div>
     </section>`;
   }
 
   function homeSkeleton() {
-    const cells = (n) => Array.from({ length: n }, () => '<span class="sk" style="height:38px"></span>').join('');
-    const rows = Array.from({ length: 8 }, (_, k) => `<div class="shelf-row"><div>${sk('12px')}</div><div>${sk('64px')}</div><div class="cells">${cells([4, 3, 2, 3, 3, 3, 4, 6][k])}</div><div class="cnt">${sk('20px')}</div><div class="cnt">${sk('20px')}</div></div>`).join('');
+    const cells = (n) => Array.from({ length: n }, () => '<span class="sk" style="height:40px"></span>').join('');
+    const rows = Array.from({ length: 8 }, (_, k) => `<div class="shelf-row"><div>${sk('120px')}</div><div class="cells">${cells([4, 3, 2, 3, 3, 3, 4, 6][k])}</div><div class="cnt">${sk('20px')}</div><div class="cnt">${sk('20px')}</div></div>`).join('');
     return `<div class="home"><div class="col">
-        <section class="panel shelf o-shelf"><h2>Instrument Store Map</h2><p class="lead">${sk('140px', 34)}</p>
-          <div class="shelf-cols" style="margin-top:24px"><span>No</span><span>Section</span><span>Instruments</span><span>Total</span><span>Free</span></div>
+        <section class="panel shelf o-shelf"><h2>Orchestra Section Vault</h2><p class="lead">${sk('140px', 34)}</p>
+          <div class="shelf-cols" style="margin-top:24px"><span>Section</span><span>Instruments</span><span>Total</span><span>Free</span></div>
           <div class="shelf-rows" style="--cols:6">${rows}</div></section>
       </div><div class="col">
         <section class="panel o-resp"><header><h2>Form Responses</h2></header>${trowsSk(5)}</section>
@@ -484,14 +531,15 @@
     return `<section class="panel shelf o-shelf" aria-labelledby="shelf-h">
       <div class="shelf-head">
         <div>
-          <h2 id="shelf-h">Instrument Store Map</h2>
+          <h2 id="shelf-h">Orchestra Section Vault</h2>
           <p class="lead"><span class="lead-fig">${m.c.free}</span><span class="lead-of">of ${m.c.active} ready to borrow now</span></p>
         </div>
         <div class="finder">
           ${searchBox('shelf-q', S.shelf.q, 'Find an instrument', 'Search code, brand, name')}
-          <div class="segmented" role="group" aria-label="Show">
-            <button type="button" data-free="0" aria-pressed="${!S.shelf.freeOnly}">All</button>
-            <button type="button" data-free="1" aria-pressed="${S.shelf.freeOnly}">Free only</button>
+          <div class="segmented" role="group" aria-label="Filter instruments">
+            <button type="button" data-shelf-mode="all" aria-pressed="${S.shelf.mode === 'all'}">All</button>
+            <button type="button" data-shelf-mode="free" aria-pressed="${S.shelf.mode === 'free'}">Free only</button>
+            <button type="button" data-shelf-mode="out" aria-pressed="${S.shelf.mode === 'out'}">Out &amp; Overdue</button>
           </div>
         </div>
       </div>
@@ -505,15 +553,24 @@
         <li class="match" id="shelf-match" aria-live="polite"></li>
         ${writtenOff.length ? `<li class="wo" title="${esc(listJoin(writtenOff))}">${writtenOff.length} written off, not counted</li>` : ''}
       </ul>
-      <div class="shelf-cols" aria-hidden="true"><span>No</span><span>Section</span><span>Instruments</span><span>Total</span><span>Free</span></div>
+      <div class="shelf-cols" aria-hidden="true"><span>Section</span><span>Instruments</span><span>Total</span><span>Free</span></div>
       <div class="shelf-rows" style="--cols:${cols}">
-        ${m.sections.map((s) => `<div class="shelf-row" data-section="${esc(s.name)}">
-          <div class="no num">${s.no}</div>
-          <div class="sec">${esc(s.name)}</div>
-          <div class="cells">${s.cells.map((i) => cell(m, i)).join('')}</div>
-          <div class="cnt tot num">${s.total}</div>
-          <div class="cnt num"><b>${s.free}</b></div>
-        </div>`).join('')}
+        ${m.sections.map((s) => {
+          const pct = s.total ? Math.round((s.free / s.total) * 100) : 0;
+          const icon = SEC_ICON[s.name] || SEC_ICON.default;
+          return `<div class="shelf-row" data-section="${esc(s.name)}">
+            <div class="sec-cell">
+              <span class="sec-icon">${icon}</span>
+              <div class="sec-info">
+                <div class="sec">${esc(s.name)}</div>
+                <div class="sec-meta"><span class="sec-bar"><i style="width:${pct}%"></i></span><span class="num">${s.free} of ${s.total} free</span></div>
+              </div>
+            </div>
+            <div class="cells">${s.cells.map((i) => cell(m, i)).join('')}</div>
+            <div class="cnt tot num">${s.total}</div>
+            <div class="cnt num"><b>${s.free}</b></div>
+          </div>`;
+        }).join('')}
       </div>
       <div class="detail" id="shelf-detail" aria-live="polite"></div>
       <div class="card-foot"><a class="card-link" href="#/stock">Open full stock table with brands and remarks</a></div>
@@ -557,7 +614,7 @@
     }
     if (i.remark) line += ` Remark: ${esc(i.remark)}`;
     const ask = i.state === 'Available'
-      ? `<a class="btn primary sm" href="#/form?code=${encodeURIComponent(i.code)}">Borrow ${esc(i.code)}</a>` : '';
+      ? `<a class="btn emerald sm" href="#/form?code=${encodeURIComponent(i.code)}">Borrow ${esc(i.code)} &rarr;</a>` : '';
     const hist = `<button type="button" class="btn sm" data-inspect-inst="${esc(i.code)}">View History</button>`;
     return `<div class="d1"><span><span class="who">${esc(i.code)}</span> <span class="what">· ${esc(i.brand)} · ${esc(i.condition)} condition</span></span>`
       + `<span class="num">${money(i.price)}</span></div><div class="d2row"><p class="d2">${line}</p><div class="d2-actions">${hist}${ask}</div></div>`;
@@ -573,6 +630,7 @@
   function applyShelf() {
     const m = S.m;
     const q = S.shelf.q.trim().toLowerCase();
+    const mode = S.shelf.mode;
     let found = 0;
     let free = 0;
     let only = null;
@@ -580,7 +638,8 @@
       let any = false;
       $$('.cell', row).forEach((c) => {
         const i = m.byCode[c.dataset.code];
-        const hit = (!q || haystack(m, i).includes(q)) && (!S.shelf.freeOnly || i.state === 'Available');
+        const modeOk = mode === 'all' || (mode === 'free' ? i.state === 'Available' : (i.state === 'On loan' || i.state === 'Overdue'));
+        const hit = (!q || haystack(m, i).includes(q)) && modeOk;
         c.classList.toggle('dim', !hit);
         if (hit) { any = true; found += 1; only = i.code; if (i.state === 'Available') free += 1; }
       });
@@ -588,7 +647,7 @@
     });
     const match = $('#shelf-match');
     if (match) {
-      match.textContent = !q && !S.shelf.freeOnly ? ''
+      match.textContent = !q && mode === 'all' ? ''
         : found ? `${plural(found, 'instrument')} shown, ${free} free` : `Nothing matches “${S.shelf.q.trim()}”`;
     }
     if (q && found === 1) select(only);
@@ -784,15 +843,18 @@
     const v = S.form.v;
     const items = [...new Set([v.c1, v.c2].filter(Boolean))].map((c) => m.byCode[c]).filter(Boolean);
     const due = dueOptions(m.today).find((o) => o.value === v.due);
-    if (!items.length || !due) return '<p class="quiet">Choose an instrument and a return month above to see your rental fee.</p>';
+    const head = (tag) => `<div class="ticket-head"><span class="ticket-brand"><img src="assets/stso-mark.png" width="22" height="22" alt="">STSO Digital Loan Slip</span><span class="small quiet">${tag}</span></div>`;
+    if (!items.length || !due) {
+      return `${head('Fee: RM10 / RM20')}<p class="quiet">Choose an instrument and a return month above to preview your digital loan slip and rental fee.</p>`;
+    }
     const who = v.name.trim() ? `<b>${esc(v.name.trim())}</b> asks` : 'You ask';
     const what = listJoin(items.map((i) => `<b>${esc(i.code)}</b> (${esc(i.brand)})`));
     const worth = items.length > 1 ? `, worth ${moneyText(items.reduce((t, i) => t + i.price, 0))} together` : `, worth ${moneyText(items[0].price)}`;
     const len = due.months < 1 ? 'under a month' : `about ${plural(due.months, 'month')}`;
     const fee = FEE(due.months);
-    return `<div class="sum-row">
-      <div>${who} for ${what}${worth}, until <b>${fmtDate(due.iso)}</b> (${len}).<br><span class="small quiet">One-off rental fee, paid once after a teacher approves.</span></div>
-      <div class="sum-fee num">${moneyText(fee)}</div>
+    return `${head(`${plural(items.length, 'instrument')} · ${len}`)}<div class="sum-row">
+      <div>${who} for ${what}${worth}, until <b>${fmtDate(due.iso)}</b>.<br><span class="small quiet">One-off rental fee, paid once after a teacher approves.</span></div>
+      <div class="ticket-fee num">${moneyText(fee)}</div>
     </div>`;
   }
 
@@ -999,7 +1061,7 @@
           <div><dt>Holder</dt><dd>${i.holder ? `${memberLink(i.holder)} (${esc(i.holderClass)})` : 'In Store'}</dd></div>
         </dl>
         ${i.remark ? `<p class="small"><b>Remark:</b> ${esc(i.remark)}</p>` : ''}
-        ${i.state === 'Available' ? `<a class="btn primary" href="#/form?code=${encodeURIComponent(i.code)}" data-close-drawer>Borrow ${esc(i.code)}</a>` : ''}
+        ${i.state === 'Available' ? `<a class="btn emerald" href="#/form?code=${encodeURIComponent(i.code)}" data-close-drawer>Borrow ${esc(i.code)} &rarr;</a>` : ''}
         <div><p class="group">Loan History <span class="num">${history.length}</span></p>
         ${history.length ? `<ul class="timeline">${history.map((l) => `<li class="tl-item">
           <div class="tl-top"><b>${memberLink(l.member)}</b> ${kindPill({ kind: l.state, daysOver: l.daysOver })}</div>
@@ -1114,6 +1176,7 @@
   }
 
   function render() {
+    applyTheme(false);
     applyTextSize(false);
     const { r, q } = route();
     if (r === 'form') prefill(q);
@@ -1188,7 +1251,12 @@
       const a = act.dataset.action;
       if (a === 'refresh') load();
       if (a === 'print') window.print();
-      if (a === 'text-size') { S.textLg = !S.textLg; saveTextPref(S.textLg); applyTextSize(true); }
+      if (a === 'theme') {
+        S.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
+        savePref('stso-theme', S.theme);
+        applyTheme(true);
+      }
+      if (a === 'text-size') { S.textLg = !S.textLg; savePref('stso-text-lg', S.textLg ? '1' : '0'); applyTextSize(true); }
       if (a === 'close-drawer') closeDrawer();
       if (a === 'new-form') { S.form.sent = null; S.form.error = null; S.form.bad = null; render(); const f = $('#f-name'); if (f) f.focus(); }
       if (a === 'csv-stock' && S.m) {
@@ -1209,10 +1277,10 @@
     const c = e.target.closest('.cell');
     if (c && S.m) { select(c.dataset.code); return; }
 
-    const f = e.target.closest('[data-free]');
+    const f = e.target.closest('[data-shelf-mode]');
     if (f) {
-      S.shelf.freeOnly = f.dataset.free === '1';
-      $$('[data-free]').forEach((b) => b.setAttribute('aria-pressed', String(b === f)));
+      S.shelf.mode = f.dataset.shelfMode;
+      $$('[data-shelf-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b === f)));
       applyShelf();
       return;
     }
@@ -1315,6 +1383,11 @@
     $('#canvas').focus({ preventScroll: true });
   });
 
+  if (typeof window.matchMedia === 'function') {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', () => applyTheme(false));
+  }
+
   /* Tooltip on shelf tiles */
   const tip = $('#tip');
   function showTip(c) {
@@ -1341,6 +1414,7 @@
   document.addEventListener('focusin', (e) => { const c = e.target.closest('.cell'); if (c) showTip(c); else hideTip(); });
   window.addEventListener('scroll', hideTip, { passive: true });
 
+  applyTheme(false);
   applyTextSize(false);
   render();
   load();

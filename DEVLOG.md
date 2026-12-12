@@ -29,12 +29,30 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
 | **Teachers' APEX App CSS** | `apex/stso.css`, `web/sam-tet.webp` | APEX App `166554` (`#APP_FILES#stso#MIN#.css`) | **Pending upload** of the system theme update to `stso.css` |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — Apple Daylight & Dark Mode UI overhaul on branch `feat/apple-ui-overhaul` (`2026-12-13`) |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — Concert Hall Editorial UI overhaul on branch `feat/apple-ui-overhaul` (`2026-12-13`) |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` on `feat/apple-ui-overhaul` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 01:08 MYT — Concert Hall Editorial UI Overhaul (Fraunces + Warm Ivory / Velvet Dark + Theme Toggle)
+- **Author / Agent:** Chew Wei Jian (+ Antigravity)
+- **Commit / Status:** Branch `feat/apple-ui-overhaul` (on top of `cbacfe9`)
+- **Deployment Sync:** Git [x] (PR branch) · Oracle SQL 00–07 [ ] · ORDS 09 [ ] · APEX CSS [N/A] · Vercel `web/` [ ]
+- **Files Changed:** `web/index.html`, `web/app.css`, `web/app.js`, `AGENTS.md`, `docs/TEAM_DISCORD_SETUP.md`, `.gitignore`, `DEVLOG.md`
+- **Summary & Rationale:**
+  1. **Editorial Typography & Dual Theme Switcher (`web/index.html`, `web/app.css`, `web/app.js`):**
+     - Added **`Fraunces`** concert-program serif headlines paired with **`Plus Jakarta Sans`** tabular UI/forms.
+     - Designed Warm Gallery Ivory (`#F6F3EC`) light mode and Velvet Concert Hall (`#0D0E12`) dark mode (automatic via `prefers-color-scheme: dark` plus instant manual `#theme-btn` toggle persisted in `localStorage`, preserving typed form inputs without reloading), keeping `@media print` strictly light on paper.
+     - Kept **`A+ Larger Text`** (`html.text-lg`) and clear semantic colors (Deep Forest Emerald = Free, Royal Indigo = To collect, Crimson = Overdue, Amber = Damaged).
+  2. **Cinematic Masthead Hero & KPI Pedestal Ribbon (`web/app.css`, `web/app.js`):**
+     - Full-bleed dark velvet hero featuring `web/sam-tet.webp` with directional vignette, subtle 5-line golden musical stave overlay, glowing STSO crest medallion (`assets/stso-mark.png`), Champagne Gold `Borrow an Instrument` CTA, live store availability meter (`% free`), `Store Value`, and `Fees Collected`, with 4 floating KPI pedestal cards overlapping below.
+  3. **Orchestra Section Vault & Embossed Digital Loan Slip (`web/app.css`, `web/app.js`):**
+     - Added bespoke fine-line SVGs (`SEC_ICON`) and mini availability meters for all 8 orchestra sections, 3-way vault filter (`All` / `Free only` / `Out & Overdue`), Steinway gold-trimmed catalog inspector, and an embossed STSO Digital Loan Slip (`#form-sum`) with dashed tear-line and `Fraunces` fee stamp.
+- **Verification:**
+  - `node --check web/app.js` & `verify_web.cjs` (Node DOM/fetch harness on `snapshot.json` + synthetic edge cases): **Passed** (`0` `console.assert` failures).
+  - Live browser audit (`http://localhost:8765`) across Desktop (`1440×900`) in **both Light and Dark modes** (`A+ Larger Text`, Stock + Instrument Drawer, Borrowing Form quick-picks + Digital Loan Slip, theme-switch input preservation) and Mobile (`390×844`): **Passed** (`0` console errors, `0` failed local asset requests, and mobile header/`.card-link` wrapping tightened to eliminate minor horizontal overflow).
 
 ### 2026-12-13 00:42 MYT — Apple Daylight & Dark Mode Web UI/UX Overhaul & STSO Brand Assets
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)

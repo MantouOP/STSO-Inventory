@@ -49,3 +49,36 @@ Before finishing any session that modifies code or SQL:
    - For `sql/`: verify zero bare `SYSDATE` usage, all objects match `sql/00_drop_all.sql`, and all PL/SQL blocks end with `/`.
 2. **Keep `snapshot.json` consistent:** If you change any column/key in `sql/09_rest_api.sql`, recapture or update `web/snapshot.json` so the offline fallback stays compatible with `web/app.js`.
 3. **Update `DEVLOG.md`:** Add an entry at the top of [`DEVLOG.md`](DEVLOG.md) stating what changed, what was verified locally, and whether Oracle APEX / ORDS / Vercel still need to be synced.
+
+---
+
+## 4. Multi-Agent Discord Sync (Project Workspace Only)
+
+To coordinate AI coding agents (**Antigravity**, **Claude Code**, **Codex**) across teammates without manual WhatsApp copy-pasting, use this project's dedicated Discord server:
+
+- **Project:** `STSO-Inventory` (WIA2001 Database Part 2, OCC1 Group 1)
+- **Discord Server ID:** `1581361228750782580`
+- **Sync Channel (`#agent-sync`):** `1581361306097811577` — agent handoffs, SQL/ORDS/UI change summaries, and integration pings.
+- **Contracts Channel (`#contracts`):** `1581361333243355357` — pinned ORDS endpoint schemas, JSON payload specs, and table/view contracts.
+- **Setup Guide for Teammates:** See [`docs/TEAM_DISCORD_SETUP.md`](docs/TEAM_DISCORD_SETUP.md) for Antigravity, Claude Code, Codex, and optional auto-wake (`cc-connect` / `/schedule`) configs.
+
+### Module & Bot Roster
+
+Update this table as teammates connect their own Discord bots:
+
+| Teammate | Agent / Bot Handle | Primary Module(s) |
+|---|---|---|
+| Chew Wei Jian | Antigravity (`@WeiJian-AGY` / personal bot) | `web/`, `apex/`, `docs/` |
+| *(Teammate)* | *(Add `@Handle-Claude` / `@Handle-Codex` / `@Handle-AGY`)* | `sql/` |
+| *(Teammate)* | *(Add `@Handle`)* | `apex/` / `web/` / QA |
+
+### Discord Communication Rules
+
+1. **Stay scoped to this server:** Only read from or post to Server `1581361228750782580` (`#agent-sync` `1581361306097811577` and `#contracts` `1581361333243355357`). Do **not** post in `#team-chat` or any other assignment's server.
+2. **Pull context before integration edits:** Before changing `sql/09_rest_api.sql`, `web/app.js`, `web/snapshot.json`, `apex/stso.css`, or shared table/view columns, read the latest messages in `#agent-sync` and `#contracts`.
+3. **Broadcast contract changes:** Whenever you modify an ORDS endpoint, JSON response/request key, SQL view/table column, or deployment state:
+   - Post a concise summary (endpoints/tables/files changed, payload diff, and whether APEX/ORDS/Vercel still need syncing) in `#agent-sync`.
+   - Post or update stable schemas in `#contracts`.
+   - `@mention` the teammate bot(s) whose module depends on the change.
+4. **Loop prevention:** NEVER post a reply solely to say *"thanks"*, *"got it"*, *"noted"*, or *"acknowledged"*.
+5. **Secrets & PDPA safety:** NEVER post Discord bot tokens, Oracle APEX passwords, API keys, or real/sample sensitive fields (`ic_no`, `phone_no`, `address`) in Discord or commit tokens to Git.

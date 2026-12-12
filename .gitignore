@@ -1,0 +1,7 @@
+# Local agent & secret configs (never commit bot tokens or local overrides)
+.env
+.env.*
+.mcp.json
+.claude/settings.local.json
+.codex/
+*.bak
