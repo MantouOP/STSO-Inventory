@@ -1,29 +1,32 @@
-/* STSO Instruments: the website of the STSO Inventory & Loan database (sql/09_rest_api.sql).
-   The screens follow the layout in the interview notes: a Sam Tet banner with the stock beside the form responses,
-   the borrowing form that replaces the paper slip and the Google form, and the loan record laid out like the slip
-   (code, class, dates, signatures, brand, remark). Everything is read in the visitor's browser; when the database
-   does not answer, the site falls back to snapshot.json and says so. The only thing it ever writes is a Pending
-   request from the borrowing form: teachers approve, hand over and record returns in the teachers' app. */
+/* STSO Instruments: Apple Daylight web UI for the STSO Inventory & Loan database (sql/09_rest_api.sql).
+   Built for non-technical secondary school students and ~60yo teachers: plain language, high contrast,
+   A+ Larger Text toggle, interactive KPI tiles, instrument/member history drawer, guided borrowing form
+   with quick-pick duration chips, and one-click CSV/Print exports. */
 (() => {
   'use strict';
 
   const API = 'https://oracleapex.com/ords/stso-inventory/api/';
   const TEACHER_APP = 'https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home';
+  const OFFICIAL_SITE = 'https://sites.google.com/view/stso-official-website/home';
+  const REPO_URL = 'https://github.com/MantouOP/STSO-Inventory';
   const TZ = 'Asia/Kuala_Lumpur';
   const LIMIT = 2; // BR6: a member holds at most two instruments
-  // BR11, rental_rate in 04_sample_data.sql: paid once per loan, by whole months from approval to the due date
+  // BR11, rental_rate in 04_sample_data.sql: paid once per loan, by whole months from approval to due date
   const FEE = (months) => (months <= 2 ? 10 : 20);
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  // every value from the database is text, never markup
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const nf = new Intl.NumberFormat('en-MY', { maximumFractionDigits: 0 });
   const money = (v) => `<span class="u">RM</span>${nf.format(v)}`;
   const moneyText = (v) => `RM${nf.format(v)}`;
   const day = (s) => (s ? String(s).slice(0, 10) : null);
-  const fmtDate = (iso) => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return `${d} ${MON[m - 1]} ${y}`; };
+  const fmtDate = (iso) => {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${d} ${MON[m - 1]} ${y}`;
+  };
   const DASH = '<span class="dash" aria-label="none">—</span>';
   const date = (iso) => (iso ? fmtDate(iso) : DASH);
   const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
@@ -33,26 +36,32 @@
   const stampFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-  /* Oracle's date arithmetic, so the form shows what the database will accept and charge */
-  const pad = (n) => String(n).padStart(2, '0'); // ISO dates (YYYY-MM-DD) for the database; taste-skill-ignore
+  /* Oracle date arithmetic so the borrowing form matches database constraints & fees */
+  const pad = (n) => String(n).padStart(2, '0');
   const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
   const isLast = (iso) => { const [y, m, d] = iso.split('-').map(Number); return d === lastDay(y, m); };
-  function addMonths(iso, n) { // ADD_MONTHS
+  function addMonths(iso, n) {
     const [y, m, d] = iso.split('-').map(Number);
-    const t = m - 1 + n; const yy = y + Math.floor(t / 12); const mm = (t % 12) + 1;
+    const t = m - 1 + n;
+    const yy = y + Math.floor(t / 12);
+    const mm = (t % 12) + 1;
     const dd = isLast(iso) ? lastDay(yy, mm) : Math.min(d, lastDay(yy, mm));
     return `${yy}-${pad(mm)}-${pad(dd)}`;
   }
-  function monthsBetween(a, b) { // MONTHS_BETWEEN(a, b)
-    const [ya, ma, da] = a.split('-').map(Number); const [yb, mb, db] = b.split('-').map(Number);
+  function monthsBetween(a, b) {
+    const [ya, ma, da] = a.split('-').map(Number);
+    const [yb, mb, db] = b.split('-').map(Number);
     const whole = (ya - yb) * 12 + (ma - mb);
     return da === db || (isLast(a) && isLast(b)) ? whole : whole + (da - db) / 31;
   }
-  // BR9: a loan ends on the last day of a month, after today and within a year
   function dueOptions(today) {
-    const [y, m] = today.split('-').map(Number); const max = addMonths(today, 12); const out = [];
+    const [y, m] = today.split('-').map(Number);
+    const max = addMonths(today, 12);
+    const out = [];
     for (let k = 0; k <= 12; k += 1) {
-      const t = m - 1 + k; const yy = y + Math.floor(t / 12); const mm = (t % 12) + 1;
+      const t = m - 1 + k;
+      const yy = y + Math.floor(t / 12);
+      const mm = (t % 12) + 1;
       const iso = `${yy}-${pad(mm)}-${pad(lastDay(yy, mm))}`;
       if (iso > today && iso <= max) out.push({ value: iso.slice(0, 7), iso, months: Math.floor(monthsBetween(iso, today)) });
     }
@@ -64,17 +73,50 @@
     refresh: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>',
     out: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
     print: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/></svg>',
+    download: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   };
+
+  function readTextPref() {
+    try { return typeof localStorage !== 'undefined' && localStorage.getItem('stso-text-lg') === '1'; } catch (e) { return false; }
+  }
+  function saveTextPref(v) {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('stso-text-lg', v ? '1' : '0'); } catch (e) { /* ignore */ }
+  }
 
   const BLANK = { name: '', cls: '', ic4: '', c1: '', c2: '', due: '', remark: '' };
   const S = {
     status: 'loading', m: null, source: null, at: null, refreshFailed: null, busy: false,
+    textLg: readTextPref(),
+    drawer: null,
+    lastFocus: null,
     shelf: { q: '', freeOnly: false, selected: null },
-    stock: { q: '', tab: 'all' },
+    stock: { q: '', tab: 'all', sec: 'all' },
     resp: { q: '', tab: 'all' },
     rec: { q: '', tab: 'all' },
     form: { v: { ...BLANK }, bad: null, error: null, sending: false, sent: null },
   };
+
+  function applyTextSize(announce = false) {
+    if (document.documentElement && document.documentElement.classList) {
+      document.documentElement.classList.toggle('text-lg', S.textLg);
+    }
+    const btn = $('#text-size-btn');
+    if (btn) btn.setAttribute('aria-pressed', String(S.textLg));
+    if (announce) showToast(S.textLg ? 'Larger text on' : 'Normal text size');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $('#toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+  }
 
   /* ---------------------------------------------------------------- data */
 
@@ -105,7 +147,7 @@
     } catch (err) {
       console.warn('The live database did not answer:', err);
       if (S.source === 'live') {
-        S.refreshFailed = new Date(); // keep the values already on screen
+        S.refreshFailed = new Date();
       } else {
         try {
           const snap = await getJSON('snapshot.json', 8000);
@@ -123,7 +165,6 @@
     render();
   }
 
-  // a request is one loan with its one or two instruments; this is how it stands now
   function reqKind(r) {
     if (r.status === 'Pending') return 'Waiting';
     if (r.status === 'Rejected') return 'Rejected';
@@ -144,7 +185,10 @@
         loanId: i.loan_id, borrow: day(i.borrow_date), due: day(i.due_date),
       };
     });
-    instruments.forEach((i) => { i.daysOver = i.state === 'Overdue' ? daysBetween(i.due, today) : 0; });
+    instruments.forEach((i) => {
+      i.daysOver = i.state === 'Overdue' ? daysBetween(i.due, today) : 0;
+      i.daysLeft = i.state === 'On loan' && i.borrow && i.due ? daysBetween(today, i.due) : null;
+    });
     const active = instruments.filter((i) => i.state !== 'Written off');
     const loans = d.loans.map((l) => ({
       id: l.loan_id, member: l.member_name, cls: l.class_name, code: l.instrument_code, section: l.section_name,
@@ -159,20 +203,20 @@
     const waitingFor = {};
     pending.forEach((l) => (waitingFor[l.code] ||= []).push(l));
 
-    // the form responses: one entry per request, newest first as the API orders them
-    const reqs = []; const seen = new Map();
+    const reqs = [];
+    const seen = new Map();
     loans.forEach((l) => {
       let r = seen.get(l.id);
       if (!r) {
         r = { id: l.id, member: l.member, cls: l.cls, request: l.request, due: l.due, status: l.status, decided: l.decided, decidedBy: l.decidedBy, items: [] };
-        seen.set(l.id, r); reqs.push(r);
+        seen.set(l.id, r);
+        reqs.push(r);
       }
       r.items.push(l);
     });
     reqs.forEach((r) => { r.kind = reqKind(r); r.tab = REQ_TAB[r.kind]; r.daysOver = Math.max(0, ...r.items.map((l) => l.daysOver || 0)); });
     const waiting = reqs.filter((r) => r.status === 'Pending');
 
-    // the loan record: every instrument handed over, numbered in the order it went out, like the paper slip
     const slip = loans.filter((l) => l.borrow)
       .sort((a, b) => a.borrow.localeCompare(b.borrow) || a.id - b.id || a.code.localeCompare(b.code))
       .map((l, k) => ({ ...l, no: k + 1 }))
@@ -180,6 +224,8 @@
 
     const of = (s) => active.filter((i) => i.state === s);
     const overdue = of('Overdue').sort((a, b) => b.daysOver - a.daysOver);
+    const dueSoon = active.filter((i) => i.state === 'On loan' && i.borrow && i.daysLeft !== null && i.daysLeft >= 0 && i.daysLeft <= 60)
+      .sort((a, b) => a.daysLeft - b.daysLeft);
     const damaged = of('Damaged');
     const c = {
       free: of('Available').length, out: of('On loan').length, overdue: overdue.length, damaged: damaged.length,
@@ -192,7 +238,7 @@
       return { no: s.no, name: s.section, cells, total: cells.length, free: cells.filter((i) => i.state === 'Available').length };
     });
 
-    // the same facts, counted three ways (rows, the stock view, the summary), must agree
+    // Consistency assertions across summary, stock dashboard, and instrument rows
     const sum = (a, k) => a.reduce((t, x) => t + x[k], 0);
     console.assert(c.free === d.summary.available && c.free === sum(d.stock, 'available'), 'free count', c.free, d.summary.available);
     console.assert(c.out + c.overdue === d.summary.on_loan && c.out + c.overdue === sum(d.stock, 'on_loan'), 'on-loan count');
@@ -210,7 +256,7 @@
       console.assert(l && l.daysOver === i.daysOver, 'days overdue agree', i.code);
     });
 
-    return { today, summary: d.summary, instruments, active, loans, byCode, holds, pending, waitingFor, reqs, waiting, slip, overdue, damaged, c, sections };
+    return { today, summary: d.summary, instruments, active, loans, byCode, holds, pending, waitingFor, reqs, waiting, slip, overdue, dueSoon, damaged, c, sections };
   }
 
   /* ---------------------------------------------------------------- shared pieces */
@@ -228,21 +274,23 @@
   function stamp() {
     if (!S.m) return `<span class="stamp">${S.status === 'error' ? 'Not loaded' : 'Reading the database…'}</span>`;
     if (S.source === 'live') {
-      return `<span class="stamp"><span class="live" aria-hidden="true"></span>Live from the STSO database · ${timeFmt.format(S.at)}`
-        + `${S.refreshFailed ? `<br>Refresh at ${timeFmt.format(S.refreshFailed)} failed; showing ${timeFmt.format(S.at)}` : ''}</span>`;
+      return `<span class="stamp"><span class="live" aria-hidden="true"></span>Live · ${timeFmt.format(S.at)}`
+        + `${S.refreshFailed ? `<br>Refresh failed at ${timeFmt.format(S.refreshFailed)}; showing ${timeFmt.format(S.at)}` : ''}</span>`;
     }
     return `<span class="stamp">Saved copy · ${stampFmt.format(S.at)}</span>`;
   }
 
   function notice() {
     if (!S.m || S.source !== 'snapshot') return '';
-    return `<p class="notice" role="status">The database did not answer, so this is the saved copy from ${stampFmt.format(S.at)}. `
-      + `<button type="button" data-action="refresh">Try the database again</button></p>`;
+    return `<div class="notice" role="status">
+      <span>Could not reach the live database, so you are viewing the saved copy from <b>${stampFmt.format(S.at)}</b>.</span>
+      <button type="button" data-action="refresh">Try live database again</button>
+    </div>`;
   }
 
   function errorBox(what) {
-    return `<div class="error-box"><span>Couldn't load ${what} from the database or from the saved copy.</span>`
-      + `<button class="btn" type="button" data-action="refresh">Retry</button></div>`;
+    return `<div class="error-box"><span>Could not load ${what} from the database or the saved copy.</span>`
+      + `<button class="btn" type="button" data-action="refresh">Try again</button></div>`;
   }
 
   const sk = (w, h = 14) => `<span class="sk" style="width:${w};height:${h}px"></span>`;
@@ -274,7 +322,7 @@
   function instState(i) {
     switch (i.state) {
       case 'Available': return '<span class="pill acc">Free</span>';
-      case 'On loan': return i.borrow ? '<span class="pill">On loan</span>' : '<span class="pill">To collect</span>';
+      case 'On loan': return i.borrow ? '<span class="pill">On loan</span>' : '<span class="pill collect">To collect</span>';
       case 'Overdue': return `<span class="pill neg">${plural(i.daysOver, 'day')} overdue</span>`;
       case 'Damaged': return '<span class="pill warn">Damaged</span>';
       default: return '<span class="quiet">Written off</span>';
@@ -283,15 +331,14 @@
 
   function kindPill(r) {
     switch (r.kind) {
-      case 'Waiting': return '<span class="pill acc">Waiting</span>';
-      case 'Approved': return '<span class="pill">To collect</span>';
+      case 'Waiting': return '<span class="pill wait">Waiting</span>';
+      case 'Approved': return '<span class="pill collect">To collect</span>';
       case 'Out': return '<span class="pill">Out</span>';
       case 'Overdue': return `<span class="pill neg">${plural(r.daysOver, 'day')} overdue</span>`;
-      default: return `<span class="quiet">${esc(r.kind)}</span>`;
+      default: return `<span class="pill">${esc(r.kind)}</span>`;
     }
   }
 
-  // why a teacher may not be able to approve a waiting line as it stands
   function requestNote(m, l) {
     const i = m.byCode[l.code];
     const held = (m.holds[l.member] || []).filter((h) => h.code !== l.code);
@@ -304,70 +351,144 @@
     return { warn: false, text: `${l.code} is on the shelf` };
   }
 
-  /* ---------------------------------------------------------------- home: the Sam Tet page */
+  function instLink(code) {
+    return `<button type="button" class="link-btn" data-inspect-inst="${esc(code)}">${esc(code)}</button>`;
+  }
 
-  const KIND = { Available: 'free', 'On loan': 'out', Overdue: 'overdue', Damaged: 'damaged' };
+  function memberLink(name) {
+    return `<button type="button" class="link-btn" data-inspect-member="${esc(name)}">${esc(name)}</button>`;
+  }
+
+  function heritageFooter() {
+    return `<footer class="stso-footer" aria-label="About Sam Tet Symphony Orchestra">
+      <div class="foot-top">
+        <div class="foot-brand">
+          <img src="assets/stso-mark.png" width="48" height="48" alt="STSO emblem">
+          <div>
+            <strong>Sam Tet Symphony Orchestra · 怡保三德国民型中学交响乐团</strong>
+            <span>Bro. John Moh Hall, SMJK Sam Tet · 5, Jalan Gereja, 30300 Ipoh, Perak</span>
+          </div>
+        </div>
+        <div class="foot-stats" aria-label="Orchestra milestones">
+          <span class="foot-chip">Est. 2006</span>
+          <span class="foot-chip">10 Major Concerts</span>
+          <span class="foot-chip">61 Gold · 50 Silver · 44 Bronze</span>
+          <span class="foot-chip">#STSOFOREVER</span>
+        </div>
+      </div>
+      <div class="foot-bottom">
+        <span>Sample data shown for WIA2001 Database · Personal IC, phone &amp; address details never leave the database.</span>
+        <nav class="foot-links" aria-label="Official STSO links">
+          <a href="${OFFICIAL_SITE}" target="_blank" rel="noopener">Official Site</a>
+          <a href="https://www.instagram.com/samtet_symphony/" target="_blank" rel="noopener">Instagram</a>
+          <a href="https://www.facebook.com/SamTetSymphonyOrchestra/" target="_blank" rel="noopener">Facebook</a>
+          <a href="https://www.youtube.com/@SamTetSymphonyOrchestra" target="_blank" rel="noopener">YouTube</a>
+          <a href="mailto:samtetsymphonyorchestra@gmail.com">Email</a>
+          <a href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' App</a>
+          <a href="${REPO_URL}" target="_blank" rel="noopener">Database Source</a>
+        </nav>
+      </div>
+    </footer>`;
+  }
+
+  /* ---------------------------------------------------------------- home */
+
+  function shelfKind(i) {
+    if (i.state === 'Available') return 'free';
+    if (i.state === 'Overdue') return 'overdue';
+    if (i.state === 'Damaged') return 'damaged';
+    if (i.state === 'On loan' && !i.borrow) return 'collect';
+    return 'out';
+  }
 
   function home() {
     document.title = 'STSO Instruments · Sam Tet Symphony Orchestra';
     const m = S.m;
     if (!m) {
-      return banner(null) + (S.status === 'error' ? `<section class="panel">${errorBox('the instrument list')}</section>` : homeSkeleton());
+      return banner(null) + guideStrip() + (S.status === 'error' ? `<section class="panel">${errorBox('the instrument list')}</section>` : homeSkeleton()) + heritageFooter();
     }
-    return banner(m) + notice()
-      + `<div class="home"><div class="col">${shelf(m)}</div><div class="col">${responsesCard(m)}</div></div>${needsTeacher(m)}`;
+    return banner(m) + notice() + guideStrip()
+      + `<div class="home"><div class="col">${shelf(m)}</div><div class="col">${responsesCard(m)}</div></div>`
+      + `${needsTeacher(m)}${heritageFooter()}`;
   }
 
   function banner(m) {
-    const fig = (label, v) => `<div><dt>${label}</dt><dd class="num">${m ? v : sk('48px', 30)}</dd></div>`;
     const out = m ? m.c.out + m.c.overdue : 0;
-    return `<section class="banner" aria-labelledby="banner-h">
-      <figure class="b-photo"><img src="sam-tet.webp" width="819" height="244" alt="SMJK Sam Tet, Ipoh: the school buildings seen across the playing field"></figure>
-      <div class="b-main">
-        <h1 id="banner-h">Sam Tet Symphony Orchestra</h1>
-        <p class="b-sub">The orchestra's instrument store at SMJK Sam Tet, Ipoh. See what is free, then fill in the borrowing form; a teacher approves every request.</p>
-        <div class="b-actions">
-          <a class="btn primary lg" href="#/form">Fill in the borrowing form</a>
-          <a class="btn lg" href="#/responses">Form responses</a>
+    const fees = m ? m.summary.fees_collected_rm : 0;
+    const tile = (cls, jump, label, val, hint) => `<button type="button" class="kpi-tile ${cls}" data-jump="${jump}">
+      <span class="kpi-label">${label}</span>
+      <span class="kpi-val num">${m ? val : sk('56px', 30)}</span>
+      <span class="kpi-hint">${m ? hint : sk('96px', 12)}</span>
+    </button>`;
+    return `<section class="hero-card" aria-labelledby="banner-h">
+      <figure class="b-photo">
+        <img src="sam-tet.webp" width="819" height="244" alt="SMJK Sam Tet, Ipoh: the school buildings seen across the playing field">
+        <div class="hero-badge">
+          <img src="assets/stso-mark.png" width="24" height="24" alt="">
+          <span>SMJK Sam Tet · Est. 2006 <span class="gold">#STSOFOREVER</span></span>
+        </div>
+      </figure>
+      <div class="hero-body">
+        <div class="hero-top">
+          <div class="hero-copy">
+            <h1 id="banner-h">Sam Tet Symphony Orchestra</h1>
+            <p class="b-sub">Check which school instruments are free, submit your borrowing request online, or track returns. A teacher approves every loan.</p>
+          </div>
+          <div class="b-actions">
+            <a class="btn primary lg" href="#/form">Borrow an Instrument</a>
+            <a class="btn lg" href="#/responses">Form Responses</a>
+          </div>
+        </div>
+        <div class="kpi-grid" aria-label="Store overview">
+          ${tile('free', 'stock:Available', 'Free to Borrow', m && `${m.c.free}<span class="u"> / ${m.c.active}</span>`, 'Click to see free stock')}
+          ${tile('', 'stock:On loan', 'Out on Loan', m && out, 'Currently with members')}
+          ${tile(m && m.waiting.length ? 'warn' : '', 'responses:Waiting', 'Waiting Approval', m && m.waiting.length, 'Teacher review needed')}
+          ${tile(m && m.c.overdue ? 'neg' : 'free', 'record:Overdue', 'Overdue Loans', m && m.c.overdue, m && m.c.overdue ? 'Past month-end due date' : 'All loans on time')}
         </div>
       </div>
-      <dl class="b-figs">
-        ${fig('Free to borrow now', m && `${m.c.free}<span class="u"> of ${m.c.active}</span>`)}
-        ${fig('Out on loan', m && out)}
-        ${fig('Waiting for a teacher', m && m.waiting.length)}
-        ${fig('Value of the instruments', m && money(m.c.value))}
-      </dl>
-      <div class="b-foot">${stamp()}
-        <button class="btn ghost sm" type="button" data-action="refresh"${S.busy ? ' aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
+      <div class="b-foot">
+        <div class="b-foot-meta">
+          ${stamp()}
+          ${m ? `<span class="foot-stat">Store Value: <b class="num">${moneyText(m.c.value)}</b></span>` : ''}
+          ${m ? `<span class="foot-stat">Rental Fees Collected: <b class="num">${moneyText(fees)}</b></span>` : ''}
+        </div>
+        <button class="btn sm" type="button" data-action="refresh"${S.busy ? ' aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
       </div>
     </section>`;
   }
 
-  function homeSkeleton() {
-    const cells = (n) => Array.from({ length: n }, () => '<span class="sk" style="height:30px"></span>').join('');
-    const rows = Array.from({ length: 8 }, (_, k) => `<div class="shelf-row"><div>${sk('12px')}</div><div>${sk('64px')}</div><div class="cells">${cells([4, 3, 2, 3, 3, 3, 4, 6][k])}</div><div class="cnt">${sk('20px')}</div><div class="cnt">${sk('20px')}</div></div>`).join('');
-    return `<div class="home"><div class="col">
-        <section class="panel shelf o-shelf"><h2>Stock</h2><p class="lead">${sk('120px', 36)}</p>
-          <div class="shelf-cols" style="margin-top:42px"><span>No</span><span>Instrument</span><span>Instrument codes</span><span>Total</span><span>Free</span></div>
-          <div class="shelf-rows" style="--cols:6">${rows}</div></section>
-      </div><div class="col">
-        <section class="panel o-resp"><header><h2>Form responses</h2></header>${trowsSk(5)}</section>
-      </div></div>
-      <section class="panel o-attention"><header><h2>Needs a teacher</h2></header><div class="att-groups"><div>${trowsSk(2)}</div><div>${trowsSk(2)}</div></div></section>`;
+  function guideStrip() {
+    return `<section class="guide-strip" aria-label="How borrowing works in three steps">
+      <div class="guide-card"><span class="guide-num">1</span><div><strong>Pick a free instrument</strong><p>Tap any blue tile below to check its brand, condition, and remarks.</p></div></div>
+      <div class="guide-card"><span class="guide-num">2</span><div><strong>Fill in the borrowing form</strong><p>Enter your name, class, and last 4 IC digits. Request up to 2 instruments.</p></div></div>
+      <div class="guide-card"><span class="guide-num">3</span><div><strong>Teacher approves &amp; signs</strong><p>Collect at the store, sign the slip, and pay RM10 (&le;2 mo) or RM20 (3–12 mo).</p></div></div>
+    </section>`;
   }
 
-  // the stock, laid out like the store's own list (No, instrument, codes, total) with one cell per instrument
+  function homeSkeleton() {
+    const cells = (n) => Array.from({ length: n }, () => '<span class="sk" style="height:38px"></span>').join('');
+    const rows = Array.from({ length: 8 }, (_, k) => `<div class="shelf-row"><div>${sk('12px')}</div><div>${sk('64px')}</div><div class="cells">${cells([4, 3, 2, 3, 3, 3, 4, 6][k])}</div><div class="cnt">${sk('20px')}</div><div class="cnt">${sk('20px')}</div></div>`).join('');
+    return `<div class="home"><div class="col">
+        <section class="panel shelf o-shelf"><h2>Instrument Store Map</h2><p class="lead">${sk('140px', 34)}</p>
+          <div class="shelf-cols" style="margin-top:24px"><span>No</span><span>Section</span><span>Instruments</span><span>Total</span><span>Free</span></div>
+          <div class="shelf-rows" style="--cols:6">${rows}</div></section>
+      </div><div class="col">
+        <section class="panel o-resp"><header><h2>Form Responses</h2></header>${trowsSk(5)}</section>
+      </div></div>
+      <section class="panel o-attention"><header><h2>Needs a Teacher</h2></header><div class="att-groups"><div>${trowsSk(2)}</div><div>${trowsSk(2)}</div><div>${trowsSk(2)}</div></div></section>`;
+  }
+
   function shelf(m) {
     const cols = Math.max(1, ...m.sections.map((s) => s.cells.length));
     const writtenOff = m.instruments.filter((i) => i.state === 'Written off').map((i) => i.code);
     return `<section class="panel shelf o-shelf" aria-labelledby="shelf-h">
       <div class="shelf-head">
         <div>
-          <h2 id="shelf-h">Stock</h2>
-          <p class="lead"><span class="lead-fig">${m.c.free}</span><span class="lead-of">of ${m.c.active} free to borrow now</span></p>
+          <h2 id="shelf-h">Instrument Store Map</h2>
+          <p class="lead"><span class="lead-fig">${m.c.free}</span><span class="lead-of">of ${m.c.active} ready to borrow now</span></p>
         </div>
         <div class="finder">
-          ${searchBox('shelf-q', S.shelf.q, 'Find an instrument', 'Instrument, brand or name')}
+          ${searchBox('shelf-q', S.shelf.q, 'Find an instrument', 'Search code, brand, name')}
           <div class="segmented" role="group" aria-label="Show">
             <button type="button" data-free="0" aria-pressed="${!S.shelf.freeOnly}">All</button>
             <button type="button" data-free="1" aria-pressed="${S.shelf.freeOnly}">Free only</button>
@@ -377,13 +498,14 @@
       <ul class="legend" aria-label="Key">
         <li><span class="sw free"></span>Free</li>
         <li><span class="sw out"></span>On loan <b class="num">${m.c.out}</b></li>
+        <li><span class="sw collect"></span>To collect</li>
         <li><span class="sw overdue"></span>Overdue <b class="num">${m.c.overdue}</b></li>
         <li><span class="sw damaged"></span>Damaged <b class="num">${m.c.damaged}</b></li>
         <li><span class="sw req"></span>Request waiting</li>
         <li class="match" id="shelf-match" aria-live="polite"></li>
         ${writtenOff.length ? `<li class="wo" title="${esc(listJoin(writtenOff))}">${writtenOff.length} written off, not counted</li>` : ''}
       </ul>
-      <div class="shelf-cols" aria-hidden="true"><span>No</span><span>Instrument</span><span>Instrument codes</span><span>Total</span><span>Free</span></div>
+      <div class="shelf-cols" aria-hidden="true"><span>No</span><span>Section</span><span>Instruments</span><span>Total</span><span>Free</span></div>
       <div class="shelf-rows" style="--cols:${cols}">
         ${m.sections.map((s) => `<div class="shelf-row" data-section="${esc(s.name)}">
           <div class="no num">${s.no}</div>
@@ -394,7 +516,7 @@
         </div>`).join('')}
       </div>
       <div class="detail" id="shelf-detail" aria-live="polite"></div>
-      <div class="card-foot"><a class="card-link" href="#/stock">Full stock list with brands and remarks</a></div>
+      <div class="card-foot"><a class="card-link" href="#/stock">Open full stock table with brands and remarks</a></div>
     </section>`;
   }
 
@@ -410,8 +532,8 @@
   }
 
   function cell(m, i) {
-    const k = KIND[i.state];
-    const right = k === 'out' ? initials(i.holder) : k === 'overdue' ? `${i.daysOver} d` : '';
+    const k = shelfKind(i);
+    const right = (k === 'out' || k === 'collect') ? initials(i.holder) : k === 'overdue' ? `${i.daysOver} d` : '';
     return `<button type="button" class="cell ${k}" data-code="${esc(i.code)}" aria-pressed="${S.shelf.selected === i.code}" aria-label="${esc(cellLabel(m, i))}">`
       + `<span class="n">${esc(i.no)}</span>${right ? `<span class="r" aria-hidden="true">${esc(right)}</span>` : ''}`
       + `${m.waitingFor[i.code] ? '<i class="req" aria-hidden="true"></i>' : ''}</button>`;
@@ -421,23 +543,24 @@
     const i = m.byCode[code];
     if (!i) return '';
     let line;
-    if (i.state === 'Available') line = 'On the shelf and free to borrow.';
-    else if (i.state === 'Damaged') line = 'Damaged. It is not lent until a teacher marks it Good or Fair again.';
+    if (i.state === 'Available') line = 'On the shelf and ready to borrow.';
+    else if (i.state === 'Damaged') line = 'Damaged. It cannot be lent until a teacher marks it Good or Fair again.';
     else {
-      line = `With <b>${esc(i.holder)}</b>, ${esc(i.holderClass)}. `
+      line = `With <b>${esc(i.holder)}</b> (${esc(i.holderClass)}). `
         + (i.borrow ? `Borrowed ${fmtDate(i.borrow)}, due back ${fmtDate(i.due)}` : `Approved (not yet collected), due back ${fmtDate(i.due)}`);
       line += i.state === 'Overdue' ? `: <b>${plural(i.daysOver, 'day')} overdue</b>.` : '.';
     }
     const reqs = m.waitingFor[i.code] || [];
     if (reqs.length) {
-      line += ` ${reqs.length === 1 ? 'A request is' : `${reqs.length} requests are`} waiting: `
-        + `${reqs.map((l) => `<b>${esc(l.member)}</b>, ${esc(l.cls)}, asked ${fmtDate(l.request)}`).join('; ')}.`;
+      line += ` ${reqs.length === 1 ? '1 request is' : `${reqs.length} requests are`} waiting: `
+        + `${reqs.map((l) => `<b>${esc(l.member)}</b> (${esc(l.cls)}, asked ${fmtDate(l.request)})`).join('; ')}.`;
     }
     if (i.remark) line += ` Remark: ${esc(i.remark)}`;
     const ask = i.state === 'Available'
-      ? `<a class="btn primary" href="#/form?code=${encodeURIComponent(i.code)}">Borrow ${esc(i.code)}</a>` : '';
+      ? `<a class="btn primary sm" href="#/form?code=${encodeURIComponent(i.code)}">Borrow ${esc(i.code)}</a>` : '';
+    const hist = `<button type="button" class="btn sm" data-inspect-inst="${esc(i.code)}">View History</button>`;
     return `<div class="d1"><span><span class="who">${esc(i.code)}</span> <span class="what">· ${esc(i.brand)} · ${esc(i.condition)} condition</span></span>`
-      + `<span class="num">${money(i.price)}</span></div><div class="d2row"><p class="d2">${line}</p>${ask}</div>`;
+      + `<span class="num">${money(i.price)}</span></div><div class="d2row"><p class="d2">${line}</p><div class="d2-actions">${hist}${ask}</div></div>`;
   }
 
   function select(code) {
@@ -450,7 +573,9 @@
   function applyShelf() {
     const m = S.m;
     const q = S.shelf.q.trim().toLowerCase();
-    let found = 0; let free = 0; let only = null;
+    let found = 0;
+    let free = 0;
+    let only = null;
     $$('.shelf-row').forEach((row) => {
       let any = false;
       $$('.cell', row).forEach((c) => {
@@ -469,39 +594,41 @@
     if (q && found === 1) select(only);
   }
 
-  // the form responses waiting for a teacher, then the latest decisions
   function responsesCard(m) {
     const waiting = m.waiting.map((r) => {
       const notes = [...new Set(r.items.map((l) => requestNote(m, l)).filter((n) => n.warn).map((n) => n.text))];
-      return `<li class="trow"><div><div class="t1">${esc(r.member)}</div>`
-        + `<div class="t2">${esc(r.cls)} · asked ${fmtDate(r.request)} · until ${fmtDate(r.due)}</div>`
+      return `<li class="trow"><div><div class="t1">${memberLink(r.member)}</div>`
+        + `<div class="t2">${esc(r.cls)} · asked ${fmtDate(r.request)} · return by ${fmtDate(r.due)}</div>`
         + `${notes.map((t) => `<div class="t3 warn">${esc(t)}</div>`).join('')}</div>`
-        + `<span class="code">${r.items.map((l) => esc(l.code)).join('<br>')}</span></li>`;
+        + `<span class="code">${r.items.map((l) => instLink(l.code)).join('<br>')}</span></li>`;
     });
     const decided = m.reqs.filter((r) => r.status !== 'Pending' && r.decided)
       .sort((a, b) => b.decided.localeCompare(a.decided) || b.id - a.id).slice(0, 3)
-      .map((r) => `<li class="trow"><div><div class="t1">${esc(r.member)}</div>`
+      .map((r) => `<li class="trow"><div><div class="t1">${memberLink(r.member)}</div>`
         + `<div class="t2">${r.items.map((l) => esc(l.code)).join(', ')} · decided ${fmtDate(r.decided)}</div></div>${kindPill(r)}</li>`);
-    return `<section class="panel o-resp" aria-labelledby="resp-h"><header><div><h2 id="resp-h">Form responses</h2>`
+    return `<section class="panel o-resp" aria-labelledby="resp-h"><header><div><h2 id="resp-h">Form Responses</h2>`
       + `<p class="meta">${m.waiting.length ? `${plural(m.waiting.length, 'request')} waiting for a teacher` : 'Nothing is waiting for a teacher'}</p></div>`
       + `<a class="card-link" href="#/responses">All</a></header>`
       + `<p class="group">Waiting <span class="num">${waiting.length}</span></p>`
       + (waiting.length ? `<ul>${waiting.join('')}</ul>` : '<p class="empty-line">No requests are waiting.</p>')
-      + (decided.length ? `<p class="group">Decided lately</p><ul>${decided.join('')}</ul>` : '')
-      + `<div class="card-foot"><a class="card-link" href="${TEACHER_APP}" target="_blank" rel="noopener">Approve or reject in the teachers' app</a></div>`
+      + (decided.length ? `<p class="group">Decided Lately</p><ul>${decided.join('')}</ul>` : '')
+      + `<div class="card-foot"><a class="card-link" href="${TEACHER_APP}" target="_blank" rel="noopener">Approve or reject in the Teachers' App</a></div>`
       + '</section>';
   }
 
   function needsTeacher(m) {
     const group = (label, n, rows, none) => `<div><p class="group">${label} <span class="num">${n}</span></p>`
       + (n ? `<ul>${rows.join('')}</ul>` : `<p class="empty-line">${none}</p>`) + '</div>';
-    const over = m.overdue.map((i) => `<li class="trow"><div><div class="t1">${esc(i.holder)}</div>`
-      + `<div class="t2">${esc(i.holderClass)} · ${esc(i.code)} · due ${fmtDate(i.due)}</div></div>`
+    const over = m.overdue.map((i) => `<li class="trow"><div><div class="t1">${memberLink(i.holder)}</div>`
+      + `<div class="t2">${esc(i.holderClass)} · ${instLink(i.code)} · due ${fmtDate(i.due)}</div></div>`
       + `<span class="pill neg">${plural(i.daysOver, 'day')}</span></li>`);
-    const dmg = m.damaged.map((i) => `<li class="trow"><div><div class="t1">${esc(i.code)}</div>`
+    const soon = m.dueSoon.map((i) => `<li class="trow"><div><div class="t1">${memberLink(i.holder)}</div>`
+      + `<div class="t2">${esc(i.holderClass)} · ${instLink(i.code)} · due ${fmtDate(i.due)}</div></div>`
+      + `<span class="pill wait">${i.daysLeft === 0 ? 'Due today' : `In ${plural(i.daysLeft, 'day')}`}</span></li>`);
+    const dmg = m.damaged.map((i) => `<li class="trow"><div><div class="t1">${instLink(i.code)}</div>`
       + `<div class="t2">${esc(i.brand)}${i.remark ? ` · ${esc(i.remark)}` : ' · not lent while damaged'}</div></div><span class="num">${money(i.price)}</span></li>`);
-    return `<section class="panel o-attention" aria-labelledby="att-h"><header><h2 id="att-h">Needs a teacher</h2></header>
-      <div class="att-groups">${group('Overdue', over.length, over, 'Nothing is overdue.')}${group('Damaged', dmg.length, dmg, 'Nothing is damaged.')}</div>
+    return `<section class="panel o-attention" aria-labelledby="att-h"><header><div><h2 id="att-h">Needs a Teacher</h2><p class="meta">Overdue items, loans due within 60 days, and instruments marked damaged.</p></div></header>
+      <div class="att-groups">${group('Overdue', over.length, over, 'Nothing is overdue.')}${group('Due Soon (60 Days)', soon.length, soon, 'Nothing due in the next 60 days.')}${group('Damaged', dmg.length, dmg, 'Nothing is damaged.')}</div>
     </section>`;
   }
 
@@ -509,32 +636,44 @@
 
   const STABS = [['all', 'All'], ['Available', 'Free'], ['On loan', 'On loan'], ['Overdue', 'Overdue'], ['Damaged', 'Damaged'], ['Written off', 'Written off']];
 
+  function filteredStock(m) {
+    const q = S.stock.q.trim().toLowerCase();
+    const sec = S.stock.sec;
+    const base = m.instruments.filter((i) => (sec === 'all' || i.section === sec) && (!q || haystack(m, i).includes(q)));
+    const rows = base.filter((i) => S.stock.tab === 'all' || i.state === S.stock.tab);
+    return { base, rows };
+  }
+
   function stockView() {
     const m = S.m;
-    if (!m) return titleRow('Stock', S.status === 'error' ? 'The instrument list could not be loaded.' : 'Reading the instrument list…') + loadingOr('the instrument list', 8);
-    const sub = `Everything the orchestra owns: ${plural(m.instruments.length, 'instrument')} in ${m.sections.length} sections, worth ${moneyText(m.c.value)}${m.c.writtenOff ? ` without the ${m.c.writtenOff} written off` : ''}.`;
-    return titleRow('Stock', sub)
+    if (!m) return titleRow('Instruments', S.status === 'error' ? 'The instrument list could not be loaded.' : 'Reading the instrument list…') + loadingOr('the instrument list', 8) + heritageFooter();
+    const sub = `Everything the orchestra owns: ${plural(m.instruments.length, 'instrument')} in ${m.sections.length} sections, worth ${moneyText(m.c.value)}${m.c.writtenOff ? ` without the ${m.c.writtenOff} written off` : ''}. Tap any instrument or borrower for history.`;
+    const secOpts = ['<option value="all">All sections</option>', ...m.sections.map((s) => `<option value="${esc(s.name)}"${S.stock.sec === s.name ? ' selected' : ''}>${esc(s.name)}</option>`)].join('');
+    return titleRow('Instruments', sub,
+      `<button class="btn" type="button" data-action="csv-stock">${ICON.download}Export CSV</button>`
+      + `<button class="btn" type="button" data-action="print">${ICON.print}Print</button>`)
       + '<div class="tabs" role="tablist" aria-label="State" id="stock-tabs"></div>'
-      + `<div class="toolbar">${searchBox('stock-q', S.stock.q, 'Search the stock', 'Code, brand, remark or name')}<span class="count num" id="stock-count"></span></div>`
+      + `<div class="toolbar"><div class="toolbar-left">${searchBox('stock-q', S.stock.q, 'Search the stock', 'Code, brand, or remark')}`
+      + `<select id="stock-sec" class="select-ctrl" aria-label="Filter by section">${secOpts}</select></div>`
+      + '<span class="count num" id="stock-count"></span></div>'
       + '<section class="panel"><div class="table-wrap"><table class="list"><thead><tr><th>Instrument</th><th>Section</th><th>Brand</th>'
       + '<th class="n">Unit price</th><th>Condition</th><th>State</th><th>Holder</th><th class="n">Due back</th><th>Remark</th></tr></thead>'
-      + '<tbody id="stock-body"></tbody></table></div></section>';
+      + '<tbody id="stock-body"></tbody></table></div></section>'
+      + heritageFooter();
   }
 
   function updateStock() {
     const m = S.m;
-    const q = S.stock.q.trim().toLowerCase();
-    const base = m.instruments.filter((i) => !q || haystack(m, i).includes(q));
-    const rows = base.filter((i) => S.stock.tab === 'all' || i.state === S.stock.tab);
+    const { base, rows } = filteredStock(m);
     $('#stock-tabs').innerHTML = tabsHtml(STABS, S.stock.tab, (k) => (k === 'all' ? base.length : base.filter((i) => i.state === k).length));
     $('#stock-body').innerHTML = rows.length ? rows.map((i) => {
       const line = [i.section, i.brand, `${i.condition} condition`, i.holder ? `${i.holder}, ${i.holderClass}` : '', i.due ? `due ${fmtDate(i.due)}` : '', moneyText(i.price), i.remark]
         .filter(Boolean).join(' · ');
-      return `<tr><td class="id">${esc(i.code)}</td><td>${esc(i.section)}</td><td>${esc(i.brand)}</td><td class="n">${money(i.price)}</td>`
+      return `<tr><td class="id">${instLink(i.code)}</td><td>${esc(i.section)}</td><td>${esc(i.brand)}</td><td class="n">${money(i.price)}</td>`
         + `<td>${esc(i.condition)}</td><td class="key">${instState(i)}</td>`
-        + `<td>${i.holder ? `${esc(i.holder)}<span class="s">${esc(i.holderClass)}</span>` : DASH}</td>`
+        + `<td>${i.holder ? `${memberLink(i.holder)}<span class="s">${esc(i.holderClass)}</span>` : DASH}</td>`
         + `<td class="n">${date(i.due)}</td><td class="remark">${i.remark ? esc(i.remark) : DASH}</td><td class="m-line">${esc(line)}</td></tr>`;
-    }).join('') : '<tr class="table-empty"><td colspan="9">No instruments match.</td></tr>';
+    }).join('') : '<tr class="table-empty"><td colspan="9">No instruments match your search.</td></tr>';
     $('#stock-count').textContent = plural(rows.length, 'instrument');
   }
 
@@ -546,7 +685,7 @@
       const items = free.filter((i) => i.section === s.name);
       if (!items.length) return '';
       return `<optgroup label="${esc(s.name)}">${items.map((i) => `<option value="${esc(i.code)}"${i.code === sel ? ' selected' : ''}`
-        + `${skip && i.code === skip ? ' disabled' : ''}>${esc(i.code)} · ${esc(i.brand)} · ${moneyText(i.price)}</option>`).join('')}</optgroup>`;
+        + `${skip && i.code === skip ? ' disabled' : ''}>${esc(i.code)} · ${esc(i.brand)} · ${moneyText(i.price)}${m.waitingFor[i.code] ? ' (request waiting)' : ''}</option>`).join('')}</optgroup>`;
     }).join('');
   }
 
@@ -556,62 +695,105 @@
       + `${err ? `<p class="field-err" id="${id}-err">${esc(err)}</p>` : ''}</div>`;
   }
 
+  function quickPickButtons(m) {
+    const dues = dueOptions(m.today);
+    if (!dues.length) return '';
+    const picks = [];
+    const addPick = (label, opt) => { if (opt && !picks.some((p) => p.opt.value === opt.value)) picks.push({ label, opt }); };
+    addPick(`Short · ${fmtDate(dues[0].iso)} (RM10)`, dues.find((o) => o.months <= 2) || dues[0]);
+    const m3 = dues.find((o) => o.months >= 3) || dues[dues.length - 1];
+    addPick(`3+ mo · ${fmtDate(m3.iso)} (RM20)`, m3);
+    const m6 = dues.find((o) => o.months >= 6);
+    if (m6) addPick(`6 mo · ${fmtDate(m6.iso)} (RM20)`, m6);
+    const yr = dues[dues.length - 1];
+    addPick(`1 year · ${fmtDate(yr.iso)} (RM${FEE(yr.months)})`, yr);
+    return `<div class="quick-picks" role="group" aria-label="Quick return dates">${picks.map((p) =>
+      `<button type="button" class="quick-chip" data-due-quick="${p.opt.value}" aria-pressed="${S.form.v.due === p.opt.value}">${esc(p.label)}</button>`
+    ).join('')}</div>`;
+  }
+
+  function conflictBanner(m) {
+    const v = S.form.v;
+    const chosen = [...new Set([v.c1, v.c2].filter(Boolean))];
+    const msgs = chosen.filter((c) => m.waitingFor[c]).map((c) => {
+      const n = m.waitingFor[c].length;
+      return `${esc(c)} already has ${plural(n, 'pending request')}. A teacher decides which request gets approved.`;
+    });
+    return msgs.join(' ');
+  }
+
   function formView() {
     const m = S.m;
-    const head = titleRow('Borrowing form', 'Ask for one or two instruments. This form replaces the paper slip and the Google form: it goes straight into the database, and a teacher approves or rejects it.');
-    if (!m) return head + loadingOr('the instrument list', 3);
-    return head + `<div class="two">${S.form.sent ? sentCard() : formCard(m)}${formRail()}</div>`;
+    const head = titleRow('Borrowing Form', 'Ask for 1 or 2 instruments. This replaces the paper slip and Google Form: your request goes straight into the database for a teacher to approve.');
+    if (!m) return head + loadingOr('the instrument list', 3) + heritageFooter();
+    return head + `<div class="two">${S.form.sent ? sentCard() : formCard(m)}${formRail()}</div>${heritageFooter()}`;
   }
 
   function formCard(m) {
-    const v = S.form.v; const bad = S.form.bad || {};
+    const v = S.form.v;
+    const bad = S.form.bad || {};
     const nFree = m.c.free;
     const offline = S.source !== 'live';
     const dues = dueOptions(m.today);
-    return `<section class="panel form-card"><form id="req-form" novalidate>
-      <fieldset><legend>Who you are</legend>
-        <p class="hint">As on your member profile. Only the last 4 digits of your IC are sent, to check that it is you.</p>
+    const conflict = conflictBanner(m);
+    return `<section><form id="req-form" class="form-stack" novalidate>
+      <div class="step-card">
+        <div class="step-head"><span class="step-num">1</span><h2>Who you are</h2></div>
+        <p class="hint">Type your name and class as listed in your STSO member profile.</p>
         <div class="fields three">
-          ${field('f-name', 'Full name', `<input name="name" autocomplete="name" maxlength="80" value="${esc(v.name)}">`, bad.name)}
+          ${field('f-name', 'Full name', `<input name="name" autocomplete="name" maxlength="80" placeholder="e.g. Lim Jia Hui" value="${esc(v.name)}">`, bad.name)}
           ${field('f-cls', 'Class', `<input name="cls" placeholder="e.g. 4 Dedikasi" maxlength="20" value="${esc(v.cls)}">`, bad.cls)}
-          ${field('f-ic4', 'Last 4 digits of IC', `<input name="ic4" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="e.g. 0123" value="${esc(v.ic4)}">`, bad.ic4)}
+          ${field('f-ic4', 'Last 4 digits of IC', `<input name="ic4" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="e.g. 0001" value="${esc(v.ic4)}">`, bad.ic4)}
         </div>
-      </fieldset>
-      <fieldset><legend>What you want to borrow</legend>
-        <p class="hint">One or two instruments. ${nFree === 1 ? 'Only the 1 free one is listed' : `Only the ${nFree} free ones are listed`}, with brand and unit price.</p>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head"><span class="step-num">2</span><h2>Choose 1 or 2 free instruments</h2></div>
+        <p class="hint">${nFree === 1 ? 'Only the 1 free instrument is listed' : `Only the ${nFree} free instruments are listed`}, with brand and unit price.</p>
         <div class="fields two">
           ${field('f-c1', 'Instrument', `<select name="c1">${instOptions(m, v.c1, null, 'Choose an instrument')}</select>`, bad.c1)}
           ${field('f-c2', 'Second instrument (optional)', `<select name="c2">${instOptions(m, v.c2, v.c1, 'None')}</select>`)}
         </div>
-      </fieldset>
-      <fieldset><legend>Until when</legend>
-        <p class="hint">A loan always ends on the last day of a month, at most a year from now.</p>
-        <div class="fields two">
-          ${field('f-due', 'Return by', `<select name="due"><option value="">Choose a month</option>${dues.map((o) => `<option value="${o.value}"${o.value === v.due ? ' selected' : ''}>${fmtDate(o.iso)}</option>`).join('')}</select>`, bad.due)}
-          ${field('f-remark', 'Remark (optional)', `<input name="remark" maxlength="200" placeholder="e.g. for the concert in February" value="${esc(v.remark)}">`)}
-        </div>
-      </fieldset>
-      <div class="form-sum" id="form-sum" aria-live="polite">${summaryLine(m)}</div>
-      ${offline ? '<p class="form-msg">The database is not answering, so requests cannot be sent right now. Try again later, or hand in a paper slip.</p>' : ''}
-      ${S.form.error ? `<p class="form-msg err" role="alert" tabindex="-1">${esc(S.form.error)}</p>` : ''}
-      <div class="form-actions">
-        <button class="btn primary lg" type="submit"${offline || S.form.sending ? ' disabled' : ''}${S.form.sending ? ' aria-busy="true"' : ''}>${S.form.sending ? 'Sending…' : 'Send request'}</button>
-        <span class="small quiet">Nothing is lent until a teacher approves.</span>
+        <div class="form-conflict" id="form-conflict"${conflict ? '' : ' hidden'}>${conflict}</div>
       </div>
+
+      <div class="step-card">
+        <div class="step-head"><span class="step-num">3</span><h2>When will you return it?</h2></div>
+        <p class="hint">Loans always end on the last day of a month, up to 12 months from today.</p>
+        ${quickPickButtons(m)}
+        <div class="fields two">
+          ${field('f-due', 'Return by', `<select name="due"><option value="">Choose a month</option>${dues.map((o) => `<option value="${o.value}"${o.value === v.due ? ' selected' : ''}>${fmtDate(o.iso)} (${o.months <= 2 ? 'RM10' : 'RM20'})</option>`).join('')}</select>`, bad.due)}
+          ${field('f-remark', 'Remark (optional)', `<input name="remark" maxlength="200" placeholder="e.g. For February concert" value="${esc(v.remark)}">`)}
+        </div>
+      </div>
+
+      <div class="form-sum" id="form-sum" aria-live="polite">${summaryLine(m)}</div>
+      ${offline ? '<p class="form-msg">The live database is offline right now, so requests cannot be sent. Try refreshing above or hand in a paper slip.</p>' : ''}
+      ${S.form.error ? `<p class="form-msg err" role="alert" tabindex="-1">${esc(S.form.error)}</p>` : ''}
+
+      <div class="form-actions">
+        <button class="btn primary lg" type="submit"${offline || S.form.sending ? ' disabled' : ''}${S.form.sending ? ' aria-busy="true"' : ''}>${S.form.sending ? 'Sending request…' : 'Send Borrowing Request'}</button>
+        <span class="small quiet">Nothing is lent until a teacher approves it.</span>
+      </div>
+
+      <div class="privacy-box">${ICON.lock}<span>Only the last 4 digits of your IC are checked to confirm your identity. Your full IC, phone number, and home address never leave the database.</span></div>
     </form></section>`;
   }
 
-  // the one live thing: what you are asking for, until when, and what the rental will be
   function summaryLine(m) {
     const v = S.form.v;
     const items = [...new Set([v.c1, v.c2].filter(Boolean))].map((c) => m.byCode[c]).filter(Boolean);
     const due = dueOptions(m.today).find((o) => o.value === v.due);
-    if (!items.length || !due) return '<p class="quiet">Choose an instrument and a return month to see the rental.</p>';
+    if (!items.length || !due) return '<p class="quiet">Choose an instrument and a return month above to see your rental fee.</p>';
     const who = v.name.trim() ? `<b>${esc(v.name.trim())}</b> asks` : 'You ask';
     const what = listJoin(items.map((i) => `<b>${esc(i.code)}</b> (${esc(i.brand)})`));
     const worth = items.length > 1 ? `, worth ${moneyText(items.reduce((t, i) => t + i.price, 0))} together` : `, worth ${moneyText(items[0].price)}`;
     const len = due.months < 1 ? 'under a month' : `about ${plural(due.months, 'month')}`;
-    return `<p>${who} for ${what}${worth}, until <b>${fmtDate(due.iso)}</b>. That is ${len}, so the rental is <b>${moneyText(FEE(due.months))}</b>, paid once for the whole request after a teacher approves it.</p>`;
+    const fee = FEE(due.months);
+    return `<div class="sum-row">
+      <div>${who} for ${what}${worth}, until <b>${fmtDate(due.iso)}</b> (${len}).<br><span class="small quiet">One-off rental fee, paid once after a teacher approves.</span></div>
+      <div class="sum-fee num">${moneyText(fee)}</div>
+    </div>`;
   }
 
   function check(v) {
@@ -645,7 +827,6 @@
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 20000);
     try {
-      // an HTML form post, so the browser sends it without a preflight
       const r = await fetch(`${API}request`, { method: 'POST', body, signal: ctl.signal, cache: 'no-store' });
       const ct = r.headers.get('content-type') || '';
       if (!r.ok && !ct.includes('application/json')) throw new Error(`HTTP ${r.status}`);
@@ -659,7 +840,7 @@
       }
     } catch (err) {
       console.warn('The request did not go through:', err);
-      S.form.error = 'The database did not answer, so the request may not have arrived. Check Form responses before you send it again.';
+      S.form.error = 'The database did not answer, so the request may not have arrived. Check Form Responses before sending again.';
     } finally {
       clearTimeout(t);
     }
@@ -677,14 +858,14 @@
 
   function sentCard() {
     const s = S.form.sent;
-    // the member's name as the database spells it, once the refresh has it
     const r = S.m && S.m.reqs.find((x) => x.id === s.id);
     return `<section class="panel sent" id="sent" tabindex="-1" aria-labelledby="sent-h">
+      <div class="sent-check">${ICON.check}</div>
       <h2 id="sent-h">Request ${esc(s.id)} is in</h2>
-      <p class="sub">${esc(r ? r.member : s.name)} asked for ${esc(listJoin(s.codes))} until ${fmtDate(s.due)}. It now waits for a teacher, who approves or rejects it in the teachers' app.</p>
-      <div class="form-actions">
-        <a class="btn primary lg" href="#/responses">See form responses</a>
-        <button class="btn lg" type="button" data-action="new-form">Fill in another</button>
+      <p class="sub">${esc(r ? r.member : s.name)} asked for ${esc(listJoin(s.codes))} until ${fmtDate(s.due)}. It is now waiting for a teacher to approve in the Teachers' App.</p>
+      <div class="b-actions">
+        <a class="btn primary lg" href="#/responses">See Form Responses</a>
+        <button class="btn lg" type="button" data-action="new-form">Fill in Another</button>
       </div>
     </section>`;
   }
@@ -692,17 +873,17 @@
   function formRail() {
     return `<div class="col">
       <section class="panel"><header><h2>After you send it</h2></header><ol class="steps">
-        <li>A teacher approves or rejects your request in the teachers' app.</li>
+        <li>A teacher approves or rejects your request in the Teachers' App.</li>
         <li>Collect the instrument from the store and sign the slip.</li>
         <li>Pay the rental once: RM10 for up to 2 months, RM20 for 3 to 12.</li>
         <li>Bring it back by the last day of your month and sign again.</li>
       </ol></section>
-      <section class="panel"><header><h2>How borrowing works</h2></header><ul class="rules">
-        <li>One request covers one or two instruments.<span class="s">Nobody holds more than two at a time, and one request waits at a time.</span></li>
-        <li>A teacher approves or rejects every request.<span class="s">Hand-over and return are both signed for.</span></li>
-        <li>A loan runs for up to a year.<span class="s">It always ends on the last day of a month.</span></li>
-        <li>Rent once, pay once.<span class="s">RM10 for up to 2 months, RM20 for 3 to 12 months.</span></li>
-        <li>Only instruments in Good or Fair condition are lent.</li>
+      <section class="panel"><header><h2>Orchestra Rules</h2></header><ul class="rules">
+        <li>Max 2 instruments per member.<span class="s">You can hold at most 2 instruments at once, with 1 pending request at a time.</span></li>
+        <li>Teacher approval required.<span class="s">Both hand-over and return must be signed.</span></li>
+        <li>Month-end due dates.<span class="s">Every loan ends on the last day of a month, up to 1 year ahead.</span></li>
+        <li>Rent once, pay once.<span class="s">RM10 for 0–2 months; RM20 for 3–12 months.</span></li>
+        <li>Usable instruments only.<span class="s">Only instruments in Good or Fair condition can be borrowed.</span></li>
       </ul></section>
     </div>`;
   }
@@ -713,13 +894,14 @@
 
   function responsesView() {
     const m = S.m;
-    if (!m) return titleRow('Form responses', S.status === 'error' ? 'The requests could not be loaded.' : 'Reading the requests…') + loadingOr('the requests', 7);
-    const sub = `${plural(m.reqs.length, 'request')} from the borrowing form, newest first. Teachers approve or reject them in the teachers' app; students cannot.`;
-    return titleRow('Form responses', sub, `<a class="btn" href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' app${ICON.out}</a>`)
+    if (!m) return titleRow('Form Responses', S.status === 'error' ? 'The requests could not be loaded.' : 'Reading the requests…') + loadingOr('the requests', 7) + heritageFooter();
+    const sub = `${plural(m.reqs.length, 'request')} from the borrowing form, newest first. Tap any member or instrument for full loan history.`;
+    return titleRow('Form Responses', sub, `<a class="btn" href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' App${ICON.out}</a>`)
       + '<div class="tabs" role="tablist" aria-label="Status" id="resp-tabs"></div>'
-      + `<div class="toolbar">${searchBox('resp-q', S.resp.q, 'Search the requests', 'Name, class or instrument')}<span class="count num" id="resp-count"></span></div>`
+      + `<div class="toolbar">${searchBox('resp-q', S.resp.q, 'Search the requests', 'Name, class, or instrument')}<span class="count num" id="resp-count"></span></div>`
       + '<section class="panel"><div class="table-wrap"><table class="list"><thead><tr><th class="n">No.</th><th class="n">Asked</th><th>Member</th>'
-      + '<th>Instruments</th><th class="n">Return by</th><th>Status</th><th>Decided</th></tr></thead><tbody id="resp-body"></tbody></table></div></section>';
+      + '<th>Instruments</th><th class="n">Return by</th><th>Status</th><th>Decided</th></tr></thead><tbody id="resp-body"></tbody></table></div></section>'
+      + heritageFooter();
   }
 
   function updateResponses() {
@@ -731,45 +913,55 @@
     $('#resp-tabs').innerHTML = tabsHtml(RTABS, S.resp.tab, (k) => (k === 'all' ? base.length : base.filter((r) => r.tab === k).length));
     $('#resp-body').innerHTML = rows.length ? rows.map((r) => {
       const codes = r.items.map((l) => l.code);
+      const warns = r.status === 'Pending'
+        ? [...new Set(r.items.map((l) => requestNote(m, l)).filter((n) => n.warn).map((n) => n.text))] : [];
       const line = [`request ${r.id}`, listJoin(codes), `asked ${fmtDate(r.request)}`, `until ${fmtDate(r.due)}`, r.decided ? `decided ${fmtDate(r.decided)}` : ''].filter(Boolean).join(' · ');
       return `<tr><td class="n quiet">${r.id}</td><td class="n">${date(r.request)}</td>`
-        + `<td class="id">${esc(r.member)}<span class="s">${esc(r.cls)}</span></td>`
-        + `<td>${r.items.map((l) => `${esc(l.code)} <span class="quiet">${esc(l.brand)}</span>`).join('<br>')}</td>`
+        + `<td class="id">${memberLink(r.member)}<span class="s">${esc(r.cls)}</span></td>`
+        + `<td>${r.items.map((l) => `${instLink(l.code)} <span class="quiet">${esc(l.brand)}</span>`).join('<br>')}${warns.map((w) => `<span class="s" style="color:var(--damaged)">${esc(w)}</span>`).join('')}</td>`
         + `<td class="n">${date(r.due)}</td><td class="key">${kindPill(r)}</td>`
         + `<td>${r.decided ? `${fmtDate(r.decided)}${r.decidedBy ? `<span class="s">${esc(r.decidedBy)}</span>` : ''}` : DASH}</td>`
         + `<td class="m-line">${esc(line)}</td></tr>`;
-    }).join('') : '<tr class="table-empty"><td colspan="7">No requests match.</td></tr>';
+    }).join('') : '<tr class="table-empty"><td colspan="7">No requests match your search.</td></tr>';
     $('#resp-count').textContent = plural(rows.length, 'request');
   }
 
-  /* ---------------------------------------------------------------- loan record: the paper slip */
+  /* ---------------------------------------------------------------- loan record */
 
   const KTABS = [['all', 'All'], ['Out', 'Out'], ['Overdue', 'Overdue'], ['Returned', 'Returned']];
 
-  function recordView() {
-    const m = S.m;
-    if (!m) return titleRow('Loan record', S.status === 'error' ? 'The loan record could not be loaded.' : 'Reading the loan record…') + loadingOr('the loan record', 8);
-    const sub = 'Every instrument handed over, as on the paper slip: code, class, the date and signature when it went out and when it came back, brand and remark. Newest first.';
-    return titleRow('Loan record', sub, `<button class="btn" type="button" data-action="print">${ICON.print}Print</button>`)
-      + '<div class="tabs" role="tablist" aria-label="State" id="rec-tabs"></div>'
-      + `<div class="toolbar">${searchBox('rec-q', S.rec.q, 'Search the record', 'Name, instrument or remark')}<span class="count num" id="rec-count"></span></div>`
-      + '<section class="panel"><div class="table-wrap"><table class="list slip"><thead><tr><th class="n">No.</th><th>Instrument</th><th>Brand</th>'
-      + '<th>Borrowed by</th><th>Borrowed</th><th class="n">Due back</th><th>Returned</th><th>Remark</th></tr></thead><tbody id="rec-body"></tbody></table></div></section>';
-  }
-
-  function updateRecord() {
-    const m = S.m;
+  function filteredRecord(m) {
     const q = S.rec.q.trim().toLowerCase();
     const hay = (l) => [l.member, l.cls, l.code, l.section, l.brand, l.remark, l.bSign, l.rSign, l.state].join(' ').toLowerCase();
     const base = m.slip.filter((l) => !q || hay(l).includes(q));
     const rows = base.filter((l) => S.rec.tab === 'all' || l.state === S.rec.tab);
+    return { base, rows };
+  }
+
+  function recordView() {
+    const m = S.m;
+    if (!m) return titleRow('Loan Record', S.status === 'error' ? 'The loan record could not be loaded.' : 'Reading the loan record…') + loadingOr('the loan record', 8) + heritageFooter();
+    const sub = 'Every instrument handed over, matching the physical slip columns: code, class, borrow & return signatures, brand, and remark. Newest first.';
+    return titleRow('Loan Record', sub,
+      `<button class="btn" type="button" data-action="csv-record">${ICON.download}Export CSV</button>`
+      + `<button class="btn" type="button" data-action="print">${ICON.print}Print</button>`)
+      + '<div class="tabs" role="tablist" aria-label="State" id="rec-tabs"></div>'
+      + `<div class="toolbar">${searchBox('rec-q', S.rec.q, 'Search the record', 'Name, code, or remark')}<span class="count num" id="rec-count"></span></div>`
+      + '<section class="panel"><div class="table-wrap"><table class="list slip"><thead><tr><th class="n">No.</th><th>Instrument</th><th>Brand</th>'
+      + '<th>Borrowed by</th><th>Borrowed</th><th class="n">Due back</th><th>Returned</th><th>Remark</th></tr></thead><tbody id="rec-body"></tbody></table></div></section>'
+      + heritageFooter();
+  }
+
+  function updateRecord() {
+    const m = S.m;
+    const { base, rows } = filteredRecord(m);
     $('#rec-tabs').innerHTML = tabsHtml(KTABS, S.rec.tab, (k) => (k === 'all' ? base.length : base.filter((l) => l.state === k).length));
     $('#rec-body').innerHTML = rows.length ? rows.map((l) => {
       const back = l.ret ? `${fmtDate(l.ret)}<span class="s">Signed: ${esc(l.rSign)}</span>`
         : l.state === 'Overdue' ? `<span class="late">${plural(l.daysOver, 'day')} late</span>` : '<span class="quiet">Not yet</span>';
       const line = [l.member, l.cls, l.brand, `out ${fmtDate(l.borrow)}`, `due ${fmtDate(l.due)}`, l.remark].filter(Boolean).join(' · ');
-      return `<tr><td class="n quiet">${l.no}</td><td class="id">${esc(l.code)}</td><td>${esc(l.brand)}</td>`
-        + `<td>${esc(l.member)}<span class="s">${esc(l.cls)}</span></td>`
+      return `<tr><td class="n quiet">${l.no}</td><td class="id">${instLink(l.code)}</td><td>${esc(l.brand)}</td>`
+        + `<td>${memberLink(l.member)}<span class="s">${esc(l.cls)}</span></td>`
         + `<td>${fmtDate(l.borrow)}<span class="s">Signed: ${esc(l.bSign)}</span></td>`
         + `<td class="n">${date(l.due)}</td><td class="key">${back}</td>`
         + `<td class="remark">${l.remark ? esc(l.remark) : DASH}</td><td class="m-line">${esc(line)}</td></tr>`;
@@ -777,7 +969,112 @@
     $('#rec-count').textContent = plural(rows.length, 'line');
   }
 
-  /* ---------------------------------------------------------------- render and events */
+  /* ---------------------------------------------------------------- slide-over history drawer */
+
+  function renderDrawer() {
+    const sheet = $('#sheet');
+    const back = $('#sheet-backdrop');
+    if (!sheet || !back) return;
+    if (!S.drawer || !S.m) {
+      sheet.hidden = true;
+      back.hidden = true;
+      return;
+    }
+    const m = S.m;
+    const { kind, key } = S.drawer;
+    let title = '';
+    let subtitle = '';
+    let body = '';
+
+    if (kind === 'instrument') {
+      const i = m.byCode[key];
+      if (!i) { closeDrawer(); return; }
+      title = i.code;
+      subtitle = `${i.section} · ${i.brand}`;
+      const history = m.loans.filter((l) => l.code === i.code);
+      body = `<dl class="spec-grid">
+          <div><dt>Status</dt><dd>${instState(i)}</dd></div>
+          <div><dt>Condition</dt><dd>${esc(i.condition)}</dd></div>
+          <div><dt>Unit Price</dt><dd class="num">${moneyText(i.price)}</dd></div>
+          <div><dt>Holder</dt><dd>${i.holder ? `${memberLink(i.holder)} (${esc(i.holderClass)})` : 'In Store'}</dd></div>
+        </dl>
+        ${i.remark ? `<p class="small"><b>Remark:</b> ${esc(i.remark)}</p>` : ''}
+        ${i.state === 'Available' ? `<a class="btn primary" href="#/form?code=${encodeURIComponent(i.code)}" data-close-drawer>Borrow ${esc(i.code)}</a>` : ''}
+        <div><p class="group">Loan History <span class="num">${history.length}</span></p>
+        ${history.length ? `<ul class="timeline">${history.map((l) => `<li class="tl-item">
+          <div class="tl-top"><b>${memberLink(l.member)}</b> ${kindPill({ kind: l.state, daysOver: l.daysOver })}</div>
+          <div class="t2">Request #${l.id} · ${esc(l.cls)} · asked ${fmtDate(l.request)} · due ${fmtDate(l.due)}</div>
+          ${l.borrow ? `<div class="t2">Out ${fmtDate(l.borrow)} (${esc(l.bSign)}) ${l.ret ? `→ Returned ${fmtDate(l.ret)} (${esc(l.rSign)})` : '→ Still out'}</div>` : ''}
+          ${l.remark ? `<div class="t3">${esc(l.remark)}</div>` : ''}
+        </li>`).join('')}</ul>` : '<p class="empty-line">No loan history recorded yet.</p>'}</div>`;
+    } else {
+      const mLoans = m.reqs.filter((r) => r.member === key);
+      const held = m.holds[key] || [];
+      const cls = (mLoans[0] && mLoans[0].cls) || (held[0] && held[0].holderClass) || 'Member';
+      title = key;
+      subtitle = `${cls} · Holds ${held.length} of ${LIMIT} max`;
+      body = `<dl class="spec-grid">
+          <div><dt>Currently Holding</dt><dd class="num">${held.length} / ${LIMIT}</dd></div>
+          <div><dt>Total Requests</dt><dd class="num">${mLoans.length}</dd></div>
+        </dl>
+        ${held.length ? `<div><p class="group">Currently Held</p><ul class="timeline">${held.map((i) => `<li class="tl-item">
+          <div class="tl-top">${instLink(i.code)} ${instState(i)}</div>
+          <div class="t2">${esc(i.brand)} · due ${fmtDate(i.due)}</div>
+        </li>`).join('')}</ul></div>` : ''}
+        <div><p class="group">All Requests &amp; Loans <span class="num">${mLoans.length}</span></p>
+        ${mLoans.length ? `<ul class="timeline">${mLoans.map((r) => `<li class="tl-item">
+          <div class="tl-top"><b>Request #${r.id}</b> ${kindPill(r)}</div>
+          <div class="t2">Asked ${fmtDate(r.request)} · due ${fmtDate(r.due)}${r.decidedBy ? ` · decided by ${esc(r.decidedBy)}` : ''}</div>
+          <div class="t3">${r.items.map((l) => `${instLink(l.code)} (${esc(l.brand)})`).join(', ')}</div>
+        </li>`).join('')}</ul>` : '<p class="empty-line">No requests recorded yet.</p>'}</div>`;
+    }
+
+    sheet.innerHTML = `<div class="sheet-head">
+      <div><h2 id="sheet-title">${esc(title)}</h2><p class="meta">${esc(subtitle)}</p></div>
+      <button type="button" class="sheet-close" data-action="close-drawer" aria-label="Close panel">${ICON.close}</button>
+    </div><div class="sheet-body">${body}</div>`;
+    back.hidden = false;
+    sheet.hidden = false;
+  }
+
+  function openDrawer(kind, key) {
+    S.lastFocus = document.activeElement;
+    S.drawer = { kind, key };
+    renderDrawer();
+    const sheet = $('#sheet');
+    if (sheet) sheet.focus();
+  }
+
+  function closeDrawer() {
+    if (!S.drawer) return;
+    S.drawer = null;
+    renderDrawer();
+    if (S.lastFocus && typeof S.lastFocus.focus === 'function') S.lastFocus.focus();
+    S.lastFocus = null;
+  }
+
+  /* ---------------------------------------------------------------- CSV export */
+
+  function csvCell(v) {
+    const s = String(v ?? '');
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function downloadCSV(filename, headers, rows) {
+    const csv = '\uFEFF' + [headers, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Downloaded ${filename}`);
+  }
+
+  /* ---------------------------------------------------------------- render & events */
 
   const ROUTES = { '': 'home', home: 'home', overview: 'home', stock: 'stock', instruments: 'stock', form: 'form', responses: 'responses', record: 'record', loans: 'record' };
   const VIEWS = { home, stock: stockView, form: formView, responses: responsesView, record: recordView };
@@ -792,7 +1089,6 @@
     return { r: ROUTES[path] || 'home', q: new URLSearchParams(query || '') };
   }
 
-  // a "Borrow" link from the stock puts that instrument in the form
   function prefill(q) {
     const code = q.get('code');
     if (!code || !S.m) return;
@@ -805,10 +1101,23 @@
     history.replaceState(null, '', '#/form');
   }
 
+  function updateNavBadges() {
+    const n = S.m ? S.m.waiting.length : 0;
+    ['#nav-wait-badge', '#mob-wait-badge'].forEach((sel) => {
+      const b = $(sel);
+      if (!b) return;
+      b.hidden = !n;
+      b.textContent = n ? String(n) : '';
+    });
+    const pd = $('#print-date');
+    if (pd && S.m) pd.textContent = `Printed from live register (${fmtDate(S.m.today)})`;
+  }
+
   function render() {
+    applyTextSize(false);
     const { r, q } = route();
     if (r === 'form') prefill(q);
-    $$('.nav-item[data-route]').forEach((a) => {
+    $$('[data-route]').forEach((a) => {
       if (a.dataset.route === r) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     const act = document.activeElement;
@@ -816,6 +1125,7 @@
     let range = null;
     try { if (focused && typeof act.selectionStart === 'number') range = [act.selectionStart, act.selectionEnd]; } catch (e) { range = null; }
     $('#canvas').innerHTML = VIEWS[r]();
+    updateNavBadges();
     if (S.m) {
       if (r === 'home') {
         const m = S.m;
@@ -827,35 +1137,78 @@
       }
       if (LISTS[r]) LISTS[r][1]();
     }
+    if (S.drawer) renderDrawer();
     if (focused) {
       const el = document.getElementById(focused);
       if (el) {
         el.focus();
-        if (range) try { el.setSelectionRange(range[0], range[1]); } catch (e) { /* not a text field */ }
+        if (range) try { el.setSelectionRange(range[0], range[1]); } catch (e) { /* not text */ }
       }
     }
   }
 
-  function toggleMenu(force) {
-    const sb = $('#sidebar');
-    const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
-    sb.classList.toggle('open', open);
-    $('.topbar [data-action="menu"]').setAttribute('aria-expanded', String(open));
-    if (open) $('.close', sb).focus();
-  }
-
   document.addEventListener('click', (e) => {
+    const instBtn = e.target.closest('[data-inspect-inst]');
+    if (instBtn && S.m) { openDrawer('instrument', instBtn.dataset.inspectInst); return; }
+
+    const memBtn = e.target.closest('[data-inspect-member]');
+    if (memBtn && S.m) { openDrawer('member', memBtn.dataset.inspectMember); return; }
+
+    if (e.target.closest('[data-close-drawer]') || e.target.id === 'sheet-backdrop') {
+      closeDrawer();
+      return;
+    }
+
+    const jump = e.target.closest('[data-jump]');
+    if (jump && S.m) {
+      const [targetRoute, targetTab] = jump.dataset.jump.split(':');
+      if (LISTS[targetRoute]) LISTS[targetRoute][0].tab = targetTab;
+      if (targetRoute === 'stock') S.stock.sec = 'all';
+      location.hash = `#/${targetRoute}`;
+      return;
+    }
+
+    const qp = e.target.closest('[data-due-quick]');
+    if (qp && S.m) {
+      S.form.v.due = qp.dataset.dueQuick;
+      const sel = $('#f-due');
+      if (sel) sel.value = S.form.v.due;
+      if (S.form.bad && S.form.bad.due) {
+        delete S.form.bad.due;
+        const box = sel && sel.closest('.field');
+        if (box) { box.classList.remove('bad'); const err = $('.field-err', box); if (err) err.remove(); }
+      }
+      $$('[data-due-quick]').forEach((b) => b.setAttribute('aria-pressed', String(b === qp)));
+      $('#form-sum').innerHTML = summaryLine(S.m);
+      return;
+    }
+
     const act = e.target.closest('[data-action]');
     if (act) {
       const a = act.dataset.action;
       if (a === 'refresh') load();
-      if (a === 'menu') toggleMenu();
       if (a === 'print') window.print();
+      if (a === 'text-size') { S.textLg = !S.textLg; saveTextPref(S.textLg); applyTextSize(true); }
+      if (a === 'close-drawer') closeDrawer();
       if (a === 'new-form') { S.form.sent = null; S.form.error = null; S.form.bad = null; render(); const f = $('#f-name'); if (f) f.focus(); }
+      if (a === 'csv-stock' && S.m) {
+        const { rows } = filteredStock(S.m);
+        downloadCSV(`stso-stock-${S.m.today}.csv`,
+          ['Code', 'Section', 'Brand', 'Price_RM', 'Condition', 'State', 'Holder', 'Class', 'Due_Date', 'Remark'],
+          rows.map((i) => [i.code, i.section, i.brand, i.price, i.condition, i.state, i.holder || '', i.holderClass || '', i.due || '', i.remark]));
+      }
+      if (a === 'csv-record' && S.m) {
+        const { rows } = filteredRecord(S.m);
+        downloadCSV(`stso-loan-record-${S.m.today}.csv`,
+          ['No', 'Loan_ID', 'Instrument', 'Brand', 'Member', 'Class', 'Borrowed', 'Borrow_Sign', 'Due_Date', 'Returned', 'Return_Sign', 'State', 'Remark'],
+          rows.map((l) => [l.no, l.id, l.code, l.brand, l.member, l.cls, l.borrow, l.bSign, l.due, l.ret || '', l.rSign, l.state, l.remark]));
+      }
       return;
     }
+
     const c = e.target.closest('.cell');
     if (c && S.m) { select(c.dataset.code); return; }
+
     const f = e.target.closest('[data-free]');
     if (f) {
       S.shelf.freeOnly = f.dataset.free === '1';
@@ -863,6 +1216,7 @@
       applyShelf();
       return;
     }
+
     const t = e.target.closest('[data-tab]');
     const list = LISTS[route().r];
     if (t && list) {
@@ -870,31 +1224,44 @@
       list[1]();
       const again = $(`[data-tab="${t.dataset.tab}"]`);
       if (again) again.focus();
-      return;
     }
-    if (e.target.closest('#sidebar a')) toggleMenu(false);
   });
 
   function handleFormField(e) {
-    if (!S.m) return;
+    if (!S.m) return false;
     const el = e.target;
     if (el.form && el.form.id === 'req-form' && el.name in S.form.v) {
       S.form.v[el.name] = el.name === 'ic4' ? el.value.replace(/\D/g, '').slice(0, 4) : el.value;
       if (el.name === 'ic4' && el.value !== S.form.v.ic4) el.value = S.form.v.ic4;
-      if (S.form.bad && S.form.bad[el.name]) { // the mistake is being fixed: drop its message
+      if (S.form.bad && S.form.bad[el.name]) {
         delete S.form.bad[el.name];
         const box = el.closest('.field');
-        box.classList.remove('bad');
-        const msg = $('.field-err', box);
-        if (msg) msg.remove();
+        if (box) {
+          box.classList.remove('bad');
+          const msg = $('.field-err', box);
+          if (msg) msg.remove();
+        }
         el.removeAttribute('aria-invalid');
         el.removeAttribute('aria-describedby');
       }
       if (el.name === 'c1') {
         if (S.form.v.c2 === S.form.v.c1) S.form.v.c2 = '';
-        $('#f-c2').innerHTML = instOptions(S.m, S.form.v.c2, S.form.v.c1, 'None');
+        const c2 = $('#f-c2');
+        if (c2) c2.innerHTML = instOptions(S.m, S.form.v.c2, S.form.v.c1, 'None');
       }
-      $('#form-sum').innerHTML = summaryLine(S.m);
+      if (el.name === 'c1' || el.name === 'c2') {
+        const box = $('#form-conflict');
+        if (box) {
+          const msg = conflictBanner(S.m);
+          box.textContent = msg;
+          box.hidden = !msg;
+        }
+      }
+      if (el.name === 'due') {
+        $$('[data-due-quick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.dueQuick === S.form.v.due)));
+      }
+      const sumEl = $('#form-sum');
+      if (sumEl) sumEl.innerHTML = summaryLine(S.m);
       return true;
     }
     return false;
@@ -910,6 +1277,11 @@
   });
 
   document.addEventListener('change', (e) => {
+    if (e.target.id === 'stock-sec' && S.m) {
+      S.stock.sec = e.target.value;
+      updateStock();
+      return;
+    }
     if (e.target.tagName === 'SELECT') handleFormField(e);
   });
 
@@ -920,7 +1292,7 @@
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && $('#sidebar').classList.contains('open')) toggleMenu(false);
+    if (e.key === 'Escape' && S.drawer) { closeDrawer(); return; }
     const tab = e.target.closest('[role="tablist"] [role="tab"]');
     if (tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
       const tabs = $$('[role="tab"]', tab.closest('[role="tablist"]'));
@@ -937,13 +1309,13 @@
   });
 
   window.addEventListener('hashchange', () => {
-    toggleMenu(false);
+    if (S.drawer) closeDrawer();
     render();
     window.scrollTo(0, 0);
     $('#canvas').focus({ preventScroll: true });
   });
 
-  /* a plain tooltip on the stock cells: the instrument and where it is */
+  /* Tooltip on shelf tiles */
   const tip = $('#tip');
   function showTip(c) {
     if (!S.m) return;
@@ -954,13 +1326,14 @@
     tip.innerHTML = `<b>${esc(label.slice(0, cut))}</b><br>${esc(label.slice(cut + 2))}`;
     tip.hidden = false;
     const r = c.getBoundingClientRect();
-    const w = tip.offsetWidth; const h = tip.offsetHeight;
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
     const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
     const top = r.top - h - 8 < 8 ? r.bottom + 8 : r.top - h - 8;
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;
   }
-  const hideTip = () => { tip.hidden = true; };
+  const hideTip = () => { if (tip) tip.hidden = true; };
   document.addEventListener('pointerover', (e) => {
     const c = e.target.closest('.cell');
     if (c && e.pointerType !== 'touch') showTip(c); else if (!c) hideTip();
@@ -968,6 +1341,7 @@
   document.addEventListener('focusin', (e) => { const c = e.target.closest('.cell'); if (c) showTip(c); else hideTip(); });
   window.addEventListener('scroll', hideTip, { passive: true });
 
+  applyTextSize(false);
   render();
   load();
 })();

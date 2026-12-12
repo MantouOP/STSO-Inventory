@@ -29,12 +29,34 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
 | **Teachers' APEX App CSS** | `apex/stso.css`, `web/sam-tet.webp` | APEX App `166554` (`#APP_FILES#stso#MIN#.css`) | **Pending upload** of the system theme update to `stso.css` |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Verify the deployed site includes the system theme and PR #2 updates |
-| **STSO Brand Banner** | `Assets/channels4_banner.jpg` | Local untracked asset | Untracked / not yet integrated into `web/` or `apex/` |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — Apple Daylight & Dark Mode UI overhaul on branch `feat/apple-ui-overhaul` (`2026-12-13`) |
+| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` on `feat/apple-ui-overhaul` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 00:42 MYT — Apple Daylight & Dark Mode Web UI/UX Overhaul & STSO Brand Assets
+- **Author / Agent:** Chew Wei Jian (+ Antigravity)
+- **Commit / Status:** Branch `feat/apple-ui-overhaul` (rebased cleanly onto `c9aa776`)
+- **Deployment Sync:** Git [x] (PR branch) · Oracle SQL 00–07 [ ] · ORDS 09 [ ] · APEX CSS [N/A] · Vercel `web/` [ ]
+- **Files Changed:** `web/index.html`, `web/app.css`, `web/app.js`, `web/assets/stso-mark.png`, `web/assets/favicon.png`, `web/assets/stso-crest-mono.png`, `docs/BRAND_TOOLKIT.md`, `DEVLOG.md`
+- **Summary & Rationale:**
+  1. **Official STSO Brand Extraction (`web/assets/`, `docs/BRAND_TOOLKIT.md`):**
+     - Harvested official STSO palette, milestones (`Est. 2006 · 10 Major Concerts · 61 Gold · 50 Silver · 44 Bronze · #STSOFOREVER`), trilingual club identity, address (`5, Jalan Gereja, 30300 Ipoh`), and official links from the STSO official Google Site and letterhead.
+     - Generated centered local PNG assets (`stso-mark.png` 192×192, `favicon.png` 64×64 rounded icon, and `stso-crest-mono.png` 128×232 transparent print crest) while leaving `Assets/channels4_banner.jpg` untracked.
+  2. **Apple Frosted Shell, Automatic Dark Mode & Senior Accessibility (`web/index.html`, `web/app.css`):**
+     - Replaced sidebar shell with a sticky frosted top bar (`backdrop-filter: blur(20px)`), centered pill navigation with pending badge, and a fixed iOS-style bottom tab bar (`env(safe-area-inset-bottom)`) on mobile (`≤ 860px`).
+     - Added **`A+ Larger Text`** toggle (`html.text-lg`, persisted in `localStorage`) scaling all `rem` typography and controls for ~60-year-old teachers, high-contrast `#0055D4` / `#6EA8FE` accents, and full `@media screen and (prefers-color-scheme: dark)` support (keeping `@media print` light on paper, matching `c9aa776`).
+     - Added official STSO obsidian-and-gold heritage footer and an official print-only letterhead (`stso-crest-mono.png`).
+  3. **Apple Bento Home, Store Map, Guided Form & History Drawer (`web/app.js`):**
+     - Built Home Hero Showcase combining `web/sam-tet.webp` + STSO crest pill + 4 clickable KPI bento tiles (`Free to Borrow`, `Out on Loan`, `Waiting Approval`, `Overdue Loans`) + Store Value & `fees_collected_rm` live bar + 3-step guide strip.
+     - Added `Due Soon (60 Days)` to `Needs a Teacher`, `.cell.collect` state on the Instrument Store Map, and section filter dropdown (`#stock-sec`) + RFC-4180 UTF-8 CSV export on `Instruments` and `Loan Record`.
+     - Rebuilt Borrowing Form into 3 numbered step cards with 48px inputs, quick-pick duration chips (`Short · RM10`, `3+ mo`, `6 mo`, `1 year · RM20`), pending-request conflict alert, live rental fee summary card, and privacy reassurance box.
+     - Added accessible Slide-Over History Drawer (`openDrawer('instrument'|'member', key)`) triggered by clicking any instrument code or member name across views.
+- **Verification:**
+  - `node --check web/app.js` & `verify_web.cjs` (Node DOM/fetch harness on `snapshot.json` + synthetic edge cases): **Passed** (0 `console.assert` failures).
+  - Light Mode live browser audit (`http://localhost:8765`, Desktop `1440×900` & Mobile `390×844`, `A+ Larger Text`, section filter, Instrument & Member drawers, quick-pick chips, and visual polish pass): **Passed** (0 console errors, 0 failed asset requests, 0 horizontal overflow); Dark Mode (`@media screen and (prefers-color-scheme: dark)` + light `@media print`) verified structurally via CSS/Node checks (manual browser preview on `localhost:8765`).
 
 ### 2026-12-13 00:30 MYT — Automatic light and dark themes
 - Codex updated `web/index.html`, `web/app.css` and `apex/stso.css` to follow the system colour scheme. The screen-only dark palette keeps printed records light.
