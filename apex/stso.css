@@ -2,6 +2,7 @@
    Blue accent, DM Sans, a light header and side menu, white cards on a pale ground, and smooth page changes.
 
    Install: Shared Components > Static Application Files > Create File "stso.css", paste this file,
+   and upload web/sam-tet.webp as "sam-tet.webp" if using .stso-hero-photo,
    then Shared Components > User Interface Attributes > CSS > File URLs: #APP_FILES#stso#MIN#.css
    Works on the Iris theme style. Colours match web/app.css. */
 

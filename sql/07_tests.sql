@@ -151,6 +151,20 @@ BEGIN
     expect_error('T27 BR11 the rate must match the loan length', -20010,
         q'[INSERT INTO payment (loan_id, rate_code, paid_date) VALUES (10, 'LONG', DATE '2026-12-09')]');
 
+    expect_error('T33 BR7  an approved or closed loan cannot be deleted', -20008,
+        q'[DELETE FROM loan WHERE loan_id = 10]');
+
+    expect_error('T34 BR6  the last instrument cannot be deleted from an approved loan', -20003,
+        q'[DELETE FROM loan_item WHERE loan_id = 10]');
+
+    expect_error('T35 BR10 borrow date cannot be before the approval date', -20006,
+        q'[UPDATE loan_item SET borrow_date = DATE '2026-07-01', borrow_sign = 'Lim Jia Hui'
+           WHERE loan_id = 5 AND instrument_code = 'Violin-7']');
+
+    expect_error('T36 BR9  a loan cannot be approved after its due date', -2290,
+        q'[UPDATE loan SET status = 'Approved', teacher_id = 1, decision_date = DATE '2027-06-01'
+           WHERE loan_id = 12]');
+
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || '--- Normal work still goes through ---');
 

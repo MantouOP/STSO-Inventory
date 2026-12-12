@@ -6,7 +6,7 @@ This is Part 2 of our WIA2001 Database group project (OCC1, Group 1). It builds 
 
 **Website:** https://stso-inventory.vercel.app, laid out as in our interview notes: a Sam Tet banner, the stock (No, instrument, codes, total) beside the form responses, the **borrowing form** that replaces the paper slip and the Google form, and the loan record in the paper slip's columns (code, class, dates and signatures, brand, remark). It reads and writes the database through the REST API in `sql/09_rest_api.sql`. The form can only add a Pending request, checked against the member's name, class and the last 4 digits of their IC; teachers still approve, hand over and record returns. IC numbers, phone numbers and addresses never leave the database. The site's source is in `web/`.
 
-**Teachers' app:** https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home (Oracle APEX app on these tables; sign-in needed). Teachers approve requests and record hand-overs and returns here. It shares the website's look (blue accent, DM Sans, light menu) and changes pages with a short cross-fade, from `apex/stso.css`, and it can be installed on a phone or computer as an app. The schema was built from `sql/00` to `sql/05`, and all 32 tests in `sql/07_tests.sql` pass on it.
+**Teachers' app:** https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home (Oracle APEX app on these tables; sign-in needed). Teachers approve requests and record hand-overs and returns here. It shares the website's look (blue accent, DM Sans, light menu) and changes pages with a short cross-fade, from `apex/stso.css`, and it can be installed on a phone or computer as an app. The schema was built from `sql/00` to `sql/05`, and all 36 tests in `sql/07_tests.sql` pass on it.
 
 All names in the sample data are made up.
 
@@ -101,7 +101,7 @@ Run them in number order. Each file says at the top what it covers.
 | `sql/04_sample_data.sql` | Sample sections, instruments, members, teachers, loans and payments | DML: INSERT; DDL: ALTER |
 | `sql/05_daily_operations.sql` | Everyday jobs: register, request, approve, hand over, pay, return, close, reject, withdraw | DML: INSERT, UPDATE, DELETE |
 | `sql/06_queries.sql` | 13 reports and searches for the user requirements | SELECT: joins, aggregates, nested queries |
-| `sql/07_tests.sql` | 32 tests that try to break every rule, with PASS/FAIL output | Testing |
+| `sql/07_tests.sql` | 36 tests that try to break every rule, with PASS/FAIL output | Testing |
 | `sql/08_roles_dba_only.sql` | Teacher and committee roles and grants (needs DBA rights) | DCL: GRANT |
 | `sql/09_rest_api.sql` | REST API for the website: read endpoints (summary, stock, instruments, loans) with no contact details, and the borrowing form (`submit_request`, POST `request`) | PL/SQL procedure, ORDS |
 | `run_all.sql` | Runs 00 to 07 in one go | |

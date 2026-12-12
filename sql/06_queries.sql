@@ -196,11 +196,12 @@ SELECT s.section_name,
  WHERE li.borrow_date IS NOT NULL
  GROUP BY s.section_name
 HAVING COUNT(*) > (SELECT AVG(cnt)
-                     FROM (SELECT COUNT(*) AS cnt
-                             FROM loan_item li2
-                             JOIN instrument i2 ON i2.instrument_code = li2.instrument_code
-                            WHERE li2.borrow_date IS NOT NULL
-                            GROUP BY i2.section_id))
+                     FROM (SELECT COUNT(li2.instrument_code) AS cnt
+                             FROM section s2
+                             LEFT JOIN instrument i2 ON i2.section_id = s2.section_id
+                             LEFT JOIN loan_item li2 ON li2.instrument_code = i2.instrument_code
+                                                    AND li2.borrow_date IS NOT NULL
+                            GROUP BY s2.section_id))
  ORDER BY times_borrowed DESC;
 
 
@@ -226,7 +227,8 @@ SELECT s.section_name,
   FROM instrument i
   JOIN section s ON s.section_id = i.section_id
  WHERE i.condition_grade IN ('Good', 'Fair')
-   AND i.instrument_code NOT IN (SELECT li.instrument_code
-                                   FROM loan_item li
-                                  WHERE li.borrow_date IS NOT NULL)
+   AND NOT EXISTS (SELECT 1
+                     FROM loan_item li
+                    WHERE li.instrument_code = i.instrument_code
+                      AND li.borrow_date IS NOT NULL)
  ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code;
