@@ -34,7 +34,8 @@ BEGIN
     drop_if_exists('DROP TABLE instrument  PURGE');
     drop_if_exists('DROP TABLE section     PURGE');
 
-    -- Triggers are dropped with their tables; the shared rule check is not
+    -- Triggers are dropped with their tables; the shared procedures are not
     drop_if_exists('DROP PROCEDURE check_loan_rules');
+    drop_if_exists('DROP PROCEDURE submit_request');
 END;
 /

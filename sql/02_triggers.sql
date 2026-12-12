@@ -37,15 +37,20 @@
 -- Called from the AFTER STATEMENT part of the triggers below.
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE check_loan_rules (p_loan_id IN NUMBER) IS
-    v_status   loan.status%TYPE;
-    v_member   loan.member_id%TYPE;
-    v_items    PLS_INTEGER;
-    v_count    PLS_INTEGER;
-    v_code     loan_item.instrument_code%TYPE;
+    v_status    loan.status%TYPE;
+    v_member    loan.member_id%TYPE;
+    v_decision  loan.decision_date%TYPE;
+    v_due       loan.due_date%TYPE;
+    v_items     PLS_INTEGER;
+    v_count     PLS_INTEGER;
+    v_code      loan_item.instrument_code%TYPE;
+    v_months    NUMBER;
+    v_expected  rental_rate.rate_code%TYPE;
+    v_paid      rental_rate.rate_code%TYPE;
 BEGIN
     BEGIN
-        SELECT status, member_id
-          INTO v_status, v_member
+        SELECT status, member_id, decision_date, due_date
+          INTO v_status, v_member, v_decision, v_due
           FROM loan
          WHERE loan_id = p_loan_id;
     EXCEPTION
@@ -130,6 +135,43 @@ BEGIN
                 'BR10: loan ' || p_loan_id || ' is ' || v_status
                 || '. Instruments can only be handed over after approval.');
         END IF;
+    ELSIF v_status IN ('Approved', 'Closed') THEN
+        SELECT COUNT(*) INTO v_count
+          FROM loan_item
+         WHERE loan_id = p_loan_id
+           AND borrow_date IS NOT NULL
+           AND borrow_date < v_decision;
+        IF v_count > 0 THEN
+            RAISE_APPLICATION_ERROR(-20006,
+                'BR10: loan ' || p_loan_id || ' cannot have a borrow date before its approval date.');
+        END IF;
+
+        -- BR11: if a payment already exists, keep its rate consistent with due_date/decision_date
+        BEGIN
+            SELECT rate_code INTO v_paid
+              FROM payment
+             WHERE loan_id = p_loan_id;
+
+            v_months := FLOOR(MONTHS_BETWEEN(v_due, v_decision));
+            BEGIN
+                SELECT rate_code INTO v_expected
+                  FROM rental_rate
+                 WHERE v_months BETWEEN min_months AND max_months;
+            EXCEPTION
+                WHEN NO_DATA_FOUND THEN
+                    RAISE_APPLICATION_ERROR(-20011,
+                        'BR11: no rental rate covers a loan of ' || v_months || ' month(s).');
+            END;
+
+            IF v_paid <> v_expected THEN
+                RAISE_APPLICATION_ERROR(-20010,
+                    'BR11: loan ' || p_loan_id || ' runs ' || v_months
+                    || ' month(s), so the rate is ' || v_expected || ', not ' || v_paid || '.');
+            END IF;
+        EXCEPTION
+            WHEN NO_DATA_FOUND THEN
+                NULL;   -- unpaid loan
+        END;
     END IF;
 
     -- A loan is closed only when every instrument handed over is back
@@ -153,27 +195,36 @@ END check_loan_rules;
 -- trg_loan_rules: status flow on LOAN + rule check after each statement
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER trg_loan_rules
-FOR INSERT OR UPDATE ON loan
+FOR INSERT OR UPDATE OR DELETE ON loan
 COMPOUND TRIGGER
 
-    TYPE t_ids IS TABLE OF loan.loan_id%TYPE INDEX BY PLS_INTEGER;
+    TYPE t_ids IS TABLE OF BOOLEAN INDEX BY PLS_INTEGER;
     g_ids t_ids;
 
     BEFORE EACH ROW IS
     BEGIN
-        -- BR7 status flow: Pending -> Approved / Rejected, Approved -> Closed
-        IF UPDATING AND :OLD.status <> :NEW.status THEN
-            IF NOT (   (:OLD.status = 'Pending'  AND :NEW.status IN ('Approved', 'Rejected'))
-                    OR (:OLD.status = 'Approved' AND :NEW.status = 'Closed')) THEN
-                RAISE_APPLICATION_ERROR(-20008,
-                    'Loan ' || :OLD.loan_id || ' cannot change from '
-                    || :OLD.status || ' to ' || :NEW.status || '.');
-            END IF;
+        -- Only Pending requests can be withdrawn (deleted)
+        IF DELETING AND :OLD.status <> 'Pending' THEN
+            RAISE_APPLICATION_ERROR(-20008,
+                'Loan ' || :OLD.loan_id || ' is ' || :OLD.status
+                || ' and cannot be deleted. Only pending requests can be withdrawn.');
         END IF;
 
-        -- The decision date defaults to today when a teacher decides
-        IF :NEW.status <> 'Pending' AND :NEW.decision_date IS NULL THEN
-            :NEW.decision_date := TRUNC(SYSDATE);
+        IF INSERTING OR UPDATING THEN
+            -- BR7 status flow: Pending -> Approved / Rejected, Approved -> Closed
+            IF UPDATING AND :OLD.status <> :NEW.status THEN
+                IF NOT (   (:OLD.status = 'Pending'  AND :NEW.status IN ('Approved', 'Rejected'))
+                        OR (:OLD.status = 'Approved' AND :NEW.status = 'Closed')) THEN
+                    RAISE_APPLICATION_ERROR(-20008,
+                        'Loan ' || :OLD.loan_id || ' cannot change from '
+                        || :OLD.status || ' to ' || :NEW.status || '.');
+                END IF;
+            END IF;
+
+            -- The decision date defaults to today when a teacher decides
+            IF :NEW.status <> 'Pending' AND :NEW.decision_date IS NULL THEN
+                :NEW.decision_date := TRUNC(SYSDATE);
+            END IF;
         END IF;
     END BEFORE EACH ROW;
 
@@ -181,14 +232,16 @@ COMPOUND TRIGGER
     BEGIN
         -- New rows are checked when their items are added (trg_loan_item_rules)
         IF UPDATING THEN
-            g_ids(g_ids.COUNT + 1) := :NEW.loan_id;
+            g_ids(:NEW.loan_id) := TRUE;
         END IF;
     END AFTER EACH ROW;
 
     AFTER STATEMENT IS
+        v_id PLS_INTEGER := g_ids.FIRST;
     BEGIN
-        FOR i IN 1 .. g_ids.COUNT LOOP
-            check_loan_rules(g_ids(i));
+        WHILE v_id IS NOT NULL LOOP
+            check_loan_rules(v_id);
+            v_id := g_ids.NEXT(v_id);
         END LOOP;
     END AFTER STATEMENT;
 
@@ -197,25 +250,32 @@ END trg_loan_rules;
 
 
 -- ---------------------------------------------------------------------
--- trg_loan_item_rules: rule check whenever items are added or changed
--- (request, hand-over, return)
+-- trg_loan_item_rules: rule check whenever items are added, changed or removed
+-- (request, hand-over, return, item deletion)
 -- ---------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER trg_loan_item_rules
-FOR INSERT OR UPDATE ON loan_item
+FOR INSERT OR UPDATE OR DELETE ON loan_item
 COMPOUND TRIGGER
 
-    TYPE t_ids IS TABLE OF loan_item.loan_id%TYPE INDEX BY PLS_INTEGER;
+    TYPE t_ids IS TABLE OF BOOLEAN INDEX BY PLS_INTEGER;
     g_ids t_ids;
 
     AFTER EACH ROW IS
     BEGIN
-        g_ids(g_ids.COUNT + 1) := :NEW.loan_id;
+        IF INSERTING OR UPDATING THEN
+            g_ids(:NEW.loan_id) := TRUE;
+        END IF;
+        IF DELETING OR (UPDATING AND :OLD.loan_id <> :NEW.loan_id) THEN
+            g_ids(:OLD.loan_id) := TRUE;
+        END IF;
     END AFTER EACH ROW;
 
     AFTER STATEMENT IS
+        v_id PLS_INTEGER := g_ids.FIRST;
     BEGIN
-        FOR i IN 1 .. g_ids.COUNT LOOP
-            check_loan_rules(g_ids(i));
+        WHILE v_id IS NOT NULL LOOP
+            check_loan_rules(v_id);
+            v_id := g_ids.NEXT(v_id);
         END LOOP;
     END AFTER STATEMENT;
 

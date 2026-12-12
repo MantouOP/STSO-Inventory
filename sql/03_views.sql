@@ -36,7 +36,8 @@ SELECT ROW_NUMBER() OVER (ORDER BY s.section_name)            AS no,
        COUNT(CASE WHEN i.condition_grade IN ('Good', 'Fair')
                    AND o.instrument_code IS NULL THEN 1 END)  AS available,
        COUNT(o.instrument_code)                               AS on_loan,
-       COUNT(CASE WHEN i.condition_grade = 'Damaged' THEN 1 END) AS damaged
+       COUNT(CASE WHEN i.condition_grade = 'Damaged'
+                   AND o.instrument_code IS NULL THEN 1 END)  AS damaged
   FROM section s
   LEFT JOIN instrument i
          ON i.section_id = s.section_id
@@ -67,9 +68,11 @@ SELECT l.loan_id,
        li.return_sign,
        li.remark,
        CASE
-           WHEN l.status = 'Approved' AND li.return_date IS NULL
-                AND l.due_date < TRUNC(SYSDATE) THEN 'Overdue'
-           WHEN l.status = 'Approved' AND li.return_date IS NULL THEN 'Out'
+           WHEN l.status = 'Approved' AND li.borrow_date IS NOT NULL
+                AND li.return_date IS NULL AND l.due_date < TRUNC(SYSDATE) THEN 'Overdue'
+           WHEN l.status = 'Approved' AND li.borrow_date IS NOT NULL
+                AND li.return_date IS NULL THEN 'Out'
+           WHEN l.status = 'Approved' AND li.borrow_date IS NULL THEN 'Approved'
            WHEN li.return_date IS NOT NULL THEN 'Returned'
            ELSE l.status
        END                AS item_state

@@ -9,6 +9,8 @@
 --
 -- NOTE: creating roles needs DBA rights (CREATE ROLE). This will NOT
 -- run in an APEX or FreeSQL workspace; run it as SYSTEM on Oracle XE.
+-- If the tables live in another schema, uncomment and set its owner first:
+-- ALTER SESSION SET CURRENT_SCHEMA = stso_owner;
 -- It is not part of run_all.sql.
 -- =====================================================================
 

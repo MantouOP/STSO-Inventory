@@ -77,7 +77,8 @@ CREATE TABLE teacher (
     CONSTRAINT pk_teacher        PRIMARY KEY (teacher_id),
     CONSTRAINT uq_teacher_user   UNIQUE (username),
     CONSTRAINT uq_teacher_email  UNIQUE (email),
-    CONSTRAINT ck_teacher_email  CHECK (email LIKE '%_@_%._%')
+    CONSTRAINT ck_teacher_email  CHECK (email LIKE '%_@_%._%'),
+    CONSTRAINT ck_teacher_phone  CHECK (phone_no IS NULL OR REGEXP_LIKE(phone_no, '^01[0-9]-?[0-9]{7,8}$'))
 );
 
 
@@ -99,7 +100,9 @@ CREATE TABLE loan (
     CONSTRAINT ck_loan_decision      CHECK (
            (status =  'Pending' AND teacher_id IS NULL     AND decision_date IS NULL)
         OR (status <> 'Pending' AND teacher_id IS NOT NULL AND decision_date IS NOT NULL)),
-    CONSTRAINT ck_loan_decision_date CHECK (decision_date IS NULL OR decision_date >= request_date),
+    CONSTRAINT ck_loan_decision_date CHECK (decision_date IS NULL
+                                            OR (decision_date >= request_date
+                                                AND (status <> 'Approved' OR decision_date <= due_date))),
     CONSTRAINT ck_loan_due_last_day  CHECK (due_date = LAST_DAY(due_date)),
     CONSTRAINT ck_loan_due_range     CHECK (due_date > request_date
                                             AND due_date <= ADD_MONTHS(request_date, 12))
@@ -194,5 +197,7 @@ ALTER TABLE payment ADD CONSTRAINT fk_payment_rate
 CREATE INDEX ix_instrument_section ON instrument (section_id);
 CREATE INDEX ix_member_section     ON member (section_id);
 CREATE INDEX ix_loan_member        ON loan (member_id);
+CREATE INDEX ix_loan_teacher       ON loan (teacher_id);
 CREATE INDEX ix_loan_status_due    ON loan (status, due_date);
 CREATE INDEX ix_item_instrument    ON loan_item (instrument_code);
+CREATE INDEX ix_payment_rate       ON payment (rate_code);

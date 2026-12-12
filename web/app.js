@@ -29,7 +29,7 @@
   const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const listJoin = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
-  const initials = (name) => name.split(/\s+/).filter((w) => !/^(bin|binti|a\/l|a\/p)$/i.test(w)).slice(0, 3).map((w) => w[0].toUpperCase()).join('');
+  const initials = (name) => String(name || '').trim().split(/\s+/).filter((w) => w && !/^(bin|binti|a\/l|a\/p)$/i.test(w)).slice(0, 3).map((w) => w[0].toUpperCase()).join('');
   const stampFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -135,11 +135,14 @@
 
   function build(d) {
     const today = day(d.summary.as_of);
-    const instruments = d.instruments.map((i) => ({
-      code: i.code, no: Number(i.code.split('-').pop()), section: i.section, brand: i.brand, condition: i.condition,
-      price: i.price_rm, remark: i.remark || '', state: i.state, holder: i.holder, holderClass: i.holder_class,
-      loanId: i.loan_id, borrow: day(i.borrow_date), due: day(i.due_date),
-    }));
+    const instruments = d.instruments.map((i) => {
+      const tail = i.code.split('-').pop();
+      return {
+        code: i.code, no: /^\d+$/.test(tail) ? Number(tail) : tail, section: i.section, brand: i.brand, condition: i.condition,
+        price: i.price_rm, remark: i.remark || '', state: i.state, holder: i.holder, holderClass: i.holder_class,
+        loanId: i.loan_id, borrow: day(i.borrow_date), due: day(i.due_date),
+      };
+    });
     instruments.forEach((i) => { i.daysOver = i.state === 'Overdue' ? daysBetween(i.due, today) : 0; });
     const active = instruments.filter((i) => i.state !== 'Written off');
     const loans = d.loans.map((l) => ({
@@ -183,7 +186,8 @@
       value: active.reduce((t, i) => t + i.price, 0),
     };
     const sections = d.stock.map((s) => {
-      const cells = active.filter((i) => i.section === s.section).sort((a, b) => a.no - b.no);
+      const cells = active.filter((i) => i.section === s.section)
+        .sort((a, b) => (typeof a.no === 'number' && typeof b.no === 'number' ? a.no - b.no : String(a.no).localeCompare(String(b.no))));
       return { no: s.no, name: s.section, cells, total: cells.length, free: cells.filter((i) => i.state === 'Available').length };
     });
 
@@ -198,7 +202,7 @@
     console.assert(c.value === d.summary.asset_value_rm, 'value of the instruments', c.value, d.summary.asset_value_rm);
     console.assert(sum(sections, 'total') === c.active, 'every instrument sits in one section');
     sections.forEach((s, k) => console.assert(s.total === d.stock[k].total && s.free === d.stock[k].available, 'section', s.name));
-    console.assert(slip.filter((l) => !l.ret).length === c.out + c.overdue, 'the slip shows every instrument still out');
+    console.assert(slip.filter((l) => !l.ret).length <= c.out + c.overdue, 'the slip shows every handed-over instrument still out');
     overdue.forEach((i) => {
       const l = loans.find((x) => x.code === i.code && x.state === 'Overdue');
       console.assert(l && l.daysOver === i.daysOver, 'days overdue agree', i.code);
@@ -352,7 +356,7 @@
 
   // the stock, laid out like the store's own list (No, instrument, codes, total) with one cell per instrument
   function shelf(m) {
-    const cols = Math.max(...m.sections.map((s) => s.cells.length));
+    const cols = Math.max(1, ...m.sections.map((s) => s.cells.length));
     const writtenOff = m.instruments.filter((i) => i.state === 'Written off').map((i) => i.code);
     return `<section class="panel shelf o-shelf" aria-labelledby="shelf-h">
       <div class="shelf-head">
@@ -417,7 +421,8 @@
     if (i.state === 'Available') line = 'On the shelf and free to borrow.';
     else if (i.state === 'Damaged') line = 'Damaged. It is not lent until a teacher marks it Good or Fair again.';
     else {
-      line = `With <b>${esc(i.holder)}</b>, ${esc(i.holderClass)}. Borrowed ${fmtDate(i.borrow)}, due back ${fmtDate(i.due)}`;
+      line = `With <b>${esc(i.holder)}</b>, ${esc(i.holderClass)}. `
+        + (i.borrow ? `Borrowed ${fmtDate(i.borrow)}, due back ${fmtDate(i.due)}` : `Approved (not yet collected), due back ${fmtDate(i.due)}`);
       line += i.state === 'Overdue' ? `: <b>${plural(i.daysOver, 'day')} overdue</b>.` : '.';
     }
     const reqs = m.waitingFor[i.code] || [];
@@ -504,7 +509,7 @@
   function stockView() {
     const m = S.m;
     if (!m) return titleRow('Stock', S.status === 'error' ? 'The instrument list could not be loaded.' : 'Reading the instrument list…') + loadingOr('the instrument list', 8);
-    const sub = `Everything the orchestra owns: ${plural(m.instruments.length, 'instrument')} in ${m.sections.length} sections, worth ${moneyText(m.c.value)} without the ${m.c.writtenOff} written off.`;
+    const sub = `Everything the orchestra owns: ${plural(m.instruments.length, 'instrument')} in ${m.sections.length} sections, worth ${moneyText(m.c.value)}${m.c.writtenOff ? ` without the ${m.c.writtenOff} written off` : ''}.`;
     return titleRow('Stock', sub)
       + '<div class="tabs" role="tablist" aria-label="State" id="stock-tabs"></div>'
       + `<div class="toolbar">${searchBox('stock-q', S.stock.q, 'Search the stock', 'Code, brand, remark or name')}<span class="count num" id="stock-count"></span></div>`
@@ -545,7 +550,7 @@
   function field(id, label, control, err, wide) {
     const attrs = err ? ` aria-invalid="true" aria-describedby="${id}-err"` : '';
     return `<div class="field${err ? ' bad' : ''}${wide ? ' wide' : ''}"><label for="${id}">${label}</label>${control.replace('<input', `<input id="${id}"${attrs}`).replace('<select', `<select id="${id}"${attrs}`)}`
-      + `${err ? `<p class="field-err" id="${id}-err">${err}</p>` : ''}</div>`;
+      + `${err ? `<p class="field-err" id="${id}-err">${esc(err)}</p>` : ''}</div>`;
   }
 
   function formView() {
@@ -570,7 +575,7 @@
         </div>
       </fieldset>
       <fieldset><legend>What you want to borrow</legend>
-        <p class="hint">One or two instruments. Only the ${plural(nFree, 'free one')} are listed, with brand and unit price.</p>
+        <p class="hint">One or two instruments. ${nFree === 1 ? 'Only the 1 free one is listed' : `Only the ${nFree} free ones are listed`}, with brand and unit price.</p>
         <div class="fields two">
           ${field('f-c1', 'Instrument', `<select name="c1">${instOptions(m, v.c1, null, 'Choose an instrument')}</select>`, bad.c1)}
           ${field('f-c2', 'Second instrument (optional)', `<select name="c2">${instOptions(m, v.c2, v.c1, 'None')}</select>`)}
@@ -865,7 +870,7 @@
     if (e.target.closest('#sidebar a')) toggleMenu(false);
   });
 
-  document.addEventListener('input', (e) => {
+  function handleFormField(e) {
     if (!S.m) return;
     const el = e.target;
     if (el.form && el.form.id === 'req-form' && el.name in S.form.v) {
@@ -885,12 +890,22 @@
         $('#f-c2').innerHTML = instOptions(S.m, S.form.v.c2, S.form.v.c1, 'None');
       }
       $('#form-sum').innerHTML = summaryLine(S.m);
-      return;
+      return true;
     }
+    return false;
+  }
+
+  document.addEventListener('input', (e) => {
+    if (handleFormField(e) || !S.m) return;
+    const el = e.target;
     if (el.id === 'shelf-q') { S.shelf.q = el.value; applyShelf(); }
     if (el.id === 'stock-q') { S.stock.q = el.value; updateStock(); }
     if (el.id === 'resp-q') { S.resp.q = el.value; updateResponses(); }
     if (el.id === 'rec-q') { S.rec.q = el.value; updateRecord(); }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.tagName === 'SELECT') handleFormField(e);
   });
 
   document.addEventListener('submit', (e) => {
@@ -901,6 +916,19 @@
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && $('#sidebar').classList.contains('open')) toggleMenu(false);
+    const tab = e.target.closest('[role="tablist"] [role="tab"]');
+    if (tab && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+      const tabs = $$('[role="tab"]', tab.closest('[role="tablist"]'));
+      const i = tabs.indexOf(tab);
+      if (i < 0 || !tabs.length) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+        : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      const targetTab = tabs[next].dataset.tab;
+      tabs[next].click();
+      const focusedTab = $(`[data-tab="${targetTab}"]`);
+      if (focusedTab) focusedTab.focus();
+    }
   });
 
   window.addEventListener('hashchange', () => {

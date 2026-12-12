@@ -134,12 +134,11 @@ BEGIN
     END IF;
 
     -- 4. until when: the last day of a month, within a year (BR9)
-    BEGIN
+    IF REGEXP_LIKE(p_due, '^[0-9]{4}-(0[1-9]|1[0-2])$') THEN
         o_due := LAST_DAY(TO_DATE(p_due || '-01', 'YYYY-MM-DD'));
-    EXCEPTION
-        WHEN OTHERS THEN
-            o_due := NULL;
-    END;
+    ELSE
+        o_due := NULL;
+    END IF;
     IF o_due IS NULL OR o_due <= TRUNC(SYSDATE) OR o_due > ADD_MONTHS(TRUNC(SYSDATE), 12) THEN
         o_error := 'Choose a return month within the next 12 months.';
         o_due := NULL;
@@ -147,7 +146,7 @@ BEGIN
     END IF;
 
     -- 5. the request: Pending until a teacher decides (BR7)
-    v_remark := SUBSTR(TRIM(p_remark), 1, 200);
+    v_remark := SUBSTRB(TRIM(p_remark), 1, 200);
     INSERT INTO loan (member_id, request_date, status, due_date)
     VALUES (v_member, TRUNC(SYSDATE), 'Pending', o_due)
     RETURNING loan_id INTO o_loan_id;
@@ -198,9 +197,12 @@ SELECT (SELECT COUNT(*) FROM instrument
        (SELECT NVL(SUM(available), 0) FROM v_stock_dashboard)  AS available,
        (SELECT COUNT(*) FROM v_open_items)                     AS on_loan,
        (SELECT COUNT(*) FROM v_open_items
-         WHERE due_date < TRUNC(SYSDATE))                      AS overdue,
-       (SELECT COUNT(*) FROM instrument
-         WHERE condition_grade = 'Damaged')                    AS damaged,
+         WHERE borrow_date IS NOT NULL
+           AND due_date < TRUNC(SYSDATE))                      AS overdue,
+       (SELECT COUNT(*) FROM instrument i
+         WHERE i.condition_grade = 'Damaged'
+           AND NOT EXISTS (SELECT 1 FROM v_open_items o
+                            WHERE o.instrument_code = i.instrument_code)) AS damaged,
        (SELECT COUNT(*) FROM member)                           AS members,
        (SELECT COUNT(*) FROM loan WHERE status = 'Pending')    AS pending_requests,
        (SELECT NVL(SUM(price_rm), 0) FROM instrument
@@ -241,6 +243,7 @@ SELECT i.instrument_code AS code,
        i.remark,
        CASE
            WHEN o.instrument_code IS NOT NULL
+                AND o.borrow_date IS NOT NULL
                 AND o.due_date < TRUNC(SYSDATE)   THEN 'Overdue'
            WHEN o.instrument_code IS NOT NULL     THEN 'On loan'
            WHEN i.condition_grade = 'Written Off' THEN 'Written off'
