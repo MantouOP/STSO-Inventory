@@ -28,9 +28,9 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
-| **Teachers' APEX App CSS** | `apex/stso.css`, `web/sam-tet.webp` | APEX App `166554` (`#APP_FILES#stso#MIN#.css`) | **Pending upload** of the system theme update to `stso.css` |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — Concert Hall Editorial UI overhaul on branch `feat/apple-ui-overhaul` (`2026-12-13`) |
-| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` on `feat/apple-ui-overhaul` |
+| **Teachers' APEX theme** | `apex/stso.css`, `web/stso-theme.js`, `web/sam-tet.webp` | APEX App `166554` | Deployed and verified on the Stock Dashboard on 2026-12-13 |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — Concert Hall Editorial UI overhaul merged to `main` (`2026-12-13`) |
+| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
 
 ---
 
@@ -38,8 +38,8 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ### 2026-12-13 01:08 MYT — Concert Hall Editorial UI Overhaul (Fraunces + Warm Ivory / Velvet Dark + Theme Toggle)
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)
-- **Commit / Status:** Branch `feat/apple-ui-overhaul` (on top of `cbacfe9`)
-- **Deployment Sync:** Git [x] (PR branch) · Oracle SQL 00–07 [ ] · ORDS 09 [ ] · APEX CSS [N/A] · Vercel `web/` [ ]
+- **Commit / Status:** `feat/apple-ui-overhaul` merged into `main`
+- **Deployment Sync:** Git [x] (`main`) · Oracle SQL 00–07 [ ] · ORDS 09 [ ] · APEX CSS [N/A] · Vercel `web/` [ ]
 - **Files Changed:** `web/index.html`, `web/app.css`, `web/app.js`, `AGENTS.md`, `docs/TEAM_DISCORD_SETUP.md`, `.gitignore`, `DEVLOG.md`
 - **Summary & Rationale:**
   1. **Editorial Typography & Dual Theme Switcher (`web/index.html`, `web/app.css`, `web/app.js`):**
@@ -54,10 +54,15 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
   - `node --check web/app.js` & `verify_web.cjs` (Node DOM/fetch harness on `snapshot.json` + synthetic edge cases): **Passed** (`0` `console.assert` failures).
   - Live browser audit (`http://localhost:8765`) across Desktop (`1440×900`) in **both Light and Dark modes** (`A+ Larger Text`, Stock + Instrument Drawer, Borrowing Form quick-picks + Digital Loan Slip, theme-switch input preservation) and Mobile (`390×844`): **Passed** (`0` console errors, `0` failed local asset requests, and mobile header/`.card-link` wrapping tightened to eliminate minor horizontal overflow).
 
+### 2026-12-13 00:51 MYT — Teachers' theme selector deployed
+- Codex uploaded the shared selector and stylesheet to APEX app 166554 and linked `#APP_FILES#stso-theme.js`. After updating `stso.css`, use Save Changes in its APEX source editor to regenerate `stso.min.css` for the existing `#APP_FILES#stso#MIN#.css` reference.
+- Adjusted the Iris navigation tree height in `apex/stso.css` so the control appears directly below Rental Rates. Verified all three modes, a saved Light selection after reload, and the final Auto placement on the live Stock Dashboard.
+- The deployed files matched the local sources. The shared script passed syntax checks and all 18 website snapshot assertions passed. No SQL or ORDS changes were made.
+
 ### 2026-12-13 00:42 MYT — Apple Daylight & Dark Mode Web UI/UX Overhaul & STSO Brand Assets
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)
-- **Commit / Status:** Branch `feat/apple-ui-overhaul` (rebased cleanly onto `c9aa776`)
-- **Deployment Sync:** Git [x] (PR branch) · Oracle SQL 00–07 [ ] · ORDS 09 [ ] · APEX CSS [N/A] · Vercel `web/` [ ]
+- **Commit / Status:** Branch `feat/apple-ui-overhaul` (`cbacfe9`)
+- **Deployment Sync:** Git [x] · Oracle SQL 00–07 [ ] · ORDS 09 [ ] · APEX CSS [N/A] · Vercel `web/` [ ]
 - **Files Changed:** `web/index.html`, `web/app.css`, `web/app.js`, `web/assets/stso-mark.png`, `web/assets/favicon.png`, `web/assets/stso-crest-mono.png`, `docs/BRAND_TOOLKIT.md`, `DEVLOG.md`
 - **Summary & Rationale:**
   1. **Official STSO Brand Extraction (`web/assets/`, `docs/BRAND_TOOLKIT.md`):**
@@ -75,6 +80,11 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Verification:**
   - `node --check web/app.js` & `verify_web.cjs` (Node DOM/fetch harness on `snapshot.json` + synthetic edge cases): **Passed** (0 `console.assert` failures).
   - Light Mode live browser audit (`http://localhost:8765`, Desktop `1440×900` & Mobile `390×844`, `A+ Larger Text`, section filter, Instrument & Member drawers, quick-pick chips, and visual polish pass): **Passed** (0 console errors, 0 failed asset requests, 0 horizontal overflow); Dark Mode (`@media screen and (prefers-color-scheme: dark)` + light `@media print`) verified structurally via CSS/Node checks (manual browser preview on `localhost:8765`).
+
+### 2026-12-13 00:40 MYT — Light, Dark and Auto sidebar controls
+- Codex added a shared picker in `web/stso-theme.js` below Database source on the website and after the teachers' navigation tree in APEX. Each site remembers its own choice. Auto follows system changes.
+- Chrome checks passed for manual overrides, reloads, live Auto changes, arrow keys and light print styles on the website and a local Universal Theme sample. The mobile menu and 18 website snapshot assertions passed.
+- Deploy `web/` to Vercel. APEX requires both updated static files and a JavaScript file URL. No SQL or ORDS updates are needed for the picker.
 
 ### 2026-12-13 00:30 MYT — Automatic light and dark themes
 - Codex updated `web/index.html`, `web/app.css` and `apex/stso.css` to follow the system colour scheme. The screen-only dark palette keeps printed records light.

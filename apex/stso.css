@@ -2,6 +2,7 @@
    Blue accent, DM Sans and a system-aware palette shared with the public website.
 
    Install: Shared Components > Static Application Files > Create File "stso.css", paste this file,
+   add web/stso-theme.js as #APP_FILES#stso-theme.js under JavaScript > File URLs,
    and upload web/sam-tet.webp as "sam-tet.webp" if using .stso-hero-photo,
    then Shared Components > User Interface Attributes > CSS > File URLs: #APP_FILES#stso#MIN#.css
    Works on the Iris theme style. Colours match web/app.css. */
@@ -100,8 +101,8 @@
 }
 
 /* Keep these colours in sync with web/app.css. APEX loads this file independently. */
-@media screen and (prefers-color-scheme: dark) {
-  :root {
+@media screen {
+  :root[data-stso-theme="dark"] {
     color-scheme: dark;
     --stso-ground: #111113;
     --stso-surface: #1b1b1e;
@@ -175,7 +176,21 @@
     --a-report-controls-cell-label-background-color: var(--stso-raised);
     --a-report-controls-cell-label-text-color: var(--stso-text);
   }
-  .stso-hero-photo::before { filter: brightness(0.8); }
+  :root[data-stso-theme="dark"] .stso-hero-photo::before { filter: brightness(0.8); }
+  /* Iris gives interactive reports their own toolbar, sticky header and cells. */
+  :root[data-stso-theme="dark"] :is(.a-IRR, .a-IRR-toolbar, .a-IRR-controlsContainer,
+      .a-IRR-paginationWrap, .a-IRR-table td, .a-IRR-search-field) {
+    background-color: var(--stso-surface);
+    color: var(--stso-text);
+    border-color: var(--stso-border);
+  }
+  :root[data-stso-theme="dark"] .a-IRR-header {
+    background-color: var(--stso-raised);
+    color: var(--stso-text);
+    border-color: var(--stso-border);
+  }
+  :root[data-stso-theme="dark"] .a-IRR-headerLink { color: var(--stso-accent); }
+  :root[data-stso-theme="dark"] .a-IRR-table tr:hover td { background-color: var(--stso-accent-soft); }
 }
 
 body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialiased; }
@@ -217,6 +232,24 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-current--top,
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected,
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected.is-hover { background-color: var(--stso-accent-soft) !important; color: var(--stso-accent-ink); }
+
+/* Keep the picker outside the APEX tree so arrow keys still navigate its rows. */
+.t-Body-nav .t-TreeNav:has(+ .stso-theme-picker) {
+  /* Iris reserves the full sidebar height for the tree, even on short menus. */
+  min-height: 0;
+  height: auto;
+}
+.stso-theme-picker { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 10px 16px; padding: 3px; border: 1px solid var(--stso-accent-track); border-radius: 9px; background: var(--stso-surface); }
+.stso-theme-picker label { position: relative; margin: 0; cursor: pointer; }
+.stso-theme-picker input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+.stso-theme-picker span { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; border: 1px solid transparent; border-radius: 6px; color: var(--stso-muted); font-size: 13px; font-weight: 500; }
+.stso-theme-picker svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stso-theme-picker label:hover span { background: var(--stso-raised); color: var(--stso-text); }
+.stso-theme-picker input:checked + span { background: var(--stso-accent-soft); border-color: var(--stso-accent-track); color: var(--stso-accent-ink); font-weight: 600; }
+.stso-theme-picker input:focus-visible + span { outline: 2px solid var(--stso-accent); outline-offset: 1px; }
+.js-navCollapsed .t-Body-nav .stso-theme-picker { display: none; }
+@media (pointer: coarse) { .stso-theme-picker span { min-height: 44px; } }
+@media print { .stso-theme-picker { display: none; } }
 
 /* the home page's hero: the website's pale blue banner */
 .t-HeroRegion { margin: 16px 16px 0; padding: 24px 28px; border: 1px solid var(--stso-accent-track); border-radius: 8px; background-color: var(--stso-accent-soft); }
