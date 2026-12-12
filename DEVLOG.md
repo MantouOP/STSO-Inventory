@@ -28,13 +28,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
-| **Teachers' APEX theme** | `apex/stso.css`, `web/stso-theme.js`, `web/sam-tet.webp` | APEX App `166554` | Upload the CSS and JS together and link the script in User Interface Attributes |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Verify the deployed site includes the system theme and PR #2 updates |
+| **Teachers' APEX theme** | `apex/stso.css`, `web/stso-theme.js`, `web/sam-tet.webp` | APEX App `166554` | Deployed and verified on the Stock Dashboard on 2026-12-13 |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | All six public files verified against `c0a5514` |
 | **STSO Brand Banner** | `Assets/channels4_banner.jpg` | Local untracked asset | Untracked / not yet integrated into `web/` or `apex/` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 00:51 MYT — Teachers' theme selector deployed
+- Codex uploaded the shared selector and stylesheet to APEX app 166554 and linked `#APP_FILES#stso-theme.js`. After updating `stso.css`, use Save Changes in its APEX source editor to regenerate `stso.min.css` for the existing `#APP_FILES#stso#MIN#.css` reference.
+- Adjusted the Iris navigation tree height in `apex/stso.css` so the control appears directly below Rental Rates. Verified all three modes, a saved Light selection after reload, and the final Auto placement on the live Stock Dashboard.
+- The deployed files matched the local sources. The shared script passed syntax checks and all 18 website snapshot assertions passed. No SQL or ORDS changes were made.
 
 ### 2026-12-13 00:40 MYT — Light, Dark and Auto sidebar controls
 - Codex added a shared picker in `web/stso-theme.js` below Database source on the website and after the teachers' navigation tree in APEX. Each site remembers its own choice. Auto follows system changes.

@@ -234,6 +234,11 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected.is-hover { background-color: var(--stso-accent-soft) !important; color: var(--stso-accent-ink); }
 
 /* Keep the picker outside the APEX tree so arrow keys still navigate its rows. */
+.t-Body-nav .t-TreeNav:has(+ .stso-theme-picker) {
+  /* Iris reserves the full sidebar height for the tree, even on short menus. */
+  min-height: 0;
+  height: auto;
+}
 .stso-theme-picker { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 10px 16px; padding: 3px; border: 1px solid var(--stso-accent-track); border-radius: 9px; background: var(--stso-surface); }
 .stso-theme-picker label { position: relative; margin: 0; cursor: pointer; }
 .stso-theme-picker input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
