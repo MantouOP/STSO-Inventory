@@ -5,7 +5,7 @@
 -- Reports and searches for the user requirements on our poster.
 -- Search values (e.g. 'Cello-2', 'Violin', 'Lim Jia Hui') are examples:
 -- change them to search for something else.
--- Overdue and "due soon" depend on today's date (SYSDATE).
+-- Overdue and "due soon" depend on today's date (Malaysia time, UTC+8).
 --
 --   Q1  R3      Stock dashboard per section
 --   Q2  R2      Pending requests waiting for a decision
@@ -115,14 +115,14 @@ SELECT m.full_name,
        m.phone_no,
        li.instrument_code,
        l.due_date,
-       TRUNC(SYSDATE) - l.due_date  AS days_overdue
+       TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) - l.due_date  AS days_overdue
   FROM loan l
   JOIN member m     ON m.member_id = l.member_id
   JOIN loan_item li ON li.loan_id = l.loan_id
  WHERE l.status = 'Approved'
    AND li.borrow_date IS NOT NULL
    AND li.return_date IS NULL
-   AND l.due_date < TRUNC(SYSDATE)
+   AND l.due_date < TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24)
  ORDER BY days_overdue DESC;
 
 
@@ -132,13 +132,14 @@ SELECT m.full_name,
        li.borrow_date,
        l.due_date,
        FLOOR(MONTHS_BETWEEN(l.due_date, l.decision_date)) AS loan_months,
-       l.due_date - TRUNC(SYSDATE)                         AS days_left
+       l.due_date - TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) AS days_left
   FROM loan l
   JOIN member m     ON m.member_id = l.member_id
   JOIN loan_item li ON li.loan_id = l.loan_id
  WHERE l.status = 'Approved'
    AND li.return_date IS NULL
-   AND l.due_date BETWEEN TRUNC(SYSDATE) AND LAST_DAY(ADD_MONTHS(TRUNC(SYSDATE), 1))
+   AND l.due_date BETWEEN TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24)
+                      AND LAST_DAY(ADD_MONTHS(TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24), 1))
  ORDER BY loan_months DESC, l.due_date;
 
 

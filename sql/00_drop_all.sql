@@ -34,8 +34,9 @@ BEGIN
     drop_if_exists('DROP TABLE instrument  PURGE');
     drop_if_exists('DROP TABLE section     PURGE');
 
-    -- Triggers are dropped with their tables; the shared procedures are not
+    -- Triggers are dropped with their tables; shared procedures and packages are not
     drop_if_exists('DROP PROCEDURE check_loan_rules');
     drop_if_exists('DROP PROCEDURE submit_request');
+    drop_if_exists('DROP PACKAGE stso_trg_ctx');
 END;
 /

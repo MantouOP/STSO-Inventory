@@ -111,7 +111,8 @@
           const snap = await getJSON('snapshot.json', 8000);
           S.m = build(snap);
           S.source = 'snapshot';
-          S.at = new Date(`${snap.summary.as_of}Z`);
+          const rawAt = snap.summary.as_of || '';
+          S.at = new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(rawAt) ? rawAt : `${rawAt}Z`);
         } catch (err2) {
           console.error('The saved copy could not be read either:', err2);
         }
@@ -202,7 +203,8 @@
     console.assert(c.value === d.summary.asset_value_rm, 'value of the instruments', c.value, d.summary.asset_value_rm);
     console.assert(sum(sections, 'total') === c.active, 'every instrument sits in one section');
     sections.forEach((s, k) => console.assert(s.total === d.stock[k].total && s.free === d.stock[k].available, 'section', s.name));
-    console.assert(slip.filter((l) => !l.ret).length <= c.out + c.overdue, 'the slip shows every handed-over instrument still out');
+    const handedOut = active.filter((i) => (i.state === 'On loan' || i.state === 'Overdue') && i.borrow).length;
+    console.assert(slip.filter((l) => !l.ret).length === handedOut, 'the slip shows every handed-over instrument still out');
     overdue.forEach((i) => {
       const l = loans.find((x) => x.code === i.code && x.state === 'Overdue');
       console.assert(l && l.daysOver === i.daysOver, 'days overdue agree', i.code);
@@ -272,7 +274,7 @@
   function instState(i) {
     switch (i.state) {
       case 'Available': return '<span class="pill acc">Free</span>';
-      case 'On loan': return '<span class="pill">On loan</span>';
+      case 'On loan': return i.borrow ? '<span class="pill">On loan</span>' : '<span class="pill">To collect</span>';
       case 'Overdue': return `<span class="pill neg">${plural(i.daysOver, 'day')} overdue</span>`;
       case 'Damaged': return '<span class="pill warn">Damaged</span>';
       default: return '<span class="quiet">Written off</span>';
@@ -294,8 +296,8 @@
     const i = m.byCode[l.code];
     const held = (m.holds[l.member] || []).filter((h) => h.code !== l.code);
     const asked = m.pending.filter((p) => p.id === l.id).length;
-    if (i && (i.state === 'On loan' || i.state === 'Overdue') && i.holder !== l.member) {
-      return { warn: true, text: `${l.code} is out with ${i.holder} until ${fmtDate(i.due)}` };
+    if (i && (i.state === 'On loan' || i.state === 'Overdue')) {
+      return { warn: true, text: `${l.code} is ${i.borrow ? 'out with' : 'approved for'} ${i.holder} until ${fmtDate(i.due)}` };
     }
     if (i && (i.state === 'Damaged' || i.state === 'Written off')) return { warn: true, text: `${l.code} is ${i.state.toLowerCase()} and cannot be lent` };
     if (held.length + asked > LIMIT) return { warn: true, text: `Already holds ${listJoin(held.map((h) => h.code))}; the limit is ${LIMIT}` };
@@ -400,7 +402,8 @@
     let t = `${i.code}, ${i.brand}: `;
     if (i.state === 'Available') t += 'free';
     else if (i.state === 'Damaged') t += 'damaged';
-    else t += `with ${i.holder}, due back ${fmtDate(i.due)}${i.state === 'Overdue' ? `, ${plural(i.daysOver, 'day')} overdue` : ''}`;
+    else if (i.borrow) t += `with ${i.holder}, due back ${fmtDate(i.due)}${i.state === 'Overdue' ? `, ${plural(i.daysOver, 'day')} overdue` : ''}`;
+    else t += `approved for ${i.holder} (to collect), due back ${fmtDate(i.due)}`;
     const req = m.waitingFor[i.code];
     if (req) t += `. ${plural(req.length, 'request')} waiting`;
     return t;
@@ -410,7 +413,7 @@
     const k = KIND[i.state];
     const right = k === 'out' ? initials(i.holder) : k === 'overdue' ? `${i.daysOver} d` : '';
     return `<button type="button" class="cell ${k}" data-code="${esc(i.code)}" aria-pressed="${S.shelf.selected === i.code}" aria-label="${esc(cellLabel(m, i))}">`
-      + `<span class="n">${i.no}</span>${right ? `<span class="r" aria-hidden="true">${esc(right)}</span>` : ''}`
+      + `<span class="n">${esc(i.no)}</span>${right ? `<span class="r" aria-hidden="true">${esc(right)}</span>` : ''}`
       + `${m.waitingFor[i.code] ? '<i class="req" aria-hidden="true"></i>' : ''}</button>`;
   }
 
@@ -644,8 +647,10 @@
     try {
       // an HTML form post, so the browser sends it without a preflight
       const r = await fetch(`${API}request`, { method: 'POST', body, signal: ctl.signal, cache: 'no-store' });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const ct = r.headers.get('content-type') || '';
+      if (!r.ok && !ct.includes('application/json')) throw new Error(`HTTP ${r.status}`);
       const j = await r.json();
+      if (!r.ok && j.ok) throw new Error(`HTTP ${r.status}`);
       if (j.ok) {
         S.form.sent = { id: j.loan_id, due: j.due_date, name: v.name.trim(), codes };
         S.form.v = { ...BLANK };

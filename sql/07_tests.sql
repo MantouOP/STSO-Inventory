@@ -165,6 +165,9 @@ BEGIN
         q'[UPDATE loan SET status = 'Approved', teacher_id = 1, decision_date = DATE '2027-06-01'
            WHERE loan_id = 12]');
 
+    expect_error('T37 BR7  items on a closed loan cannot be modified or removed', -20008,
+        q'[DELETE FROM loan_item WHERE loan_id = 1 AND instrument_code = 'Violin-6']');
+
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || '--- Normal work still goes through ---');
 
@@ -212,6 +215,28 @@ BEGIN
     expect_ok('T32 BR9  due date built with LAST_DAY(ADD_MONTHS(...)) is accepted',
         q'[INSERT INTO loan (member_id, request_date, due_date)
            VALUES (3, DATE '2026-12-09', LAST_DAY(ADD_MONTHS(DATE '2026-12-09', 6)))]');
+
+    expect_ok('T38 BR7  withdrawing a pending request cascades cleanly without mutating-table error',
+        q'[DELETE FROM loan WHERE loan_id = 12 AND status = 'Pending']');
+
+    expect_ok('T39 BR7  a remark can still be added to a rejected request',
+        q'[UPDATE loan_item SET remark = 'Rejected: updated note' WHERE loan_id = 4]');
+
+    expect_ok('T40 R4   an approved item not yet handed over shows item_state = Approved',
+        q'[DECLARE
+               v_state VARCHAR2(20);
+           BEGIN
+               INSERT INTO loan (loan_id, member_id, teacher_id, request_date, status, decision_date, due_date)
+               VALUES (902, 3, 1, DATE '2026-12-09', 'Approved', DATE '2026-12-10', DATE '2027-06-30');
+               INSERT INTO loan_item (loan_id, instrument_code)
+               VALUES (902, 'Violin-3');
+               SELECT item_state INTO v_state
+                 FROM v_loan_register
+                WHERE loan_id = 902 AND instrument_code = 'Violin-3';
+               IF v_state <> 'Approved' THEN
+                   RAISE_APPLICATION_ERROR(-20999, 'got ' || v_state);
+               END IF;
+           END;]');
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || 'Result: ' || g_pass || ' passed, ' || g_fail || ' failed');
 END;
