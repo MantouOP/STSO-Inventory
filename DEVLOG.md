@@ -28,13 +28,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
-| **Teachers' APEX App CSS** | `apex/stso.css`, `web/sam-tet.webp` | APEX App `166554` (`#APP_FILES#stso#MIN#.css`) | Synced on `main` (`3fa16b5`, `926ddba`) |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — local `web/app.js` & `web/snapshot.json` updated (`2026-12-13`) |
+| **Teachers' APEX App CSS** | `apex/stso.css`, `web/sam-tet.webp` | APEX App `166554` (`#APP_FILES#stso#MIN#.css`) | **Pending upload** of the system theme update to `stso.css` |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Verify the deployed site includes the system theme and PR #2 updates |
 | **STSO Brand Banner** | `Assets/channels4_banner.jpg` | Local untracked asset | Untracked / not yet integrated into `web/` or `apex/` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 00:30 MYT — Automatic light and dark themes
+- Codex updated `web/index.html`, `web/app.css` and `apex/stso.css` to follow the system colour scheme. The screen-only dark palette keeps printed records light.
+- Chrome checks covered all five website screens at 390, 768 and 1440 pixels. Switching themes preserved form input. Stock and loan record print previews retained white backgrounds. All 18 snapshot assertions passed.
+- Checked a local Oracle Universal Theme sample with the updated stylesheet. The live Iris theme still needs verification after upload. No database changes are required for this update.
 
 ### 2026-12-13 00:20 MYT — PR #2 merge and Oracle trigger correction
 - Codex replaced the early `RETURN` in `sql/02_triggers.sql` with an `ELSE` branch to avoid [PLS-00678](https://docs.oracle.com/en/error-help/db/pls-00678/). Deletes clear the cascade context and skip the validation loop.

@@ -1,5 +1,5 @@
 /* STSO Inventory, the teachers' APEX app (166554): the website's look on the Universal Theme.
-   Blue accent, DM Sans, a light header and side menu, white cards on a pale ground, and smooth page changes.
+   Blue accent, DM Sans and a system-aware palette shared with the public website.
 
    Install: Shared Components > Static Application Files > Create File "stso.css", paste this file,
    and upload web/sam-tet.webp as "sam-tet.webp" if using .stso-hero-photo,
@@ -9,6 +9,7 @@
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap");
 
 :root {
+  color-scheme: light;
   --stso-ground: #f9fafb;
   --stso-surface: #ffffff;
   --stso-raised: #f3f4f6;
@@ -17,6 +18,7 @@
   --stso-text: #111827;
   --stso-muted: #5f6672;
   --stso-accent: #2a5db0;
+  --stso-on-accent: #fff;
   --stso-accent-hover: #234f97;
   --stso-accent-soft: #eff4fb;
   --stso-accent-track: #d3e0f3;
@@ -29,11 +31,11 @@
 
   /* one hue, and the status colours of the website */
   --ut-palette-primary: var(--stso-accent);
-  --ut-palette-primary-contrast: #fff;
+  --ut-palette-primary-contrast: var(--stso-on-accent);
   --ut-palette-primary-shade: var(--stso-accent-soft);
   --ut-palette-primary-text: var(--stso-accent);
   --ut-palette-primary-alt: var(--stso-accent-ink);
-  --ut-palette-primary-alt-contrast: #fff;
+  --ut-palette-primary-alt-contrast: var(--stso-on-accent);
   --ut-palette-primary-alt-shade: var(--stso-accent-soft);
   --ut-palette-primary-alt-text: var(--stso-accent-ink);
   --ut-palette-info: var(--stso-accent);
@@ -95,6 +97,85 @@
   --ut-login-region-background-color: var(--stso-surface);
   --ut-login-region-filter: none;
   --ut-login-region-box-shadow: 0 24px 48px -28px rgba(27, 61, 115, 0.35);
+}
+
+/* Keep these colours in sync with web/app.css. APEX loads this file independently. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --stso-ground: #111113;
+    --stso-surface: #1b1b1e;
+    --stso-raised: #26262b;
+    --stso-border: #36363d;
+    --stso-rule: #2d2d33;
+    --stso-text: #f4f4f6;
+    --stso-muted: #bfc1ca;
+    --stso-accent: #8cbaff;
+    --stso-on-accent: #0e203b;
+    --stso-accent-hover: #a7cbff;
+    --stso-accent-soft: #1b293e;
+    --stso-accent-track: #354d70;
+    --stso-accent-ink: #c1daff;
+
+    --ut-palette-info-contrast: var(--stso-on-accent);
+    --ut-palette-success: #65d59c;
+    --ut-palette-success-shade: #173628;
+    --ut-palette-success-text: #90e6b8;
+    --ut-palette-warning: #ffcc80;
+    --ut-palette-warning-shade: #372b19;
+    --ut-palette-warning-text: #ffda99;
+    --ut-palette-danger: #ff9498;
+    --ut-palette-danger-shade: #432327;
+    --ut-palette-danger-text: #ffb3b5;
+    --ut-palette-success-contrast: var(--stso-ground);
+    --ut-palette-warning-contrast: var(--stso-ground);
+    --ut-palette-danger-contrast: var(--stso-ground);
+
+    --ut-body-title-background-color: var(--stso-ground);
+    --ut-body-nav-scrollbar-thumb-background-color: #70717d;
+    --ut-body-actions-text-color: var(--stso-text);
+    --ut-body-sidebar-text-color: var(--stso-text);
+    --ut-breadcrumb-item-text-color: var(--stso-muted);
+    --ut-treeview-badge-text-color: var(--stso-on-accent);
+    --ut-region-header-background-color: var(--stso-surface);
+    --ut-region-header-text-color: var(--stso-text);
+    --ut-component-background-color: var(--stso-surface);
+    --ut-component-inner-border-color: var(--stso-rule);
+    --ut-component-text-default-color: var(--stso-text);
+    --ut-component-text-title-color: var(--stso-text);
+    --ut-component-text-subtitle-color: var(--stso-muted);
+    --ut-component-text-muted-color: var(--stso-muted);
+    --ut-component-highlight-background-color: var(--stso-raised);
+    --ut-component-toolbar-background-color: var(--stso-raised);
+    --ut-component-badge-background-color: var(--stso-raised);
+
+    --a-menu-background-color: var(--stso-surface);
+    --a-menu-border-color: var(--stso-border);
+    --a-menu-text-color: var(--stso-text);
+    --a-menu-focused-background-color: var(--stso-accent-soft);
+    --a-menu-focused-text-color: var(--stso-accent-ink);
+    --a-button-background-color: var(--stso-raised);
+    --a-button-text-color: var(--stso-text);
+    --a-button-hover-background-color: var(--stso-border);
+    --ut-field-label-text-color: var(--stso-text);
+    --ut-field-fl-input-focus-icon-color: var(--stso-on-accent);
+    --a-field-input-text-color: var(--stso-text);
+    --a-field-input-border-color: #70717d;
+    --a-field-input-background-color: var(--stso-ground);
+    --a-field-input-hover-background-color: var(--stso-raised);
+    --a-field-input-focus-background-color: var(--stso-ground);
+
+    --ut-report-cell-border-color: var(--stso-rule);
+    --ut-report-cell-hover-background-color: var(--stso-accent-soft);
+    --ut-report-header-background-color: var(--stso-raised);
+    --a-gv-background-color: var(--stso-surface);
+    --a-gv-cell-border-color: var(--stso-rule);
+    --a-gv-header-cell-border-color: var(--stso-border);
+    --a-gv-row-hover-background-color: var(--stso-accent-soft);
+    --a-report-controls-cell-label-background-color: var(--stso-raised);
+    --a-report-controls-cell-label-text-color: var(--stso-text);
+  }
+  .stso-hero-photo::before { filter: brightness(0.8); }
 }
 
 body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialiased; }
@@ -173,11 +254,13 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .a-Button--hot, .a-CardView-button--hot, .apex-button-group input:checked + label, .t-Button--hot,
 .t-Form-fieldContainer--radioButtonGroup .apex-item-group--rc input:checked + label, .ui-button--hot {
   --a-button-background-color: var(--stso-accent);
-  --a-button-text-color: #fff;
+  --a-button-text-color: var(--stso-on-accent);
+  --a-button-hover-text-color: var(--stso-on-accent);
+  --a-button-active-text-color: var(--stso-on-accent);
   --a-button-hover-background-color: var(--stso-accent-hover);
   --a-button-active-background-color: var(--stso-accent-ink);
 }
-.a-Button--hot.t-Button--simple, .t-Button--hot.t-Button--simple { --a-button-border-color: var(--stso-accent); --a-button-text-color: var(--stso-accent); --a-button-hover-text-color: #fff; }
+.a-Button--hot.t-Button--simple, .t-Button--hot.t-Button--simple { --a-button-border-color: var(--stso-accent); --a-button-text-color: var(--stso-accent); --a-button-hover-text-color: var(--stso-on-accent); }
 .a-Button--hot.t-Button--link, .t-Button--hot.t-Button--link, .a-Button--hot.a-Button--noUI, .t-Button--hot.t-Button--noUI { --a-button-text-color: var(--stso-accent); color: var(--stso-accent); }
 
 /* reports and grids */
