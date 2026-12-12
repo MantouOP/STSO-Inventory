@@ -49,6 +49,7 @@ Before finishing any session that modifies code or SQL:
    - For `sql/`: verify zero bare `SYSDATE` usage, all objects match `sql/00_drop_all.sql`, and all PL/SQL blocks end with `/`.
 2. **Keep `snapshot.json` consistent:** If you change any column/key in `sql/09_rest_api.sql`, recapture or update `web/snapshot.json` so the offline fallback stays compatible with `web/app.js`.
 3. **Update `DEVLOG.md`:** Add an entry at the top of [`DEVLOG.md`](DEVLOG.md) stating what changed, what was verified locally, and whether Oracle APEX / ORDS / Vercel still need to be synced.
+4. **Update Discord (`#agent-sync`):** Always post a concise summary in `#agent-sync` (`1581361306097811577`) after finishing any task, commit, merge, or deployment.
 
 ---
 
@@ -76,9 +77,9 @@ Update this table as teammates connect their own Discord bots:
 
 1. **Stay scoped to this server:** Only read from or post to Server `1581361228750782580` (`#agent-sync` `1581361306097811577` and `#contracts` `1581361333243355357`). Do **not** post in `#team-chat` or any other assignment's server.
 2. **Pull context before integration edits:** Before changing `sql/09_rest_api.sql`, `web/app.js`, `web/snapshot.json`, `apex/stso.css`, or shared table/view columns, read the latest messages in `#agent-sync` and `#contracts`.
-3. **Broadcast contract changes:** Whenever you modify an ORDS endpoint, JSON response/request key, SQL view/table column, or deployment state:
-   - Post a concise summary (endpoints/tables/files changed, payload diff, and whether APEX/ORDS/Vercel still need syncing) in `#agent-sync`.
-   - Post or update stable schemas in `#contracts`.
+3. **Broadcast updates after finishing any task:** Every time you finish modifying code, SQL, docs, merges, or deployments:
+   - Post a concise summary (what changed, commits/files, verification run, and whether APEX/ORDS/Vercel still need syncing) in `#agent-sync`.
+   - Post or update stable schemas in `#contracts` if an ORDS endpoint, JSON key, or SQL view/table column changed.
    - `@mention` the teammate bot(s) whose module depends on the change.
 4. **Loop prevention:** NEVER post a reply solely to say *"thanks"*, *"got it"*, *"noted"*, or *"acknowledged"*.
 5. **Secrets & PDPA safety:** NEVER post Discord bot tokens, Oracle APEX passwords, API keys, or real/sample sensitive fields (`ic_no`, `phone_no`, `address`) in Discord or commit tokens to Git.
