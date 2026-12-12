@@ -4,7 +4,7 @@ An Oracle database for **Sam Tet Symphony Orchestra (STSO)** at SMJK Sam Tet, Ip
 
 This is Part 2 of our WIA2001 Database group project (OCC1, Group 1). It builds the 3NF design from our Part 1 poster.
 
-**Website:** https://stso-inventory.vercel.app, laid out as in our interview notes: a Sam Tet banner, the stock (No, instrument, codes, total) beside the form responses, the **borrowing form** that replaces the paper slip and the Google form, and the loan record in the paper slip's columns (code, class, dates and signatures, brand, remark). It reads and writes the database through the REST API in `sql/09_rest_api.sql`. The form can only add a Pending request, checked against the member's name, class and the last 4 digits of their IC; teachers still approve, hand over and record returns. IC numbers, phone numbers and addresses never leave the database. The site follows the system theme, even when you switch while filling out a form. Printed stock lists and loan records stay light. The site's source is in `web/`.
+**Website:** https://stso-inventory.vercel.app, laid out as in our interview notes: a Sam Tet banner, the stock (No, instrument, codes, total) beside the form responses, the **borrowing form** that replaces the paper slip and the Google form, and the loan record in the paper slip's columns (code, class, dates and signatures, brand, remark). It reads and writes the database through the REST API in `sql/09_rest_api.sql`. The form can only add a Pending request, checked against the member's name, class and the last 4 digits of their IC; teachers still approve, hand over and record returns. IC numbers, phone numbers and addresses never leave the database. Choose Light, Dark or Auto below Database source. Auto follows the system theme. Your browser remembers the choice. Printed stock lists and loan records stay light. The site's source is in `web/`.
 
 **Teachers' app:** https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home (Oracle APEX app on these tables; sign-in needed). Teachers approve requests and record hand-overs and returns here. It shares the website's look (blue accent, DM Sans, automatic light and dark themes) and changes pages with a short cross-fade, from `apex/stso.css`, and it can be installed on a phone or computer as an app. The schema was built from `sql/00` to `sql/05`, and all 40 tests in `sql/07_tests.sql` pass on it.
 
@@ -119,6 +119,8 @@ Run them in number order. Each file says at the top what it covers.
 `08_roles_dba_only.sql` is separate because creating roles needs DBA rights. Run it as `SYSTEM` on Oracle XE.
 
 `09_rest_api.sql` needs Oracle REST Data Services and a REST-enabled schema (on oracleapex.com both are already set up). Run it after `03_views.sql`.
+
+**Theme selector for teachers.** In APEX App Builder, upload `web/stso-theme.js` and update `apex/stso.css` under Shared Components > Static Application Files. In User Interface Attributes, add `#APP_FILES#stso-theme.js` to JavaScript > File URLs and keep `#APP_FILES#stso#MIN#.css` in CSS > File URLs. The selector appears below Rental Rates when the menu is expanded. Its setting is separate from the public website.
 
 **The website.** From `web/`, run `vercel deploy --prod` to publish it. To try it locally, serve `web/` with any static file server; it reads the live API from the browser.
 

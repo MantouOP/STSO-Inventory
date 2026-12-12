@@ -52,9 +52,9 @@
   --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6'%3E%3Cpath d='M-1 1l2-2M0 6l6-6M5 7l2-2' stroke='%239aa1ab' stroke-width='1'/%3E%3C/svg%3E");
 }
 
-/* Follow the system while keeping stock lists and loan slips light on paper. */
-@media screen and (prefers-color-scheme: dark) {
-  :root {
+/* The theme picker resolves Auto to the system colour. Keep printed lists light. */
+@media screen {
+  :root[data-stso-theme="dark"] {
     color-scheme: dark;
     --ground: #111113;
     --surface: #1b1b1e;
@@ -81,7 +81,7 @@
     --pill-neutral-bg: var(--raised); --pill-neutral-ink: #dbdce2;
     --pill-accent-bg: var(--accent-soft); --pill-accent-ink: var(--accent-ink);
   }
-  .b-photo { filter: brightness(0.8); }
+  :root[data-stso-theme="dark"] .b-photo { filter: brightness(0.8); }
 }
 
 /* ---------- reset ---------- */
@@ -119,6 +119,14 @@ a { color: inherit; text-decoration: none; }
 .nav-item[aria-current="page"] svg { stroke: var(--accent); }
 .side-note { margin-top: auto; padding: 16px 8px 0; font-size: var(--fs-small); line-height: 18px; color: var(--faint); }
 .sidebar .close { display: none; }
+.stso-theme-picker { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 4px 8px; padding: 3px; border: 1px solid var(--accent-track); border-radius: 9px; background: var(--surface); }
+.stso-theme-picker label { position: relative; cursor: pointer; }
+.stso-theme-picker input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+.stso-theme-picker span { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: var(--nav-row); border: 1px solid transparent; border-radius: 6px; color: var(--muted); font-size: var(--fs-small); font-weight: 500; }
+.stso-theme-picker svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stso-theme-picker label:hover span { background: var(--raised); color: var(--text); }
+.stso-theme-picker input:checked + span { background: var(--accent-soft); border-color: var(--accent-track); color: var(--accent-ink); font-weight: 600; }
+.stso-theme-picker input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 .canvas { min-width: 0; padding: 28px var(--pad) 48px; outline: none; }
 
 /* ---------- title row ---------- */
@@ -357,6 +365,7 @@ td.remark { min-width: 140px; max-width: 220px; color: var(--muted); }
   .sidebar .close { display: inline-flex; }
   .sidebar .brand { padding-top: 6px; }
   .nav-item { height: 44px; }
+  .stso-theme-picker span { min-height: 44px; font-size: var(--fs-body); gap: 6px; }
   .canvas { padding: 20px 16px 40px; }
   .title-row { flex-direction: column; align-items: flex-start; gap: 14px; margin-bottom: 20px; }
   h1 { font-size: 24px; line-height: 32px; }

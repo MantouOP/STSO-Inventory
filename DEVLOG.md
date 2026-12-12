@@ -28,13 +28,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
-| **Teachers' APEX App CSS** | `apex/stso.css`, `web/sam-tet.webp` | APEX App `166554` (`#APP_FILES#stso#MIN#.css`) | **Pending upload** of the system theme update to `stso.css` |
+| **Teachers' APEX theme** | `apex/stso.css`, `web/stso-theme.js`, `web/sam-tet.webp` | APEX App `166554` | Upload the CSS and JS together and link the script in User Interface Attributes |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Verify the deployed site includes the system theme and PR #2 updates |
 | **STSO Brand Banner** | `Assets/channels4_banner.jpg` | Local untracked asset | Untracked / not yet integrated into `web/` or `apex/` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 00:40 MYT — Light, Dark and Auto sidebar controls
+- Codex added a shared picker in `web/stso-theme.js` below Database source on the website and after the teachers' navigation tree in APEX. Each site remembers its own choice. Auto follows system changes.
+- Chrome checks passed for manual overrides, reloads, live Auto changes, arrow keys and light print styles on the website and a local Universal Theme sample. The mobile menu and 18 website snapshot assertions passed.
+- Deploy `web/` to Vercel. APEX requires both updated static files and a JavaScript file URL. No SQL or ORDS updates are needed for the picker.
 
 ### 2026-12-13 00:30 MYT — Automatic light and dark themes
 - Codex updated `web/index.html`, `web/app.css` and `apex/stso.css` to follow the system colour scheme. The screen-only dark palette keeps printed records light.
