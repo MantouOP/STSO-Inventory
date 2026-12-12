@@ -41,13 +41,14 @@ CREATE OR REPLACE PROCEDURE submit_request (
     o_error    OUT VARCHAR2)
 IS
     v_member   member.member_id%TYPE;
-    v_code1    instrument.instrument_code%TYPE;
-    v_code2    instrument.instrument_code%TYPE;
+    v_code1    VARCHAR2(100);
+    v_code2    VARCHAR2(100);
     v_extra    VARCHAR2(100);
     v_asked    PLS_INTEGER;
     v_held     PLS_INTEGER;
     v_waiting  loan.loan_id%TYPE;
     v_remark   loan_item.remark%TYPE;
+    v_today    DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
 
     -- why an instrument cannot be asked for, or NULL when it can
     FUNCTION not_lendable (p_code IN VARCHAR2) RETURN VARCHAR2 IS
@@ -72,8 +73,12 @@ IS
             RETURN p_code || ' is not in the instrument list.';
     END not_lendable;
 BEGIN
-    -- 1. who is asking
-    IF NOT REGEXP_LIKE(p_ic4, '^[0-9]{4}$') THEN
+    -- 1. who is asking (FOR UPDATE locks the member row to prevent double-submit races)
+    IF TRIM(p_name) IS NULL OR TRIM(p_class) IS NULL THEN
+        o_error := 'Type your full name and class.';
+        RETURN;
+    END IF;
+    IF p_ic4 IS NULL OR NOT REGEXP_LIKE(TRIM(p_ic4), '^[0-9]{4}$') THEN
         o_error := 'Type the last 4 digits of your IC number.';
         RETURN;
     END IF;
@@ -83,7 +88,8 @@ BEGIN
          WHERE UPPER(REGEXP_REPLACE(TRIM(full_name), '\s+', ' '))
              = UPPER(REGEXP_REPLACE(TRIM(p_name), '\s+', ' '))
            AND UPPER(REPLACE(class_name, ' ')) = UPPER(REPLACE(p_class, ' '))
-           AND SUBSTR(REPLACE(ic_no, '-'), -4) = p_ic4;
+           AND SUBSTR(REPLACE(ic_no, '-'), -4) = TRIM(p_ic4)
+           FOR UPDATE;
     EXCEPTION
         WHEN NO_DATA_FOUND OR TOO_MANY_ROWS THEN
             o_error := 'No member matches that name, class and IC. Check the spelling, '
@@ -134,12 +140,12 @@ BEGIN
     END IF;
 
     -- 4. until when: the last day of a month, within a year (BR9)
-    IF REGEXP_LIKE(p_due, '^[0-9]{4}-(0[1-9]|1[0-2])$') THEN
-        o_due := LAST_DAY(TO_DATE(p_due || '-01', 'YYYY-MM-DD'));
+    IF p_due IS NOT NULL AND REGEXP_LIKE(TRIM(p_due), '^[0-9]{4}-(0[1-9]|1[0-2])$') THEN
+        o_due := LAST_DAY(TO_DATE(TRIM(p_due) || '-01', 'YYYY-MM-DD'));
     ELSE
         o_due := NULL;
     END IF;
-    IF o_due IS NULL OR o_due <= TRUNC(SYSDATE) OR o_due > ADD_MONTHS(TRUNC(SYSDATE), 12) THEN
+    IF o_due IS NULL OR o_due <= v_today OR o_due > ADD_MONTHS(v_today, 12) THEN
         o_error := 'Choose a return month within the next 12 months.';
         o_due := NULL;
         RETURN;
@@ -148,7 +154,7 @@ BEGIN
     -- 5. the request: Pending until a teacher decides (BR7)
     v_remark := SUBSTRB(TRIM(p_remark), 1, 200);
     INSERT INTO loan (member_id, request_date, status, due_date)
-    VALUES (v_member, TRUNC(SYSDATE), 'Pending', o_due)
+    VALUES (v_member, v_today, 'Pending', o_due)
     RETURNING loan_id INTO o_loan_id;
 
     INSERT INTO loan_item (loan_id, instrument_code, remark)
@@ -198,7 +204,7 @@ SELECT (SELECT COUNT(*) FROM instrument
        (SELECT COUNT(*) FROM v_open_items)                     AS on_loan,
        (SELECT COUNT(*) FROM v_open_items
          WHERE borrow_date IS NOT NULL
-           AND due_date < TRUNC(SYSDATE))                      AS overdue,
+           AND due_date < TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24)) AS overdue,
        (SELECT COUNT(*) FROM instrument i
          WHERE i.condition_grade = 'Damaged'
            AND NOT EXISTS (SELECT 1 FROM v_open_items o
@@ -210,7 +216,8 @@ SELECT (SELECT COUNT(*) FROM instrument
        (SELECT NVL(SUM(r.fee_rm), 0)
           FROM payment p
           JOIN rental_rate r ON r.rate_code = p.rate_code)     AS fees_collected_rm,
-       TO_CHAR(SYSDATE, 'YYYY-MM-DD"T"HH24:MI:SS')             AS as_of
+       TO_CHAR(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24,
+               'YYYY-MM-DD"T"HH24:MI:SS"+08:00"')              AS as_of
   FROM dual]');
 
     -- R3: stock per section
@@ -244,7 +251,7 @@ SELECT i.instrument_code AS code,
        CASE
            WHEN o.instrument_code IS NOT NULL
                 AND o.borrow_date IS NOT NULL
-                AND o.due_date < TRUNC(SYSDATE)   THEN 'Overdue'
+                AND o.due_date < TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) THEN 'Overdue'
            WHEN o.instrument_code IS NOT NULL     THEN 'On loan'
            WHEN i.condition_grade = 'Written Off' THEN 'Written off'
            WHEN i.condition_grade = 'Damaged'     THEN 'Damaged'
@@ -275,7 +282,7 @@ SELECT loan_id, member_name, class_name, instrument_code, section_name, brand,
        borrow_date, borrow_sign, due_date, return_date, return_sign, remark,
        item_state,
        CASE WHEN item_state = 'Overdue'
-            THEN TRUNC(SYSDATE) - due_date END AS days_overdue
+            THEN TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) - due_date END AS days_overdue
   FROM v_loan_register
  ORDER BY request_date DESC, loan_id DESC, instrument_code]');
 
@@ -296,8 +303,10 @@ BEGIN
                    v_loan, v_due, v_error);
     IF v_error IS NULL THEN
         COMMIT;
+        :status_code := 201;
     ELSE
         ROLLBACK;
+        :status_code := 400;
     END IF;
     OWA_UTIL.MIME_HEADER('application/json', TRUE);
     APEX_JSON.OPEN_OBJECT;

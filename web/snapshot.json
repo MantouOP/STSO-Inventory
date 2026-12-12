@@ -1,6 +1,6 @@
 {
-"note": "Saved copy of the four API answers (sql/09_rest_api.sql), used only when the live database does not answer. Captured 2026-12-09 15:18:13 UTC. All names are made-up sample data.",
-"summary": {"instruments":28,"available":20,"on_loan":7,"overdue":1,"damaged":1,"members":16,"pending_requests":3,"asset_value_rm":85200,"fees_collected_rm":140,"as_of":"2026-12-09T15:18:13"},
+"note": "Saved copy of the four API answers (sql/09_rest_api.sql), used only when the live database does not answer. Captured 2026-12-09 23:18:13 +08:00. All names are made-up sample data.",
+"summary": {"instruments":28,"available":20,"on_loan":7,"overdue":1,"damaged":1,"members":16,"pending_requests":3,"asset_value_rm":85200,"fees_collected_rm":140,"as_of":"2026-12-09T23:18:13+08:00"},
 "stock": [
 {"no":1,"section":"Cello","codes":"Cello-1, Cello-2, Cello-3, Cello-4","total":4,"available":3,"on_loan":1,"damaged":0},
 {"no":2,"section":"Clarinet","codes":"Clarinet-1, Clarinet-2, Clarinet-3","total":3,"available":2,"on_loan":0,"damaged":1},

@@ -1,0 +1,140 @@
+# Development & Progress Log (`DEVLOG.md`)
+
+Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website changes in `STSO-Inventory`.  
+**Teammates and AI agents:** Please read [`AGENTS.md`](AGENTS.md) before editing code, and add a new entry at the **top** of this log whenever you make changes.
+
+---
+
+## Entry Template
+
+```markdown
+### YYYY-MM-DD HH:MM MYT — <Short Title>
+- **Author / Agent:** <Your Name> (+ <AI tool if used>)
+- **Commit / Status:** `<commit hash or branch>`
+- **Deployment Sync:** Git [x/ ] · Oracle SQL 00–07 [x/ ] · ORDS 09 [x/ ] · APEX CSS [x/ ] · Vercel `web/` [x/ ]
+- **Files Changed:** `path/to/file1`, `path/to/file2`
+- **Summary & Rationale:**
+  - What changed and why.
+- **Verification:**
+  - Commands/tests run and results.
+```
+
+---
+
+## Current Deployment & Sync Status
+
+| Component | Source in Repo | Live Target | Sync Status (Latest Local) |
+|---|---|---|---|
+| **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
+| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
+| **Teachers' APEX App CSS** | `apex/stso.css`, `web/sam-tet.webp` | APEX App `166554` (`#APP_FILES#stso#MIN#.css`) | Synced on `main` (`3fa16b5`, `926ddba`) |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — local `web/app.js` & `web/snapshot.json` updated (`2026-12-13`) |
+| **STSO Brand Banner** | `Assets/channels4_banner.jpg` | Local untracked asset | Untracked / not yet integrated into `web/` or `apex/` |
+
+---
+
+## Log Entries (Newest First)
+
+### 2026-12-13 00:05 MYT — UTC+8 Timezone Fix, Cascade Trigger Guard, Item Immutability, API Hardening & Docs
+- **Author / Agent:** Chew Wei Jian (+ Antigravity)
+- **Commit / Status:** Branch `fix/utc8-trigger-hardening-and-docs` (rebased cleanly on `f3d1318`)
+- **Deployment Sync:** Git [x] (PR branch) · Oracle SQL 00–07 [ ] · ORDS 09 [ ] · APEX CSS [N/A] · Vercel `web/` [ ]
+- **Files Changed:** `sql/00_drop_all.sql`, `sql/01_create_tables.sql`, `sql/02_triggers.sql`, `sql/03_views.sql`, `sql/06_queries.sql`, `sql/07_tests.sql`, `sql/09_rest_api.sql`, `web/app.js`, `web/snapshot.json`, `README.md`, `DEVLOG.md`, `AGENTS.md`, `CLAUDE.md`
+- **Summary & Rationale:**
+  1. **`ORA-04091` Cascade Mutating-Table Fix (`sql/02_triggers.sql`, `sql/00_drop_all.sql`):**
+     - Added spec-only package `stso_trg_ctx` (`g_deleting_loan_ids`) so `trg_loan_rules` tracks `Pending` loans being deleted by `DELETE FROM loan`. When `ON DELETE CASCADE` fires `trg_loan_item_rules`, it skips re-checking those deleting loans so `check_loan_rules` does not query the mutating `loan` table. Added `DROP PACKAGE stso_trg_ctx` to `00_drop_all.sql`.
+  2. **`Closed` / `Rejected` Loan Item Immutability (`sql/02_triggers.sql`):**
+     - Guarded `trg_loan_item_rules` with `g_mutated_ids` to block deleting or changing structural fields (`instrument_code`, `borrow_date`, `borrow_sign`, `return_date`, `return_sign`, `loan_id`) on `Closed` or `Rejected` loans (`-20008`), while preserving `remark`-only updates (`05_daily_operations.sql` step 7) and historical `INSERT`s (`04_sample_data.sql`).
+  3. **Malaysia Timezone (`UTC+8`) Standardization (`sql/01`, `02`, `03`, `06`, `09`):**
+     - Replaced remaining `SYSDATE` expressions with `TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24)` across DDL defaults (`loan.request_date`, `payment.paid_date`), `trg_loan_rules` default `decision_date`, `v_loan_register`, `06_queries.sql` (Q6/Q7), and `09_rest_api.sql` (`submit_request` + `summary`/`instruments`/`loans` GET handlers, with `as_of` formatted as `+08:00`). Prevents midnight–07:59 AM MYT off-by-one-day drift on UTC `oracleapex.com`.
+     - Added `AND li.return_date IS NULL` to the `'Approved'` branch in `v_loan_register`.
+  4. **ORDS `submit_request` Hardening & HTTP Status Codes (`sql/09_rest_api.sql`, `web/app.js`):**
+     - Added explicit `NULL` checks for `p_name`, `p_class`, `p_ic4`, and `p_due` (`TRIM(p_due)`), widened `v_code1`/`v_code2` to `VARCHAR2(100)` to prevent `ORA-06502` on oversized input, and added `FOR UPDATE` on the `member` lookup to serialize concurrent double-submit requests.
+     - Set `:status_code` to `201` on success and `400` on validation errors in `POST /api/request`; updated `web/app.js` `send()` to read JSON error payloads on HTTP `400`.
+  5. **Web UI Polish (`web/app.js`, `web/snapshot.json`):**
+     - `instState()` now renders `"To collect"` when `!i.borrow`, `cellLabel()` distinguishes `(to collect)`, `cell()` escapes `i.no`, `requestNote()` warns on self-duplicate requests too, `build()` tightens the `slip` assertion to `handedOut`, and `load()` parses timezone-aware `as_of` timestamps without double-appending `Z`.
+     - Updated `web/snapshot.json` `as_of` and `note` to `2026-12-09T23:18:13+08:00`.
+  6. **Tests & Contributor Docs (`sql/07_tests.sql`, `README.md`, `DEVLOG.md`, `AGENTS.md`, `CLAUDE.md`):**
+     - Added `T37`–`T40` (40 tests total) covering `Closed` item immutability, pending cascade withdrawal without `ORA-04091`, rejected remark updates, and `v_loan_register` `'Approved'` state.
+     - Created `DEVLOG.md`, `AGENTS.md`, and `CLAUDE.md`, and linked them in `README.md`.
+- **Verification:**
+  - `node --check web/app.js` & JSON parse on `web/snapshot.json`: **Passed**.
+  - Node.js DOM/fetch harness: **Passed** both `snapshot.json` fallback across all 5 routes (zero `console.assert` failures) and synthetic edge cases (uncollected `Approved` item, `Violin-3A`/`Timpani-29in`, `0` written-off, HTTP `400`/`201` form posts, `sam-tet.webp` banner).
+  - Python static audit across `sql/*.sql`: **Passed** (`0` active `SYSDATE` references, all 16 created objects matched in `00_drop_all.sql`, 40 tests `T01`–`T40` verified).
+  - Markdown link & commit-hash check across `DEVLOG.md`, `AGENTS.md`, `CLAUDE.md`, `README.md`: **Passed**.
+  - Live Oracle execution (`run_all.sql` + `09_rest_api.sql`) and Vercel deploy: **Pending** (no local Oracle client installed).
+
+---
+
+### 2026-12-12 22:42 MYT — PR #1: SQL Trigger/View Edge Cases, REST API & Web UI Fixes
+- **Author / Agent:** Ku Jian Cheng (`926ddba`, merged into `main` by `f3d1318`)
+- **Commit / Status:** `926ddba` / `f3d1318`
+- **Files Changed:** `README.md`, `apex/stso.css`, `sql/00_drop_all.sql`, `sql/01_create_tables.sql`, `sql/02_triggers.sql`, `sql/03_views.sql`, `sql/06_queries.sql`, `sql/07_tests.sql`, `sql/08_roles_dba_only.sql`, `sql/09_rest_api.sql`, `web/app.css`, `web/app.js`
+- **Summary & Rationale:**
+  - Added `ck_teacher_phone`, `ck_loan_decision_date` (`decision_date <= due_date`), and FK indexes (`ix_loan_teacher`, `ix_payment_rate`) in `01_create_tables.sql`.
+  - Added `check_loan_rules` checks for `borrow_date < v_decision` and payment-rate consistency on approved/closed loans, added `DELETE` handling to `trg_loan_rules` / `trg_loan_item_rules`, and deduplicated trigger `g_ids` sets in `02_triggers.sql`.
+  - Fixed `v_stock_dashboard` damaged count to exclude damaged instruments currently out on loan (`o.instrument_code IS NULL`) and distinguished `'Approved'` vs `'Out'`/`'Overdue'` in `v_loan_register` (`03_views.sql`) and `09_rest_api.sql`.
+  - Fixed Q11 (included zero-borrow sections via `LEFT JOIN`) and Q13 (`NOT EXISTS` instead of `NOT IN`) in `06_queries.sql`; added `T33`–`T36` in `07_tests.sql`; added `DROP PROCEDURE submit_request` to `00_drop_all.sql`; added `ALTER SESSION` hint to `08_roles_dba_only.sql`; switched `submit_request` remark truncation to `SUBSTRB` and strict `p_due` regex.
+  - Updated `web/app.js` and `web/app.css` for non-numeric code sorting, safe `initials()`, `Math.max(1, ...)`, escaping `err`, `<select>` `change` listeners, keyboard arrow navigation on tabs, and updated `README.md` (`36 tests`).
+
+---
+
+### 2026-12-12 00:38 MYT — SMJK Sam Tet School Photo Banner (Website & APEX)
+- **Author / Agent:** MantouOP
+- **Commit / Status:** `537bbba`, `3fa16b5`
+- **Files Changed:** `web/sam-tet.webp`, `web/app.css`, `web/app.js`, `apex/stso.css`
+- **Summary & Rationale:**
+  - Added `web/sam-tet.webp` (819x244 WebP) edge-to-edge across the top of the website home banner (`web/app.js`, `web/app.css`) and matching `.stso-hero-photo` styling for the teachers' APEX app (`apex/stso.css`).
+
+---
+
+### 2026-12-09 23:50 MYT — APEX Theme, Website Rebuild & Borrowing Form (`POST /api/request`)
+- **Author / Agent:** MantouOP
+- **Commit / Status:** `ba068a1`, `3c6c544`, `8a29dae`
+- **Files Changed:** `apex/stso.css`, `sql/09_rest_api.sql`, `web/app.css`, `web/app.js`, `web/index.html`, `web/snapshot.json`, `README.md`
+- **Summary & Rationale:**
+  - Rebuilt `web/` from interview notes (`Notes About Web`): Sam Tet banner, stock shelf beside form responses, borrowing form (`#/form`), and loan record (`#/record`) matching paper slip columns.
+  - Added `submit_request` PL/SQL procedure and `POST /api/request` in `sql/09_rest_api.sql`, verifying member name, class, and last 4 digits of IC before creating a `Pending` loan.
+  - Updated `09_rest_api.sql` to create the `stso.api` ORDS module only when missing (`user_ords_modules`) to avoid `ORA-00060` deadlocks on `oracleapex.com`.
+  - Created `apex/stso.css` styling Oracle APEX Universal Theme (Iris) to match `web/app.css` (DM Sans, blue accent, light sidebar/header, view transitions).
+  - Updated `README.md` with website and APEX app links and recaptured `web/snapshot.json`.
+
+---
+
+### 2026-12-09 22:46 MYT — Initial Public Website & Read-Only ORDS API
+- **Author / Agent:** MantouOP (+ Claude Opus 5.5)
+- **Commit / Status:** `8497503`
+- **Files Changed:** `sql/09_rest_api.sql`, `web/*`, `README.md`
+- **Summary & Rationale:**
+  - Added ORDS GET endpoints (`summary`, `stock`, `instruments`, `loans`) with personal contact fields (`ic_no`, `phone_no`, `address`) excluded.
+  - Built static site in `web/` deployed on Vercel with `web/snapshot.json` offline fallback.
+
+---
+
+### 2026-12-09 21:34 MYT — Fix Test `T07` & Link Live APEX Demo
+- **Author / Agent:** MantouOP (+ Claude Opus 5.5)
+- **Commit / Status:** `50e12b7`
+- **Files Changed:** `sql/07_tests.sql`, `README.md`
+- **Summary & Rationale:**
+  - Changed `T07` test value from `'XXXL'` (4 chars, triggered `ORA-12899` before `CHECK`) to `'XXS'` (3 chars, properly triggers `-2290` `ck_member_attire`).
+  - Confirmed all 32 tests passed on `oracleapex.com` and linked the live APEX app in `README.md`.
+
+---
+
+### 2026-12-09 20:55 MYT — Initial Oracle 3NF Build
+- **Author / Agent:** MantouOP (+ Claude Opus 5.5)
+- **Commit / Status:** `a2f3d2f`
+- **Files Changed:** `sql/00_drop_all.sql` – `sql/08_roles_dba_only.sql`, `run_all.sql`, `README.md`
+- **Summary & Rationale:**
+  - Implemented the 8-table 3NF schema from the Part 1 poster (`SECTION`, `INSTRUMENT`, `MEMBER`, `TEACHER`, `LOAN`, `LOAN_ITEM`, `RENTAL_RATE`, `PAYMENT`), compound triggers for cross-row business rules (`BR6`–`BR11`), read-only committee views, 2026 sample data, daily operation scripts, 13 reporting queries, 32 rule-breaking tests, and DBA role grants.
+
+---
+
+## Backlog / Next Planned Improvements
+
+- [ ] **Deploy `2026-12-13` fixes:** Merge PR, re-run `sql/00`–`07` + `sql/09_rest_api.sql` on `oracleapex.com`, verify all 40 tests pass, recapture `web/snapshot.json`, and deploy `web/` to Vercel.
+- [ ] **STSO Branding Overhaul:** Optimize and integrate `Assets/channels4_banner.jpg` (gold treble-clef `S` emblem + dark banner) into `web/` and `apex/stso.css` if desired alongside `web/sam-tet.webp`.
+- [ ] **Poster Requirements (`R5`, `R6`, `R10`):** Add "Due soon" panel, expose payment status/fees on the web UI, and add student self-service request withdrawal (`POST /api/request/withdraw`) + profile/attire-size update.
+- [ ] **Interactive UX & Exports:** Instrument/member history drawer, printable paper-slip view (`No · Kod · Kelas · Tarikh · Tandatangan`), CSV export, and QR labels linking to `#/form?code=...`.
+- [ ] **PL/SQL Workflow Package & Security:** Add `pkg_stso_loans` for APEX teacher actions and rate-limit failed `ic4` attempts in `submit_request`.
+- [ ] **Repo Backup & 2027 Rollout (`R13`):** Export APEX app `166554` to `apex/f166554.sql`, add bulk CSV/SQL import for real 193 instruments & ~160 members, and confirm the 5-vs-6 team member list before the Part 2 report submission.

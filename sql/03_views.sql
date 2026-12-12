@@ -69,10 +69,12 @@ SELECT l.loan_id,
        li.remark,
        CASE
            WHEN l.status = 'Approved' AND li.borrow_date IS NOT NULL
-                AND li.return_date IS NULL AND l.due_date < TRUNC(SYSDATE) THEN 'Overdue'
+                AND li.return_date IS NULL
+                AND l.due_date < TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) THEN 'Overdue'
            WHEN l.status = 'Approved' AND li.borrow_date IS NOT NULL
                 AND li.return_date IS NULL THEN 'Out'
-           WHEN l.status = 'Approved' AND li.borrow_date IS NULL THEN 'Approved'
+           WHEN l.status = 'Approved' AND li.borrow_date IS NULL
+                AND li.return_date IS NULL THEN 'Approved'
            WHEN li.return_date IS NOT NULL THEN 'Returned'
            ELSE l.status
        END                AS item_state

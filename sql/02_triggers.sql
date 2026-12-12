@@ -23,13 +23,24 @@
 --   -20003 approving a request with no instruments         (BR6)
 --   -20004 instrument already on another open loan         (BR8)
 --   -20005 member would hold more than 2 instruments       (BR6)
---   -20006 instrument handed over before approval          (BR10)
+--   -20006 instrument handed over before approval or before decision date (BR10)
 --   -20007 closing a loan while an instrument is still out (BR10)
---   -20008 invalid status change                           (BR7)
+--   -20008 invalid status change, non-pending delete, or closed/rejected item edit (BR7)
 --   -20009 payment for a loan that is not approved         (BR11)
 --   -20010 payment rate does not match the loan length     (BR11)
 --   -20011 no rate band covers the loan length             (BR11)
 -- =====================================================================
+
+
+-- ---------------------------------------------------------------------
+-- stso_trg_ctx: tracks loan_ids being deleted by DELETE FROM loan so
+-- cascading deletes on LOAN_ITEM do not query a mutating LOAN table.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE PACKAGE stso_trg_ctx IS
+    TYPE t_id_set IS TABLE OF BOOLEAN INDEX BY PLS_INTEGER;
+    g_deleting_loan_ids t_id_set;
+END stso_trg_ctx;
+/
 
 
 -- ---------------------------------------------------------------------
@@ -201,6 +212,13 @@ COMPOUND TRIGGER
     TYPE t_ids IS TABLE OF BOOLEAN INDEX BY PLS_INTEGER;
     g_ids t_ids;
 
+    BEFORE STATEMENT IS
+    BEGIN
+        IF DELETING THEN
+            stso_trg_ctx.g_deleting_loan_ids.DELETE;
+        END IF;
+    END BEFORE STATEMENT;
+
     BEFORE EACH ROW IS
     BEGIN
         -- Only Pending requests can be withdrawn (deleted)
@@ -208,6 +226,14 @@ COMPOUND TRIGGER
             RAISE_APPLICATION_ERROR(-20008,
                 'Loan ' || :OLD.loan_id || ' is ' || :OLD.status
                 || ' and cannot be deleted. Only pending requests can be withdrawn.');
+        END IF;
+
+        IF DELETING THEN
+            stso_trg_ctx.g_deleting_loan_ids(:OLD.loan_id) := TRUE;
+        END IF;
+
+        IF UPDATING AND stso_trg_ctx.g_deleting_loan_ids.EXISTS(:NEW.loan_id) THEN
+            stso_trg_ctx.g_deleting_loan_ids.DELETE(:NEW.loan_id);
         END IF;
 
         IF INSERTING OR UPDATING THEN
@@ -221,9 +247,9 @@ COMPOUND TRIGGER
                 END IF;
             END IF;
 
-            -- The decision date defaults to today when a teacher decides
+            -- The decision date defaults to today (Malaysia time, UTC+8) when a teacher decides
             IF :NEW.status <> 'Pending' AND :NEW.decision_date IS NULL THEN
-                :NEW.decision_date := TRUNC(SYSDATE);
+                :NEW.decision_date := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
             END IF;
         END IF;
     END BEFORE EACH ROW;
@@ -239,6 +265,11 @@ COMPOUND TRIGGER
     AFTER STATEMENT IS
         v_id PLS_INTEGER := g_ids.FIRST;
     BEGIN
+        IF DELETING THEN
+            stso_trg_ctx.g_deleting_loan_ids.DELETE;
+            RETURN;
+        END IF;
+
         WHILE v_id IS NOT NULL LOOP
             check_loan_rules(v_id);
             v_id := g_ids.NEXT(v_id);
@@ -258,21 +289,55 @@ FOR INSERT OR UPDATE OR DELETE ON loan_item
 COMPOUND TRIGGER
 
     TYPE t_ids IS TABLE OF BOOLEAN INDEX BY PLS_INTEGER;
-    g_ids t_ids;
+    g_ids         t_ids;
+    g_mutated_ids t_ids;
 
     AFTER EACH ROW IS
     BEGIN
-        IF INSERTING OR UPDATING THEN
+        IF DELETING THEN
+            IF NOT stso_trg_ctx.g_deleting_loan_ids.EXISTS(:OLD.loan_id) THEN
+                g_ids(:OLD.loan_id) := TRUE;
+                g_mutated_ids(:OLD.loan_id) := TRUE;
+            END IF;
+        ELSIF INSERTING THEN
             g_ids(:NEW.loan_id) := TRUE;
-        END IF;
-        IF DELETING OR (UPDATING AND :OLD.loan_id <> :NEW.loan_id) THEN
-            g_ids(:OLD.loan_id) := TRUE;
+        ELSE
+            g_ids(:NEW.loan_id) := TRUE;
+            IF :OLD.loan_id <> :NEW.loan_id THEN
+                g_ids(:OLD.loan_id) := TRUE;
+                g_mutated_ids(:OLD.loan_id) := TRUE;
+                g_mutated_ids(:NEW.loan_id) := TRUE;
+            ELSIF :OLD.instrument_code <> :NEW.instrument_code
+               OR NVL(:OLD.borrow_date, DATE '1900-01-01') <> NVL(:NEW.borrow_date, DATE '1900-01-01')
+               OR NVL(:OLD.borrow_sign, CHR(0))           <> NVL(:NEW.borrow_sign, CHR(0))
+               OR NVL(:OLD.return_date, DATE '1900-01-01') <> NVL(:NEW.return_date, DATE '1900-01-01')
+               OR NVL(:OLD.return_sign, CHR(0))           <> NVL(:NEW.return_sign, CHR(0)) THEN
+                g_mutated_ids(:NEW.loan_id) := TRUE;
+            END IF;
         END IF;
     END AFTER EACH ROW;
 
     AFTER STATEMENT IS
-        v_id PLS_INTEGER := g_ids.FIRST;
+        v_id     PLS_INTEGER;
+        v_status loan.status%TYPE;
     BEGIN
+        v_id := g_mutated_ids.FIRST;
+        WHILE v_id IS NOT NULL LOOP
+            BEGIN
+                SELECT status INTO v_status FROM loan WHERE loan_id = v_id;
+                IF v_status IN ('Closed', 'Rejected') THEN
+                    RAISE_APPLICATION_ERROR(-20008,
+                        'Loan ' || v_id || ' is ' || v_status
+                        || ' and its items cannot be modified or removed.');
+                END IF;
+            EXCEPTION
+                WHEN NO_DATA_FOUND THEN
+                    NULL;
+            END;
+            v_id := g_mutated_ids.NEXT(v_id);
+        END LOOP;
+
+        v_id := g_ids.FIRST;
         WHILE v_id IS NOT NULL LOOP
             check_loan_rules(v_id);
             v_id := g_ids.NEXT(v_id);
