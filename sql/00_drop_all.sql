@@ -25,6 +25,10 @@ BEGIN
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
 
+    -- Website sign-in tables from 09_rest_api.sql (children of MEMBER)
+    drop_if_exists('DROP TABLE committee_session PURGE');
+    drop_if_exists('DROP TABLE committee_access  PURGE');
+
     drop_if_exists('DROP TABLE payment     PURGE');
     drop_if_exists('DROP TABLE rental_rate PURGE');
     drop_if_exists('DROP TABLE loan_item   PURGE');
@@ -38,5 +42,6 @@ BEGIN
     drop_if_exists('DROP PROCEDURE check_loan_rules');
     drop_if_exists('DROP PROCEDURE submit_request');
     drop_if_exists('DROP PACKAGE stso_trg_ctx');
+    drop_if_exists('DROP PACKAGE stso_portal');
 END;
 /
