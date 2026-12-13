@@ -28,13 +28,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Theme picker deployed. Concert Hall update pending APEX upload and live verification. |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Concert Hall update `cb48989` deployed and verified on 2026-12-13 |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Concert Hall layout with the shared Light, Dark and Auto selector in the header |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 16:34 MYT — Published the teacher dashboard
+- Codex deployed `cb48989` to APEX 166554, regenerated `stso.min.css` and linked `stso-teachers.js` after `stso-theme.js`.
+- Verified the live school banner, four summary counts, refresh, stock report, Loan Requests shortcut, Larger Text and Light, Dark and Auto. Auto matched the device's dark theme. Restored Light and the default text size.
+- No database, ORDS or student website deployment was needed for this UI change.
 
 ### 2026-12-13 16:28 MYT — Match the teacher dashboard to the student site
 - Codex on `main` updated `apex/stso.css`, added `apex/stso-teachers.js` and documented static file setup in `README.md`. The dashboard uses the student crest, school photo, typography and colors. Teacher shortcuts use the existing menu. Four cards read the public stock summary and hide on failure. Larger Text sits below Light, Dark and Auto.
