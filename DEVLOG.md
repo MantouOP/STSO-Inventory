@@ -36,6 +36,11 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-13 23:11 MYT — Updated the README for the two live apps
+- Codex updated `README.md` with student and teacher workflows, dashboard counts, theme controls, saved-copy behavior and separate setup steps for the database, API and apps. The README now distinguishes the expected SQL test result from the pending Oracle run.
+- Verified local file and section links, four student routes, five API endpoints and the eight build scripts against the source. The Python preview served the page and six assets. JavaScript syntax, 18 snapshot assertions and static SQL checks passed. No Oracle tests were run.
+- Documentation only. No APEX, ORDS, SQL or Vercel deployment needed for this change.
+
 ### 2026-12-13 18:45 MYT — Published the royal blue teacher palette
 - Codex uploaded `apex/stso.css` from `d0d37cd` to APEX 166554 and regenerated `stso.min.css`.
 - Confirmed the live teacher header and primary action use `#2563EB` in Light mode. Dark mode uses navy with sky blue links. Auto followed the system theme. Restored Light after testing.
