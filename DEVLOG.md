@@ -28,13 +28,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Concert Hall update `cb48989` deployed and verified on 2026-12-13 |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue theme `d0d37cd` deployed and verified on 2026-12-13 |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Concert Hall layout with the shared Light, Dark and Auto selector in the header |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 18:45 MYT — Published the royal blue teacher palette
+- Codex uploaded `apex/stso.css` from `d0d37cd` to APEX 166554 and regenerated `stso.min.css`.
+- Confirmed the live teacher header and primary action use `#2563EB` in Light mode. Dark mode uses navy with sky blue links. Auto followed the system theme. Restored Light after testing.
+- The teacher dashboard loaded its stock totals and retained the green, amber and red status colors. The live student borrowing button remains gold (`#F5C518`). No Vercel, SQL or ORDS deployment was needed.
 
 ### 2026-12-13 18:40 MYT — Distinguish the teacher app from the gold student site
 - Codex updated `apex/stso.css` and `README.md`. The teacher header, actions, navigation, banner and controls now use royal blue, with sky blue and navy in Dark mode. The shared crest and stock status colors remain intact.
