@@ -4,20 +4,23 @@
 
 :root {
   color-scheme: light;
-  --stso-ground: #f6f3ec;
+  --stso-ground: #f1f5f9;
   --stso-surface: #ffffff;
-  --stso-raised: #efebe2;
-  --stso-border: #e2ddd3;
-  --stso-rule: #eeeae3;
-  --stso-text: #171513;
-  --stso-muted: #6b655e;
-  --stso-accent: #181615;
-  --stso-on-accent: #fdfbf7;
-  --stso-accent-hover: #2c2824;
-  --stso-accent-soft: #fdf6dc;
-  --stso-accent-track: #e9d07a;
-  --stso-accent-ink: #805900;
-  --stso-gold: #f5c518;
+  --stso-raised: #e7eef9;
+  --stso-border: #d3deee;
+  --stso-rule: #e5ebf4;
+  --stso-text: #0f172a;
+  --stso-muted: #475569;
+  /* Royal blue stays dark enough for white labels in either theme. */
+  --stso-royal: #2563eb;
+  --stso-royal-hover: #1d4ed8;
+  --stso-royal-active: #1e40af;
+  --stso-sky: #60a5fa;
+  --stso-accent: var(--stso-royal);
+  --stso-on-accent: #ffffff;
+  --stso-accent-soft: #e3eeff;
+  --stso-accent-track: #93b8ff;
+  --stso-accent-ink: #1e40af;
   --stso-serif: "Fraunces", Georgia, serif;
   --stso-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
@@ -55,15 +58,15 @@
   --ut-field-fl-input-focus-icon-background-color: var(--stso-accent);
   --a-report-controls-input-focus-border-color: var(--stso-accent);
 
-  /* the shell: light header and menu, pale ground, white cards */
+  /* Teacher shell */
   --ut-body-background-color: var(--stso-ground);
   --ut-body-text-color: var(--stso-text);
   --ut-body-title-background-color: var(--stso-ground);
   --ut-body-title-border-color: var(--stso-border);
   --ut-body-title-text-color: var(--stso-text);
-  --ut-header-background-color: var(--stso-ground);
-  --ut-header-text-color: var(--stso-text);
-  --ut-header-border-color: var(--stso-border);
+  --ut-header-background-color: var(--stso-royal);
+  --ut-header-text-color: #fff;
+  --ut-header-border-color: var(--stso-royal-hover);
   --ut-header-box-shadow: none;
   --ut-body-nav-background-color: var(--stso-surface);
   --ut-body-nav-text-color: var(--stso-text);
@@ -92,27 +95,28 @@
   --ut-login-page-background-color: var(--stso-ground);
   --ut-login-region-background-color: var(--stso-surface);
   --ut-login-region-filter: none;
-  --ut-login-region-box-shadow: 0 24px 48px -28px rgba(23, 21, 19, 0.35);
+  --ut-login-region-box-shadow: 0 24px 48px -28px rgba(15, 23, 42, 0.35);
 }
 
-/* Keep these colours in sync with web/app.css. APEX loads this file independently. */
+/* The shared theme picker resolves Auto. Teachers use navy and sky blue in dark mode. */
 @media screen {
   :root[data-stso-theme="dark"] {
     color-scheme: dark;
-    --stso-ground: #0d0e12;
-    --stso-surface: #16181f;
-    --stso-raised: #20232d;
-    --stso-border: #383836;
-    --stso-rule: #2a2c33;
-    --stso-text: #f6f3ec;
-    --stso-muted: #b9b5ae;
-    --stso-accent: #f5c518;
-    --stso-on-accent: #14110a;
-    --stso-accent-hover: #f9d448;
-    --stso-accent-soft: #262112;
-    --stso-accent-track: #4c3e19;
-    --stso-accent-ink: #fce28b;
+    --stso-ground: #0f172a;
+    --stso-surface: #18243a;
+    --stso-raised: #21314c;
+    --stso-border: #344868;
+    --stso-rule: #293c58;
+    --stso-text: #f1f5f9;
+    --stso-muted: #b6c5dc;
+    --stso-accent: var(--stso-sky);
+    --stso-on-accent: #0f172a;
+    --stso-accent-soft: #172f57;
+    --stso-accent-track: #365f9f;
+    --stso-accent-ink: #bfdbfe;
 
+    --ut-header-background-color: #173675;
+    --ut-header-border-color: #31599e;
     --ut-palette-info-contrast: var(--stso-on-accent);
     --ut-palette-success: #34d399;
     --ut-palette-success-shade: #173628;
@@ -189,12 +193,22 @@
 
 body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialiased; }
 
-/* header: the website's top bar, without the theme's colour strip */
-.t-Header { border-bottom: 1px solid var(--stso-border); }
+/* The blue header identifies teacher pages even with the menu collapsed. */
+.t-Header { border-bottom: 1px solid var(--ut-header-border-color); }
 .t-Header::before { display: none; }
-.t-Header-logo, .t-Header-logo-link { color: var(--stso-text); font-weight: 700; letter-spacing: -0.01em; }
-.t-Header .t-Button--header, .t-Header .t-Button--headerTree { color: var(--stso-muted); }
-.t-Header .t-Button--header:hover, .t-Header .t-Button--headerTree:hover { color: var(--stso-text); background-color: var(--stso-raised); }
+.t-Header-branding { background-color: var(--ut-header-background-color); }
+.t-Header-logo, .t-Header-logo-link, .t-Header-logo-link:hover {
+  color: var(--ut-header-text-color);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.t-Header :is(.t-Button--header, .t-Button--headerTree) {
+  color: var(--ut-header-text-color);
+  --a-button-hover-text-color: var(--ut-header-text-color);
+  --a-button-hover-background-color: #0002;
+}
+.t-Header :is(.t-Button--header, .t-Button--headerTree):hover { background-color: #0002; }
+.t-Header-branding :focus-visible { outline: 2px solid white; outline-offset: 1px; }
 
 /* side menu: quiet rows, the open page in the accent (the theme's own tree-view settings) */
 .t-Body-nav { border-right: 1px solid var(--stso-border); }
@@ -225,7 +239,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-current,
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-current--top,
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected,
-.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected.is-hover { background-color: var(--stso-accent-soft) !important; color: var(--stso-accent-ink); box-shadow: inset 0 -2px var(--stso-gold) !important; }
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected.is-hover { background-color: var(--stso-accent-soft) !important; color: var(--stso-accent-ink); box-shadow: inset 0 -2px var(--stso-accent) !important; }
 
 /* Keep the picker outside the APEX tree so arrow keys still navigate its rows. */
 .t-Body-nav .t-TreeNav:has(+ .stso-theme-picker) {
@@ -239,7 +253,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .stso-theme-picker span { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; border: 1px solid transparent; border-radius: 99px; color: var(--stso-muted); font-size: 13px; font-weight: 500; }
 .stso-theme-picker svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .stso-theme-picker label:hover span { background: var(--stso-raised); color: var(--stso-text); }
-.stso-theme-picker input:checked + span { background: var(--stso-surface); box-shadow: inset 0 -2px var(--stso-gold); color: var(--stso-text); font-weight: 700; }
+.stso-theme-picker input:checked + span { background: var(--stso-surface); box-shadow: inset 0 -2px var(--stso-accent); color: var(--stso-text); font-weight: 700; }
 .stso-theme-picker input:focus-visible + span { outline: 2px solid var(--stso-accent); outline-offset: 1px; }
 .js-navCollapsed .t-Body-nav .stso-theme-picker { display: none; }
 @media (pointer: coarse) { .stso-theme-picker span { min-height: 44px; } }
@@ -262,7 +276,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 }
 .stso-size { width: calc(100% - 20px); margin: 0 10px 20px; }
 .stso-size::before { content: "A+"; font: 700 1rem var(--stso-serif); }
-.stso-size:hover, .stso-size[aria-pressed="true"] { background: var(--stso-accent-soft); border-color: var(--stso-gold); }
+.stso-size:hover, .stso-size[aria-pressed="true"] { background: var(--stso-accent-soft); border-color: var(--stso-accent); }
 .js-navCollapsed .t-Body-nav .stso-size { display: none; }
 @media screen {
   html.stso-large { font-size: 112.5%; }
@@ -282,22 +296,22 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   height: 36px;
   flex: none;
   border-radius: 10px;
-  box-shadow: 0 3px 12px #17151324;
+  box-shadow: 0 3px 12px #0f172a24;
 }
 .t-Header .t-Button--header { border-radius: 99px; }
 .t-Body-title.stso-empty-title { display: none; }
 .t-Body-title:has(.stso-hero-photo) { position: static; background: transparent; border: none; }
 .t-Body-title > .stso-hero-photo { margin: 16px; }
 .stso-hero-photo.t-HeroRegion {
-  --ut-hero-region-text-color: #e8e5dc;
+  --ut-hero-region-text-color: #e2e8f0;
   margin-bottom: 18px;
   padding: clamp(22px, 2.5vw, 38px);
-  background: linear-gradient(90deg, #0d0e12fa, #0d0e12d9 42%, #0d0e1240),
-              linear-gradient(0deg, #0d0e12df, transparent 70%),
-              #16181f url("sam-tet.webp") center 48% / cover no-repeat;
+  background: linear-gradient(90deg, #071531fa, #102b5ed9 42%, #1644a040),
+              linear-gradient(0deg, #071531ed, transparent 70%),
+              #0f172a url("sam-tet.webp") center 48% / cover no-repeat;
   border: none;
   border-radius: 28px;
-  box-shadow: 0 18px 42px -22px #17151355;
+  box-shadow: 0 18px 42px -22px #0f172a55;
   overflow: hidden;
 }
 .stso-hero-photo::before {
@@ -306,7 +320,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   inset: 8% 0 auto auto;
   width: 54%;
   aspect-ratio: 800 / 180;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 180'%3E%3Cpath d='M0 32 Q200 10 400 32 T800 32 M0 52 Q200 30 400 52 T800 52 M0 72 Q200 50 400 72 T800 72 M0 92 Q200 70 400 92 T800 92 M0 112 Q200 90 400 112 T800 112' stroke='%23f5c518' stroke-width='1.2' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 180'%3E%3Cpath d='M0 32 Q200 10 400 32 T800 32 M0 52 Q200 30 400 52 T800 52 M0 72 Q200 50 400 72 T800 72 M0 92 Q200 70 400 92 T800 92 M0 112 Q200 90 400 112 T800 112' stroke='%2393c5fd' stroke-width='1.2' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
   opacity: .21;
   pointer-events: none;
 }
@@ -317,7 +331,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   flex: 1 1 auto;
   width: 100%;
   font: 500 1rem/1.55 var(--a-base-font-family);
-  color: #e4e0da;
+  color: #e2e8f0;
   text-align: left;
   min-width: 0;
 }
@@ -327,19 +341,19 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: 12px;
-  color: var(--stso-gold);
+  color: #93c5fd;
   font-size: .8rem;
   font-weight: 800;
   letter-spacing: .07em;
   text-transform: uppercase;
 }
-.stso-school::before { grid-row: span 2; width: 42px; height: 42px; box-shadow: 0 0 22px #f5c51833; }
-.stso-school small { color: #c8c5be; font-size: .78rem; letter-spacing: 0; font-weight: 600; }
+.stso-school::before { grid-row: span 2; width: 42px; height: 42px; box-shadow: 0 0 22px #60a5fa40; }
+.stso-school small { color: #cbd5e1; font-size: .78rem; letter-spacing: 0; font-weight: 600; }
 .stso-hero-photo .t-HeroRegion-title {
   font: 700 clamp(2rem, 3vw, 3.125rem)/1.1 var(--stso-serif);
   letter-spacing: -.025em;
   margin: 16px 0 8px;
-  color: #fdfbf7;
+  color: #ffffff;
 }
 .stso-actions, .stso-summary, .stso-totals {
   display: flex;
@@ -349,19 +363,19 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 }
 .stso-actions { margin-top: 20px; }
 .stso-action, .stso-refresh {
-  color: #fdfbf7;
+  color: #ffffff;
   background: #ffffff1c;
   border-color: #ffffff4a;
   backdrop-filter: blur(12px);
 }
 .stso-action:hover, .stso-refresh:hover { background: #ffffff36; }
 .stso-action:first-child {
-  background: var(--stso-gold);
+  background: var(--stso-royal);
   border-color: transparent;
-  color: #171513;
-  box-shadow: 0 6px 18px #f5c51830;
+  color: white;
+  box-shadow: 0 6px 18px #2563eb55;
 }
-.stso-action:first-child:hover { background: #f9d448; }
+.stso-action:first-child:hover { background: var(--stso-royal-hover); }
 .stso-action:first-child::after { content: "→"; }
 .stso-summary {
   border-top: 1px solid #ffffff2e;
@@ -381,7 +395,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   height: 100%;
   width: var(--free);
   border-radius: inherit;
-  background: linear-gradient(90deg, #34d399, var(--stso-gold));
+  background: linear-gradient(90deg, #34d399, var(--stso-sky));
 }
 .stso-amount { padding-left: 14px; margin-left: 4px; border-left: 1px solid #ffffff42; }
 .stso-amount b { color: white; margin-left: 4px; }
@@ -402,14 +416,14 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   border: 1px solid var(--stso-border);
   border-radius: 18px;
   background: linear-gradient(var(--stripe), var(--stripe)) top / 100% 4px no-repeat var(--stso-surface);
-  box-shadow: 0 3px 6px #1715130a, 0 16px 28px -20px #17151347;
+  box-shadow: 0 3px 6px #0f172a0a, 0 16px 28px -20px #0f172a47;
   font-size: .9rem;
   line-height: 1.35;
   font-weight: 700;
   color: var(--tone);
 }
 .stso-available { --tone: var(--ut-palette-success); --stripe: var(--tone); }
-.stso-pending_requests { --tone: var(--stso-accent-ink); --stripe: var(--stso-gold); }
+.stso-pending_requests { --tone: var(--ut-palette-warning); --stripe: #f59e0b; }
 .stso-overdue { --tone: var(--ut-palette-danger); --stripe: var(--tone); }
 .stso-stat strong { font: 700 2.1rem/1.1 var(--stso-serif); }
 .stso-stat small { font-size: .8rem; font-weight: 500; color: var(--stso-muted); }
@@ -458,7 +472,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-Region-header { border-bottom-color: var(--stso-rule); }
 .t-Region-title { font-weight: 600; letter-spacing: -0.005em; }
 .t-Card-wrap, .a-CardView { transition: border-color 0.2s ease, box-shadow 0.2s var(--stso-ease), transform 0.2s var(--stso-ease); }
-.t-Card-wrap:hover, .a-CardView-item:hover .a-CardView { border-color: var(--stso-accent-track); box-shadow: 0 8px 24px -18px rgba(23, 21, 19, 0.45); transform: translateY(-1px); }
+.t-Card-wrap:hover, .a-CardView-item:hover .a-CardView { border-color: var(--stso-accent-track); box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.45); transform: translateY(-1px); }
 
 /* buttons */
 .t-Button { font-weight: 600; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease; }
@@ -466,18 +480,18 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 /* main buttons, grid toolbar Save, dialog buttons and chosen radio pills in the accent (Iris paints them near-black) */
 .a-Button--hot, .a-CardView-button--hot, .apex-button-group input:checked + label, .t-Button--hot,
 .t-Form-fieldContainer--radioButtonGroup .apex-item-group--rc input:checked + label, .ui-button--hot {
-  --a-button-background-color: var(--stso-gold);
-  --a-button-text-color: #171513;
-  --a-button-hover-text-color: #171513;
-  --a-button-active-text-color: #171513;
-  --a-button-hover-background-color: #f9d448;
-  --a-button-active-background-color: #e8b709;
+  --a-button-background-color: var(--stso-royal);
+  --a-button-text-color: #fff;
+  --a-button-hover-text-color: #fff;
+  --a-button-active-text-color: #fff;
+  --a-button-hover-background-color: var(--stso-royal-hover);
+  --a-button-active-background-color: var(--stso-royal-active);
 }
-.a-Button--hot.t-Button--simple, .t-Button--hot.t-Button--simple { --a-button-border-color: var(--stso-accent); --a-button-text-color: var(--stso-accent); --a-button-hover-text-color: var(--stso-on-accent); }
+.a-Button--hot.t-Button--simple, .t-Button--hot.t-Button--simple { --a-button-border-color: var(--stso-accent); --a-button-text-color: var(--stso-accent); --a-button-hover-text-color: #fff; }
 .a-Button--hot.t-Button--link, .t-Button--hot.t-Button--link, .a-Button--hot.a-Button--noUI, .t-Button--hot.t-Button--noUI { --a-button-text-color: var(--stso-accent); color: var(--stso-accent); }
 
 /* Reports keep APEX's sticky headers, pagination and horizontal scrolling. */
-.t-IRR-region .a-IRR { border-color: var(--stso-border); border-radius: 16px; box-shadow: 0 4px 14px #17151308; }
+.t-IRR-region .a-IRR { border-color: var(--stso-border); border-radius: 16px; box-shadow: 0 4px 14px #0f172a08; }
 .t-IRR-region .a-IRR-toolbar { border-radius: 16px 16px 0 0; background: var(--stso-surface); padding: 12px; }
 .t-IRR-region .a-IRR-paginationWrap { border-radius: 0 0 16px 16px; }
 .t-IRR-region .a-IRR-header { background-color: var(--stso-raised); }

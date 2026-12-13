@@ -36,6 +36,11 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-13 18:40 MYT — Distinguish the teacher app from the gold student site
+- Codex updated `apex/stso.css` and `README.md`. The teacher header, actions, navigation, banner and controls now use royal blue, with sky blue and navy in Dark mode. The shared crest and stock status colors remain intact.
+- Local Chrome checks passed in both themes at 320, 390, 768, 1024 and 1440 pixels, including the header and button colors, shortcuts, larger text and summary retry. Syntax, theme integration and 18 snapshot assertions passed.
+- APEX 166554 needs the new stylesheet and regenerated minified CSS. No Vercel, SQL or ORDS changes.
+
 ### 2026-12-13 16:34 MYT — Published the teacher dashboard
 - Codex deployed `cb48989` to APEX 166554, regenerated `stso.min.css` and linked `stso-teachers.js` after `stso-theme.js`.
 - Verified the live school banner, four summary counts, refresh, stock report, Loan Requests shortcut, Larger Text and Light, Dark and Auto. Auto matched the device's dark theme. Restored Light and the default text size.
