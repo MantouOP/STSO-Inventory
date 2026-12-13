@@ -6,7 +6,7 @@ This is Part 2 of our WIA2001 Database group project (OCC1, Group 1). It builds 
 
 **Website:** https://stso-inventory.vercel.app, laid out as in our interview notes: a Sam Tet banner, the stock (No, instrument, codes, total) beside the form responses, the **borrowing form** that replaces the paper slip and the Google form, and the loan record in the paper slip's columns (code, class, dates and signatures, brand, remark). It reads and writes the database through the REST API in `sql/09_rest_api.sql`. The form can only add a Pending request, checked against the member's name, class and the last 4 digits of their IC; teachers still approve, hand over and record returns. IC numbers, phone numbers and addresses never leave the database. Choose Light, Dark or Auto in the header next to the A+ text size control. Auto follows the system theme. Your browser remembers the choice. Printed stock lists and loan records stay light. The site's source is in `web/`.
 
-**Teachers' app:** https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home (Oracle APEX app on these tables; sign-in needed). Teachers approve requests and record hand-overs and returns here. It uses a blue accent, DM Sans and the same three theme choices as the website and changes pages with a short cross-fade, from `apex/stso.css`, and it can be installed on a phone or computer as an app. The schema was built from `sql/00` to `sql/05`, and all 40 tests in `sql/07_tests.sql` pass on it.
+**Teachers' app:** https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home (Oracle APEX app on these tables; sign-in needed). Teachers approve requests and record hand-overs and returns here. The teacher interface shares the website's ivory and gold palette, Fraunces headings, Plus Jakarta Sans text and three theme choices. The dashboard includes shortcuts for teacher tasks and stock totals from the same summary endpoint as the student site. The schema was built from `sql/00` to `sql/05`, and all 40 tests in `sql/07_tests.sql` pass on it.
 
 All names in the sample data are made up.
 
@@ -105,6 +105,7 @@ Run them in number order. Each file says at the top what it covers.
 | `sql/08_roles_dba_only.sql` | Teacher and committee roles and grants (needs DBA rights) | DCL: GRANT |
 | `sql/09_rest_api.sql` | REST API for the website: read endpoints (summary, stock, instruments, loans) with no contact details, and the borrowing form (`submit_request`, POST `request`) | PL/SQL procedure, ORDS |
 | `run_all.sql` | Runs 00 to 07 in one go | |
+| `apex/stso-teachers.js` | Teacher dashboard shortcuts, live summary and Larger Text control | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/` | The public website: plain HTML, CSS and JavaScript, deployed on Vercel. `snapshot.json` is a saved copy it shows if the database does not answer | |
 | `DEVLOG.md` | Progress log, deployment sync status across Git / Oracle APEX / Vercel, and detailed changelogs | Docs |
@@ -120,7 +121,14 @@ Run them in number order. Each file says at the top what it covers.
 
 `09_rest_api.sql` needs Oracle REST Data Services and a REST-enabled schema (on oracleapex.com both are already set up). Run it after `03_views.sql`.
 
-**Theme selector for teachers.** In APEX App Builder, upload `web/stso-theme.js` and update `apex/stso.css` under Shared Components > Static Application Files. In User Interface Attributes, add `#APP_FILES#stso-theme.js` to JavaScript > File URLs and keep `#APP_FILES#stso#MIN#.css` in CSS > File URLs. The selector appears below Rental Rates when the menu is expanded. Its setting is separate from the public website.
+**Teachers' interface (APEX 166554).** Under Shared Components > Static Application Files, upload `apex/stso.css`, `apex/stso-teachers.js`, `web/stso-theme.js`, `web/sam-tet.webp` and `web/assets/stso-mark.png` at the root with their original filenames. Save the CSS in the file editor to regenerate `stso.min.css`. In User Interface Attributes, keep `#APP_FILES#stso#MIN#.css` under CSS > File URLs. Add these lines in order under JavaScript > File URLs.
+
+```text
+#APP_FILES#stso-theme.js
+#APP_FILES#stso-teachers.js
+```
+
+Use the region class `stso-hero-photo` on the Stock Dashboard hero. Its shortcuts use the signed-in user's existing menu entries. Refresh updates the four summary cards via GET `/ords/stso-inventory/api/summary`. If this fails, the report stays available and the cards hide until a successful retry. Light, Dark, Auto and Larger Text are below Rental Rates in the expanded menu. Teacher preferences are separate from the public website.
 
 **The website.** From `web/`, run `vercel deploy --prod` to publish it. To try it locally, serve `web/` with any static file server; it reads the live API from the browser.
 

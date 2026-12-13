@@ -28,13 +28,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
-| **Teachers' APEX theme** | `apex/stso.css`, `web/stso-theme.js`, `web/sam-tet.webp` | APEX App `166554` | Deployed and verified on the Stock Dashboard on 2026-12-13 |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Theme picker deployed. Concert Hall update pending APEX upload and live verification. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Concert Hall layout with the shared Light, Dark and Auto selector in the header |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 16:28 MYT — Match the teacher dashboard to the student site
+- Codex on `main` updated `apex/stso.css`, added `apex/stso-teachers.js` and documented static file setup in `README.md`. The dashboard uses the student crest, school photo, typography and colors. Teacher shortcuts use the existing menu. Four cards read the public stock summary and hide on failure. Larger Text sits below Light, Dark and Auto.
+- Local Chrome checks with Universal Theme and snapshot data passed at 320, 390, 768, 1024 and 1440 pixels in both color schemes. Tested navigation, larger text persistence, failed summary and retry. JavaScript syntax, theme integration and 18 snapshot assertions passed.
+- Pending deployment to APEX 166554 and live review. No student site, SQL or ORDS changes in this update.
 
 ### 2026-12-13 09:55 MYT — Restored the theme selector after the website merge
 - Codex checked all remote branches and open pull requests. Merge `296db0b` kept the redesigned header but disconnected the shared selector. The header now loads `stso-theme.js`, uses the existing saved preference and exposes Auto alongside Light and Dark.

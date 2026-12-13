@@ -1,33 +1,28 @@
-/* STSO Inventory, the teachers' APEX app (166554): the website's look on the Universal Theme.
-   Blue accent, DM Sans and a system-aware palette shared with the public website.
+/* STSO Inventory, teachers’ APEX app 166554. See README for static file setup. */
 
-   Install: Shared Components > Static Application Files > Create File "stso.css", paste this file,
-   add web/stso-theme.js as #APP_FILES#stso-theme.js under JavaScript > File URLs,
-   and upload web/sam-tet.webp as "sam-tet.webp" if using .stso-hero-photo,
-   then Shared Components > User Interface Attributes > CSS > File URLs: #APP_FILES#stso#MIN#.css
-   Works on the Iris theme style. Colours match web/app.css. */
-
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
 :root {
   color-scheme: light;
-  --stso-ground: #f9fafb;
+  --stso-ground: #f6f3ec;
   --stso-surface: #ffffff;
-  --stso-raised: #f3f4f6;
-  --stso-border: #e5e7eb;
-  --stso-rule: #eff0f2;
-  --stso-text: #111827;
-  --stso-muted: #5f6672;
-  --stso-accent: #2a5db0;
-  --stso-on-accent: #fff;
-  --stso-accent-hover: #234f97;
-  --stso-accent-soft: #eff4fb;
-  --stso-accent-track: #d3e0f3;
-  --stso-accent-ink: #1b3d73;
+  --stso-raised: #efebe2;
+  --stso-border: #e2ddd3;
+  --stso-rule: #eeeae3;
+  --stso-text: #171513;
+  --stso-muted: #6b655e;
+  --stso-accent: #181615;
+  --stso-on-accent: #fdfbf7;
+  --stso-accent-hover: #2c2824;
+  --stso-accent-soft: #fdf6dc;
+  --stso-accent-track: #e9d07a;
+  --stso-accent-ink: #805900;
+  --stso-gold: #f5c518;
+  --stso-serif: "Fraunces", Georgia, serif;
   --stso-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* type */
-  --a-base-font-family: "DM Sans", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --a-base-font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --a-base-font-weight-semibold: 600;
 
   /* one hue, and the status colours of the website */
@@ -35,14 +30,14 @@
   --ut-palette-primary-contrast: var(--stso-on-accent);
   --ut-palette-primary-shade: var(--stso-accent-soft);
   --ut-palette-primary-text: var(--stso-accent);
-  --ut-palette-primary-alt: var(--stso-accent-ink);
+  --ut-palette-primary-alt: var(--stso-accent);
   --ut-palette-primary-alt-contrast: var(--stso-on-accent);
   --ut-palette-primary-alt-shade: var(--stso-accent-soft);
   --ut-palette-primary-alt-text: var(--stso-accent-ink);
   --ut-palette-info: var(--stso-accent);
   --ut-palette-info-shade: var(--stso-accent-soft);
   --ut-palette-info-text: var(--stso-accent-ink);
-  --ut-palette-success: #247b50;
+  --ut-palette-success: #0d6e48;
   --ut-palette-success-shade: #e8f4ee;
   --ut-palette-success-text: #1d6441;
   --ut-palette-warning: #92400e;
@@ -63,10 +58,10 @@
   /* the shell: light header and menu, pale ground, white cards */
   --ut-body-background-color: var(--stso-ground);
   --ut-body-text-color: var(--stso-text);
-  --ut-body-title-background-color: rgba(249, 250, 251, 0.86);
+  --ut-body-title-background-color: var(--stso-ground);
   --ut-body-title-border-color: var(--stso-border);
   --ut-body-title-text-color: var(--stso-text);
-  --ut-header-background-color: var(--stso-surface);
+  --ut-header-background-color: var(--stso-ground);
   --ut-header-text-color: var(--stso-text);
   --ut-header-border-color: var(--stso-border);
   --ut-header-box-shadow: none;
@@ -94,32 +89,32 @@
   --ut-shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
   --a-button-border-radius: 6px;
   --a-field-input-border-radius: 6px;
-  --ut-login-page-background-color: var(--stso-accent-soft);
+  --ut-login-page-background-color: var(--stso-ground);
   --ut-login-region-background-color: var(--stso-surface);
   --ut-login-region-filter: none;
-  --ut-login-region-box-shadow: 0 24px 48px -28px rgba(27, 61, 115, 0.35);
+  --ut-login-region-box-shadow: 0 24px 48px -28px rgba(23, 21, 19, 0.35);
 }
 
 /* Keep these colours in sync with web/app.css. APEX loads this file independently. */
 @media screen {
   :root[data-stso-theme="dark"] {
     color-scheme: dark;
-    --stso-ground: #111113;
-    --stso-surface: #1b1b1e;
-    --stso-raised: #26262b;
-    --stso-border: #36363d;
-    --stso-rule: #2d2d33;
-    --stso-text: #f4f4f6;
-    --stso-muted: #bfc1ca;
-    --stso-accent: #8cbaff;
-    --stso-on-accent: #0e203b;
-    --stso-accent-hover: #a7cbff;
-    --stso-accent-soft: #1b293e;
-    --stso-accent-track: #354d70;
-    --stso-accent-ink: #c1daff;
+    --stso-ground: #0d0e12;
+    --stso-surface: #16181f;
+    --stso-raised: #20232d;
+    --stso-border: #383836;
+    --stso-rule: #2a2c33;
+    --stso-text: #f6f3ec;
+    --stso-muted: #b9b5ae;
+    --stso-accent: #f5c518;
+    --stso-on-accent: #14110a;
+    --stso-accent-hover: #f9d448;
+    --stso-accent-soft: #262112;
+    --stso-accent-track: #4c3e19;
+    --stso-accent-ink: #fce28b;
 
     --ut-palette-info-contrast: var(--stso-on-accent);
-    --ut-palette-success: #65d59c;
+    --ut-palette-success: #34d399;
     --ut-palette-success-shade: #173628;
     --ut-palette-success-text: #90e6b8;
     --ut-palette-warning: #ffcc80;
@@ -176,7 +171,6 @@
     --a-report-controls-cell-label-background-color: var(--stso-raised);
     --a-report-controls-cell-label-text-color: var(--stso-text);
   }
-  :root[data-stso-theme="dark"] .stso-hero-photo::before { filter: brightness(0.8); }
   /* Iris gives interactive reports their own toolbar, sticky header and cells. */
   :root[data-stso-theme="dark"] :is(.a-IRR, .a-IRR-toolbar, .a-IRR-controlsContainer,
       .a-IRR-paginationWrap, .a-IRR-table td, .a-IRR-search-field) {
@@ -219,7 +213,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   --a-treeview-node-icon-color: var(--stso-muted);
   --ut-treeview-badge-background-color: var(--stso-accent);
 }
-.t-TreeNav .a-TreeView-node--topLevel > .a-TreeView-row { margin: 2px 8px; width: auto; border-radius: 6px; transition: background-color 0.15s ease; }
+.t-TreeNav .a-TreeView-node--topLevel > .a-TreeView-row { margin: 2px 8px; width: auto; border-radius: 99px; transition: background-color 0.15s ease; }
 .t-TreeNav .a-TreeView-label { font-weight: 500; }
 .t-TreeNav .a-TreeView-label.is-current { font-weight: 600; }
 /* Iris writes the dark menu's row colours as fixed values, so they are replaced here */
@@ -231,7 +225,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-current,
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-current--top,
 .t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected,
-.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected.is-hover { background-color: var(--stso-accent-soft) !important; color: var(--stso-accent-ink); }
+.t-Body-nav .t-TreeNav .a-TreeView-node--topLevel .a-TreeView-row.is-selected.is-hover { background-color: var(--stso-accent-soft) !important; color: var(--stso-accent-ink); box-shadow: inset 0 -2px var(--stso-gold) !important; }
 
 /* Keep the picker outside the APEX tree so arrow keys still navigate its rows. */
 .t-Body-nav .t-TreeNav:has(+ .stso-theme-picker) {
@@ -239,31 +233,217 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   min-height: 0;
   height: auto;
 }
-.stso-theme-picker { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 10px 16px; padding: 3px; border: 1px solid var(--stso-accent-track); border-radius: 9px; background: var(--stso-surface); }
+.stso-theme-picker { display: grid; grid-template-columns: repeat(3, 1fr); margin: 12px 10px 16px; padding: 3px; border: 1px solid var(--stso-border); border-radius: 99px; background: var(--stso-raised); }
 .stso-theme-picker label { position: relative; margin: 0; cursor: pointer; }
 .stso-theme-picker input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
-.stso-theme-picker span { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; border: 1px solid transparent; border-radius: 6px; color: var(--stso-muted); font-size: 13px; font-weight: 500; }
+.stso-theme-picker span { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 36px; border: 1px solid transparent; border-radius: 99px; color: var(--stso-muted); font-size: 13px; font-weight: 500; }
 .stso-theme-picker svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .stso-theme-picker label:hover span { background: var(--stso-raised); color: var(--stso-text); }
-.stso-theme-picker input:checked + span { background: var(--stso-accent-soft); border-color: var(--stso-accent-track); color: var(--stso-accent-ink); font-weight: 600; }
+.stso-theme-picker input:checked + span { background: var(--stso-surface); box-shadow: inset 0 -2px var(--stso-gold); color: var(--stso-text); font-weight: 700; }
 .stso-theme-picker input:focus-visible + span { outline: 2px solid var(--stso-accent); outline-offset: 1px; }
 .js-navCollapsed .t-Body-nav .stso-theme-picker { display: none; }
 @media (pointer: coarse) { .stso-theme-picker span { min-height: 44px; } }
 @media print { .stso-theme-picker { display: none; } }
 
-/* the home page's hero: the website's pale blue banner */
-.t-HeroRegion { margin: 16px 16px 0; padding: 24px 28px; border: 1px solid var(--stso-accent-track); border-radius: 8px; background-color: var(--stso-accent-soft); }
-/* the banner lives in the title bar: the bar loses its own fill and rule, and the banner lines up with the regions below */
-.t-Body-title:has(.t-HeroRegion) { border-bottom: 0; --ut-body-title-background-color: transparent; --ut-body-title-border-width: 0px; --ut-body-title-box-shadow: none; --ut-body-title-backdrop-filter: none; }
-.t-HeroRegion-col--left { display: none; }
-.t-HeroRegion-title { font-size: 28px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; color: var(--stso-text); }
-.t-HeroRegion-text { margin-top: 6px; color: var(--stso-muted); font-size: 15px; line-height: 22px; }
-/* the school across the top of the home banner, as on the website (the banner region carries the class stso-hero-photo) */
-.stso-hero-photo::before { content: ""; display: block; margin: -24px -28px 20px; aspect-ratio: 43 / 10; max-height: 260px; border-bottom: 1px solid var(--stso-accent-track); border-radius: 7px 7px 0 0; background: var(--stso-accent-track) url("sam-tet.webp") 50% 46% / cover no-repeat; }
-@media (max-width: 639px) {
-  .t-HeroRegion { margin: 8px 8px 0; padding: 18px 20px; }
-  .t-HeroRegion-title { font-size: 24px; line-height: 30px; }
-  .stso-hero-photo::before { margin: -18px -20px 16px; aspect-ratio: 12 / 5; background-position: 2% 50%; }
+/* Dashboard and sidebar controls */
+.stso-size, .stso-action, .stso-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  border: 1px solid var(--stso-border);
+  border-radius: 99px;
+  background: var(--stso-surface);
+  color: var(--stso-text);
+  font: 700 .875rem/1.35 var(--a-base-font-family);
+  min-height: 42px;
+  cursor: pointer;
+}
+.stso-size { width: calc(100% - 20px); margin: 0 10px 20px; }
+.stso-size::before { content: "A+"; font: 700 1rem var(--stso-serif); }
+.stso-size:hover, .stso-size[aria-pressed="true"] { background: var(--stso-accent-soft); border-color: var(--stso-gold); }
+.js-navCollapsed .t-Body-nav .stso-size { display: none; }
+@media screen {
+  html.stso-large { font-size: 112.5%; }
+  /* Universal Theme sets a 20rem body minimum that grows with text size. */
+  .stso-large body { min-width: min(20rem, 100%); }
+  .stso-large .t-Body-nav .t-TreeNav { --a-treeview-node-font-size: .84rem; }
+  .stso-large .t-TreeNav .a-TreeView-label { white-space: normal; }
+}
+.t-Header-logo-link, .t-Header-logo .apex-logo-text, .t-Login-title, .t-BreadcrumbRegion-titleText {
+  font-family: var(--stso-serif);
+}
+.t-Header-logo-link { display: flex; align-items: center; gap: 10px; }
+.t-Header-logo-link::before, .stso-school::before {
+  content: "";
+  background: #110d04 url("stso-mark.png") center / cover no-repeat;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 10px;
+  box-shadow: 0 3px 12px #17151324;
+}
+.t-Header .t-Button--header { border-radius: 99px; }
+.t-Body-title.stso-empty-title { display: none; }
+.t-Body-title:has(.stso-hero-photo) { position: static; background: transparent; border: none; }
+.t-Body-title > .stso-hero-photo { margin: 16px; }
+.stso-hero-photo.t-HeroRegion {
+  --ut-hero-region-text-color: #e8e5dc;
+  margin-bottom: 18px;
+  padding: clamp(22px, 2.5vw, 38px);
+  background: linear-gradient(90deg, #0d0e12fa, #0d0e12d9 42%, #0d0e1240),
+              linear-gradient(0deg, #0d0e12df, transparent 70%),
+              #16181f url("sam-tet.webp") center 48% / cover no-repeat;
+  border: none;
+  border-radius: 28px;
+  box-shadow: 0 18px 42px -22px #17151355;
+  overflow: hidden;
+}
+.stso-hero-photo::before {
+  content: "";
+  position: absolute;
+  inset: 8% 0 auto auto;
+  width: 54%;
+  aspect-ratio: 800 / 180;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 180'%3E%3Cpath d='M0 32 Q200 10 400 32 T800 32 M0 52 Q200 30 400 52 T800 52 M0 72 Q200 50 400 72 T800 72 M0 92 Q200 70 400 92 T800 92 M0 112 Q200 90 400 112 T800 112' stroke='%23f5c518' stroke-width='1.2' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: .21;
+  pointer-events: none;
+}
+.stso-hero-photo :is(.t-HeroRegion-col--left,.t-HeroRegion-bottom:empty) { display: none; }
+.stso-hero-photo .t-HeroRegion-bottom { padding: 0; }
+.stso-hero-photo .t-HeroRegion-col--content {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  font: 500 1rem/1.55 var(--a-base-font-family);
+  color: #e4e0da;
+  text-align: left;
+  min-width: 0;
+}
+.stso-description { max-width: 48rem; margin: 0; font: inherit; color: inherit; }
+.stso-school {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  color: var(--stso-gold);
+  font-size: .8rem;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+.stso-school::before { grid-row: span 2; width: 42px; height: 42px; box-shadow: 0 0 22px #f5c51833; }
+.stso-school small { color: #c8c5be; font-size: .78rem; letter-spacing: 0; font-weight: 600; }
+.stso-hero-photo .t-HeroRegion-title {
+  font: 700 clamp(2rem, 3vw, 3.125rem)/1.1 var(--stso-serif);
+  letter-spacing: -.025em;
+  margin: 16px 0 8px;
+  color: #fdfbf7;
+}
+.stso-actions, .stso-summary, .stso-totals {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.stso-actions { margin-top: 20px; }
+.stso-action, .stso-refresh {
+  color: #fdfbf7;
+  background: #ffffff1c;
+  border-color: #ffffff4a;
+  backdrop-filter: blur(12px);
+}
+.stso-action:hover, .stso-refresh:hover { background: #ffffff36; }
+.stso-action:first-child {
+  background: var(--stso-gold);
+  border-color: transparent;
+  color: #171513;
+  box-shadow: 0 6px 18px #f5c51830;
+}
+.stso-action:first-child:hover { background: #f9d448; }
+.stso-action:first-child::after { content: "→"; }
+.stso-summary {
+  border-top: 1px solid #ffffff2e;
+  padding-top: 14px;
+  margin-top: 20px;
+  font-size: .84rem;
+  gap: 12px 20px;
+}
+.stso-refresh { margin-left: auto; font-size: inherit; min-height: 36px; padding: 0 14px; }
+.stso-refresh::before { content: "↻"; font-size: 1.2em; }
+.stso-refresh:disabled { opacity: .7; cursor: wait; }
+.stso-hero-photo button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.stso-meter { width: 92px; height: 7px; background: #ffffff36; border-radius: 10px; }
+.stso-meter::before {
+  content: "";
+  display: block;
+  height: 100%;
+  width: var(--free);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #34d399, var(--stso-gold));
+}
+.stso-amount { padding-left: 14px; margin-left: 4px; border-left: 1px solid #ffffff42; }
+.stso-amount b { color: white; margin-left: 4px; }
+.stso-stats:not([hidden]) {
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: -40px 22px 24px;
+}
+.stso-hero-photo:has(+ .stso-stats:not([hidden])) { padding-bottom: 50px; }
+.stso-stat {
+  --tone: var(--stso-text);
+  --stripe: var(--stso-border);
+  display: grid;
+  gap: 6px;
+  padding: 18px 20px;
+  border: 1px solid var(--stso-border);
+  border-radius: 18px;
+  background: linear-gradient(var(--stripe), var(--stripe)) top / 100% 4px no-repeat var(--stso-surface);
+  box-shadow: 0 3px 6px #1715130a, 0 16px 28px -20px #17151347;
+  font-size: .9rem;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--tone);
+}
+.stso-available { --tone: var(--ut-palette-success); --stripe: var(--tone); }
+.stso-pending_requests { --tone: var(--stso-accent-ink); --stripe: var(--stso-gold); }
+.stso-overdue { --tone: var(--ut-palette-danger); --stripe: var(--tone); }
+.stso-stat strong { font: 700 2.1rem/1.1 var(--stso-serif); }
+.stso-stat small { font-size: .8rem; font-weight: 500; color: var(--stso-muted); }
+.stso-stat strong small { font-size: .7em; }
+@media (max-width: 1050px) {
+  .stso-amount { display: none; }
+  .stso-stats:not([hidden]) { margin-inline: 12px; gap: 10px; }
+  .stso-stat { padding: 16px 12px; }
+}
+@media (max-width: 820px) {
+  .stso-stats:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stso-hero-photo .t-HeroRegion-wrap { display: block; }
+  .stso-hero-photo.t-HeroRegion { background-color: #757575; background-blend-mode: normal, normal, multiply; border-radius: 20px; }
+  .stso-action { padding: 0 12px; font-size: .8rem; }
+}
+@media (max-width: 600px) {
+  .t-Header-logo-link::before { width: 28px; height: 28px; }
+  .stso-hero-photo.t-HeroRegion { padding-inline: 16px; }
+  .stso-school { font-size: .72rem; letter-spacing: .03em; gap: 4px 8px; }
+  .stso-school small { font-size: .66rem; }
+  .stso-hero-photo .t-HeroRegion-col--content { font-size: .9rem; }
+  .stso-actions { gap: 8px; }
+  .stso-action { flex: 1 0 auto; min-height: 44px; }
+  .stso-summary { gap: 8px; font-size: .78rem; }
+  .stso-totals { display: none; }
+  .stso-stats:not([hidden]) { margin-inline: 6px; }
+  .stso-stat { font-size: .8rem; padding: 14px 10px; }
+  .stso-stat > small { display: none; }
+  .stso-stat strong { font-size: 1.7rem; }
+}
+@media print {
+  .stso-hero-photo.t-HeroRegion { background: white; padding: 0; box-shadow: none; }
+  .stso-hero-photo :is(.stso-school, .stso-actions, .stso-summary), .stso-size, .stso-stats:not([hidden]) { display: none; }
+  .stso-hero-photo .t-HeroRegion-col--content, .stso-hero-photo .t-HeroRegion-title { color: black; }
 }
 
 /* page title bar */
@@ -272,13 +452,13 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 
 /* cards and regions */
 .t-Region, .t-IRR-region, .t-Cards .t-Card-wrap, .a-CardView, .t-ContentBlock, .t-Form--stretchInputs .t-Region {
-  border-radius: 8px;
+  border-radius: 16px;
 }
 .t-Region { border: 1px solid var(--stso-border); box-shadow: none; }
 .t-Region-header { border-bottom-color: var(--stso-rule); }
 .t-Region-title { font-weight: 600; letter-spacing: -0.005em; }
 .t-Card-wrap, .a-CardView { transition: border-color 0.2s ease, box-shadow 0.2s var(--stso-ease), transform 0.2s var(--stso-ease); }
-.t-Card-wrap:hover, .a-CardView-item:hover .a-CardView { border-color: var(--stso-accent-track); box-shadow: 0 8px 24px -18px rgba(27, 61, 115, 0.45); transform: translateY(-1px); }
+.t-Card-wrap:hover, .a-CardView-item:hover .a-CardView { border-color: var(--stso-accent-track); box-shadow: 0 8px 24px -18px rgba(23, 21, 19, 0.45); transform: translateY(-1px); }
 
 /* buttons */
 .t-Button { font-weight: 600; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease; }
@@ -286,17 +466,24 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 /* main buttons, grid toolbar Save, dialog buttons and chosen radio pills in the accent (Iris paints them near-black) */
 .a-Button--hot, .a-CardView-button--hot, .apex-button-group input:checked + label, .t-Button--hot,
 .t-Form-fieldContainer--radioButtonGroup .apex-item-group--rc input:checked + label, .ui-button--hot {
-  --a-button-background-color: var(--stso-accent);
-  --a-button-text-color: var(--stso-on-accent);
-  --a-button-hover-text-color: var(--stso-on-accent);
-  --a-button-active-text-color: var(--stso-on-accent);
-  --a-button-hover-background-color: var(--stso-accent-hover);
-  --a-button-active-background-color: var(--stso-accent-ink);
+  --a-button-background-color: var(--stso-gold);
+  --a-button-text-color: #171513;
+  --a-button-hover-text-color: #171513;
+  --a-button-active-text-color: #171513;
+  --a-button-hover-background-color: #f9d448;
+  --a-button-active-background-color: #e8b709;
 }
 .a-Button--hot.t-Button--simple, .t-Button--hot.t-Button--simple { --a-button-border-color: var(--stso-accent); --a-button-text-color: var(--stso-accent); --a-button-hover-text-color: var(--stso-on-accent); }
 .a-Button--hot.t-Button--link, .t-Button--hot.t-Button--link, .a-Button--hot.a-Button--noUI, .t-Button--hot.t-Button--noUI { --a-button-text-color: var(--stso-accent); color: var(--stso-accent); }
 
-/* reports and grids */
+/* Reports keep APEX's sticky headers, pagination and horizontal scrolling. */
+.t-IRR-region .a-IRR { border-color: var(--stso-border); border-radius: 16px; box-shadow: 0 4px 14px #17151308; }
+.t-IRR-region .a-IRR-toolbar { border-radius: 16px 16px 0 0; background: var(--stso-surface); padding: 12px; }
+.t-IRR-region .a-IRR-paginationWrap { border-radius: 0 0 16px 16px; }
+.t-IRR-region .a-IRR-header { background-color: var(--stso-raised); }
+.t-IRR-region .a-IRR-headerLink { color: var(--stso-text); font-weight: 700; }
+.t-IRR-region .a-IRR-table td { border-color: var(--stso-rule); padding-block: .65rem; }
+.t-Button--hot { border-radius: 99px; }
 .a-IRR-header, .a-GV-header, .t-Report-colHead { font-weight: 600; }
 .a-IRR-table tr:hover td, .a-GV-row:hover .a-GV-cell { background-color: var(--stso-accent-soft); }
 .a-IRR-table td, .a-GV-cell { transition: background-color 0.12s ease; }
@@ -304,7 +491,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 /* badges and the value tiles on the dashboard */
 .t-BadgeList-value, .t-BadgeList .t-BadgeList-value a { font-weight: 700; color: var(--stso-accent-ink); font-variant-numeric: tabular-nums; }
 
-/* login: one white card on the pale blue */
+/* Login */
 .t-PageBody--login .t-Login-region { border: 1px solid var(--stso-accent-track); border-radius: 12px; }
 .t-PageBody--login .t-Login-title { font-weight: 700; letter-spacing: -0.01em; }
 
