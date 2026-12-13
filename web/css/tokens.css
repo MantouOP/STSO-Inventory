@@ -1,0 +1,104 @@
+/* STSO design tokens: one palette for the whole STSO website.
+   Dark = "concert stage" (default look), Light = "daylight hall".
+   web/stso-theme.js sets <html data-stso-theme="light|dark">.
+   Contrast: body text ≥ 7:1, muted text ≥ 4.5:1 on its background. */
+
+:root {
+  color-scheme: dark;
+
+  /* stage */
+  --bg: #0b0908;
+  --bg-deep: #050404;
+  --surface: rgba(255, 244, 222, 0.045);
+  --surface-solid: #16120f;
+  --surface-2: rgba(255, 244, 222, 0.08);
+  --line: rgba(255, 214, 140, 0.14);
+  --line-strong: rgba(255, 214, 140, 0.32);
+  --ink: #f7f0e3;
+  --muted: #c2b59f;
+  --faint: #8d816f;
+
+  /* STSO gold */
+  --gold: #f5c518;
+  --gold-hi: #ffe27a;
+  --gold-lo: #c8930a;
+  --gold-ink: #ffd34d;           /* gold used as text */
+  --on-gold: #1c1305;
+  --foil: linear-gradient(100deg, #b8860b 0%, #ffd34d 22%, #fff1b8 38%, #f5c518 52%, #b8860b 70%, #ffe27a 88%, #c8930a 100%);
+  --glow: 0 0 0 1px rgba(255, 210, 110, 0.35), 0 10px 40px -8px rgba(245, 197, 24, 0.45);
+
+  /* velvet (curtain, accents) */
+  --velvet: #5c0f1c;
+  --velvet-hi: #8e1f30;
+
+  /* status (always paired with words, never colour alone) */
+  --free: #4fd8a0;   --free-bg: rgba(79, 216, 160, 0.12);
+  --wait: #ffc94d;   --wait-bg: rgba(255, 201, 77, 0.12);
+  --go: #8fb8ff;     --go-bg: rgba(143, 184, 255, 0.13);
+  --late: #ff7a7a;   --late-bg: rgba(255, 122, 122, 0.13);
+  --fix: #ffa45c;    --fix-bg: rgba(255, 164, 92, 0.13);
+  --done: #c2b59f;   --done-bg: rgba(194, 181, 159, 0.12);
+
+  /* light & shadow */
+  --spot-color: rgba(255, 222, 150, 0.16);
+  --spot-color-2: rgba(255, 190, 90, 0.07);
+  --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+  --shadow-sm: 0 8px 24px -12px rgba(0, 0, 0, 0.7);
+  --blur: saturate(140%) blur(18px);
+
+  /* type */
+  --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs: 1.125rem;            /* 18px body */
+  --fs-sm: 1rem;
+  --fs-lg: 1.25rem;
+  --fs-h2: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+  --fs-h1: clamp(2.25rem, 1.6rem + 3vw, 3.75rem);
+  --fs-hero: clamp(2.75rem, 1.6rem + 5.6vw, 6rem);
+
+  /* shape & motion */
+  --r: 20px;
+  --r-sm: 14px;
+  --r-lg: 28px;
+  --tap: 56px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --page: 1180px;
+  --spot-x: 50%;
+  --spot-y: 0%;
+}
+
+[data-stso-theme="light"] {
+  color-scheme: light;
+  --bg: #fbf6ea;
+  --bg-deep: #f3ead6;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-solid: #fffdf8;
+  --surface-2: #f6edd9;
+  --line: rgba(120, 84, 20, 0.16);
+  --line-strong: rgba(120, 84, 20, 0.34);
+  --ink: #1d1710;
+  --muted: #55493a;
+  --faint: #7a6c58;
+
+  --gold-ink: #8a5a00;
+  --foil: linear-gradient(100deg, #7a4d00 0%, #b8860b 25%, #d9a514 45%, #8a5a00 65%, #c8930a 85%, #7a4d00 100%);
+  --glow: 0 0 0 1px rgba(184, 134, 11, 0.4), 0 10px 32px -10px rgba(184, 134, 11, 0.45);
+
+  --free: #0a7348;   --free-bg: #e3f5ec;
+  --wait: #8a5a00;   --wait-bg: #fdf1cf;
+  --go: #1f4fb8;     --go-bg: #e5edfd;
+  --late: #b42318;   --late-bg: #fde7e4;
+  --fix: #9a4a04;    --fix-bg: #fdebdc;
+  --done: #55493a;   --done-bg: #efe8da;
+
+  --spot-color: rgba(255, 214, 120, 0.42);
+  --spot-color-2: rgba(255, 236, 190, 0.5);
+  --shadow: 0 24px 50px -28px rgba(80, 52, 8, 0.35);
+  --shadow-sm: 0 8px 20px -12px rgba(80, 52, 8, 0.3);
+}
+
+html.text-lg {
+  --fs: 1.3125rem;           /* 21px */
+  --fs-sm: 1.1875rem;
+  --fs-lg: 1.4375rem;
+}

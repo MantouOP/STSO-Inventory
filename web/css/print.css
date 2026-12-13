@@ -1,0 +1,25 @@
+/* Printing: plain black on white, only the records. */
+:root, [data-stso-theme] {
+  --bg: #fff; --surface: #fff; --surface-solid: #fff; --surface-2: #f3f3f3; --ink: #000; --muted: #444; --faint: #666;
+  --line: #ccc; --line-strong: #999; --gold-ink: #000;
+  --free: #000; --wait: #000; --go: #000; --late: #000; --fix: #000; --done: #000;
+  --free-bg: #fff; --wait-bg: #fff; --go-bg: #fff; --late-bg: #fff; --fix-bg: #fff; --done-bg: #fff;
+}
+html { font-size: 11pt; }
+body { background: #fff; color: #000; display: block; min-height: 0; }
+.view { view-transition-name: none; }
+.stage, #dust, .curtain, .site-header, .site-footer, .tab-bar, .toast, .skip-link, .no-print, .dash-head .dash-actions, .notice button { display: none !important; }
+.view { padding: 0; max-width: none; }
+.dash-head { display: none; }
+.print-head { display: flex !important; gap: 10px; align-items: center; margin-bottom: 12px; font-size: 12pt; }
+.panel, .stat, .money, .table-wrap, .req-card { backdrop-filter: none !important; box-shadow: none !important; }
+.panel, .stat, .money, .req-card { break-inside: avoid; }
+.table-wrap { border: 0; border-radius: 0; overflow: visible !important; background: none; display: block; }
+table.data { border: 1px solid #999; }
+table.data, .data tbody, .data tr, .data td { display: revert !important; }
+.data thead { display: table-header-group !important; }
+.data td::before { display: none !important; }
+.data th, .data td { padding: 4px 6px; font-size: 9pt; }
+.data tr { break-inside: avoid; }
+.pill { border: 1px solid #000; padding: 0 6px; }
+* { animation: none !important; transition: none !important; }
