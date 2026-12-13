@@ -22,7 +22,9 @@ The public form can only create a pending request. The public API returns names,
 
 ## Manage loans as a teacher
 
-Use **Loan Requests** to approve or reject a request. In **Hand-over and Returns**, record dates and signatures for each instrument. Use **Payments** to record the rental fee and **Loan Register** to review the loan history.
+The **To do** list on the home page shows every job waiting for a teacher, each with its own button: **Approve** or **Reject…** a request, mark the fee **Paid**, record that an instrument was **Handed over**, and record when it is **Returned…** with its condition. Every button runs the same update as [05_daily_operations.sql](sql/05_daily_operations.sql), so the triggers still check every rule. The one-page [teachers' guide](docs/TEACHERS_GUIDE.md) explains each button.
+
+The full pages are still there for anything else. Use **Loan Requests** to approve or reject a request. In **Hand-over and Returns**, record dates and signatures for each instrument. Use **Payments** to record the rental fee and **Loan Register** to review the loan history.
 
 The Stock Dashboard links to Loan Requests, Hand-over and Returns, and Loan Register. Both apps show the same four counts.
 
@@ -137,6 +139,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/07_tests.sql` | 40 positive and negative tests with PASS/FAIL output | Testing |
 | `sql/08_roles_dba_only.sql` | Teacher and committee roles and grants (needs DBA rights) | DCL: GRANT |
 | `sql/09_rest_api.sql` | REST API for the website: read endpoints (summary, stock, instruments, loans) with no contact details, and the borrowing form (`submit_request`, POST `request`) | PL/SQL procedure, ORDS |
+| `sql/10_teacher_todo.sql` | Package `stso_todo` behind the To do list on the teachers' home page: approve, reject, hand over, mark paid and return, with plain error messages | PL/SQL package |
 | `run_all.sql` | Runs 00 to 07 in one go | |
 | `apex/stso-teachers.js` | Teacher dashboard shortcuts, live summary and Larger Text control | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
@@ -144,6 +147,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `web/` | The public website: plain HTML, CSS and JavaScript, deployed on Vercel. `snapshot.json` is a saved copy it shows if the database does not answer | |
 | `DEVLOG.md` | Progress log, deployment sync status across Git / Oracle APEX / Vercel, and detailed changelogs | Docs |
 | `AGENTS.md` | Shared invariants, Oracle/ORDS gotchas, and handoff checklist for teammates and AI agents (also referenced by `CLAUDE.md`) | Docs |
+| `docs/TEACHERS_GUIDE.md` | One-page guide for teachers: signing in and each button on the To do list | Docs |
 
 ## How to run
 
@@ -204,7 +208,8 @@ The [apex/](apex/) directory contains styling and dashboard enhancements for Ora
    ```
 
 4. Apply the `stso-hero-photo` region class to the Stock Dashboard hero. Its shortcuts use the signed-in user's existing menu entries. The cards read `/ords/stso-inventory/api/summary` on the APEX host.
-5. Reload the dashboard and check the four totals, the loan shortcuts and the three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
+5. For the To do list, run [10_teacher_todo.sql](sql/10_teacher_todo.sql) in SQL Workshop. On page 1, add a **Dynamic Content** region named `To do` above the stock report, with Static ID and HTML DOM ID `todo` and the PL/SQL Function Body `RETURN stso_todo.render;`. Then add an **Ajax Callback** process named `TODO_ACTION` with the code `stso_todo.ajax;`. A teacher's name appears automatically when their APEX username matches their email on the Teachers page. Anyone else chooses which teacher they are.
+6. Reload the dashboard and check the four totals, the To do list, the loan shortcuts and the three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ## Where each business rule is enforced
 

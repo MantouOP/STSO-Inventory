@@ -28,13 +28,22 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | Updated in place on 2026-12-13. T01–T40 passed. All eight table checksums matched. |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Deployed 2026-12-13. Live reads verified in the student app. POST status codes verified in handler source only. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue theme `d0d37cd` deployed and verified on 2026-12-13 |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue theme `d0d37cd` deployed and verified on 2026-12-13. To do styles added 2026-12-14. |
+| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Concert Hall layout with the shared Light, Dark and Auto selector in the header |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-14 00:30 MYT — Added a To do list to the teachers' home page
+- Claude Code added `sql/10_teacher_todo.sql` (package `stso_todo`), its styles in `apex/stso.css`, `docs/TEACHERS_GUIDE.md`, and the `stso_todo` drop in `sql/00_drop_all.sql`. Page 1 of APEX 166554 now lists requests to decide, instruments to hand over and instruments out on loan, with Approve, Reject…, Paid, Handed over and Returned… buttons. Teachers no longer need to edit records for these jobs.
+- Each button runs the same UPDATE or INSERT as `05_daily_operations.sql`, so the triggers in `02` still check every rule. Trigger errors are shown without ORA- codes. Dates use Malaysia time. The four dashboard cards already show the store totals, so the list carries only a count beside each heading.
+- A `zt_`-prefixed copy of `01`–`04` from `1d68f9b` plus the package ran 29 tests in SQL Workshop: **29 passed, 0 failed**. The copy was dropped afterwards. The check found no `ZT_` objects, no invalid objects, and the live counts unchanged (15 loans, 3 pending, 17 items, 8 payments).
+- Live: installed the package (spec and body VALID). On page 1, added Dynamic Content region "To do" (Static ID and HTML DOM ID `todo`) above the stock report and Ajax Callback `TODO_ACTION`, and updated the hero text. Uploaded `apex/stso.css`, which was identical to `1d68f9b` before the change, and regenerated `stso.min.css`.
+- Checked the signed-in page at 1280 and 375 pixels. The 3 pending requests showed their warnings, hand-over was empty, and the 7 loans out (1 overdue) matched the dashboard cards. No horizontal overflow on the phone. One Returned… panel opened and closed without saving. The only console error, "An unknown error occurred when fetching the script.", also appears on the sign-in page.
+- Not yet verified: no button has been pressed on live data, so approve, reject, hand-over, payment and return are tested only on the `zt_` copy. No ORDS, website or Vercel change.
 
 ### 2026-12-13 23:56 MYT — Updated Oracle and ORDS without rebuilding tables
 - Codex used APEX SQL Workshop to apply eight statements. Updated the request and payment date defaults to Malaysia time, installed `stso_trg_ctx`, replaced the two loan triggers, updated `v_loan_register`, recompiled `v_committee_loans` and updated `submit_request`. The existing constraints and indexes already matched. All 11 checked objects were valid.

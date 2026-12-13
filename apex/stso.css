@@ -509,6 +509,48 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-PageBody--login .t-Login-region { border: 1px solid var(--stso-accent-track); border-radius: 12px; }
 .t-PageBody--login .t-Login-title { font-weight: 700; letter-spacing: -0.01em; }
 
+/* To do list on the home page: region Static ID "todo", drawn by stso_todo.render (sql/10_teacher_todo.sql).
+   Sizes are in rem so Larger Text scales them; colours come from the theme tokens so Dark mode follows. */
+.todo { display: grid; gap: 1.75rem; }
+.todo-who { margin: 0; color: var(--stso-muted); font-size: .875rem; line-height: 1.45; }
+.todo-who strong { color: var(--stso-text); font-weight: 700; }
+.todo-who.is-choose { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .75rem .875rem; border-radius: 12px; background: var(--ut-palette-warning-shade); color: var(--ut-palette-warning-text); }
+.todo-sec { display: grid; gap: .625rem; scroll-margin-top: 72px; }
+.todo-h { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; color: var(--stso-text); font-size: 1.125rem; line-height: 1.35; font-weight: 700; letter-spacing: -0.01em; }
+.todo-n { min-width: 1.75rem; padding: .125rem .5rem; border-radius: 99px; background: var(--stso-raised); color: var(--stso-muted); font-size: .8125rem; line-height: 1.4; text-align: center; font-variant-numeric: tabular-nums; }
+.todo-n.is-due { background: var(--stso-accent-soft); color: var(--stso-accent-ink); }
+.todo-n.is-late { background: var(--ut-palette-danger-shade); color: var(--ut-palette-danger-text); }
+.todo-hint { margin: -.25rem 0 .125rem; color: var(--stso-muted); font-size: .875rem; line-height: 1.45; }
+.todo-empty { margin: 0; padding: .875rem 1rem; border: 1px dashed var(--stso-border); border-radius: 12px; color: var(--stso-muted); font-size: .875rem; }
+.todo-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 1.25rem; align-items: start; padding: 1rem 1.125rem; border: 1px solid var(--stso-border); border-radius: 12px; background: var(--stso-surface); animation: 240ms var(--stso-ease) both stso-in; }
+.todo-card.is-late { box-shadow: inset 4px 0 0 var(--ut-palette-danger); }
+.todo-name { margin: 0; color: var(--stso-text); font-size: 1rem; line-height: 1.4; font-weight: 700; }
+.todo-meta { margin: .125rem 0 0; color: var(--stso-muted); font-size: .8125rem; line-height: 1.45; }
+.todo-meta b { color: var(--stso-text); font-weight: 600; }
+.todo .todo-late { color: var(--ut-palette-danger-text); }
+.todo-items { margin: .5rem 0 0; padding: 0; list-style: none; color: var(--stso-text); font-size: .875rem; line-height: 1.5; }
+.todo-remark { display: block; color: var(--stso-muted); font-size: .8125rem; }
+.todo-warn { margin: .625rem 0 0; padding: .5rem .75rem; border-radius: 8px; list-style: none; background: var(--ut-palette-warning-shade); color: var(--ut-palette-warning-text); font-size: .8125rem; line-height: 1.45; }
+.todo-acts, .todo-panel-acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.todo-fee { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; margin-top: .5rem; color: var(--ut-palette-warning-text); font-size: .8125rem; }
+.todo-fee.is-paid { color: var(--ut-palette-success-text); }
+.todo-rows { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; }
+.todo-rows > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .75rem; padding: .625rem 0 0; border-top: 1px solid var(--stso-rule); color: var(--stso-text); font-size: .875rem; }
+.todo-rows > li + li { margin-top: .625rem; }
+.todo-panel { grid-column: 1 / -1; flex-basis: 100%; display: grid; gap: .375rem; padding: .75rem .875rem; border-radius: 10px; background: var(--stso-raised); animation: 200ms var(--stso-ease) both stso-in; }
+.todo-panel[hidden] { display: none; }
+.todo-label { margin-top: .125rem; color: var(--stso-text); font-size: .8125rem; font-weight: 600; }
+.todo-input, .todo-select { width: 100%; max-width: 26rem; min-height: 2.5rem; padding: .5rem .625rem; border: 1px solid var(--stso-border); border-radius: 6px; background: var(--stso-surface); color: var(--stso-text); font: inherit; font-size: .875rem; }
+.todo-who .todo-select { width: auto; min-width: 14rem; }
+.todo-input:focus, .todo-select:focus { border-color: var(--stso-accent); outline: 2px solid var(--stso-accent); outline-offset: 1px; }
+.todo-panel-acts { margin-top: .375rem; }
+.todo .t-Button:not(.t-Button--small) { min-height: 2.5rem; padding-inline: 1rem; }
+@media (max-width: 639px) {
+  .todo-card { grid-template-columns: minmax(0, 1fr); padding: .875rem; }
+  .todo-acts .t-Button { flex: 1; }
+}
+@media print { .todo .t-Button, .todo-panel, .todo-who.is-choose { display: none; } }
+
 /* ---------- motion ----------
    Page changes cross-fade: the header and the menu stay put, only the page moves.
    Browsers without view transitions (Firefox today) get a short fade on load instead. */

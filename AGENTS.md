@@ -11,6 +11,7 @@ Shared technical context, invariants, and handoff rules for all teammates and AI
 | **Oracle Database (3NF)** | `sql/00`–`sql/08`, `run_all.sql` | `oracleapex.com` workspace `stso-inventory` | `08_roles_dba_only.sql` is Oracle XE / DBA-only; not part of `run_all.sql`. `07_tests.sql` has 40 tests (`T01`–`T40`). |
 | **ORDS REST API** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Endpoints: `GET summary`, `GET stock`, `GET instruments`, `GET loans`, `POST request`. |
 | **Teachers' App** | `apex/stso.css`, `web/sam-tet.webp` | `https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home` | Oracle APEX App `166554` (Universal Theme / Iris). CSS uploaded as `#APP_FILES#stso#MIN#.css` (`sam-tet.webp` for `.stso-hero-photo`). |
+| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package `stso_todo`: Dynamic Content region "To do" (Static ID and HTML DOM ID `todo`, `RETURN stso_todo.render;`) and Ajax Callback `TODO_ACTION` (`stso_todo.ajax;`). Each button runs the same UPDATE/INSERT as `05_daily_operations.sql`, so the triggers still check every rule. Not part of `run_all.sql`. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Static HTML/CSS/JS calling ORDS directly from the browser; falls back to `web/snapshot.json`. |
 
 ---
@@ -31,7 +32,7 @@ Shared technical context, invariants, and handoff rules for all teammates and AI
    - Never call `ORDS.DELETE_MODULE` or `ORDS.DEFINE_MODULE` unconditionally on an existing module — on `oracleapex.com` that throws `ORA-00060`. Always check `user_ords_modules` first and only redefine templates/handlers.
 5. **Run Order Independence (`run_all.sql` vs `sql/09_rest_api.sql`):**
    - `run_all.sql` runs `00`–`07` without ORDS. Keep `07_tests.sql` free of ORDS dependencies so it runs cleanly on FreeSQL / SQLcl / APEX SQL Workshop.
-   - Keep `sql/00_drop_all.sql` in sync with **every** table, view, procedure, and package created in `01`, `02`, `03`, and `09`.
+   - Keep `sql/00_drop_all.sql` in sync with **every** table, view, procedure, and package created in `01`, `02`, `03`, `09`, and `10`.
 6. **PDPA / Privacy Boundary:**
    - Member `ic_no`, `phone_no`, and `address` must **never** be selected in `09_rest_api.sql` or `v_committee_*` views. Only the last 4 IC digits (`p_ic4`) are accepted for borrower verification in `submit_request`.
 7. **Loan Item States (`v_loan_register` & `web/app.js`):**

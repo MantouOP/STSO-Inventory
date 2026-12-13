@@ -38,5 +38,6 @@ BEGIN
     drop_if_exists('DROP PROCEDURE check_loan_rules');
     drop_if_exists('DROP PROCEDURE submit_request');
     drop_if_exists('DROP PACKAGE stso_trg_ctx');
+    drop_if_exists('DROP PACKAGE stso_todo');      -- 10_teacher_todo.sql
 END;
 /

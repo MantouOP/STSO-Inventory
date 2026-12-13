@@ -1,0 +1,586 @@
+-- =====================================================================
+-- STSO Inventory & Loan Database
+-- 10_teacher_todo.sql  (PL/SQL package behind the teachers' "To do" list)
+--
+-- The home page of the teachers' app lists every job waiting for a
+-- teacher, each with its own button, so nobody has to edit records:
+--   requests to decide        -> Approve / Reject (with a reason)
+--   instruments to hand over  -> Handed over (the member signs the slip)
+--   fees not paid yet         -> Paid
+--   instruments out on loan   -> Returned (the teacher signs it in,
+--                                notes its condition; the loan closes
+--                                when everything is back)
+-- Each job is the same UPDATE or INSERT as 05_daily_operations.sql, so the
+-- constraints in 01 and the triggers in 02 still check every business rule.
+-- Dates are today in Malaysia (UTC+8), not the server's UTC date (see AGENTS.md).
+-- Run after 03_views.sql.
+--
+-- In the APEX app (166554), page 1:
+--   region "To do": Dynamic Content, PL/SQL Function Body returning a CLOB
+--       RETURN stso_todo.render;
+--     with Static ID and HTML DOM ID todo (the buttons refresh it by that id)
+--   Ajax Callback process TODO_ACTION:
+--       stso_todo.ajax;
+-- A teacher's APEX username must match their email (or username) in
+-- TEACHER. Anyone else signed in picks which teacher they act for.
+-- =====================================================================
+
+CREATE OR REPLACE PACKAGE stso_todo AS
+
+    -- the teacher signed in to the APEX app, or NULL if the account is not on the TEACHER list
+    FUNCTION current_teacher RETURN NUMBER;
+
+    -- the jobs; each raises an error with a plain message when a rule stops it
+    PROCEDURE approve       (p_loan_id IN NUMBER, p_teacher_id IN NUMBER);
+    PROCEDURE reject        (p_loan_id IN NUMBER, p_teacher_id IN NUMBER, p_reason IN VARCHAR2);
+    PROCEDURE hand_over     (p_loan_id IN NUMBER, p_code IN VARCHAR2);
+    PROCEDURE mark_paid     (p_loan_id IN NUMBER);
+    PROCEDURE mark_returned (p_loan_id IN NUMBER, p_code IN VARCHAR2, p_teacher_id IN NUMBER,
+                             p_condition IN VARCHAR2, p_note IN VARCHAR2);
+
+    -- a plain message for an Oracle error
+    FUNCTION friendly (p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2) RETURN VARCHAR2;
+
+    -- the To do list as HTML, for the APEX Dynamic Content region
+    FUNCTION render RETURN CLOB;
+
+    -- APEX Ajax callback TODO_ACTION: x01 job, x02 loan, x03 instrument,
+    -- x04 reason or note, x05 teacher chosen on screen, x06 condition
+    PROCEDURE ajax;
+
+END stso_todo;
+/
+
+
+CREATE OR REPLACE PACKAGE BODY stso_todo AS
+
+    FUNCTION esc (p IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN apex_escape.html(p);
+    END esc;
+
+    FUNCTION current_teacher RETURN NUMBER IS
+        v_user  VARCHAR2(255) := UPPER(SYS_CONTEXT('APEX$SESSION', 'APP_USER'));
+        v_id    teacher.teacher_id%TYPE;
+    BEGIN
+        IF v_user IS NULL THEN
+            RETURN NULL;
+        END IF;
+        SELECT MIN(teacher_id) INTO v_id
+          FROM teacher
+         WHERE UPPER(email) = v_user
+            OR UPPER(username) = v_user;
+        RETURN v_id;
+    END current_teacher;
+
+    PROCEDURE need_teacher (p_teacher_id IN NUMBER) IS
+        v_n  PLS_INTEGER;
+    BEGIN
+        SELECT COUNT(*) INTO v_n FROM teacher WHERE teacher_id = p_teacher_id;
+        IF v_n = 0 THEN
+            RAISE_APPLICATION_ERROR(-20101,
+                'Choose which teacher you are, at the top of the list, first.');
+        END IF;
+    END need_teacher;
+
+    -- R2, BR7: Pending -> Approved. The triggers check BR6 and BR8.
+    PROCEDURE approve (p_loan_id IN NUMBER, p_teacher_id IN NUMBER) IS
+    BEGIN
+        need_teacher(p_teacher_id);
+        UPDATE loan
+           SET status        = 'Approved',
+               teacher_id    = p_teacher_id,
+               decision_date = TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24)
+         WHERE loan_id = p_loan_id
+           AND status  = 'Pending';
+        IF SQL%ROWCOUNT = 0 THEN
+            RAISE_APPLICATION_ERROR(-20102,
+                'Request ' || p_loan_id || ' has already been decided. The list has been refreshed.');
+        END IF;
+    END approve;
+
+    -- R2, BR7: Pending -> Rejected; the reason goes first in each item's remark
+    PROCEDURE reject (p_loan_id IN NUMBER, p_teacher_id IN NUMBER, p_reason IN VARCHAR2) IS
+        v_reason  VARCHAR2(400) := TRIM(p_reason);
+    BEGIN
+        need_teacher(p_teacher_id);
+        UPDATE loan
+           SET status        = 'Rejected',
+               teacher_id    = p_teacher_id,
+               decision_date = TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24)
+         WHERE loan_id = p_loan_id
+           AND status  = 'Pending';
+        IF SQL%ROWCOUNT = 0 THEN
+            RAISE_APPLICATION_ERROR(-20102,
+                'Request ' || p_loan_id || ' has already been decided. The list has been refreshed.');
+        END IF;
+        IF v_reason IS NOT NULL THEN
+            UPDATE loan_item
+               SET remark = SUBSTRB('Rejected: ' || v_reason
+                                    || CASE WHEN remark IS NULL THEN NULL ELSE ' | ' || remark END, 1, 200)
+             WHERE loan_id = p_loan_id;
+        END IF;
+    END reject;
+
+    -- R4, BR10: the member takes the instrument and signs for it
+    PROCEDURE hand_over (p_loan_id IN NUMBER, p_code IN VARCHAR2) IS
+    BEGIN
+        UPDATE loan_item li
+           SET borrow_date = TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24),
+               borrow_sign = (SELECT m.full_name
+                                FROM loan l
+                                JOIN member m ON m.member_id = l.member_id
+                               WHERE l.loan_id = li.loan_id)
+         WHERE li.loan_id = p_loan_id
+           AND li.instrument_code = p_code
+           AND li.borrow_date IS NULL
+           AND EXISTS (SELECT 1 FROM loan l
+                        WHERE l.loan_id = li.loan_id
+                          AND l.status  = 'Approved');
+        IF SQL%ROWCOUNT = 0 THEN
+            RAISE_APPLICATION_ERROR(-20103,
+                p_code || ' on request ' || p_loan_id
+                || ' is not waiting to be handed over. The list has been refreshed.');
+        END IF;
+    END hand_over;
+
+    -- R6, BR11: the fee is paid once; the trigger picks the rate from the loan length
+    PROCEDURE mark_paid (p_loan_id IN NUMBER) IS
+    BEGIN
+        INSERT INTO payment (loan_id, paid_date)
+        VALUES (p_loan_id, TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24));
+    EXCEPTION
+        WHEN DUP_VAL_ON_INDEX THEN
+            RAISE_APPLICATION_ERROR(-20104,
+                'The fee for request ' || p_loan_id || ' is already paid.');
+    END mark_paid;
+
+    -- R4, BR10, BR3: the instrument comes back and the teacher signs it in.
+    -- A new condition is saved on the instrument; the loan closes when every
+    -- instrument on it is back (Approved -> Closed).
+    PROCEDURE mark_returned (p_loan_id IN NUMBER, p_code IN VARCHAR2, p_teacher_id IN NUMBER,
+                             p_condition IN VARCHAR2, p_note IN VARCHAR2) IS
+        v_note  VARCHAR2(400) := TRIM(p_note);
+        v_left  PLS_INTEGER;
+    BEGIN
+        need_teacher(p_teacher_id);
+        IF p_condition IS NOT NULL AND p_condition NOT IN ('Good', 'Fair', 'Damaged') THEN
+            RAISE_APPLICATION_ERROR(-20105, 'Choose Good, Fair or Damaged for the condition.');
+        END IF;
+
+        UPDATE loan_item
+           SET return_date = TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24),
+               return_sign = (SELECT full_name FROM teacher WHERE teacher_id = p_teacher_id),
+               remark      = CASE WHEN v_note IS NULL THEN remark
+                                  ELSE SUBSTRB('Returned: ' || v_note
+                                               || CASE WHEN remark IS NULL THEN NULL ELSE ' | ' || remark END, 1, 200)
+                             END
+         WHERE loan_id = p_loan_id
+           AND instrument_code = p_code
+           AND borrow_date IS NOT NULL
+           AND return_date IS NULL;
+        IF SQL%ROWCOUNT = 0 THEN
+            RAISE_APPLICATION_ERROR(-20106,
+                p_code || ' on request ' || p_loan_id
+                || ' is not out on loan. The list has been refreshed.');
+        END IF;
+
+        IF p_condition IS NOT NULL THEN
+            UPDATE instrument
+               SET condition_grade = p_condition,
+                   remark          = CASE WHEN v_note IS NULL THEN remark ELSE SUBSTRB(v_note, 1, 200) END
+             WHERE instrument_code = p_code
+               AND condition_grade <> p_condition;
+        END IF;
+
+        SELECT COUNT(*) INTO v_left
+          FROM loan_item
+         WHERE loan_id = p_loan_id
+           AND return_date IS NULL;
+        IF v_left = 0 THEN
+            UPDATE loan
+               SET status = 'Closed'
+             WHERE loan_id = p_loan_id
+               AND status  = 'Approved';
+        END IF;
+    END mark_returned;
+
+    FUNCTION friendly (p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2) RETURN VARCHAR2 IS
+        v_first  VARCHAR2(4000) := REGEXP_SUBSTR(p_sqlerrm, '[^' || CHR(10) || ']+');
+    BEGIN
+        IF p_sqlcode BETWEEN -20999 AND -20000 THEN
+            RETURN REGEXP_REPLACE(v_first, '^ORA-[0-9]+: ');
+        ELSIF INSTR(UPPER(p_sqlerrm), UPPER('ck_loan_decision_date')) > 0 THEN
+            RETURN 'The return month of this request has already passed. '
+                || 'Reject it and ask the member to send a new request.';
+        ELSIF INSTR(UPPER(p_sqlerrm), UPPER('ck_item_return_after')) > 0 THEN
+            RETURN 'The return date cannot be before the hand-over date.';
+        END IF;
+        RETURN 'The database did not accept this: ' || v_first;
+    END friendly;
+
+    -- ------------------------------------------------------------------
+    -- render
+    -- ------------------------------------------------------------------
+    FUNCTION render RETURN CLOB IS
+        v_out       CLOB;
+        v_teacher   NUMBER := current_teacher;
+        v_tname     teacher.full_name%TYPE;
+        v_pending   PLS_INTEGER;
+        v_handover  PLS_INTEGER;
+        v_out_n     PLS_INTEGER;
+        v_overdue   PLS_INTEGER;
+        v_today     DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
+        v_warn      VARCHAR2(4000);
+        v_held      PLS_INTEGER;
+        v_asked     PLS_INTEGER;
+        v_n         PLS_INTEGER;
+
+        PROCEDURE add (p IN VARCHAR2) IS
+        BEGIN
+            v_out := v_out || p;
+        END add;
+
+        FUNCTION d (p IN DATE) RETURN VARCHAR2 IS
+        BEGIN
+            RETURN TO_CHAR(p, 'FMDD Mon YYYY', 'NLS_DATE_LANGUAGE=ENGLISH');
+        END d;
+
+        FUNCTION month_of (p IN DATE) RETURN VARCHAR2 IS
+        BEGIN
+            RETURN TO_CHAR(p, 'FMMon YYYY', 'NLS_DATE_LANGUAGE=ENGLISH');
+        END month_of;
+
+        -- "Fee RM 10, not paid" with a Paid button, or "Fee paid"
+        PROCEDURE fee_line (p_loan_id IN NUMBER) IS
+            v_paid  PLS_INTEGER;
+            v_fee   NUMBER;
+        BEGIN
+            SELECT COUNT(*) INTO v_paid FROM payment WHERE loan_id = p_loan_id;
+            IF v_paid > 0 THEN
+                add('<div class="todo-fee is-paid">Fee paid</div>');
+                RETURN;
+            END IF;
+            SELECT MAX(rr.fee_rm) INTO v_fee
+              FROM loan l
+              JOIN rental_rate rr
+                ON FLOOR(MONTHS_BETWEEN(l.due_date, l.decision_date)) BETWEEN rr.min_months AND rr.max_months
+             WHERE l.loan_id = p_loan_id;
+            add('<div class="todo-fee">Fee ' || CASE WHEN v_fee IS NULL THEN '' ELSE 'RM ' || v_fee || ' ' END
+                || 'not paid yet <button type="button" class="t-Button t-Button--small" data-todo="paid" data-loan="'
+                || p_loan_id || '" data-what="the fee' || CASE WHEN v_fee IS NULL THEN '' ELSE ' of RM ' || v_fee END
+                || ' for request ' || p_loan_id || '">Paid</button></div>');
+        END fee_line;
+    BEGIN
+        IF v_teacher IS NOT NULL THEN
+            SELECT full_name INTO v_tname FROM teacher WHERE teacher_id = v_teacher;
+        END IF;
+
+        SELECT COUNT(*) INTO v_pending FROM loan WHERE status = 'Pending';
+        SELECT COUNT(*) INTO v_handover
+          FROM loan_item li JOIN loan l ON l.loan_id = li.loan_id
+         WHERE l.status = 'Approved' AND li.borrow_date IS NULL;
+        SELECT COUNT(*), COUNT(CASE WHEN l.due_date < v_today THEN 1 END)
+          INTO v_out_n, v_overdue
+          FROM loan_item li JOIN loan l ON l.loan_id = li.loan_id
+         WHERE l.status = 'Approved' AND li.borrow_date IS NOT NULL AND li.return_date IS NULL;
+
+        add('<div class="todo" data-teacher="' || v_teacher || '">');
+
+        -- who is signed in
+        IF v_teacher IS NOT NULL THEN
+            add('<p class="todo-who">Signed in as <strong>' || esc(v_tname) || '</strong>. '
+                || 'Your name goes on every decision and return you record.</p>');
+        ELSE
+            add('<div class="todo-who is-choose"><label for="todo-teacher">'
+                || esc(SYS_CONTEXT('APEX$SESSION', 'APP_USER'))
+                || ' is not on the Teachers list. Record jobs as:</label> '
+                || '<select id="todo-teacher" class="todo-select"><option value="">Choose a teacher</option>');
+            FOR t IN (SELECT teacher_id, full_name FROM teacher ORDER BY full_name) LOOP
+                add('<option value="' || t.teacher_id || '">' || esc(t.full_name) || '</option>');
+            END LOOP;
+            add('</select></div>');
+        END IF;
+
+        -- 1. requests to decide (the dashboard cards above already show the store totals,
+        --    so each heading carries only its own count)
+        add('<section class="todo-sec" id="todo-decide"><h2 class="todo-h">Requests to decide '
+            || '<span class="todo-n' || CASE WHEN v_pending > 0 THEN ' is-due' END || '">' || v_pending || '</span></h2>'
+            || '<p class="todo-hint">Sent from the borrowing form on the website. Approve when the instruments are free and in good order.</p>');
+        IF v_pending = 0 THEN
+            add('<p class="todo-empty">Nothing to decide. New requests from the borrowing form appear here.</p>');
+        END IF;
+        FOR r IN (SELECT l.loan_id, l.member_id, l.request_date, l.due_date,
+                         m.full_name, m.class_name, s.section_name
+                    FROM loan l
+                    JOIN member m  ON m.member_id  = l.member_id
+                    JOIN section s ON s.section_id = m.section_id
+                   WHERE l.status = 'Pending'
+                   ORDER BY l.request_date, l.loan_id) LOOP
+            v_warn := NULL;
+            add('<article class="todo-card"><div class="todo-main">'
+                || '<h3 class="todo-name">' || esc(r.full_name) || '</h3>'
+                || '<p class="todo-meta">' || esc(r.class_name) || ' &middot; ' || esc(r.section_name)
+                || ' &middot; request ' || r.loan_id || ', sent ' || d(r.request_date) || '</p><ul class="todo-items">');
+            SELECT COUNT(*) INTO v_asked FROM loan_item WHERE loan_id = r.loan_id;
+            FOR i IN (SELECT li.instrument_code, ins.brand, ins.condition_grade, li.remark,
+                             (SELECT COUNT(*) FROM v_open_items o
+                               WHERE o.instrument_code = li.instrument_code) AS out_now
+                        FROM loan_item li
+                        JOIN instrument ins ON ins.instrument_code = li.instrument_code
+                       WHERE li.loan_id = r.loan_id
+                       ORDER BY li.instrument_code) LOOP
+                add('<li><b>' || esc(i.instrument_code) || '</b> ' || esc(i.brand) || ', ' || LOWER(i.condition_grade)
+                    || CASE WHEN i.remark IS NOT NULL THEN '<span class="todo-remark">&ldquo;' || esc(i.remark) || '&rdquo;</span>' END
+                    || '</li>');
+                IF i.out_now > 0 THEN
+                    v_warn := v_warn || '<li>' || esc(i.instrument_code) || ' is already lent to someone else.</li>';
+                ELSIF i.condition_grade NOT IN ('Good', 'Fair') THEN
+                    v_warn := v_warn || '<li>' || esc(i.instrument_code) || ' is ' || LOWER(i.condition_grade) || '.</li>';
+                END IF;
+            END LOOP;
+            add('</ul><p class="todo-meta">Until the end of <b>' || month_of(r.due_date) || '</b></p>');
+            SELECT COUNT(*) INTO v_held FROM v_open_items WHERE member_id = r.member_id;
+            IF v_held + v_asked > 2 THEN
+                v_warn := v_warn || '<li>' || esc(r.full_name) || ' already has ' || v_held
+                       || CASE WHEN v_held = 1 THEN ' instrument' ELSE ' instruments' END
+                       || '. Nobody may hold more than 2.</li>';
+            END IF;
+            IF r.due_date < v_today THEN
+                v_warn := v_warn || '<li>The return month has passed. Reject this request.</li>';
+            END IF;
+            IF v_warn IS NOT NULL THEN
+                add('<ul class="todo-warn">' || v_warn || '</ul>');
+            END IF;
+            add('</div><div class="todo-acts">'
+                || '<button type="button" class="t-Button t-Button--hot" data-todo="approve" data-loan="' || r.loan_id
+                || '" data-what="request ' || r.loan_id || ' from ' || esc(r.full_name) || '">Approve</button>'
+                || '<button type="button" class="t-Button" data-todo="open">Reject&hellip;</button></div>'
+                || '<div class="todo-panel" hidden>'
+                || '<label class="todo-label" for="todo-r' || r.loan_id || '">Reason (shown in the loan record on the website)</label>'
+                || '<input type="text" class="todo-input" id="todo-r' || r.loan_id || '" maxlength="150" '
+                || 'placeholder="e.g. Violin-3 is kept for the school concert">'
+                || '<div class="todo-panel-acts"><button type="button" class="t-Button t-Button--danger" data-todo="reject" data-loan="'
+                || r.loan_id || '">Reject request</button>'
+                || '<button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div>'
+                || '</article>');
+        END LOOP;
+        add('</section>');
+
+        -- 2. instruments to hand over
+        add('<section class="todo-sec" id="todo-handover"><h2 class="todo-h">Instruments to hand over '
+            || '<span class="todo-n' || CASE WHEN v_handover > 0 THEN ' is-due' END || '">' || v_handover || '</span></h2>'
+            || '<p class="todo-hint">Approved and waiting to be collected. Press Handed over when the member signs the slip and takes the instrument.</p>');
+        IF v_handover = 0 THEN
+            add('<p class="todo-empty">Nothing to hand over.</p>');
+        END IF;
+        FOR r IN (SELECT l.loan_id, l.decision_date, l.due_date, m.full_name, m.class_name
+                    FROM loan l
+                    JOIN member m ON m.member_id = l.member_id
+                   WHERE l.status = 'Approved'
+                     AND EXISTS (SELECT 1 FROM loan_item li
+                                  WHERE li.loan_id = l.loan_id AND li.borrow_date IS NULL)
+                   ORDER BY l.decision_date, l.loan_id) LOOP
+            add('<article class="todo-card"><div class="todo-main">'
+                || '<h3 class="todo-name">' || esc(r.full_name) || '</h3>'
+                || '<p class="todo-meta">' || esc(r.class_name) || ' &middot; request ' || r.loan_id
+                || ', approved ' || d(r.decision_date) || ' &middot; until the end of ' || month_of(r.due_date) || '</p>');
+            fee_line(r.loan_id);
+            add('</div><ul class="todo-rows">');
+            FOR i IN (SELECT li.instrument_code, ins.brand
+                        FROM loan_item li
+                        JOIN instrument ins ON ins.instrument_code = li.instrument_code
+                       WHERE li.loan_id = r.loan_id AND li.borrow_date IS NULL
+                       ORDER BY li.instrument_code) LOOP
+                add('<li><span><b>' || esc(i.instrument_code) || '</b> ' || esc(i.brand) || '</span>'
+                    || '<button type="button" class="t-Button t-Button--hot" data-todo="handover" data-loan="' || r.loan_id
+                    || '" data-code="' || esc(i.instrument_code) || '" data-what="' || esc(i.instrument_code)
+                    || ' to ' || esc(r.full_name) || '">Handed over</button></li>');
+            END LOOP;
+            add('</ul></article>');
+        END LOOP;
+        add('</section>');
+
+        -- 3. instruments out on loan, overdue first
+        add('<section class="todo-sec" id="todo-out"><h2 class="todo-h">Out on loan '
+            || '<span class="todo-n">' || v_out_n || '</span>'
+            || CASE WHEN v_overdue > 0 THEN ' <span class="todo-n is-late">' || v_overdue || ' overdue</span>' END
+            || '</h2>'
+            || '<p class="todo-hint">Press Returned when an instrument comes back. The loan closes by itself when everything on it is back.</p>');
+        IF v_out_n = 0 THEN
+            add('<p class="todo-empty">No instruments are out.</p>');
+        END IF;
+        FOR r IN (SELECT l.loan_id, l.due_date, m.full_name, m.class_name
+                    FROM loan l
+                    JOIN member m ON m.member_id = l.member_id
+                   WHERE l.status = 'Approved'
+                     AND EXISTS (SELECT 1 FROM loan_item li
+                                  WHERE li.loan_id = l.loan_id
+                                    AND li.borrow_date IS NOT NULL AND li.return_date IS NULL)
+                   ORDER BY l.due_date, l.loan_id) LOOP
+            add('<article class="todo-card' || CASE WHEN r.due_date < v_today THEN ' is-late' END || '"><div class="todo-main">'
+                || '<h3 class="todo-name">' || esc(r.full_name) || '</h3>'
+                || '<p class="todo-meta">' || esc(r.class_name) || ' &middot; request ' || r.loan_id || ' &middot; due '
+                || CASE WHEN r.due_date < v_today
+                        THEN '<b class="todo-late">' || d(r.due_date) || ', ' || (v_today - r.due_date)
+                             || CASE WHEN v_today - r.due_date = 1 THEN ' day' ELSE ' days' END || ' late</b>'
+                        ELSE d(r.due_date) END
+                || '</p>');
+            fee_line(r.loan_id);
+            add('</div><ul class="todo-rows">');
+            v_n := 0;
+            FOR i IN (SELECT li.instrument_code, ins.brand, li.borrow_date
+                        FROM loan_item li
+                        JOIN instrument ins ON ins.instrument_code = li.instrument_code
+                       WHERE li.loan_id = r.loan_id
+                         AND li.borrow_date IS NOT NULL AND li.return_date IS NULL
+                       ORDER BY li.instrument_code) LOOP
+                v_n := v_n + 1;
+                add('<li class="todo-row"><span><b>' || esc(i.instrument_code) || '</b> ' || esc(i.brand)
+                    || ' &middot; since ' || d(i.borrow_date) || '</span>'
+                    || '<button type="button" class="t-Button" data-todo="open">Returned&hellip;</button>'
+                    || '<div class="todo-panel" hidden>'
+                    || '<label class="todo-label" for="todo-c' || r.loan_id || v_n || '">Condition now</label>'
+                    || '<select class="todo-select todo-cond" id="todo-c' || r.loan_id || v_n || '">'
+                    || '<option value="">As before</option><option>Good</option><option>Fair</option><option>Damaged</option></select>'
+                    || '<label class="todo-label" for="todo-n' || r.loan_id || v_n || '">Note (optional)</label>'
+                    || '<input type="text" class="todo-input" id="todo-n' || r.loan_id || v_n || '" maxlength="150" '
+                    || 'placeholder="e.g. one string missing">'
+                    || '<div class="todo-panel-acts"><button type="button" class="t-Button t-Button--hot" data-todo="return" data-loan="'
+                    || r.loan_id || '" data-code="' || esc(i.instrument_code) || '">Record return</button>'
+                    || '<button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div></li>');
+            END LOOP;
+            add('</ul></article>');
+        END LOOP;
+        add('</section></div>');
+
+        -- the buttons: one listener for the whole page, added once
+        add(q'~<script>
+(function () {
+  if (window.stsoTodo) { return; }
+  window.stsoTodo = true;
+  var KEY = 'stso-todo-teacher';
+  function teacher() {
+    var s = document.getElementById('todo-teacher');
+    return s ? s.value : '';
+  }
+  function remember() {
+    var s = document.getElementById('todo-teacher');
+    if (s) {
+      if (!s.value && localStorage.getItem(KEY)) { s.value = localStorage.getItem(KEY); }
+      s.onchange = function () { localStorage.setItem(KEY, s.value); };
+    }
+  }
+  function refresh() {
+    var r = apex.region('todo');
+    if (r && r.refresh) { r.refresh(); } else { location.reload(); }
+  }
+  function send(btn, job, extra) {
+    if (document.getElementById('todo-teacher') && !teacher() && job !== 'paid' && job !== 'handover') {
+      apex.message.showErrors([{ type: 'error', location: 'page', message: 'Choose which teacher you are, at the top of the list, first.', unsafe: false }]);
+      return;
+    }
+    btn.disabled = true;
+    apex.message.clearErrors();
+    apex.server.process('TODO_ACTION', {
+      x01: job, x02: btn.dataset.loan, x03: btn.dataset.code || '',
+      x04: (extra && extra.text) || '', x05: teacher(), x06: (extra && extra.cond) || ''
+    }, { dataType: 'json' }).done(function (res) {
+      if (res.ok) {
+        apex.message.showPageSuccess(res.message);
+      } else {
+        apex.message.showErrors([{ type: 'error', location: 'page', message: res.message, unsafe: false }]);
+      }
+      refresh();
+    }).fail(function () {
+      btn.disabled = false;
+      apex.message.showErrors([{ type: 'error', location: 'page', message: 'Could not reach the database. Check the connection and try again.', unsafe: false }]);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-todo]');
+    if (!btn || !btn.closest('.todo')) { return; }
+    var job = btn.dataset.todo, box = btn.closest('li, .todo-card'), panel = box && box.querySelector('.todo-panel');
+    if (job === 'open') {
+      btn.closest('.todo').querySelectorAll('.todo-panel').forEach(function (p) { p.hidden = true; });
+      panel.hidden = false;
+      var first = panel.querySelector('select, input');
+      if (first) { first.focus(); }
+      return;
+    }
+    if (job === 'close') { btn.closest('.todo-panel').hidden = true; return; }
+    if (job === 'reject') {
+      send(btn, job, { text: btn.closest('.todo-panel').querySelector('input').value });
+      return;
+    }
+    if (job === 'return') {
+      var p = btn.closest('.todo-panel');
+      send(btn, job, { cond: p.querySelector('select').value, text: p.querySelector('input').value });
+      return;
+    }
+    var ask = { approve: 'Approve ', handover: 'Hand over ', paid: 'Record payment of ' }[job] + btn.dataset.what + '?';
+    apex.message.confirm(ask, function (yes) { if (yes) { send(btn, job); } });
+  });
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', remember); } else { remember(); }
+  if (window.apex && apex.jQuery) { apex.jQuery('#todo').on('apexafterrefresh', remember); }
+})();
+</script>~');
+        RETURN v_out;
+    END render;
+
+    -- ------------------------------------------------------------------
+    -- ajax
+    -- ------------------------------------------------------------------
+    PROCEDURE ajax IS
+        v_job      VARCHAR2(20)  := apex_application.g_x01;
+        v_loan     NUMBER;
+        v_code     VARCHAR2(20)  := SUBSTR(apex_application.g_x03, 1, 20);
+        v_text     VARCHAR2(400) := SUBSTR(TRIM(apex_application.g_x04), 1, 150);
+        v_teacher  NUMBER        := current_teacher;
+        v_cond     VARCHAR2(12)  := SUBSTR(apex_application.g_x06, 1, 12);
+        v_msg      VARCHAR2(400);
+        v_closed   PLS_INTEGER;
+    BEGIN
+        v_loan := TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR);
+        IF v_teacher IS NULL THEN
+            v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
+        END IF;
+
+        CASE v_job
+            WHEN 'approve' THEN
+                approve(v_loan, v_teacher);
+                v_msg := 'Request ' || v_loan || ' approved. Its instruments are now under Instruments to hand over.';
+            WHEN 'reject' THEN
+                reject(v_loan, v_teacher, v_text);
+                v_msg := 'Request ' || v_loan || ' rejected.';
+            WHEN 'handover' THEN
+                hand_over(v_loan, v_code);
+                v_msg := v_code || ' handed over.';
+            WHEN 'paid' THEN
+                mark_paid(v_loan);
+                v_msg := 'Fee for request ' || v_loan || ' recorded as paid.';
+            WHEN 'return' THEN
+                mark_returned(v_loan, v_code, v_teacher, v_cond, v_text);
+                SELECT COUNT(*) INTO v_closed FROM loan WHERE loan_id = v_loan AND status = 'Closed';
+                v_msg := v_code || ' returned.'
+                      || CASE WHEN v_closed > 0 THEN ' Everything on request ' || v_loan || ' is back, so the loan is closed.' END;
+            ELSE
+                RAISE_APPLICATION_ERROR(-20100, 'Unknown job.');
+        END CASE;
+        COMMIT;
+
+        apex_json.open_object;
+        apex_json.write('ok', TRUE);
+        apex_json.write('message', v_msg);
+        apex_json.close_object;
+    EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK;
+            apex_json.open_object;
+            apex_json.write('ok', FALSE);
+            apex_json.write('message', friendly(SQLCODE, SQLERRM));
+            apex_json.close_object;
+    END ajax;
+
+END stso_todo;
+/
