@@ -29,12 +29,17 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
 | **Teachers' APEX theme** | `apex/stso.css`, `web/stso-theme.js`, `web/sam-tet.webp` | APEX App `166554` | Deployed and verified on the Stock Dashboard on 2026-12-13 |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending deploy** — Concert Hall Editorial UI overhaul merged to `main` (`2026-12-13`) |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Concert Hall layout with the shared Light, Dark and Auto selector in the header |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 09:55 MYT — Restored the theme selector after the website merge
+- Codex checked all remote branches and open pull requests. Merge `296db0b` kept the redesigned header but disconnected the shared selector. The header now loads `stso-theme.js`, uses the existing saved preference and exposes Auto alongside Light and Dark.
+- Removed the competing two-way toggle and duplicate dark palette. Adjusted the header and narrow stock filters for larger text. The teachers' app and database require no changes.
+- The missing selector check failed before the fix and passed afterward. Chrome verified the five routes on mobile and desktop, saved and automatic themes, form input preservation, instrument history and light printing. The home page fit at 18 widths from 320 to 1440 pixels with standard and larger text. All 18 snapshot assertions passed.
 
 ### 2026-12-13 01:08 MYT — Concert Hall Editorial UI Overhaul (Fraunces + Warm Ivory / Velvet Dark + Theme Toggle)
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)

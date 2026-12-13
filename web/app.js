@@ -77,8 +77,6 @@
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
     check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>',
     close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    sun: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"/></svg>',
-    moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>',
   };
 
   /* Fine-line orchestral section SVG emblems */
@@ -105,7 +103,6 @@
   const S = {
     status: 'loading', m: null, source: null, at: null, refreshFailed: null, busy: false,
     textLg: readPref('stso-text-lg', '0') === '1',
-    theme: readPref('stso-theme', 'auto'),
     drawer: null,
     lastFocus: null,
     shelf: { q: '', mode: 'all', selected: null },
@@ -114,28 +111,6 @@
     rec: { q: '', tab: 'all' },
     form: { v: { ...BLANK }, bad: null, error: null, sending: false, sent: null },
   };
-
-  function effectiveTheme() {
-    if (S.theme === 'light' || S.theme === 'dark') return S.theme;
-    return (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-  }
-
-  function applyTheme(announce = false) {
-    const root = document.documentElement;
-    if (root && typeof root.setAttribute === 'function') {
-      if (S.theme === 'light' || S.theme === 'dark') root.setAttribute('data-theme', S.theme);
-      else if (typeof root.removeAttribute === 'function') root.removeAttribute('data-theme');
-    }
-    const eff = effectiveTheme();
-    const nextDark = eff === 'light';
-    const icon = $('#theme-icon');
-    const lbl = $('#theme-label');
-    const btn = $('#theme-btn');
-    if (icon) icon.innerHTML = nextDark ? ICON.moon : ICON.sun;
-    if (lbl) lbl.textContent = nextDark ? 'Dark Mode' : 'Light Mode';
-    if (btn) btn.setAttribute('aria-pressed', String(eff === 'dark'));
-    if (announce) showToast(eff === 'dark' ? 'Velvet Dark Mode' : 'Gallery Light Mode');
-  }
 
   function applyTextSize(announce = false) {
     if (document.documentElement && document.documentElement.classList) {
@@ -1176,7 +1151,6 @@
   }
 
   function render() {
-    applyTheme(false);
     applyTextSize(false);
     const { r, q } = route();
     if (r === 'form') prefill(q);
@@ -1251,11 +1225,6 @@
       const a = act.dataset.action;
       if (a === 'refresh') load();
       if (a === 'print') window.print();
-      if (a === 'theme') {
-        S.theme = effectiveTheme() === 'dark' ? 'light' : 'dark';
-        savePref('stso-theme', S.theme);
-        applyTheme(true);
-      }
       if (a === 'text-size') { S.textLg = !S.textLg; savePref('stso-text-lg', S.textLg ? '1' : '0'); applyTextSize(true); }
       if (a === 'close-drawer') closeDrawer();
       if (a === 'new-form') { S.form.sent = null; S.form.error = null; S.form.bad = null; render(); const f = $('#f-name'); if (f) f.focus(); }
@@ -1383,11 +1352,6 @@
     $('#canvas').focus({ preventScroll: true });
   });
 
-  if (typeof window.matchMedia === 'function') {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    if (typeof mq.addEventListener === 'function') mq.addEventListener('change', () => applyTheme(false));
-  }
-
   /* Tooltip on shelf tiles */
   const tip = $('#tip');
   function showTip(c) {
@@ -1414,7 +1378,6 @@
   document.addEventListener('focusin', (e) => { const c = e.target.closest('.cell'); if (c) showTip(c); else hideTip(); });
   window.addEventListener('scroll', hideTip, { passive: true });
 
-  applyTheme(false);
   applyTextSize(false);
   render();
   load();

@@ -10,8 +10,9 @@
   function apply(value) {
     mode = value === 'light' || value === 'dark' ? value : 'auto';
     const dark = mode === 'dark' || (mode === 'auto' && system.matches);
-    document.documentElement.dataset.stsoTheme = dark ? 'dark' : 'light';
-    if (bar) bar.content = dark ? '#111113' : '#f9fafb';
+    const theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.stsoTheme = theme;
+    if (bar) bar.content = bar.dataset[theme] || (dark ? '#111113' : '#f9fafb');
     if (picker) picker.querySelector('input[value="' + mode + '"]').checked = true;
   }
 
@@ -31,11 +32,11 @@
     picker.setAttribute('role', 'radiogroup');
     picker.setAttribute('aria-label', 'Theme');
     picker.innerHTML = `
-      <label>
+      <label title="Light">
         <input type="radio" name="stso-theme" value="light">
         <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</span>
       </label>
-      <label>
+      <label title="Dark">
         <input type="radio" name="stso-theme" value="dark">
         <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14Z"/></svg>Dark</span>
       </label>

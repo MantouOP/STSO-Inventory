@@ -67,9 +67,9 @@
   --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-1 1l2-2M0 8l8-8M7 9l2-2' stroke='%23b45309' stroke-opacity='0.28' stroke-width='1.2'/%3E%3C/svg%3E");
 }
 
-/* Velvet Concert Hall Dark Mode (system dark unless user chose light, OR explicit dark toggle) */
-@media screen and (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) {
+/* The shared theme picker resolves Auto before paint. Keep print light. */
+@media screen {
+  html[data-stso-theme="dark"] {
     color-scheme: dark;
     --ground: #0d0e12;
     --surface: #16181f;
@@ -119,57 +119,6 @@
     --shadow-float: 0 16px 40px -8px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
     --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-1 1l2-2M0 8l8-8M7 9l2-2' stroke='%23fbbf24' stroke-opacity='0.24' stroke-width='1.2'/%3E%3C/svg%3E");
   }
-}
-
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --ground: #0d0e12;
-  --surface: #16181f;
-  --raised: #20232d;
-  --surface-tint: #1b1e27;
-  --hairline: rgba(246, 201, 54, 0.12);
-  --rule: rgba(255, 255, 255, 0.08);
-  --control: rgba(255, 255, 255, 0.22);
-
-  --ink: #f6f3ec;
-  --ink-2: #d6d1c7;
-  --muted: #9a948a;
-
-  --accent: #f5c518;
-  --accent-hover: #f9d448;
-  --accent-soft: #262112;
-  --accent-track: #4c3e19;
-  --accent-ink: #fce28b;
-  --on-accent: #14110a;
-
-  --gold: #f5c518;
-  --gold-bright: #f5c518;
-  --gold-soft: #2c2410;
-  --gold-ink: #ffe48a;
-  --gold-line: #665018;
-
-  --free: #34d399;
-  --free-hover: #4ade80;
-  --free-bg: #102b21;
-  --free-line: #1f5540;
-  --on-free: #062116;
-
-  --collect: #a5b4fc;
-  --collect-bg: #1b1e3b;
-  --collect-line: #363c73;
-
-  --overdue: #ff8585;
-  --overdue-bg: #38191d;
-  --overdue-line: #7a333b;
-
-  --damaged: #fbbf24;
-  --damaged-bg: #322411;
-  --damaged-line: #6a4c1d;
-
-  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.4), 0 20px 44px -22px rgba(0, 0, 0, 0.72);
-  --shadow-pedestal: 0 12px 32px -10px rgba(0, 0, 0, 0.65), 0 2px 6px rgba(0, 0, 0, 0.4);
-  --shadow-float: 0 16px 40px -8px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.4);
-  --hatch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Cpath d='M-1 1l2-2M0 8l8-8M7 9l2-2' stroke='%23fbbf24' stroke-opacity='0.24' stroke-width='1.2'/%3E%3C/svg%3E");
 }
 
 html {
@@ -234,17 +183,14 @@ img { display: block; max-width: 100%; }
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   border-bottom: 1px solid var(--hairline);
 }
-@media screen and (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .nav-bar { background: rgba(13, 14, 18, 0.84); }
-}
-html[data-theme="dark"] .nav-bar { background: rgba(13, 14, 18, 0.84); }
+html[data-stso-theme="dark"] .nav-bar { background: rgba(13, 14, 18, 0.84); }
 
 .nav-inner {
   max-width: 1260px;
   margin: 0 auto;
   min-height: 66px;
   padding: 8px 24px;
-  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 
 .brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; flex: none; }
@@ -269,7 +215,7 @@ html[data-theme="dark"] .nav-bar { background: rgba(13, 14, 18, 0.84); }
 .nav-pill {
   position: relative;
   display: inline-flex; align-items: center; gap: 6px;
-  height: 36px; padding: 0 15px; border-radius: 999px;
+  height: 36px; padding: 0 9px; border-radius: 999px;
   font-size: 0.9rem; font-weight: 600; color: var(--ink-2);
   white-space: nowrap;
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
@@ -301,7 +247,21 @@ html[data-theme="dark"] .nav-bar { background: rgba(13, 14, 18, 0.84); }
 .tool-btn[aria-pressed="true"] {
   background: var(--gold-soft); border-color: var(--gold); color: var(--gold-ink);
 }
-.theme-icon svg {
+.stso-theme-picker {
+  display: flex; padding: 3px; background: var(--raised);
+  border: 1px solid var(--hairline); border-radius: 999px;
+}
+.stso-theme-picker label { position: relative; cursor: pointer; }
+.stso-theme-picker input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.stso-theme-picker span {
+  display: flex; justify-content: center; align-items: center; gap: 4px;
+  min-height: 32px; padding: 0 8px; border-radius: 999px;
+  font-size: 0.8rem; font-weight: 600; color: var(--ink-2);
+}
+.stso-theme-picker label:hover span { background: var(--surface); }
+.stso-theme-picker input:checked + span { background: var(--surface); color: var(--ink); box-shadow: inset 0 -2px var(--gold-bright); }
+.stso-theme-picker input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 1px; }
+.stso-theme-picker svg {
   width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2;
   stroke-linecap: round; stroke-linejoin: round;
 }
@@ -1146,6 +1106,30 @@ td.remark { min-width: 150px; max-width: 240px; color: var(--ink-2); }
 /* ============================================================================
    Responsive Breakpoints
    ============================================================================ */
+/* Leave room for larger text without pushing navigation off screen. */
+@media (max-width: 1259px) {
+  .nav-tools .tool-label, .nav-tools .teacher-btn span { display: none; }
+  .nav-tools .tool-btn, .nav-tools .teacher-btn { width: 38px; height: 38px; padding: 0; justify-content: center; }
+}
+html.text-lg .tool-label, html.text-lg .teacher-btn span { display: none; }
+html.text-lg .teacher-btn { width: 38px; padding: 0; }
+@media (max-width: 1150px) and (min-width: 861px), (max-width: 550px) {
+  .stso-theme-picker span { font-size: 0; gap: 0; width: 32px; padding: 0; }
+  .stso-theme-picker svg { width: 17px; height: 17px; }
+}
+@media (max-width: 1040px) and (min-width: 861px) {
+  .nav-inner { padding-inline: 10px; gap: 6px; }
+  .brand-text { display: none; }
+}
+@media (max-width: 420px) {
+  .brand { flex: 1; }
+  .brand-scope { display: none; }
+  .segmented { width: 100%; }
+  .segmented button { flex: 1 1 auto; padding-inline: 4px; min-height: 34px; height: auto; white-space: normal; }
+}
+@media (max-width: 360px) {
+  .brand-icon { display: none; }
+}
 @media (max-width: 1024px) {
   .kpi-ribbon { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: -24px 16px 0; }
   .home, .two { grid-template-columns: minmax(0, 1fr); }
@@ -1161,10 +1145,7 @@ td.remark { min-width: 150px; max-width: 240px; color: var(--ink-2); }
   .brand-name { font-size: 0.95rem; }
   .brand-scope { font-size: 0.72rem; }
   .nav-tools { gap: 6px; }
-  .tool-label { display: none; }
-  .tool-btn { width: 34px; height: 34px; padding: 0; justify-content: center; }
-  .teacher-btn span { display: none; }
-  .teacher-btn { width: 34px; height: 34px; padding: 0; }
+  .nav-tools .tool-btn, .nav-tools .teacher-btn { width: 34px; height: 34px; }
   .page { padding: 18px 16px calc(92px + env(safe-area-inset-bottom)); }
   .hero-inner { padding: 24px 20px 28px; }
   .hero-bg::after {
@@ -1202,11 +1183,8 @@ td.remark { min-width: 150px; max-width: 240px; color: var(--ink-2); }
   .sheet { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 86svh; border-radius: 22px 22px 0 0; }
 }
 
-@media screen and (max-width: 860px) and (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) .tab-bar { background: rgba(13, 14, 18, 0.92); }
-}
 @media (max-width: 860px) {
-  html[data-theme="dark"] .tab-bar { background: rgba(13, 14, 18, 0.92); }
+  html[data-stso-theme="dark"] .tab-bar { background: rgba(13, 14, 18, 0.92); }
 }
 
 @media (max-width: 640px) {
@@ -1251,7 +1229,7 @@ td.remark { min-width: 150px; max-width: 240px; color: var(--ink-2); }
    Official Light Print Stylesheet
    ============================================================================ */
 @media print {
-  :root, html[data-theme="dark"] { color-scheme: light; }
+  :root { color-scheme: light; }
   .nav-bar, .tab-bar, .actions, .tabs, .toolbar, .notice, .tip, .toast,
   .b-actions, .finder, .stso-footer, .sheet, .sheet-backdrop, .skip-link {
     display: none !important;
