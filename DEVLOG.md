@@ -26,8 +26,8 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
-| **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | **Pending re-run** — `2026-12-13` UTC+8 & trigger hardening (`T37`–`T40`) not yet executed on APEX |
-| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending re-run** — `2026-12-13` `submit_request` + UTC+8 + HTTP status fixes not yet deployed |
+| **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | Updated in place on 2026-12-13. T01–T40 passed. All eight table checksums matched. |
+| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Deployed 2026-12-13. Live reads verified in the student app. POST status codes verified in handler source only. |
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue theme `d0d37cd` deployed and verified on 2026-12-13 |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Concert Hall layout with the shared Light, Dark and Auto selector in the header |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
@@ -35,6 +35,13 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-13 23:56 MYT — Updated Oracle and ORDS without rebuilding tables
+- Codex used APEX SQL Workshop to apply eight statements. Updated the request and payment date defaults to Malaysia time, installed `stso_trg_ctx`, replaced the two loan triggers, updated `v_loan_register`, recompiled `v_committee_loans` and updated `submit_request`. The existing constraints and indexes already matched. All 11 checked objects were valid.
+- SQL Workshop script `STSO_20261213_Tests` ran the block from `sql/07_tests.sql` inside an additional savepoint. Oracle reported **40 passed, 0 failed** and confirmed the outer rollback. The baseline, post-test and final checks agreed on all 99 rows across eight tables using a row count and SHA-256 digest per table. Rollbacks can consume identity values.
+- Oracle rejected a duplicate `summary` template with ORA-00060 and ORA-00001. Updated `sql/09_rest_api.sql` to create templates only when absent. The retry reused the module and templates, updated `summary`, `instruments`, `loans` and `request`, and left the unchanged `stock` handler in place.
+- Verified all five routes in Oracle metadata. The student site loaded live data from the four GET endpoints. The deployed POST handler specifies 201 on success and 400 on validation failure. Separate command-line probes of GET summary and an empty POST both returned HTTP 403 HTML, so the POST status codes remain unverified over HTTP. No valid borrowing request was submitted.
+- Updated `README.md` and this log. The live database and API are in sync. The website, offline snapshot and teacher interface were unchanged.
 
 ### 2026-12-13 23:11 MYT — Updated the README for the two live apps
 - Codex updated `README.md` with student and teacher workflows, dashboard counts, theme controls, saved-copy behavior and separate setup steps for the database, API and apps. The README now distinguishes the expected SQL test result from the pending Oracle run.
@@ -223,7 +230,8 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Backlog / Next Planned Improvements
 
-- [ ] **Deploy `2026-12-13` fixes:** Merge PR, re-run `sql/00`–`07` + `sql/09_rest_api.sql` on `oracleapex.com`, verify all 40 tests pass, recapture `web/snapshot.json`, and deploy `web/` to Vercel.
+- [x] **Oracle and ORDS update** — Applied the 2026-12-13 changes in place and verified T01–T40.
+- [ ] **Offline copy** — Refresh `web/snapshot.json` from approved sample data and publish it with the next website release.
 - [ ] **STSO Branding Overhaul:** Optimize and integrate `Assets/channels4_banner.jpg` (gold treble-clef `S` emblem + dark banner) into `web/` and `apex/stso.css` if desired alongside `web/sam-tet.webp`.
 - [ ] **Poster Requirements (`R5`, `R6`, `R10`):** Add "Due soon" panel, expose payment status/fees on the web UI, and add student self-service request withdrawal (`POST /api/request/withdraw`) + profile/attire-size update.
 - [ ] **Interactive UX & Exports:** Instrument/member history drawer, printable paper-slip view (`No · Kod · Kelas · Tarikh · Tandatangan`), CSV export, and QR labels linking to `#/form?code=...`.

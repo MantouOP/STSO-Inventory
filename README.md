@@ -41,7 +41,7 @@ The Stock Dashboard links to Loan Requests, Hand-over and Returns, and Loan Regi
 
 ## Deployment status
 
-The gold student website and royal blue teacher app were verified on 13 December 2026. The [deployment log](DEVLOG.md#current-deployment--sync-status) tracks the database and API separately. As of that check, the latest Oracle trigger and view changes, tests T37–T40 and the updated ORDS request handler were still pending a live run.
+On 13 December 2026, the Oracle database and ORDS API were updated in place. **All 40 tests passed in APEX SQL Workshop.** Row counts and SHA-256 checksums matched before and after the update for all eight tables. See the [deployment log](DEVLOG.md#current-deployment--sync-status) for the checks performed and the separate status of each app.
 
 ## Design
 
@@ -171,7 +171,7 @@ To publish the student site, run `vercel deploy --prod` from `web/` with the STS
 - **SQLcl or SQL*Plus** — Run `@run_all.sql` from the repository root.
 - **APEX SQL Workshop or FreeSQL** — Run scripts `00` through `07` from [sql/](sql/) individually in numeric order.
 
-[07_tests.sql](sql/07_tests.sql) expects the sample data and operations from scripts `04` and `05`. Each test rolls its changes back to a savepoint. Check the server output for each PASS or FAIL and the final totals. A successful run ends with `Result: 40 passed, 0 failed`.
+[07_tests.sql](sql/07_tests.sql) expects the sample data and operations from scripts `04` and `05`. Each test rolls its changes back to a savepoint. Oracle can still consume identity values during rolled-back inserts. Check the server output for each PASS or FAIL and the final totals. A successful run ends with `Result: 40 passed, 0 failed`.
 
 ### Optional roles and REST API
 

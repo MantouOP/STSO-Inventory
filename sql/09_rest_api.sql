@@ -173,11 +173,23 @@ EXCEPTION
 END submit_request;
 /
 
--- The module is created only once. On a re-run, the templates and handlers
--- below replace the old ones: on oracleapex.com, redefining or deleting an
--- existing module fails inside ORDS (ORA-00060).
+-- Keep the existing module and route templates. On oracleapex.com,
+-- redefining either can deadlock the metadata update (ORA-00060).
 DECLARE
     v_exists  PLS_INTEGER;
+
+    PROCEDURE ensure_template(p_route IN VARCHAR2) IS
+        v_count PLS_INTEGER;
+    BEGIN
+        SELECT COUNT(*) INTO v_count
+          FROM user_ords_templates t
+          JOIN user_ords_modules m ON m.id = t.module_id
+         WHERE m.name = 'stso.api' AND t.uri_template = p_route;
+
+        IF v_count = 0 THEN
+            ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => p_route);
+        END IF;
+    END ensure_template;
 BEGIN
     SELECT COUNT(*) INTO v_exists FROM user_ords_modules WHERE name = 'stso.api';
     IF v_exists = 0 THEN
@@ -190,7 +202,7 @@ BEGIN
     END IF;
 
     -- Headline numbers for the top of the website
-    ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'summary');
+    ensure_template('summary');
     ORDS.DEFINE_HANDLER(
         p_module_name    => 'stso.api',
         p_pattern        => 'summary',
@@ -221,7 +233,7 @@ SELECT (SELECT COUNT(*) FROM instrument
   FROM dual]');
 
     -- R3: stock per section
-    ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'stock');
+    ensure_template('stock');
     ORDS.DEFINE_HANDLER(
         p_module_name    => 'stso.api',
         p_pattern        => 'stock',
@@ -234,7 +246,7 @@ SELECT no, instrument AS section, codes, total, available, on_loan, damaged
  ORDER BY no]');
 
     -- R7: every instrument, its state, who holds it now and its remark
-    ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'instruments');
+    ensure_template('instruments');
     ORDS.DEFINE_HANDLER(
         p_module_name    => 'stso.api',
         p_pattern        => 'instruments',
@@ -269,7 +281,7 @@ SELECT i.instrument_code AS code,
  ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code]');
 
     -- R4/R7/R8: the loan register as on the paper slip, without contact details
-    ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'loans');
+    ensure_template('loans');
     ORDS.DEFINE_HANDLER(
         p_module_name    => 'stso.api',
         p_pattern        => 'loans',
@@ -287,7 +299,7 @@ SELECT loan_id, member_name, class_name, instrument_code, section_name, brand,
  ORDER BY request_date DESC, loan_id DESC, instrument_code]');
 
     -- R9: the borrowing form. Sent as an HTML form post, so browsers need no preflight.
-    ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => 'request');
+    ensure_template('request');
     ORDS.DEFINE_HANDLER(
         p_module_name    => 'stso.api',
         p_pattern        => 'request',
