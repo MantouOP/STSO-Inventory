@@ -4,8 +4,11 @@ An inventory and loan system for Sam Tet Symphony Orchestra (STSO) at SMJK Sam T
 
 | Open the app | What you can do |
 |---|---|
-| [Student website](https://stso-inventory.vercel.app/) · Gold | Browse instruments, send a borrowing request and check its status. No sign-in required. |
-| [Teachers' app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home) · Royal blue | Review requests, record hand-overs and returns, manage stock and record payments. Oracle APEX sign-in required. |
+| [Student website](https://stso-inventory.vercel.app/) | See which instruments are free, ask to borrow one, and check your own request. No sign-in required. |
+| [Committee area](https://stso-inventory.vercel.app/#/committee) | Committee members read the full loan register, who has what, and overdue items. Name and 6-digit PIN required. Read only. |
+| [Teachers' app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home) | Review requests, record hand-overs and returns, manage stock and record payments. Oracle APEX sign-in required. |
+
+Both sites share one "concert stage" look: stage black, warm spotlight and STSO gold, with a bright ivory Light mode. They are built for Form 1–5 students and for teachers who are not technical: large text, big buttons and one question per screen.
 
 This is Part 2 of the WIA2001 Database group project (OCC1, Group 1). It implements the eight-table, third normal form (3NF) design from our Part 1 poster. The sample records are fictional.
 
@@ -13,18 +16,31 @@ This is Part 2 of the WIA2001 Database group project (OCC1, Group 1). It impleme
 
 ## Borrow an instrument
 
-1. Open [Instruments](https://stso-inventory.vercel.app/#/stock) and select a free instrument to see its brand, condition and remarks.
-2. In [Borrow](https://stso-inventory.vercel.app/#/form), enter your registered name, class and the last four digits of your IC. Choose one or two instruments and a month-end return date. Review the rental fee before submitting.
-3. Check [Requests](https://stso-inventory.vercel.app/#/responses) for the teacher's decision. **Waiting** means the request is pending review. **To collect** means a teacher has approved the instrument and you can pick it up.
-4. Collect the instrument from a teacher and sign for it. Check [Loan Record](https://stso-inventory.vercel.app/#/record) for hand-over and return details.
+1. Open [Instruments](https://stso-inventory.vercel.app/#/instruments), pick a section and tap **Borrow this** on a free instrument.
+2. [Borrow](https://stso-inventory.vercel.app/#/borrow) asks one thing per screen: your registered name, class and the last four digits of your IC; one or two instruments; the month you will return them, with the fee shown on each month; then a review slip. Tap **Send**.
+3. Open [My Request](https://stso-inventory.vercel.app/#/my-request) and enter the same name, class and IC digits to see your own requests: from **Waiting for a teacher** and **Approved! Go and collect it** to **Returned**, with a four-step tracker (Sent, Approved, Collected, Returned).
+4. Collect the instrument from a teacher, sign for it and pay the fee.
 
-The public form can only create a pending request. The public API returns names, classes and loan details, including signatures and remarks. It omits full IC numbers, phone numbers and addresses.
+The public form can only create a pending request. The public API shows stock and free instruments only. It never shows who is borrowing what: that is in the committee area and the teachers' app. Old links such as `#/stock` and `#/form` still open the matching new page.
+
+## Committee area
+
+Committee members (members with a `committee_post`) can sign in at [#/committee](https://stso-inventory.vercel.app/#/committee) with their full name and a 6-digit PIN. They get read-only tabs for Overview, Requests, On loan, the Loan register and Instruments, each with search, CSV export and print.
+
+A teacher sets or resets a PIN once in APEX SQL Workshop after running `09_rest_api.sql`:
+
+```sql
+EXEC stso_portal.set_committee_pin(1, '482913');   -- member_id, 6 digits
+EXEC stso_portal.revoke_committee(1);              -- removes access
+```
+
+PINs are stored salted and hashed (SHA-256). Five wrong PINs lock the account for 15 minutes. A sign-in lasts 8 hours, only a hash of its token is stored, and setting a new PIN or removing the member's committee post ends it.
 
 ## Manage loans as a teacher
 
 Use **Loan Requests** to approve or reject a request. In **Hand-over and Returns**, record dates and signatures for each instrument. Use **Payments** to record the rental fee and **Loan Register** to review the loan history.
 
-The Stock Dashboard links to Loan Requests, Hand-over and Returns, and Loan Register. Both apps show the same four counts.
+The Stock Dashboard opens with four big task tiles: **Approve requests** (with the number waiting), **Hand over or return** (with the number out and any overdue), **Record a payment** and **Loan register**. Each tile opens the matching menu page. Below them a line shows how many instruments are free, the store value and fees collected.
 
 | Dashboard card | What it counts |
 |---|---|
@@ -35,8 +51,8 @@ The Stock Dashboard links to Loan Requests, Hand-over and Returns, and Loan Regi
 
 ### Display and data freshness
 
-- Choose **Light**, **Dark** or **Auto** and toggle **Larger Text** in the student header or below **Rental Rates** in the expanded teacher menu. Auto follows the device theme. Each site remembers its own preferences. Student stock lists and loan records print on a light background.
-- The student site uses gold accents. The teacher app uses royal blue on ice blue in Light mode and sky blue on navy in Dark mode. Both keep the STSO crest.
+- Choose **Light**, **Dark** or **Auto** and toggle **Larger Text** under **Display** in the student header or below **Rental Rates** in the expanded teacher menu. Auto follows the device theme. Each site remembers its own preferences. Committee tables print black on white.
+- Both apps use STSO black and gold. The teachers' app has a gold **Teachers** badge in its header so the two are easy to tell apart.
 - If the student site shows **Saved copy**, it is displaying [snapshot.json](web/snapshot.json). Submissions are disabled until live data is available. On the teacher dashboard, **Refresh** retries the summary. The stock report stays visible if the summary cards cannot load.
 
 ## Deployment status
@@ -136,12 +152,15 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/06_queries.sql` | 13 reports and searches for the user requirements | SELECT: joins, aggregates, nested queries |
 | `sql/07_tests.sql` | 40 positive and negative tests with PASS/FAIL output | Testing |
 | `sql/08_roles_dba_only.sql` | Teacher and committee roles and grants (needs DBA rights) | DCL: GRANT |
-| `sql/09_rest_api.sql` | REST API for the website: read endpoints (summary, stock, instruments, loans) with no contact details, and the borrowing form (`submit_request`, POST `request`) | PL/SQL procedure, ORDS |
+| `sql/09_rest_api.sql` | REST API for the website: public reads (summary, stock, instruments), the borrowing form (`submit_request`), the My Request lookup, and the committee sign-in (`stso_portal` package, `committee_access` and `committee_session` tables) | PL/SQL, ORDS |
+| `sql/10_committee_tests.sql` | 15 tests for the committee sign-in and member lookup. Optional, run after `09` | Testing |
 | `run_all.sql` | Runs 00 to 07 in one go | |
-| `apex/stso-teachers.js` | Teacher dashboard shortcuts, live summary and Larger Text control | |
+| `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts and Larger Text control | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
-| `web/` | The public website: plain HTML, CSS and JavaScript, deployed on Vercel. `snapshot.json` is a saved copy it shows if the database does not answer | |
+| `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. `snapshot.json` is a saved copy of the public data it shows if the database does not answer | |
+| `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (live data, saved copy, committee session), `model.js` (loan states and checks), `rules.js` (fees and return months), `stage.js` (curtain, spotlight, gold dust), `pages/*.js` (one file per page) | |
+| `web/css/` | `tokens.css` (colours, fonts, sizes for both themes), `base.css`, `components.css`, `pages.css`, `print.css` | |
 | `DEVLOG.md` | Progress log, deployment sync status across Git / Oracle APEX / Vercel, and detailed changelogs | Docs |
 | `AGENTS.md` | Shared invariants, Oracle/ORDS gotchas, and handoff checklist for teammates and AI agents (also referenced by `CLAUDE.md`) | Docs |
 
@@ -157,7 +176,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory web
 
 Open [the local preview](http://127.0.0.1:8000/). If Python is installed as `python3` or `py -3`, use that command in place of `python`.
 
-**The local preview uses the live API by default.** Submitting the form can create a real pending request. For isolated testing, set `API` in [web/app.js](web/app.js) to your test ORDS base URL, including the trailing slash.
+**The local preview uses the live API by default.** Submitting the form can create a real pending request. For isolated testing, set `API` in [web/js/api.js](web/js/api.js) to your test ORDS base URL, including the trailing slash.
 
 To publish the student site, run `vercel deploy --prod` from `web/` with the STSO Vercel project linked.
 
@@ -176,7 +195,7 @@ To publish the student site, run `vercel deploy --prod` from `web/` with the STS
 ### Optional roles and REST API
 
 - [08_roles_dba_only.sql](sql/08_roles_dba_only.sql) creates teacher and committee roles. It requires DBA privileges on Oracle XE. Skip it in APEX and FreeSQL.
-- [09_rest_api.sql](sql/09_rest_api.sql) requires a REST-enabled schema with the tables, triggers and views from scripts `01` through `03`. Run it separately after the sample build to install the API. Neither `08` nor `09` is part of `run_all.sql`.
+- [09_rest_api.sql](sql/09_rest_api.sql) requires a REST-enabled schema with the tables, triggers and views from scripts `01` through `03`. Run it separately after the sample build to install the API. It adds the two committee tables only if they are missing, so rerunning it keeps PINs. [10_committee_tests.sql](sql/10_committee_tests.sql) then checks the sign-in; a successful run ends with `Result: 15 passed, 0 failed`. None of `08`, `09` or `10` is part of `run_all.sql`.
 
 The live Oracle REST Data Services (ORDS) base URL is `https://oracleapex.com/ords/stso-inventory/api/`.
 
@@ -184,11 +203,15 @@ The live Oracle REST Data Services (ORDS) base URL is `https://oracleapex.com/or
 |---|---|
 | `GET summary` | Stock totals, pending requests, overdue items, store value and fees collected |
 | `GET stock` | Instrument codes and counts by section |
-| `GET instruments` | Condition, availability, current holder and remarks for each instrument |
-| `GET loans` | Loan register with dates, signatures and item states |
+| `GET instruments` | Condition, availability, due month and remarks for each instrument. No borrower names |
+| `GET loans` | Kept for old clients; now always returns an empty list. The register is committee-only |
 | `POST request` | Submit a pending request through `submit_request` |
+| `POST status` | `full_name`, `class_name`, `ic4` → that member's own requests, or 404 |
+| `POST committee/login` | `name`, `pin` → a session token, or 401 |
+| `POST committee/data` | `token` → summary, stock, instruments with holders and the loan register, or 401 |
+| `POST committee/logout` | `token` → ends the session |
 
-The form sends URL-encoded fields `full_name`, `class_name`, `ic4`, `codes` (one or two comma-separated instrument codes), `due_month` (YYYY-MM) and an optional `remark`.
+All POSTs are URL-encoded forms, so browsers send no CORS preflight. The borrow form sends `full_name`, `class_name`, `ic4`, `codes` (one or two comma-separated instrument codes), `due_month` (YYYY-MM) and an optional `remark`. No endpoint returns IC numbers, phone numbers or addresses.
 
 ### Update the existing teachers' app
 
@@ -203,8 +226,8 @@ The [apex/](apex/) directory contains styling and dashboard enhancements for Ora
    #APP_FILES#stso-teachers.js
    ```
 
-4. Apply the `stso-hero-photo` region class to the Stock Dashboard hero. Its shortcuts use the signed-in user's existing menu entries. The cards read `/ords/stso-inventory/api/summary` on the APEX host.
-5. Reload the dashboard and check the four totals, the loan shortcuts and the three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
+4. Apply the `stso-hero-photo` region class to the Stock Dashboard hero. Its task tiles click the signed-in user's existing menu entries named **Loan Requests**, **Hand-over and Returns**, **Payments** and **Loan Register**; a tile is left out if its menu entry is missing. The counts read `/ords/stso-inventory/api/summary` on the APEX host.
+5. Reload the dashboard and check the four tiles and their counts, the summary line and the three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ## Where each business rule is enforced
 

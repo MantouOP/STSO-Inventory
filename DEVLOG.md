@@ -27,14 +27,39 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | Updated in place on 2026-12-13. T01–T40 passed. All eight table checksums matched. |
-| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Deployed 2026-12-13. Live reads verified in the student app. POST status codes verified in handler source only. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue theme `d0d37cd` deployed and verified on 2026-12-13 |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Concert Hall layout with the shared Light, Dark and Auto selector in the header |
-| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` | Extracted `stso-mark.png`, `favicon.png`, `stso-crest-mono.png` |
+| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending:** rerun `09` (committee tables, `stso_portal`, new routes, holders removed from public reads), then `10_committee_tests.sql`, then set committee PINs. Until then the new site's My Request and Committee pages will fail. |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | **Pending:** upload the black-and-gold `stso.css` and task-tile `stso-teachers.js` (branch `claude/ecstatic-turing-9kqcc9`). Live: royal blue `d0d37cd` |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | **Pending:** deploy the concert-stage rebuild (`web/js/`, `web/css/`) **after** ORDS 09 is live |
+| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-14 01:19 MYT — Concert-stage overhaul, committee sign-in and private loan data
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9`
+- **Deployment Sync:** Git [x] · Oracle SQL 00–07 [x] (unchanged) · ORDS 09 [ ] · Oracle 10 [ ] · APEX CSS/JS [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/09_rest_api.sql`, `sql/00_drop_all.sql`, `sql/10_committee_tests.sql` (new), `web/index.html`, `web/js/**` (new), `web/css/**` (new), `web/app.js` and `web/app.css` (removed), `web/snapshot.json`, `apex/stso.css`, `apex/stso-teachers.js`, `README.md`, `AGENTS.md`, `docs/BRAND_TOOLKIT.md`
+- **Summary & Rationale:**
+  - Users are Form 1–5 students and teachers who are not technical, so the student site now does three jobs only: **Borrow** (a 4-step wizard, one question per screen), **My Request** (name, class, IC4 → own requests with a tracker) and **Instruments** (free or back-by month, no names). Old routes such as `#/stock` and `#/form` redirect.
+  - New **committee area** (`#/committee`): name + 6-digit PIN, read-only Overview, Requests, On loan, Loan register and Instruments, with search, CSV and print. Backed by `stso_portal`, `committee_access` and `committee_session` (salted SHA-256 PIN, hashed 8-hour tokens, 15-minute lockout after 5 wrong PINs).
+  - **Privacy:** public `GET instruments` no longer returns holder names, and `GET loans` returns an empty list (template kept, invariant 4). The register and holders are only in `POST committee/data`. `snapshot.json` no longer holds any names.
+  - New `POST status`, `committee/login`, `committee/data` and `committee/logout`, all form-encoded so there is no CORS preflight.
+  - The single `app.js`/`app.css` was split into ES modules with no build step (`web/js/`, `web/css/`). The design tokens and shell are reusable for a future official STSO website.
+  - **Concert stage** look on both apps: stage black, spotlight, gold foil, curtain rise (once per visit), gold dust, all off under reduced motion. Light mode is an ivory "daylight hall". 18px body text, 56px tap targets.
+  - Teachers' app: royal blue retired for black and gold with a **Teachers** badge. The dashboard banner now has four task tiles (Approve requests, Hand over or return, Record a payment, Loan register) with live counts and an overdue flag.
+  - Removed the "Official Site" links and the unconfirmed facts from the unpublished Google Sites draft (founding year, awards, concerts, hashtag, socials).
+- **Verification:**
+  - `node --check` passed on every `web/js` module and `apex/stso-teachers.js`. `snapshot.json` parses and all `build()` asserts pass on it and on a full committee-shaped copy.
+  - Playwright against a mocked ORDS: borrow wizard end to end on iPhone 13 (POST body matched the existing `request` contract), keyboard-only borrow, My Request, committee wrong and right PIN, register search, CSV and print; no horizontal overflow at 320–1440px in both themes and both text sizes across 10 screens; offline shows the saved copy and disables Send.
+  - APEX CSS/JS checked on a local mock page with Universal Theme class names in light, dark and phone widths. Tiles click the matching menu entry.
+  - SQL checked statically: no bare `SYSDATE`, new tables and package dropped in `00`, `DEFINE_MODULE` still guarded, no `ic_no`/`phone_no`/`address` selected (`ic_no` only compared on its last 4 digits). **Not run on Oracle:** no database was available in this session.
+- **To deploy, in this order:**
+  1. APEX SQL Workshop: run `sql/09_rest_api.sql`, then `sql/10_committee_tests.sql` (expect `Result: 15 passed, 0 failed`).
+  2. Set PINs for committee members: `EXEC stso_portal.set_committee_pin(<member_id>, '<6 digits>');`
+  3. Upload `apex/stso.css` (save it to rebuild `stso.min.css`) and `apex/stso-teachers.js`, then check the dashboard tiles.
+  4. `vercel deploy --prod` from `web/`.
 
 ### 2026-12-13 23:56 MYT — Updated Oracle and ORDS without rebuilding tables
 - Codex used APEX SQL Workshop to apply eight statements. Updated the request and payment date defaults to Malaysia time, installed `stso_trg_ctx`, replaced the two loan triggers, updated `v_loan_register`, recompiled `v_committee_loans` and updated `submit_request`. The existing constraints and indexes already matched. All 11 checked objects were valid.

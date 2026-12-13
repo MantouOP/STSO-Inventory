@@ -1,54 +1,52 @@
 # STSO Brand Toolkit & Web Design System
 
-Brand reference harvested from the official Sam Tet Symphony Orchestra website (`https://sites.google.com/view/stso-official-website/home`) and official club letterhead, paired with our accessible web UI tokens.
+The look shared by the student website (`web/`), the committee area and the teachers' APEX app (`apex/stso.css`). It is written to be reused by a future official STSO website.
+
+> The Google Sites page at `sites.google.com/view/stso-official-website` is an **unpublished draft**. Do not link to it or quote its facts (founding year, award counts, concert numbers, hashtags, social handles) until the committee confirms them.
 
 ---
 
-## 1. Official Organization Identity
+## 1. Identity
 
-- **English Name:** Sam Tet Symphony Orchestra (STSO) / Sam Tet N.T.S. School Symphony Orchestra
-- **Bahasa Melayu Name:** Orkestra Simfoni SMJK Sam Tet, Ipoh
-- **Chinese Name:** 怡保三德国民型中学交响乐团
-- **School & Hall:** SMJK Sam Tet, Ipoh (Bro. John Moh Hall)
-- **Address:** 5, Jalan Gereja, 30300 Ipoh, Perak Darul Ridzuan, Malaysia
-- **Founded:** 2006 (heritage from 2004 Sam Tet Sixth Form Symphonic Band & 2005 Violin Club; full orchestra since Aug 2014)
-- **Tagline / Hashtag:** `#STSOFOREVER`
-- **Track Record:** 10 major annual concerts (>1,000 attendees each); 61 Gold, 50 Silver, 44 Bronze awards (2011–2023)
-- **Official Links & Contact:**
-  - Website: https://sites.google.com/view/stso-official-website/home
-  - Instagram: `@samtet_symphony` (https://www.instagram.com/samtet_symphony/)
-  - Facebook: `SamTetSymphonyOrchestra` (https://www.facebook.com/SamTetSymphonyOrchestra/)
-  - YouTube: `@SamTetSymphonyOrchestra` (https://www.youtube.com/@SamTetSymphonyOrchestra)
-  - Email: `samtetsymphonyorchestra@gmail.com`
+- **Name:** Sam Tet Symphony Orchestra (STSO)
+- **School:** SMJK Sam Tet, Ipoh
+- **Mark:** the gold S-clef crest (`web/assets/stso-mark.png`)
 
 ---
 
-## 2. Official STSO Palette & Accessible Web Adaptation
+## 2. Look: "concert stage"
 
-### Harvested Official Brand Colors
-| Role | Hex | Usage on Official Google Site |
-|---|---|---|
-| **Primary Gold / Amber** | `#FDC902` | Accent sections & active nav underline |
-| **Display Gold** | `#F1C232` | Hero title lettering |
-| **Concert Black / Charcoal** | `#000000` / `#212121` | Navbar, dark banners, primary body ink |
-| **Warm Ivory / Cream** | `#FFFCEF` / `#F1EEE4` | Soft cream cards & warm section dividers |
+- **Dark (default):** stage black, a warm spotlight that follows the pointer, gold-foil headings and a faint drift of gold dust. A short curtain rise plays once per visit.
+- **Light ("daylight hall"):** warm ivory and deep gold ink for reading outdoors or printing.
+- All motion stops under `prefers-reduced-motion`.
+- **Fonts:** Fraunces (display headings), Plus Jakarta Sans (everything else).
+- **Sizes for non-technical users:** 18px body text (21px with **Larger Text**), 56px tap targets, one question per screen in forms.
 
-### Accessible Apple Daylight Web Tokens (`web/app.css`)
-| Token | Value | Role & Contrast Rationale |
-|---|---|---|
-| `--ground` | `#f5f5f7` | Soft daylight canvas (reduces glare for senior teachers) |
-| `--surface` | `#ffffff` | Crisp elevated bento cards & tables |
-| `--ink` | `#1d1d1f` | Primary typography (`16.7:1` on white) |
-| `--accent` | `#0055d4` | Royal Sapphire primary interactive accent (`7.1:1` WCAG AAA contrast on white) |
-| `--gold` / `--gold-bright` | `#d49b00` / `#fdc902` | STSO heritage gold trim, step badges, waiting indicators, obsidian footer glow |
-| `--free` / `--collect` / `--overdue` / `--damaged` | Emerald `#0f7b4d` / Indigo `#3730a3` / Red `#c62828` / Amber `#9a4a04` | High-contrast semantic status pills paired with text labels and icons |
-| Obsidian Footer | `#121215` | Official STSO black-and-gold heritage block |
+### Core tokens (`web/css/tokens.css`)
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--bg` | `#0b0908` | `#fbf6ea` | Page background |
+| `--ink` | `#f7f0e3` | `#1d1710` | Body text (≥ 7:1) |
+| `--muted` | `#c2b59f` | `#55493a` | Secondary text (≥ 4.5:1) |
+| `--gold` | `#f5c518` | `#f5c518` | Buttons, highlights |
+| `--gold-ink` | `#ffd34d` | `#8a5a00` | Gold used as text |
+| `--on-gold` | `#1c1305` | `#1c1305` | Text on gold buttons |
+| `--velvet` | `#5c0f1c` | `#5c0f1c` | Curtain |
+
+Status colours (`--free`, `--wait`, `--go`, `--late`, `--fix`, `--done`) are always paired with words, never colour alone.
+
+### Teachers' app (`apex/stso.css`)
+
+Same family as a calm workspace: ivory pages with a stage-black header, a gold **Teachers** badge, gold primary buttons with dark ink, and a stage-lit dashboard banner over `sam-tet.webp`. Dark mode is stage black and gold. Its variables are prefixed `--stso-` and feed the Universal Theme `--ut-*` / `--a-*` variables.
 
 ---
 
-## 3. Extracted Local Web Assets (`web/assets/`)
+## 3. Assets (`web/assets/`)
 
-- `web/assets/stso-mark.png` (`192×192` RGBA): Gold 3D S-clef emblem on obsidian background for navbar & hero crest pill.
-- `web/assets/favicon.png` (`64×64` RGBA): Rounded-square app icon / browser favicon.
-- `web/assets/stso-crest-mono.png` (`128×232` transparent RGBA): Monochrome S-clef for official `@media print` loan register headers.
-- `web/sam-tet.webp` (`819×244` WebP): SMJK Sam Tet campus building photo for the Home Hero showcase.
+- `stso-mark.png` (`192×192`): gold S-clef crest for the header and hero.
+- `favicon.png` (`64×64`): browser icon.
+- `stso-crest-mono.png` (`128×232`): monochrome crest for print.
+- `web/sam-tet.webp` (`819×244`): SMJK Sam Tet building, used behind the teachers' dashboard banner.
+
+Real orchestra and concert photos would lift both sites the most. Add them to `web/assets/` once the committee approves them.
