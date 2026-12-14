@@ -626,6 +626,13 @@ html { scroll-padding-top: 6.5rem; }
 .todo .t-Button:disabled { opacity: .6; cursor: not-allowed; }
 .a-IRR-table th, .a-IRR-headerLink { white-space: nowrap; }
 .t-Footer-topButton { background: var(--stso-surface) !important; color: var(--stso-text) !important; border: 1px solid var(--stso-border) !important; }
+.stso-proof-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 99px; background: var(--ut-palette-success-shade); color: var(--ut-palette-success-text); font-size: .8rem; font-weight: 700; }
+.stso-proof-badge.is-rejected { background: var(--ut-palette-danger-shade); color: var(--ut-palette-danger-text); }
+.stso-view-proof { min-height: 38px !important; font-size: .84rem !important; }
+.stso-receipt-modal { max-width: min(520px, 94vw); padding: 20px; border: 1px solid var(--stso-border); border-radius: 18px; background: var(--stso-surface); color: var(--stso-text); box-shadow: 0 24px 64px #0006; }
+.stso-receipt-modal::backdrop { background: #0008; }
+.stso-receipt-modal h3 { margin: 0 0 6px; font: 700 1.2rem/1.3 var(--stso-serif); }
+.stso-receipt-modal img { display: block; width: 100%; max-height: 55vh; object-fit: contain; margin: 12px 0; border-radius: 12px; border: 1px solid var(--stso-border); background: #fff; }
 .todo-h { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; color: var(--stso-text); font-size: 1.125rem; line-height: 1.35; font-weight: 700; letter-spacing: -0.01em; }
 .todo-n { min-width: 1.75rem; padding: .125rem .5rem; border-radius: 99px; background: var(--stso-raised); color: var(--stso-muted); font-size: .8125rem; line-height: 1.4; text-align: center; font-variant-numeric: tabular-nums; }
 .todo-n.is-due { background: var(--stso-accent-soft); color: var(--stso-accent-ink); }

@@ -9,7 +9,7 @@ import { saveSession } from '../ui.js';
 import { pageHead } from '../pieces.js';
 import { redraw } from '../redraw.js';
 
-const S = { v: recallMe(), bad: {}, busy: false, result: null, error: null, autoTried: false };
+const S = { v: recallMe(), bad: {}, busy: false, result: null, error: null, autoTried: false, uploading: null, uploadMsg: {} };
 
 const STAGES = ['Sent', 'Approved', 'Collected', 'Returned'];
 
@@ -38,6 +38,81 @@ function tracker(stage, tone) {
   }).join('')}</ol>`;
 }
 
+function compressReceipt(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      let maxW = 540;
+      for (const q of [0.65, 0.5, 0.38, 0.28]) {
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', q);
+        if (dataUrl.length <= 28000) return resolve(dataUrl);
+        maxW = 420;
+      }
+      reject(new Error('Image is still too large after compression. Try cropping just the receipt details.'));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('Could not read this image file. Please pick a PNG or JPG screenshot.'));
+    };
+    img.src = url;
+  });
+}
+
+function duitNowBox(first, fee) {
+  if (first.fee_paid_rm) return '';
+  if (!['Approved', 'Closed'].includes(first.status)) return '';
+  const lid = esc(first.loan_id);
+  const ps = first.proof_status;
+  const msg = S.uploadMsg[first.loan_id];
+  const busy = S.uploading === String(first.loan_id);
+  let statusBadge = '';
+  if (ps === 'Submitted') {
+    statusBadge = `<div class="notice ok">${ICON.check}<p><b>Receipt uploaded!</b> Waiting for a teacher to verify your ${money(fee)} DuitNow payment.</p></div>`;
+  } else if (ps === 'Rejected') {
+    statusBadge = `<div class="notice bad">${ICON.alert}<p><b>Receipt not verified:</b> ${esc(first.proof_reject_reason || 'Please upload a clearer screenshot or pay cash at the band room.')}</p></div>`;
+  }
+  return `<details class="duitnow-box"${ps ? ' open' : ''}>
+    <summary class="duitnow-sum">Pay ${money(fee)} via STSO DuitNow QR ${ps === 'Submitted' ? '· Receipt sent' : ps === 'Rejected' ? '· Re-upload needed' : ''}</summary>
+    <div class="duitnow-body">
+      ${statusBadge}
+      <div class="duitnow-grid">
+        <a class="duitnow-qr-wrap" href="assets/stso-duitnow-qr.png" target="_blank" rel="noopener" title="Open full-size DuitNow QR">
+          <img src="assets/stso-duitnow-qr.png" alt="STSO Sam Tet Symphony DuitNow QR" loading="lazy">
+          <span>Tap QR to enlarge</span>
+        </a>
+        <div class="duitnow-steps">
+          <p class="duitnow-amt">Amount to pay: <b>${money(fee)}</b></p>
+          <ol>
+            <li>Scan <b>SAM TET SYMPHONY</b> using your bank app or e-Wallet (MAE, TNG, RHB, etc.).</li>
+            <li>Screenshot the payment receipt showing the amount and date.</li>
+            <li>Upload the receipt below so a teacher can verify and mark it paid.</li>
+          </ol>
+          <div class="duitnow-form">
+            <label for="proof-file-${lid}">Receipt screenshot (JPG / PNG)</label>
+            <input id="proof-file-${lid}" type="file" accept="image/*">
+            <label for="proof-ref-${lid}">Bank reference or time paid (optional)</label>
+            <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. MAE 14/12 9:15pm" autocomplete="off">
+            ${msg ? `<p class="field-${msg.ok ? 'ok' : 'err'}">${esc(msg.text)}</p>` : ''}
+            <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy ? ' disabled aria-busy="true"' : ''}>
+              ${busy ? '<span class="spinner" aria-hidden="true"></span>Uploading…' : `${ps === 'Submitted' ? 'Replace receipt' : 'Upload receipt'} ${ICON.arrow}`}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </details>`;
+}
+
 function loanCard(items) {
   const first = items[0];
   const months = Math.floor(monthsBetween(first.due_date, first.decision_date || first.request_date));
@@ -56,7 +131,7 @@ function loanCard(items) {
         ${tracker(e.stage, e.tone)}
       </div>`;
     }).join('')}
-    ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : ''}
+    ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : duitNowBox(first, fee)}
   </article>`;
 }
 
@@ -149,13 +224,52 @@ export default {
     if (name === 'ic4' && e.target.value !== S.v.ic4) e.target.value = S.v.ic4;
     if (S.bad[name]) { delete S.bad[name]; redraw(); }
   },
-  onAction(action) {
+  async onAction(action, el) {
     if (action === 'forget') {
       saveSession('stso-me', null);
-      Object.assign(S, { v: { name: '', cls: '', ic4: '' }, result: null, error: null, bad: {} });
+      Object.assign(S, { v: { name: '', cls: '', ic4: '' }, result: null, error: null, bad: {}, uploadMsg: {} });
       redraw();
-      const el = $('#s-name');
-      if (el) el.focus();
+      const nameEl = $('#s-name');
+      if (nameEl) nameEl.focus();
+      return;
+    }
+    if (action === 'upload-proof' && el) {
+      const loanId = el.dataset.loan;
+      const amount = el.dataset.amount;
+      const fileInput = $(`#proof-file-${loanId}`);
+      const refInput = $(`#proof-ref-${loanId}`);
+      const file = fileInput?.files?.[0];
+      if (!file) {
+        S.uploadMsg[loanId] = { ok: false, text: 'Please choose your receipt screenshot first.' };
+        redraw();
+        return;
+      }
+      S.uploading = loanId;
+      S.uploadMsg[loanId] = null;
+      redraw();
+      try {
+        const receiptData = await compressReceipt(file);
+        const j = await postForm('payment-proof', {
+          full_name: S.v.name.trim(),
+          class_name: S.v.cls.trim(),
+          ic4: S.v.ic4,
+          loan_id: loanId,
+          amount_rm: amount,
+          reference_note: refInput?.value?.trim() || '',
+          receipt_data: receiptData,
+        });
+        if (j.ok) {
+          S.uploadMsg[loanId] = { ok: true, text: j.message || 'Receipt uploaded!' };
+          S.uploading = null;
+          await lookup();
+          return;
+        }
+        S.uploadMsg[loanId] = { ok: false, text: j.message || 'Upload failed. Please try again.' };
+      } catch (err) {
+        S.uploadMsg[loanId] = { ok: false, text: err.message || 'Could not upload receipt.' };
+      }
+      S.uploading = null;
+      redraw();
     }
   },
   onSubmit() { if (!S.busy) lookup(); },

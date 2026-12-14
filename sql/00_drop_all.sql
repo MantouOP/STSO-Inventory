@@ -25,6 +25,9 @@ BEGIN
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
 
+    -- DuitNow receipt proofs from 12_payment_proofs.sql (child of LOAN, MEMBER, TEACHER)
+    drop_if_exists('DROP TABLE payment_proof PURGE');
+
     -- Website sign-in tables from 09_rest_api.sql (children of MEMBER)
     drop_if_exists('DROP TABLE committee_session PURGE');
     drop_if_exists('DROP TABLE committee_access  PURGE');

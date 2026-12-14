@@ -175,6 +175,105 @@
     }
   }
 
+  async function reviewProof(proofId, action, teacherId, rejectReason) {
+    const body = new URLSearchParams({
+      proof_id: String(proofId),
+      action,
+      teacher_id: teacherId ? String(teacherId) : '',
+      reject_reason: rejectReason || ''
+    });
+    const res = await fetch('/ords/stso-inventory/api/payment-proof-review', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: body.toString()
+    });
+    return res.json();
+  }
+
+  function showReceiptModal(proof, paidBtn, badge, teacherSelect) {
+    let dlg = document.querySelector('.stso-receipt-modal');
+    if (dlg) dlg.remove();
+    dlg = document.createElement('dialog');
+    dlg.className = 'stso-receipt-modal';
+    const title = element('h3', '', `DuitNow Receipt · Request ${proof.loan_id}`);
+    const meta = element('p', 'todo-meta',
+      `Amount claimed: RM ${proof.amount_rm}${proof.reference_note ? ' · Ref: ' + proof.reference_note : ''}`);
+    const statusLine = element('p', 'todo-hint', 'Loading receipt photo…');
+    const img = document.createElement('img');
+    img.alt = 'Student DuitNow payment receipt';
+    img.hidden = true;
+    const acts = element('div', 'todo-acts');
+    const verifyBtn = button('t-Button t-Button--hot', 'Verify & Mark paid', async () => {
+      verifyBtn.disabled = true;
+      try {
+        await reviewProof(proof.proof_id, 'Verified', teacherSelect?.value || '', '');
+        dlg.close();
+        paidBtn.click();
+      } catch {
+        statusLine.textContent = 'Could not verify receipt right now. Please try again.';
+        verifyBtn.disabled = false;
+      }
+    });
+    const rejectBtn = button('t-Button', 'Reject receipt…', async () => {
+      const reason = window.prompt('Reason for rejecting this receipt (shown to student):', 'Receipt unclear or wrong amount');
+      if (reason === null) return;
+      rejectBtn.disabled = true;
+      try {
+        await reviewProof(proof.proof_id, 'Rejected', teacherSelect?.value || '', reason);
+        badge.textContent = 'Receipt rejected — student notified';
+        badge.classList.add('is-rejected');
+        dlg.close();
+      } catch {
+        statusLine.textContent = 'Could not reject receipt right now.';
+        rejectBtn.disabled = false;
+      }
+    });
+    const closeBtn = button('t-Button', 'Close', () => dlg.close());
+    acts.append(verifyBtn, rejectBtn, closeBtn);
+    dlg.append(title, meta, statusLine, img, acts);
+    document.body.append(dlg);
+    if (typeof dlg.showModal === 'function') dlg.showModal();
+
+    fetch('/ords/stso-inventory/api/payment-proof-image?proof_id=' + encodeURIComponent(proof.proof_id), { cache: 'no-store' })
+      .then(r => r.json())
+      .then(d => {
+        if (d?.ok && d.receipt_data) {
+          img.src = d.receipt_data;
+          img.hidden = false;
+          statusLine.textContent = 'Check the amount and date on the receipt before verifying.';
+        } else {
+          statusLine.textContent = 'Receipt image not found.';
+        }
+      })
+      .catch(() => { statusLine.textContent = 'Could not load receipt image.'; });
+  }
+
+  async function attachPaymentProofs(todo) {
+    if (typeof fetch !== 'function') return;
+    try {
+      const res = await fetch('/ords/stso-inventory/api/payment-proofs', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const byLoan = new Map();
+      for (const item of (data.items || [])) byLoan.set(String(item.loan_id), item);
+      if (!byLoan.size) return;
+
+      const teacherSelect = todo.querySelector('#todo-teacher');
+      for (const paidBtn of todo.querySelectorAll('[data-todo="paid"]')) {
+        const proof = byLoan.get(String(paidBtn.dataset.loan));
+        if (!proof || proof.status !== 'Submitted') continue;
+        const feeWrap = paidBtn.closest('.todo-fee');
+        if (!feeWrap || feeWrap.querySelector('.stso-proof-badge')) continue;
+        const badge = element('span', 'stso-proof-badge',
+          `DuitNow receipt uploaded${proof.reference_note ? ' (' + proof.reference_note + ')' : ''}`);
+        const viewBtn = button('t-Button stso-view-proof', 'View receipt', () => {
+          showReceiptModal(proof, paidBtn, badge, teacherSelect);
+        });
+        feeWrap.append(badge, viewBtn);
+      }
+    } catch { /* Optional if 12_payment_proofs.sql is not installed yet. */ }
+  }
+
   function simplifyForms(todo) {
     const teacher = todo.querySelector('#todo-teacher');
     const label = todo.querySelector('label[for="todo-teacher"]');
@@ -238,6 +337,7 @@
     }, true);
 
     for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid…';
+    attachPaymentProofs(todo);
     // Disable Approve on conflicted cards so older teachers cannot trigger Oracle errors.
     for (const card of todo.querySelectorAll('#todo-decide .todo-card')) {
       if (card.querySelector('.todo-warn')) {

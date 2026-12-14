@@ -37,6 +37,19 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-14 23:42 MYT — Add STSO DuitNow QR Payment & Teacher Manual Verification
+- **Author / Agent:** Chew Wei Jian (+ Antigravity)
+- **Commit / Status:** `main` (pending `sql/12_payment_proofs.sql`, APEX upload, and Vercel `web/` deploy)
+- **Deployment Sync:** Git [x] · Oracle SQL 00–07 [x] · ORDS 09 [x] · ORDS 12 [ ] · APEX CSS [ ] · Vercel `web/` [ ]
+- **Files Changed:** `docs/STSO_DuitNow_QR.pdf`, `web/assets/stso-duitnow-qr.png`, `sql/12_payment_proofs.sql`, `sql/00_drop_all.sql`, `web/js/pages/status.js`, `web/css/pages.css`, `apex/stso-teachers.js`, `apex/stso.css`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Added the official STSO DuitNow QR (`docs/STSO_DuitNow_QR.pdf` + cropped `web/assets/stso-duitnow-qr.png`).
+  - Added `sql/12_payment_proofs.sql` (`payment_proof` table + ORDS routes `payment-proof`, `payment-proofs`, `payment-proof-image`, `payment-proof-review`, and updated `status` to include `proof_status` & `proof_reject_reason`). Synced `sql/00_drop_all.sql`.
+  - Updated My Request (`web/js/pages/status.js`, `web/css/pages.css`) so students with unpaid approved loans see the STSO DuitNow QR, exact fee, client-side `<canvas>` receipt compression (<= 28 KB, zero CORS preflight), and live verification status.
+  - Updated APEX Teacher App (`apex/stso-teachers.js`, `apex/stso.css`) so `Record Payment` / `Return Instrument` show a `DuitNow receipt uploaded` badge + `View receipt` modal with `Verify & Mark paid` and `Reject receipt…`.
+- **Verification:**
+  - `node --check` on `apex/stso-teachers.js` and all `web/js/**/*.js`, `git diff --check`, `test_edge_cases.mjs`, and `12_payment_proofs.sql` UTC+8/SYSDATE check all passed.
+
 ### 2026-12-14 23:28 MYT — Teacher UX guardrails, search, overdue filter & print summary (`apex/`)
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)
 - **Commit / Status:** `main` (pending APEX 166554 static file upload)

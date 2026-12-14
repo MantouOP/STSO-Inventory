@@ -368,3 +368,25 @@
 @media (max-width: 760px) {
   .data td { grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); }
 }
+
+/* DuitNow QR payment box on My Request */
+.duitnow-box { margin-top: 14px; border: 1.5px solid var(--line-strong); border-radius: 16px; background: var(--surface-2); overflow: hidden; }
+.duitnow-sum { cursor: pointer; padding: 14px 18px; font-weight: 700; color: var(--gold-ink); list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.duitnow-sum::-webkit-details-marker { display: none; }
+.duitnow-box[open] .duitnow-sum { border-bottom: 1px solid var(--line); }
+.duitnow-body { padding: 16px 18px; display: grid; gap: 14px; }
+.duitnow-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 18px; align-items: start; }
+.duitnow-qr-wrap { display: grid; gap: 6px; text-align: center; text-decoration: none; color: var(--muted); font-size: var(--fs-sm); }
+.duitnow-qr-wrap img { width: 100%; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+.duitnow-amt { margin: 0 0 8px; font-size: 1.05rem; }
+.duitnow-steps ol { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 6px; font-size: var(--fs-sm); color: var(--muted); }
+.duitnow-form { display: grid; gap: 8px; }
+.duitnow-form label { font-size: var(--fs-sm); font-weight: 600; }
+.duitnow-form input[type="file"], .duitnow-form input:not([type]) {
+  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--surface-solid); color: var(--ink); font: inherit;
+}
+.field-ok { color: var(--ok, #15803d); font-size: var(--fs-sm); font-weight: 600; margin: 2px 0; }
+@media (max-width: 640px) {
+  .duitnow-grid { grid-template-columns: minmax(0, 1fr); }
+  .duitnow-qr-wrap { max-width: 210px; margin-inline: auto; }
+}
