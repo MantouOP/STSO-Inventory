@@ -37,6 +37,42 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-15 04:46 MYT — Student login with MOE email and teacher-issued temporary passwords
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9` (not merged, not deployed)
+- **Deployment Sync:** Git [x] · Oracle `10_teacher_todo` re-run [ ] · Oracle `13` [ ] · `14` tests on a test schema [ ] · hash benchmark [ ] · APEX JS/CSS [ ] · Vercel `web/` [ ] (only after `13` is live and slips are handed out)
+- **Files Changed:** `sql/13_student_login.sql` (new), `sql/14_login_tests.sql` (new), `sql/00_drop_all.sql`, `sql/10_teacher_todo.sql` (`login_` dispatch only), `apex/stso-teachers.js`, `apex/stso.css`, `web/**` (new `web/js/pages/login.js`; `web/snapshot.json` removed), `tests/model.test.mjs` (new), `tests/receipt-status.mjs`, `tests/fixtures/*` (new), `docs/LOGIN_PLAN.md`, `docs/LOGIN_API.md` (new), `README.md`, `AGENTS.md`
+- **Summary & Rationale:**
+  - Every student now signs in before using the website. Accounts are MOE emails (`@moe-dl.edu.my`) only. Teachers create logins on a new **Student logins** panel on page 1, one by one or a whole class at once, and print cut-out slips with an 8-character temporary password that lasts 14 days. The first sign-in forces the student to choose their own password.
+  - 5 wrong passwords lock the login for 15 minutes (60 for a second lock the same day), with an on-screen countdown. Teachers can unlock, reset or turn off a login.
+  - Replaces the guessable name + class + IC4 check and the separate committee PIN. Committee members use the same login; the Committee page appears only while they hold a post.
+  - Passwords use PBKDF2-HMAC-SHA256 (DBMS_CRYPTO when available, else a portable `STANDARD_HASH` HMAC with identical output). Only token hashes are stored. Sessions last 30 days with "Keep me signed in", otherwise 12 hours.
+  - The website calls only `auth/*` and `me/*`. Borrow lost its "who are you" step; My Request shows the member's requests straight away. The offline saved copy was removed because every page needs a session.
+  - The old routes stay installed until the cutover, so the live site keeps working.
+- **Verification:**
+  - Built by three parallel agents against the fixed contract `docs/LOGIN_API.md`, then cross-checked.
+  - SQL, static only (no Oracle in this session):
+    - no bare `SYSDATE`
+    - every object dropped in `00`
+    - `/` terminators and quoted JSON aliases
+    - no `ic_no`/`phone_no`/`address` selects
+    - PBKDF2 test vectors (including RFC 7914) recomputed with Python `hashlib`
+    - 39 tests written, **not yet run**
+  - Website: `node --check` on all 16 modules. 29 Playwright checks against a mocked API on iPhone 13 and desktop, covering:
+    - wrong password, 423 countdown, 410 expired
+    - first sign-in and choose password
+    - remember vs session storage, deep links, 401/403 mid-session
+    - borrow and receipt POST bodies (token only, no name/IC)
+    - committee nav hidden or shown, sign out
+    - no overflow at 320/390 px in both themes
+  - `node --test tests/*.mjs`: 3/3 passed.
+  - Teachers' panel: `node --check`, 74 Playwright checks on a mocked page 1, covering:
+    - create, bulk create with bad and duplicate emails
+    - reset, unlock, turn off
+    - printed slips (8 per A4)
+    - phone width in light and dark
+- **To deploy:** follow README → "Deploying the student login". Test `13`/`14` on a test schema first, benchmark the hash, then live `10` + `13`, upload the APEX files, create logins and print slips, then deploy Vercel. Retire the old routes after a week.
+
 ### 2026-12-15 00:30 MYT — Keep verified DuitNow receipts viewable in Teacher APEX
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)
 - **Commit / Status:** `main` (pending `12_payment_proofs.sql`, `10_teacher_todo.sql`, and APEX `166554` upload)

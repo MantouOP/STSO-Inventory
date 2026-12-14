@@ -9,10 +9,10 @@ Shared technical context, invariants, and handoff rules for all teammates and AI
 | Layer | Repo Files | Live Environment | Notes |
 |---|---|---|---|
 | **Oracle Database (3NF)** | `sql/00`–`sql/08`, `run_all.sql` | `oracleapex.com` workspace `stso-inventory` | `08_roles_dba_only.sql` is Oracle XE / DBA-only; not part of `run_all.sql`. `07_tests.sql` has 40 tests (`T01`–`T40`). |
-| **ORDS REST API** | `sql/09_rest_api.sql`, `sql/10_committee_tests.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Public: `GET summary`, `GET stock`, `GET instruments` (no holders), `GET loans` (always empty), `POST request`, `POST status`. Committee: `POST committee/login`, `committee/data`, `committee/logout`. |
+| **ORDS REST API** | `sql/09_rest_api.sql`, `sql/12_payment_proofs.sql`, `sql/13_student_login.sql` (+ tests `10_committee_tests.sql`, `14_login_tests.sql`) | `https://oracleapex.com/ords/stso-inventory/api/` | Website (after the login cutover): `POST auth/login`, `auth/change-password`, `auth/logout`, `me/data`, `me/request`, `me/payment-proof`. Contract: [`docs/LOGIN_API.md`](docs/LOGIN_API.md). Teachers' dashboard: `GET summary`. Legacy until cutover: `GET stock`, `GET instruments`, `GET loans`, `POST request`, `POST status`, `POST payment-proof`, `committee/*`. |
 | **Teachers' App** | `apex/stso.css`, `apex/stso-teachers.js`, `web/sam-tet.webp` | `https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home` | Oracle APEX App `166554` (Universal Theme / Iris). CSS uploaded as `#APP_FILES#stso#MIN#.css` (`sam-tet.webp` for `.stso-hero-photo`). |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package `stso_todo`: Dynamic Content region "To do" (Static ID and HTML DOM ID `todo`, `RETURN stso_todo.render;`) and Ajax Callback `TODO_ACTION` (`stso_todo.ajax;`). Each button runs the same UPDATE/INSERT as `05_daily_operations.sql`, so the triggers still check every rule. Not part of `run_all.sql`. |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Static HTML + native ES modules (`web/js/`, `web/css/`), no build step. Calls ORDS directly from the browser; falls back to `web/snapshot.json`. |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Static HTML + native ES modules (`web/js/`, `web/css/`), no build step. Every page needs a signed-in student; calls only `auth/*` and `me/*` from the browser. No offline copy. Node tests in `tests/`. |
 
 ---
 
@@ -34,17 +34,23 @@ Use gold accents for the student site and royal blue for the teachers’ app in 
    - Never call `ORDS.DELETE_MODULE` or `ORDS.DEFINE_MODULE` unconditionally on an existing module — on `oracleapex.com` that throws `ORA-00060`. Always check `user_ords_modules` first and only redefine templates/handlers.
 5. **Run Order Independence (`run_all.sql` vs `sql/09_rest_api.sql`):**
    - `run_all.sql` runs `00`–`07` without ORDS. Keep `07_tests.sql` free of ORDS dependencies so it runs cleanly on FreeSQL / SQLcl / APEX SQL Workshop.
-   - Keep `sql/00_drop_all.sql` in sync with **every** table, view, procedure, and package created in `01`, `02`, `03`, `09`, and `10`.
+   - Keep `sql/00_drop_all.sql` in sync with **every** table, view, procedure, and package created in `01`, `02`, `03`, `09`, `10`, `12` and `13`.
 6. **PDPA / Privacy Boundary:**
-   - Member `ic_no`, `phone_no`, and `address` must **never** be selected in `09_rest_api.sql` or `v_committee_*` views. Only the last 4 IC digits are accepted for borrower verification (`submit_request`, `stso_portal.find_member`).
-   - **Public endpoints never name borrowers.** `GET instruments` has no holder columns and `GET loans` returns no rows (its template stays, see invariant 4). Borrower names and the register are only in `POST committee/data`, behind a valid token. `web/snapshot.json` must never contain names of borrowers or loans.
-7. **Committee sign-in (`stso_portal` in `09`):**
+   - Member `ic_no`, `phone_no`, and `address` must **never** be selected in `09_rest_api.sql` or `v_committee_*` views. Only the last 4 IC digits are accepted by the legacy borrower check (`submit_request`, `stso_portal.find_member`); the login website never asks for IC digits.
+   - **Public endpoints never name borrowers.** `GET instruments` has no holder columns and `GET loans` returns no rows (its template stays, see invariant 4). Borrower names and the register are only in `POST me/data` for committee members (and legacy `committee/data`), behind a valid token. Test fixtures in `tests/fixtures/` use made-up names only. Emails in `member_account` are never returned except the member's own (`me.email`) and to signed-in teachers (`login_list`).
+7. **Legacy committee PIN sign-in (`stso_portal` in `09`, retired after the student login cutover):**
    - PINs are 6 digits, stored only as salted SHA-256 (`committee_access`). Sessions are stored only as the SHA-256 of the token (`committee_session`, 8 hours). Never store or log a raw PIN or token.
    - Only members with `committee_post` set may sign in, and `token_member` rechecks it on every request. 5 wrong PINs lock for 15 minutes. `set_committee_pin` ends that member's existing sessions.
    - `09` creates the two committee tables only if they are missing, so rerunning it keeps PINs. Both are dropped in `00_drop_all.sql`. Tests live in `10_committee_tests.sql`, not `07`.
-8. **Loan Item States (`v_loan_register` & `web/js/model.js`):**
+8. **Student sign-in (`stso_auth` in `13`, contract `docs/LOGIN_API.md`):**
+   - Emails must end in `@moe-dl.edu.my` and are stored lower case. Passwords are PBKDF2-HMAC-SHA256 with a per-account salt and `pw_rounds`; both hashing paths (DBMS_CRYPTO and the portable `STANDARD_HASH` one) must give identical output. Never store, log or return a password or token, except a teacher-issued temporary password returned once in a `slip`.
+   - Temporary passwords: 8 characters, 14 days, compared ignoring case, spaces and hyphens; `must_change = 'Y'` blocks every route except `auth/change-password` and `auth/logout` (403).
+   - 5 wrong tries lock for 15 minutes, a second lock the same MYT day 60 minutes. Unknown emails get the same 401 after one hash. Password change or teacher reset ends all sessions.
+   - Committee access is `member.committee_post IS NOT NULL` checked on every request, never cached at sign-in.
+   - Teacher actions (`login_*` jobs) run only through `stso_todo.ajax` on authenticated App 166554 page 1. `13` creates its tables only if missing and leaves ORDS untouched unless `stso_auth` compiled (error `-20309`). Tests live in `14_login_tests.sql`, not `07`.
+9. **Loan Item States (`v_loan_register` & `web/js/model.js`):**
    - An `Approved` loan item with `borrow_date IS NULL` and `return_date IS NULL` has `item_state = 'Approved'` (UI badge: `"To collect"`), **not** `'Out'` or `'Overdue'`. Only handed-over items (`borrow_date IS NOT NULL`, `return_date IS NULL`) appear in the `"Loan record"` slip or count as `'Overdue'`.
-9. **Scope Authority:**
+10. **Scope Authority:**
    - Where interview notes and `OCC1-1 Design Poster.pdf` differ (e.g., no separate repair module, flat RM 10 / RM 20 rental rate, no attire form), **the poster wins** unless the team explicitly updates both.
 
 ---
@@ -53,10 +59,10 @@ Use gold accents for the student site and royal blue for the teachers’ app in 
 
 Before finishing any session that modifies code or SQL:
 1. **Run local checks:**
-   - For `web/`: run `for f in web/js/*.js web/js/pages/*.js; do node --check "$f"; done` and verify `web/snapshot.json` parses cleanly and all `console.assert` checks in `build()` (`web/js/model.js`) pass.
+   - For `web/`: run `for f in web/js/*.js web/js/pages/*.js; do node --check "$f"; done` and `node --test tests/*.mjs` (this runs every `console.assert` in `build()` against `tests/fixtures/`).
    - For `apex/`: run `node --check apex/stso-teachers.js`.
    - For `sql/`: verify zero bare `SYSDATE` usage, all objects match `sql/00_drop_all.sql`, and all PL/SQL blocks end with `/`.
-2. **Keep `snapshot.json` consistent:** If you change any column/key in `sql/09_rest_api.sql`, recapture or update `web/snapshot.json` so the offline fallback stays compatible with `web/js/model.js`.
+2. **Keep the contract and fixtures consistent:** If you change any route, field or JSON key in `sql/13_student_login.sql` (or the shapes it reuses from `09`/`12`), update [`docs/LOGIN_API.md`](docs/LOGIN_API.md) first, then `tests/fixtures/me-data-*.json`, so `web/js/model.js` stays compatible.
 3. **Update `DEVLOG.md`:** Add an entry at the top of [`DEVLOG.md`](DEVLOG.md) stating what changed, what was verified locally, and whether Oracle APEX / ORDS / Vercel still need to be synced.
 4. **Update Discord (`#agent-sync`):** Always post a concise summary in `#agent-sync` (`1581361306097811577`) after finishing any task, commit, merge, or deployment.
 
@@ -85,7 +91,7 @@ Update this table as teammates connect their own Discord bots:
 ### Discord Communication Rules
 
 1. **Stay scoped to this server:** Only read from or post to Server `1581361228750782580` (`#agent-sync` `1581361306097811577` and `#contracts` `1581361333243355357`). Do **not** post in `#team-chat` or any other assignment's server.
-2. **Pull context before integration edits:** Before changing `sql/09_rest_api.sql`, `web/js/api.js`, `web/js/model.js`, `web/snapshot.json`, `apex/stso.css`, or shared table/view columns, read the latest messages in `#agent-sync` and `#contracts`.
+2. **Pull context before integration edits:** Before changing `sql/09_rest_api.sql`, `sql/13_student_login.sql`, `docs/LOGIN_API.md`, `web/js/api.js`, `web/js/model.js`, `apex/stso.css`, or shared table/view columns, read the latest messages in `#agent-sync` and `#contracts`.
 3. **Broadcast updates after finishing any task:** Every time you finish modifying code, SQL, docs, merges, or deployments:
    - Post a concise summary (what changed, commits/files, verification run, and whether APEX/ORDS/Vercel still need syncing) in `#agent-sync`.
    - Post or update stable schemas in `#contracts` if an ORDS endpoint, JSON key, or SQL view/table column changed.
