@@ -28,7 +28,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | All nine routes installed. My Request verified. Teachers must issue individual PINs before committee members can sign in. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | PR #3 is live. The simplified dashboard needs a static file upload and CSS regeneration. |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Four-task dashboard from `8d5b398` deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | PR #3 is live. All 26 public files matched `3d43787`. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
@@ -36,6 +36,12 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-14 17:37 MYT — Published the four teacher tasks
+
+- Codex uploaded `apex/stso-teachers.js` and `apex/stso.css` from `8d5b398` to APEX application 166554. App Builder confirmed that it saved and minified the stylesheet.
+- Verified all four live lists and their counts, the empty handover list, More Settings, the stock report and the two-column phone layout at 390 px. Reloading restored the first task with work waiting.
+- Verification was read-only. No loan or payment actions were submitted. No SQL, ORDS, snapshot or student site changes were needed.
 
 ### 2026-12-14 16:07 MYT — Simplified the teacher dashboard
 
