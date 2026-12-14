@@ -59,9 +59,11 @@ The Stock Dashboard opens with four big task tiles: **Approve requests** (with t
 
 ## Deployment status
 
-For the current rollout of the committee portal, see the [deployment log](DEVLOG.md#current-deployment--sync-status). On an existing database, **never run `run_all.sql` or `00_drop_all.sql` to upgrade**. Apply only the new portal objects and ORDS handlers from `09` after checking the existing tables. Test the portal before switching the student site.
+PR #3 went live on 14 December 2026. The gold student site, royal blue teacher dashboard and nine ORDS routes are deployed. Teachers must [issue a PIN](#committee-area) before a committee member can sign in.
 
-On 13 December 2026, the Oracle database and ORDS API were updated in place. **All 40 tests passed in APEX SQL Workshop.** Row counts and SHA-256 checksums matched before and after the update for all eight tables.
+**All 55 Oracle tests passed** in APEX SQL Workshop, including 40 core tests and 15 committee tests. All eight original tables retained the same row counts and SHA-256 checksums. See the [deployment log](DEVLOG.md#current-deployment--sync-status) for verification details.
+
+**Never run `run_all.sql` or `00_drop_all.sql` to upgrade an existing database.** The portal upgrade used only the new objects and ORDS handlers from `09` after checking the existing tables.
 
 ## Design
 

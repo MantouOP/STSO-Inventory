@@ -26,16 +26,24 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
-| **Oracle Schema, Triggers, Views & Tests** | `sql/00`–`sql/07`, `run_all.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | Updated in place on 2026-12-13. T01–T40 passed. All eight table checksums matched. |
-| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | **Pending:** rerun `09` (committee tables, `stso_portal`, new routes, holders removed from public reads), then `10_committee_tests.sql`, then set committee PINs. Until then the new site's My Request and Committee pages will fail. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue with To do styles installed. Updated royal blue task tiles pending upload of `stso.css` and `stso-teachers.js`. |
+| **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
+| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | All nine routes installed. My Request verified. Teachers must issue individual PINs before committee members can sign in. |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue task tiles and To do styles deployed on 2026-12-14. APEX regenerated `stso.min.css`. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Vercel build staged. Promote after the updated ORDS handlers are live. |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | PR #3 is live. All 26 public files matched `3d43787`. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-14 12:27 MYT — Deployed PR #3 to Oracle APEX, ORDS and Vercel
+- Codex installed only the new committee tables and portal package from `09`, then updated the handlers in the existing module. The original borrowing procedure and teacher To do package remain valid. No reset or sample data scripts ran.
+- SQL Workshop passed T01–T40 and C01–C15. Before installation, after the tests and after the route change, counts and SHA-256 digests matched across all 99 original rows in eight tables. The two new tables were empty after rollback.
+- Verified all nine routes were registered. Public loans returned zero rows. Public instruments had no holder fields. All 30 instrument and 8 stock rows matched the refreshed snapshot.
+- Promoted the gold student site. One initial timeout displayed the saved copy and retry loaded live counts. Verified My Request with the fictional test member, cleared the lookup and reached step 4 of the borrowing wizard without sending a request.
+- Uploaded `apex/stso.css` and `apex/stso-teachers.js` to app 166554. Verified minification, the royal blue sign-in button and the four tile definitions with the To do refresh hook. The live dashboard required a separate teacher sign-in. Its navigation was checked on the local fixture.
+- Committee sign-in passed package tests. No permanent PINs were issued and a successful committee browser session remains unverified.
 
 ### 2026-12-14 11:58 MYT — Integrated PR #3 with the teacher To do list
 - Codex resolved the four conflicts between `bf822a9` and `f2f35c2`. Kept both packages in the clean-install script, both setup guides and both teams’ log entries.
