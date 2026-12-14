@@ -1,15 +1,16 @@
 -- =====================================================================
 -- STSO Inventory & Loan Database
--- 12_payment_proofs.sql  (DuitNow QR Payment Proofs & Manual Verification)
+-- 12_payment_proofs.sql  (DuitNow QR Payment Proofs)
 --
--- Adds a zero-cost receipt-upload & teacher-verification workflow on
--- top of the existing PAYMENT table (BR11 remains enforced on PAYMENT):
+-- Adds a zero-cost receipt-upload table & student ORDS endpoints on top
+-- of PAYMENT (BR11 remains enforced on PAYMENT):
 --   1. Students scan the STSO DuitNow QR on My Request (#/status) and
---      upload a compressed receipt screenshot via POST api/payment-proof.
---   2. Teachers in APEX Record Payment view the receipt and click
---      "Verify & Mark paid" (or "Reject receipt...") via api/payment-proof-review.
+--      upload a compressed receipt screenshot via POST api/payment-proof
+--      (authenticated by full_name + class_name + ic4).
+--   2. Teacher receipt viewing and atomic Verify & Mark paid / Reject
+--      run inside authenticated Oracle APEX (stso_todo in 10_teacher_todo.sql).
 --
--- Safe to run after 01..09. Uses Malaysia UTC+8 dates only (no bare SYSDATE).
+-- Safe to run after 01..09. Uses Malaysia UTC+8 dates only.
 -- =====================================================================
 
 DECLARE
@@ -206,117 +207,6 @@ BEGIN
     APEX_JSON.WRITE('ok', TRUE);
     APEX_JSON.WRITE('message', 'Receipt uploaded! A teacher will verify your payment soon.');
     APEX_JSON.CLOSE_OBJECT;
-END;]');
-
-    -- PDPA-safe summary of submitted/rejected proofs for the APEX Teacher App (no student names/IC)
-    ensure_template('payment-proofs');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'payment-proofs',
-        p_method         => 'GET',
-        p_source_type    => ORDS.source_type_collection_feed,
-        p_source         => q'[
-            SELECT proof_id AS "proof_id",
-                   loan_id AS "loan_id",
-                   amount_rm AS "amount_rm",
-                   reference_note AS "reference_note",
-                   status AS "status",
-                   TO_CHAR(submitted_at, 'YYYY-MM-DD') AS "submitted_at",
-                   reject_reason AS "reject_reason"
-              FROM payment_proof
-             WHERE status IN ('Submitted', 'Rejected')
-             ORDER BY submitted_at DESC, proof_id DESC
-        ]');
-
-    -- Fetch a single receipt image for teacher inspection
-    ensure_template('payment-proof-image');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'payment-proof-image',
-        p_method         => 'GET',
-        p_source_type    => ORDS.source_type_plsql,
-        p_source         => q'[
-DECLARE
-    v_proof_id NUMBER;
-    v_loan_id  NUMBER;
-    v_amount   NUMBER;
-    v_ref      VARCHAR2(120);
-    v_status   VARCHAR2(12);
-    v_img      CLOB;
-BEGIN
-    v_proof_id := TO_NUMBER(:proof_id);
-    SELECT loan_id, amount_rm, reference_note, status, receipt_data
-      INTO v_loan_id, v_amount, v_ref, v_status, v_img
-      FROM payment_proof
-     WHERE proof_id = v_proof_id;
-
-    :status_code := 200;
-    OWA_UTIL.MIME_HEADER('application/json', TRUE);
-    APEX_JSON.OPEN_OBJECT;
-    APEX_JSON.WRITE('ok', TRUE);
-    APEX_JSON.WRITE('proof_id', v_proof_id);
-    APEX_JSON.WRITE('loan_id', v_loan_id);
-    APEX_JSON.WRITE('amount_rm', v_amount);
-    APEX_JSON.WRITE('reference_note', v_ref);
-    APEX_JSON.WRITE('status', v_status);
-    APEX_JSON.WRITE('receipt_data', v_img);
-    APEX_JSON.CLOSE_OBJECT;
-EXCEPTION
-    WHEN OTHERS THEN
-        :status_code := 404;
-        OWA_UTIL.MIME_HEADER('application/json', TRUE);
-        APEX_JSON.OPEN_OBJECT;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.CLOSE_OBJECT;
-END;]');
-
-    -- Teacher marks a receipt proof as Verified or Rejected
-    ensure_template('payment-proof-review');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'payment-proof-review',
-        p_method         => 'POST',
-        p_source_type    => ORDS.source_type_plsql,
-        p_source         => q'[
-DECLARE
-    v_proof_id   NUMBER;
-    v_teacher_id NUMBER;
-    v_action     VARCHAR2(12) := TRIM(:action);
-    v_now        DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
-BEGIN
-    OWA_UTIL.MIME_HEADER('application/json', TRUE);
-    APEX_JSON.OPEN_OBJECT;
-
-    IF v_action NOT IN ('Verified', 'Rejected') THEN
-        :status_code := 400;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', 'Action must be Verified or Rejected.');
-        APEX_JSON.CLOSE_OBJECT;
-        RETURN;
-    END IF;
-
-    v_proof_id   := TO_NUMBER(:proof_id);
-    v_teacher_id := NULLIF(TO_NUMBER(:teacher_id), 0);
-
-    UPDATE payment_proof
-       SET status        = v_action,
-           verified_by   = v_teacher_id,
-           verified_at   = v_now,
-           reject_reason = CASE WHEN v_action = 'Rejected'
-                                THEN NVL(SUBSTR(TRIM(:reject_reason), 1, 200), 'Receipt unclear or amount mismatch')
-                                ELSE NULL END
-     WHERE proof_id = v_proof_id;
-
-    COMMIT;
-    :status_code := 200;
-    APEX_JSON.WRITE('ok', SQL%ROWCOUNT > 0);
-    APEX_JSON.CLOSE_OBJECT;
-EXCEPTION
-    WHEN OTHERS THEN
-        :status_code := 400;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', SQLERRM);
-        APEX_JSON.CLOSE_OBJECT;
 END;]');
 
     COMMIT;

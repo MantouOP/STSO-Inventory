@@ -34,7 +34,7 @@ CREATE OR REPLACE PACKAGE stso_todo AS
     PROCEDURE approve       (p_loan_id IN NUMBER, p_teacher_id IN NUMBER);
     PROCEDURE reject        (p_loan_id IN NUMBER, p_teacher_id IN NUMBER, p_reason IN VARCHAR2);
     PROCEDURE hand_over     (p_loan_id IN NUMBER, p_code IN VARCHAR2);
-    PROCEDURE mark_paid     (p_loan_id IN NUMBER);
+    PROCEDURE mark_paid     (p_loan_id IN NUMBER, p_teacher_id IN NUMBER DEFAULT NULL);
     PROCEDURE mark_returned (p_loan_id IN NUMBER, p_code IN VARCHAR2, p_teacher_id IN NUMBER,
                              p_condition IN VARCHAR2, p_note IN VARCHAR2);
 
@@ -144,11 +144,21 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         END IF;
     END hand_over;
 
-    -- R6, BR11: the fee is paid once; the trigger picks the rate from the loan length
-    PROCEDURE mark_paid (p_loan_id IN NUMBER) IS
+    -- R6, BR11: the fee is paid once; the trigger picks the rate from the loan length.
+    -- Also marks any uploaded DuitNow receipt as Verified in the same atomic transaction.
+    PROCEDURE mark_paid (p_loan_id IN NUMBER, p_teacher_id IN NUMBER DEFAULT NULL) IS
+        v_now DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
     BEGIN
         INSERT INTO payment (loan_id, paid_date)
-        VALUES (p_loan_id, TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24));
+        VALUES (p_loan_id, v_now);
+
+        UPDATE payment_proof
+           SET status        = 'Verified',
+               verified_by   = p_teacher_id,
+               verified_at   = v_now,
+               reject_reason = NULL
+         WHERE loan_id = p_loan_id
+           AND status <> 'Verified';
     EXCEPTION
         WHEN DUP_VAL_ON_INDEX THEN
             RAISE_APPLICATION_ERROR(-20104,
@@ -253,8 +263,11 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
 
         -- "Fee RM 10, not paid" with a Paid button, or "Fee paid"
         PROCEDURE fee_line (p_loan_id IN NUMBER) IS
-            v_paid  PLS_INTEGER;
-            v_fee   NUMBER;
+            v_paid       PLS_INTEGER;
+            v_fee        NUMBER;
+            v_proof_st   VARCHAR2(12);
+            v_proof_ref  VARCHAR2(120);
+            v_proof_amt  NUMBER;
         BEGIN
             SELECT COUNT(*) INTO v_paid FROM payment WHERE loan_id = p_loan_id;
             IF v_paid > 0 THEN
@@ -266,10 +279,28 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
               JOIN rental_rate rr
                 ON FLOOR(MONTHS_BETWEEN(l.due_date, l.decision_date)) BETWEEN rr.min_months AND rr.max_months
              WHERE l.loan_id = p_loan_id;
+            BEGIN
+                SELECT status, reference_note, amount_rm
+                  INTO v_proof_st, v_proof_ref, v_proof_amt
+                  FROM payment_proof
+                 WHERE loan_id = p_loan_id;
+            EXCEPTION
+                WHEN NO_DATA_FOUND THEN
+                    v_proof_st := NULL;
+            END;
             add('<div class="todo-fee">Fee ' || CASE WHEN v_fee IS NULL THEN '' ELSE 'RM ' || v_fee || ' ' END
                 || 'not paid yet <button type="button" class="t-Button t-Button--small" data-todo="paid" data-loan="'
                 || p_loan_id || '" data-what="the fee' || CASE WHEN v_fee IS NULL THEN '' ELSE ' of RM ' || v_fee END
-                || ' for request ' || p_loan_id || '">Paid</button></div>');
+                || ' for request ' || p_loan_id || '">Paid</button>'
+                || CASE WHEN v_proof_st = 'Submitted' THEN
+                    ' <span class="stso-proof-badge">DuitNow receipt uploaded'
+                    || CASE WHEN v_proof_ref IS NOT NULL THEN ' (' || esc(v_proof_ref) || ')' END
+                    || '</span> <button type="button" class="t-Button t-Button--small stso-view-proof" data-todo="view-proof" data-loan="'
+                    || p_loan_id || '" data-amount="' || NVL(v_proof_amt, v_fee) || '" data-ref="' || esc(v_proof_ref) || '">View receipt</button>'
+                   WHEN v_proof_st = 'Rejected' THEN
+                    ' <span class="stso-proof-badge is-rejected">Receipt rejected</span>'
+                   END
+                || '</div>');
         END fee_line;
     BEGIN
         IF v_teacher IS NOT NULL THEN
@@ -540,10 +571,28 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         v_cond     VARCHAR2(12)  := SUBSTR(apex_application.g_x06, 1, 12);
         v_msg      VARCHAR2(400);
         v_closed   PLS_INTEGER;
+        v_amt      NUMBER;
+        v_ref      VARCHAR2(120);
+        v_img      CLOB;
     BEGIN
         v_loan := TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR);
         IF v_teacher IS NULL THEN
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
+        END IF;
+
+        IF v_job = 'view-proof' THEN
+            SELECT amount_rm, reference_note, receipt_data
+              INTO v_amt, v_ref, v_img
+              FROM payment_proof
+             WHERE loan_id = v_loan;
+            apex_json.open_object;
+            apex_json.write('ok', TRUE);
+            apex_json.write('loan_id', v_loan);
+            apex_json.write('amount_rm', v_amt);
+            apex_json.write('reference_note', v_ref);
+            apex_json.write('receipt_data', v_img);
+            apex_json.close_object;
+            RETURN;
         END IF;
 
         CASE v_job
@@ -557,8 +606,16 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 hand_over(v_loan, v_code);
                 v_msg := v_code || ' handed over.';
             WHEN 'paid' THEN
-                mark_paid(v_loan);
+                mark_paid(v_loan, v_teacher);
                 v_msg := 'Fee for request ' || v_loan || ' recorded as paid.';
+            WHEN 'reject-proof' THEN
+                UPDATE payment_proof
+                   SET status        = 'Rejected',
+                       verified_by   = v_teacher,
+                       verified_at   = TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24),
+                       reject_reason = NVL(v_text, 'Receipt unclear or wrong amount')
+                 WHERE loan_id = v_loan;
+                v_msg := 'DuitNow receipt for request ' || v_loan || ' marked as rejected.';
             WHEN 'return' THEN
                 mark_returned(v_loan, v_code, v_teacher, v_cond, v_text);
                 SELECT COUNT(*) INTO v_closed FROM loan WHERE loan_id = v_loan AND status = 'Closed';

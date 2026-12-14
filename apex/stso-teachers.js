@@ -175,58 +175,45 @@
     }
   }
 
-  async function reviewProof(proofId, action, teacherId, rejectReason) {
-    const body = new URLSearchParams({
-      proof_id: String(proofId),
-      action,
-      teacher_id: teacherId ? String(teacherId) : '',
-      reject_reason: rejectReason || ''
-    });
-    const res = await fetch('/ords/stso-inventory/api/payment-proof-review', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: body.toString()
-    });
-    return res.json();
-  }
-
-  function showReceiptModal(proof, paidBtn, badge, teacherSelect) {
+  function showReceiptModal(loanId, amount, refNote, paidBtn, teacherSelect) {
+    if (typeof apex === 'undefined' || !apex.server?.process) return;
     let dlg = document.querySelector('.stso-receipt-modal');
     if (dlg) dlg.remove();
     dlg = document.createElement('dialog');
     dlg.className = 'stso-receipt-modal';
-    const title = element('h3', '', `DuitNow Receipt · Request ${proof.loan_id}`);
+    const title = element('h3', '', `DuitNow Receipt · Request ${loanId}`);
     const meta = element('p', 'todo-meta',
-      `Amount claimed: RM ${proof.amount_rm}${proof.reference_note ? ' · Ref: ' + proof.reference_note : ''}`);
+      `Amount due: RM ${amount || ''}${refNote ? ' · Ref: ' + refNote : ''}`);
     const statusLine = element('p', 'todo-hint', 'Loading receipt photo…');
     const img = document.createElement('img');
     img.alt = 'Student DuitNow payment receipt';
     img.hidden = true;
     const acts = element('div', 'todo-acts');
-    const verifyBtn = button('t-Button t-Button--hot', 'Verify & Mark paid', async () => {
-      verifyBtn.disabled = true;
-      try {
-        await reviewProof(proof.proof_id, 'Verified', teacherSelect?.value || '', '');
-        dlg.close();
-        paidBtn.click();
-      } catch {
-        statusLine.textContent = 'Could not verify receipt right now. Please try again.';
-        verifyBtn.disabled = false;
-      }
+    const verifyBtn = button('t-Button t-Button--hot', 'Verify & Mark paid', () => {
+      dlg.close();
+      paidBtn.click(); // Runs TODO_ACTION paid -> inserts PAYMENT & marks receipt Verified in one transaction.
     });
-    const rejectBtn = button('t-Button', 'Reject receipt…', async () => {
+    const rejectBtn = button('t-Button', 'Reject receipt…', () => {
       const reason = window.prompt('Reason for rejecting this receipt (shown to student):', 'Receipt unclear or wrong amount');
       if (reason === null) return;
       rejectBtn.disabled = true;
-      try {
-        await reviewProof(proof.proof_id, 'Rejected', teacherSelect?.value || '', reason);
-        badge.textContent = 'Receipt rejected — student notified';
-        badge.classList.add('is-rejected');
-        dlg.close();
-      } catch {
+      apex.server.process('TODO_ACTION', {
+        x01: 'reject-proof',
+        x02: String(loanId),
+        x04: reason,
+        x05: teacherSelect?.value || ''
+      }, { dataType: 'json' }).done(res => {
+        if (res?.ok) {
+          dlg.close();
+          if (apex.region?.('todo')?.refresh) apex.region('todo').refresh();
+        } else {
+          statusLine.textContent = res?.message || 'Could not reject receipt.';
+          rejectBtn.disabled = false;
+        }
+      }).fail(() => {
         statusLine.textContent = 'Could not reject receipt right now.';
         rejectBtn.disabled = false;
-      }
+      });
     });
     const closeBtn = button('t-Button', 'Close', () => dlg.close());
     acts.append(verifyBtn, rejectBtn, closeBtn);
@@ -234,44 +221,33 @@
     document.body.append(dlg);
     if (typeof dlg.showModal === 'function') dlg.showModal();
 
-    fetch('/ords/stso-inventory/api/payment-proof-image?proof_id=' + encodeURIComponent(proof.proof_id), { cache: 'no-store' })
-      .then(r => r.json())
-      .then(d => {
-        if (d?.ok && d.receipt_data) {
-          img.src = d.receipt_data;
-          img.hidden = false;
-          statusLine.textContent = 'Check the amount and date on the receipt before verifying.';
-        } else {
-          statusLine.textContent = 'Receipt image not found.';
-        }
-      })
-      .catch(() => { statusLine.textContent = 'Could not load receipt image.'; });
+    apex.server.process('TODO_ACTION', {
+      x01: 'view-proof',
+      x02: String(loanId)
+    }, { dataType: 'json' }).done(d => {
+      if (d?.ok && d.receipt_data) {
+        img.src = d.receipt_data;
+        img.hidden = false;
+        statusLine.textContent = 'Check the amount, reference, and date on the receipt before verifying.';
+      } else {
+        statusLine.textContent = 'Receipt image not found.';
+      }
+    }).fail(() => {
+      statusLine.textContent = 'Could not load receipt image.';
+    });
   }
 
-  async function attachPaymentProofs(todo) {
-    if (typeof fetch !== 'function') return;
-    try {
-      const res = await fetch('/ords/stso-inventory/api/payment-proofs', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      const byLoan = new Map();
-      for (const item of (data.items || [])) byLoan.set(String(item.loan_id), item);
-      if (!byLoan.size) return;
-
-      const teacherSelect = todo.querySelector('#todo-teacher');
-      for (const paidBtn of todo.querySelectorAll('[data-todo="paid"]')) {
-        const proof = byLoan.get(String(paidBtn.dataset.loan));
-        if (!proof || proof.status !== 'Submitted') continue;
-        const feeWrap = paidBtn.closest('.todo-fee');
-        if (!feeWrap || feeWrap.querySelector('.stso-proof-badge')) continue;
-        const badge = element('span', 'stso-proof-badge',
-          `DuitNow receipt uploaded${proof.reference_note ? ' (' + proof.reference_note + ')' : ''}`);
-        const viewBtn = button('t-Button stso-view-proof', 'View receipt', () => {
-          showReceiptModal(proof, paidBtn, badge, teacherSelect);
-        });
-        feeWrap.append(badge, viewBtn);
-      }
-    } catch { /* Optional if 12_payment_proofs.sql is not installed yet. */ }
+  function attachPaymentProofs(todo) {
+    const teacherSelect = todo.querySelector('#todo-teacher');
+    todo.addEventListener('click', event => {
+      const viewBtn = event.target.closest('[data-todo="view-proof"]');
+      if (!viewBtn) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const feeWrap = viewBtn.closest('.todo-fee');
+      const paidBtn = feeWrap?.querySelector('[data-todo="paid"]');
+      showReceiptModal(viewBtn.dataset.loan, viewBtn.dataset.amount, viewBtn.dataset.ref, paidBtn, teacherSelect);
+    });
   }
 
   function simplifyForms(todo) {

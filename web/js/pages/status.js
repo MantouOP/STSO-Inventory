@@ -94,14 +94,14 @@ function duitNowBox(first, fee) {
           <p class="duitnow-amt">Amount to pay: <b>${money(fee)}</b></p>
           <ol>
             <li>Scan <b>SAM TET SYMPHONY</b> using your bank app or e-Wallet (MAE, TNG, RHB, etc.).</li>
-            <li>Screenshot the payment receipt showing the amount and date.</li>
-            <li>Upload the receipt below so a teacher can verify and mark it paid.</li>
+            <li>In the transfer reference, type <b>[Your Name] [Instrument] [Date]</b> (e.g. <code>Haziq Trumpet-1 14/12</code>).</li>
+            <li>Screenshot the payment receipt and upload it below so a teacher can verify and mark it paid.</li>
           </ol>
           <div class="duitnow-form">
             <label for="proof-file-${lid}">Receipt screenshot (JPG / PNG)</label>
             <input id="proof-file-${lid}" type="file" accept="image/*">
-            <label for="proof-ref-${lid}">Bank reference or time paid (optional)</label>
-            <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. MAE 14/12 9:15pm" autocomplete="off">
+            <label for="proof-ref-${lid}">Reference used: [Name] [Instrument] [Date] (optional)</label>
+            <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. Haziq Trumpet-1 14/12" autocomplete="off">
             ${msg ? `<p class="field-${msg.ok ? 'ok' : 'err'}">${esc(msg.text)}</p>` : ''}
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy ? ' disabled aria-busy="true"' : ''}>
               ${busy ? '<span class="spinner" aria-hidden="true"></span>Uploading…' : `${ps === 'Submitted' ? 'Replace receipt' : 'Upload receipt'} ${ICON.arrow}`}

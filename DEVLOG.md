@@ -37,6 +37,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-14 23:48 MYT — Move teacher receipt verification into authenticated APEX & add reference guide
+- **Author / Agent:** Chew Wei Jian (+ Antigravity)
+- **Commit / Status:** `main` (pending `11_prod_seed_data.sql`, `12_payment_proofs.sql`, `10_teacher_todo.sql`, APEX upload, and Vercel `web/` deploy)
+- **Deployment Sync:** Git [x] · Oracle SQL 00–07 [x] · ORDS 09 [x] · ORDS 12 [ ] · APEX `10_teacher_todo.sql` [ ] · APEX CSS/JS [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/12_payment_proofs.sql`, `sql/10_teacher_todo.sql`, `apex/stso-teachers.js`, `web/js/pages/status.js`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Removed unauthenticated teacher routes (`payment-proofs`, `payment-proof-image`, `payment-proof-review`) from `sql/12_payment_proofs.sql`.
+  - Moved teacher receipt viewing (`view-proof`), rejection (`reject-proof`), and atomic verification (`mark_paid` inserts `payment` + updates `payment_proof` to `Verified` in one transaction) into authenticated `stso_todo` (`sql/10_teacher_todo.sql`) and `apex.server.process('TODO_ACTION', ...)` in `apex/stso-teachers.js`.
+  - Updated `web/js/pages/status.js` to instruct students to enter `[Your Name] [Instrument] [Date]` (e.g. `Haziq Trumpet-1 14/12`) as their transfer reference.
+- **Verification:**
+  - `node --check` on `apex/stso-teachers.js` and all `web/js/**/*.js`, `test_edge_cases.mjs`, `git diff --check`, and `10_teacher_todo.sql`/`12_payment_proofs.sql` UTC+8 checks all passed.
+
 ### 2026-12-14 23:42 MYT — Add STSO DuitNow QR Payment & Teacher Manual Verification
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)
 - **Commit / Status:** `main` (pending `sql/12_payment_proofs.sql`, APEX upload, and Vercel `web/` deploy)
