@@ -18,7 +18,7 @@ function explain(it, fee) {
   const due = fmtDate(it.due_date);
   switch (it.item_state) {
     case 'Pending': return { stage: 1, tone: 'wait', title: 'Waiting for a teacher', text: "A teacher will look at your request soon. You don't need to do anything yet." };
-    case 'Approved': return { stage: 2, tone: 'go', title: 'Approved! Go and collect it', text: `Collect it from the instrument store and sign for it. Pay ${money(fee)} once.` };
+    case 'Approved': return { stage: 2, tone: 'go', title: 'Approved! Go and collect it', text: `Collect it from the instrument store and sign for it. The fee is ${money(fee)} per request.` };
     case 'Out': return { stage: 3, tone: 'have', title: 'You have this instrument', text: `Please bring it back by <b>${due}</b>.` };
     case 'Overdue': {
       const late = Math.max(1, daysBetween(it.due_date, todayMYT()));
@@ -40,22 +40,27 @@ function tracker(stage, tone) {
 
 function compressReceipt(file) {
   return new Promise((resolve, reject) => {
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 12 * 1024 * 1024) {
+      reject(new Error('Choose a JPG or PNG up to 12 MB.'));
+      return;
+    }
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
       URL.revokeObjectURL(url);
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
+      if (!ctx) return reject(new Error('Cannot resize the image on this device.'));
       let maxW = 540;
       for (const q of [0.65, 0.5, 0.38, 0.28]) {
-        const scale = Math.min(1, maxW / img.width);
+        const scale = Math.min(1, maxW / img.width, 1200 / img.height);
         canvas.width = Math.max(1, Math.round(img.width * scale));
         canvas.height = Math.max(1, Math.round(img.height * scale));
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/jpeg', q);
-        if (dataUrl.length <= 28000) return resolve(dataUrl);
+        if (dataUrl.startsWith('data:image/jpeg;base64,') && dataUrl.length <= 28000) return resolve(dataUrl);
         maxW = 420;
       }
       reject(new Error('Image is still too large after compression. Try cropping just the receipt details.'));
@@ -70,41 +75,42 @@ function compressReceipt(file) {
 
 function duitNowBox(first, fee) {
   if (first.fee_paid_rm) return '';
-  if (!['Approved', 'Closed'].includes(first.status)) return '';
+  if (!Number(first.fee_due_rm) || (first.status !== 'Approved' &&
+      !(first.status === 'Closed' && first.proof_status))) return '';
   const lid = esc(first.loan_id);
   const ps = first.proof_status;
   const msg = S.uploadMsg[first.loan_id];
   const busy = S.uploading === String(first.loan_id);
   let statusBadge = '';
   if (ps === 'Submitted') {
-    statusBadge = `<div class="notice ok">${ICON.check}<p><b>Receipt uploaded!</b> Waiting for a teacher to verify your ${money(fee)} DuitNow payment.</p></div>`;
+    return `<div class="notice ok">${ICON.check}<p><b>Receipt uploaded. Please don’t pay again.</b> Waiting for a teacher to verify your ${money(fee)} DuitNow payment.</p></div>`;
   } else if (ps === 'Rejected') {
-    statusBadge = `<div class="notice bad">${ICON.alert}<p><b>Receipt not verified:</b> ${esc(first.proof_reject_reason || 'Please upload a clearer screenshot or pay cash at the band room.')}</p></div>`;
+    statusBadge = `<div class="notice bad">${ICON.alert}<p><b>Receipt not verified:</b> ${esc(first.proof_reject_reason || 'Please upload a clearer screenshot.')}</p></div>`;
   }
-  return `<details class="duitnow-box"${ps ? ' open' : ''}>
-    <summary class="duitnow-sum">Pay ${money(fee)} via STSO DuitNow QR ${ps === 'Submitted' ? '· Receipt sent' : ps === 'Rejected' ? '· Re-upload needed' : ''}</summary>
+  return `<details class="duitnow-box"${ps || msg || busy ? ' open' : ''}>
+    <summary class="duitnow-sum">${ps === 'Rejected' ? 'Upload a corrected receipt' : `Pay ${money(fee)} via STSO DuitNow QR`}</summary>
     <div class="duitnow-body">
       ${statusBadge}
       <div class="duitnow-grid">
-        <a class="duitnow-qr-wrap" href="assets/stso-duitnow-qr.png" target="_blank" rel="noopener" title="Open full-size DuitNow QR">
+        ${ps === 'Rejected' ? '<p>Already paid? Send the corrected receipt. Check with a teacher before paying again.</p>' : `<a class="duitnow-qr-wrap" href="assets/stso-duitnow-qr.png" target="_blank" rel="noopener" title="Open full-size DuitNow QR">
           <img src="assets/stso-duitnow-qr.png" alt="STSO Sam Tet Symphony DuitNow QR" loading="lazy">
           <span>Tap QR to enlarge</span>
-        </a>
+        </a>`}
         <div class="duitnow-steps">
-          <p class="duitnow-amt">Amount to pay: <b>${money(fee)}</b></p>
+          <p class="duitnow-amt">Rental fee: <b>${money(fee)}</b></p>
           <ol>
-            <li>Scan <b>SAM TET SYMPHONY</b> using your bank app or e-Wallet (MAE, TNG, RHB, etc.).</li>
-            <li>Screenshot the payment receipt showing the amount and date.</li>
+            <li>Confirm the recipient is <b>SAM TET SYMPHONY</b> in your bank app. Pay only once.</li>
+            <li>Keep the amount, date and reference visible. Crop out account numbers and balances.</li>
             <li>Upload the receipt below so a teacher can verify and mark it paid.</li>
           </ol>
           <div class="duitnow-form">
             <label for="proof-file-${lid}">Receipt screenshot (JPG / PNG)</label>
-            <input id="proof-file-${lid}" type="file" accept="image/*">
+            <input id="proof-file-${lid}" type="file" accept="image/jpeg,image/png">
             <label for="proof-ref-${lid}">Bank reference or time paid (optional)</label>
             <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. MAE 14/12 9:15pm" autocomplete="off">
             ${msg ? `<p class="field-${msg.ok ? 'ok' : 'err'}">${esc(msg.text)}</p>` : ''}
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy ? ' disabled aria-busy="true"' : ''}>
-              ${busy ? '<span class="spinner" aria-hidden="true"></span>Uploading…' : `${ps === 'Submitted' ? 'Replace receipt' : 'Upload receipt'} ${ICON.arrow}`}
+              ${busy ? '<span class="spinner" aria-hidden="true"></span>Uploading…' : `Upload receipt ${ICON.arrow}`}
             </button>
           </div>
         </div>
@@ -116,7 +122,7 @@ function duitNowBox(first, fee) {
 function loanCard(items) {
   const first = items[0];
   const months = Math.floor(monthsBetween(first.due_date, first.decision_date || first.request_date));
-  const fee = first.fee_paid_rm || FEE(months);
+  const fee = first.fee_paid_rm || first.fee_due_rm || FEE(months);
   return `<article class="req-card">
     <header class="req-head">
       <p class="req-id">Request ${esc(first.loan_id)}</p>
@@ -225,6 +231,7 @@ export default {
     if (S.bad[name]) { delete S.bad[name]; redraw(); }
   },
   async onAction(action, el) {
+    if (S.uploading) return;
     if (action === 'forget') {
       saveSession('stso-me', null);
       Object.assign(S, { v: { name: '', cls: '', ic4: '' }, result: null, error: null, bad: {}, uploadMsg: {} });
@@ -266,7 +273,7 @@ export default {
         }
         S.uploadMsg[loanId] = { ok: false, text: j.message || 'Upload failed. Please try again.' };
       } catch (err) {
-        S.uploadMsg[loanId] = { ok: false, text: err.message || 'Could not upload receipt.' };
+        S.uploadMsg[loanId] = { ok: false, text: (err.message || 'Upload interrupted.') + ' Check My Request before trying again.' };
       }
       S.uploading = null;
       redraw();

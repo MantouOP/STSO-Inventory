@@ -7,9 +7,9 @@
 --   1. Students scan the STSO DuitNow QR on My Request (#/status) and
 --      upload a compressed receipt screenshot via POST api/payment-proof.
 --   2. Teachers in APEX Record Payment view the receipt and click
---      "Verify & Mark paid" (or "Reject receipt...") via api/payment-proof-review.
+--      "Verify & Mark paid" (or "Reject receipt...") via authenticated TODO_ACTION.
 --
--- Safe to run after 01..09. Uses Malaysia UTC+8 dates only (no bare SYSDATE).
+-- Safe to run after 09 and 10_teacher_todo. Uses Malaysia UTC+8 dates only (no bare SYSDATE).
 -- =====================================================================
 
 DECLARE
@@ -23,13 +23,15 @@ BEGIN
                 loan_id        NUMBER(8)      NOT NULL,
                 member_id      NUMBER(6)      NOT NULL,
                 amount_rm      NUMBER(6,2)    NOT NULL,
-                reference_note VARCHAR2(120),
+                reference_note VARCHAR2(120 CHAR),
                 receipt_data   CLOB,
                 status         VARCHAR2(12)   DEFAULT 'Submitted' NOT NULL,
                 submitted_at   DATE           DEFAULT TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) NOT NULL,
+                revision       NUMBER DEFAULT 1 NOT NULL,
+                reviewed_user  VARCHAR2(255 CHAR),
                 verified_by    NUMBER(4),
                 verified_at    DATE,
-                reject_reason  VARCHAR2(200),
+                reject_reason  VARCHAR2(200 CHAR),
                 CONSTRAINT pk_payment_proof      PRIMARY KEY (proof_id),
                 CONSTRAINT uq_payment_proof_loan UNIQUE (loan_id),
                 CONSTRAINT ck_proof_amount       CHECK (amount_rm > 0),
@@ -41,6 +43,130 @@ BEGIN
         ]';
     END IF;
 END;
+/
+
+-- Installed after 10_teacher_todo.sql. Only the student POST is exposed by ORDS.
+CREATE OR REPLACE PACKAGE stso_receipts AS
+    PROCEDURE submit_receipt(p_member NUMBER, p_loan NUMBER, p_amount NUMBER,
+                             p_reference VARCHAR2, p_data VARCHAR2);
+    PROCEDURE ajax;
+END stso_receipts;
+/
+CREATE OR REPLACE PACKAGE BODY stso_receipts AS
+    PROCEDURE check_fee(p_loan NUMBER, p_member NUMBER, p_amount NUMBER) IS
+        v_row loan%ROWTYPE;
+        v_fee rental_rate.fee_rm%TYPE;
+        v_count NUMBER;
+    BEGIN
+        SELECT * INTO v_row FROM loan WHERE loan_id = p_loan AND member_id = p_member FOR UPDATE;
+        SELECT COUNT(*) INTO v_count FROM payment WHERE loan_id = p_loan;
+        SELECT fee_rm INTO v_fee FROM rental_rate
+         WHERE FLOOR(MONTHS_BETWEEN(v_row.due_date, v_row.decision_date)) BETWEEN min_months AND max_months
+         FOR UPDATE;
+        IF v_row.status NOT IN ('Approved','Closed') OR v_count <> 0
+           OR p_amount IS NULL OR v_fee <> p_amount THEN
+            raise_application_error(-20201, 'Check the request and fee.');
+        END IF;
+    END;
+
+    PROCEDURE submit_receipt(p_member NUMBER, p_loan NUMBER, p_amount NUMBER,
+                             p_reference VARCHAR2, p_data VARCHAR2) IS
+        v_bytes RAW(32767);
+        v_now DATE := CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24;
+    BEGIN
+        IF p_data IS NULL OR LENGTHB(p_data) NOT BETWEEN 100 AND 28000
+           OR SUBSTR(p_data,1,23) <> 'data:image/jpeg;base64,'
+           OR MOD(LENGTH(p_data)-23,4) <> 0
+           OR REGEXP_LIKE(SUBSTR(p_data,24),'[^A-Za-z0-9+/=]') THEN
+            raise_application_error(-20202, 'Invalid receipt.');
+        END IF;
+        v_bytes := utl_encode.base64_decode(utl_raw.cast_to_raw(SUBSTR(p_data,24)));
+        IF v_bytes IS NULL OR RAWTOHEX(utl_raw.substr(v_bytes,1,3)) <> 'FFD8FF'
+           OR RAWTOHEX(utl_raw.substr(v_bytes,-2,2)) <> 'FFD9' THEN
+            raise_application_error(-20202, 'Invalid receipt.');
+        END IF;
+        check_fee(p_loan,p_member,p_amount);
+        UPDATE payment_proof
+           SET amount_rm = p_amount, reference_note = TRIM(p_reference), receipt_data = p_data,
+               status = 'Submitted', submitted_at = v_now, revision = revision + 1,
+               verified_by = NULL, reviewed_user = NULL, verified_at = NULL, reject_reason = NULL
+         WHERE loan_id = p_loan AND member_id = p_member AND status = 'Rejected';
+        IF SQL%ROWCOUNT = 0 THEN
+            -- Unique loan_id also prevents replacing an outstanding submission.
+            INSERT INTO payment_proof(loan_id,member_id,amount_rm,reference_note,receipt_data,submitted_at)
+            SELECT loan_id,member_id,p_amount,TRIM(p_reference),p_data,v_now
+              FROM loan WHERE loan_id = p_loan AND status = 'Approved';
+            IF SQL%ROWCOUNT = 0 THEN
+                raise_application_error(-20203,'Only an active request can start a payment.');
+            END IF;
+        END IF;
+    END;
+
+    PROCEDURE ajax IS
+        v_user VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION','APP_USER');
+        v_job VARCHAR2(30) := apex_application.g_x01;
+        v_items SYS_REFCURSOR;
+        v_proof payment_proof%ROWTYPE;
+        v_reason payment_proof.reject_reason%TYPE;
+        v_teacher NUMBER;
+    BEGIN
+        IF NVL(apex_application.g_flow_id,0) <> 166554 OR NVL(apex_application.g_flow_step_id,0) <> 1
+           OR v_user IS NULL OR NOT apex_authentication.is_authenticated THEN
+            raise_application_error(-20204,'Teachers app sign-in required.');
+        END IF;
+
+        IF v_job = 'proof_list' THEN
+            OPEN v_items FOR
+                SELECT p.proof_id AS "proof_id", p.loan_id AS "loan_id", p.revision AS "revision",
+                       p.amount_rm AS "amount_rm", p.reference_note AS "reference_note"
+                  FROM payment_proof p
+                 WHERE p.status = 'Submitted' AND NOT EXISTS
+                       (SELECT 1 FROM payment f WHERE f.loan_id = p.loan_id);
+            apex_json.open_object;
+            apex_json.write('items',v_items);
+        ELSIF v_job IN ('proof_image','proof_verify','proof_reject') THEN
+            SELECT * INTO v_proof FROM payment_proof
+             WHERE loan_id = TO_NUMBER(apex_application.g_x02)
+               AND proof_id = TO_NUMBER(apex_application.g_x03)
+               AND revision = TO_NUMBER(apex_application.g_x04) AND status = 'Submitted';
+            IF v_job = 'proof_image' THEN
+                apex_json.open_object;
+                apex_json.write('image',v_proof.receipt_data);
+            ELSE
+                check_fee(v_proof.loan_id,v_proof.member_id,v_proof.amount_rm);
+                IF v_job = 'proof_verify' THEN
+                    stso_todo.mark_paid(v_proof.loan_id);
+                ELSE
+                    v_reason := TRIM(apex_application.g_x06);
+                    IF v_reason IS NULL THEN
+                        raise_application_error(-20205,'Give a reason.');
+                    END IF;
+                END IF;
+                v_teacher := stso_todo.current_teacher;
+                UPDATE payment_proof
+                   SET status = CASE WHEN v_job = 'proof_verify' THEN 'Verified' ELSE 'Rejected' END,
+                       verified_by = v_teacher, reviewed_user = v_user, reject_reason = v_reason,
+                       verified_at = CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24,
+                       receipt_data = NULL
+                 WHERE proof_id = v_proof.proof_id AND revision = v_proof.revision AND status = 'Submitted';
+                IF SQL%ROWCOUNT <> 1 THEN
+                    raise_application_error(-20206,'Receipt changed.');
+                END IF;
+                COMMIT;
+                apex_json.open_object;
+            END IF;
+        ELSE
+            raise_application_error(-20207,'Unknown operation.');
+        END IF;
+        apex_json.write('ok',TRUE);
+        apex_json.close_object;
+    EXCEPTION WHEN OTHERS THEN
+        ROLLBACK;
+        apex_json.open_object;
+        apex_json.write('ok',FALSE);
+        apex_json.close_object;
+    END;
+END stso_receipts;
 /
 
 DECLARE
@@ -88,6 +214,8 @@ BEGIN
                    r.remark AS "remark", r.item_state AS "item_state",
                    (SELECT rr.fee_rm FROM payment p JOIN rental_rate rr ON rr.rate_code = p.rate_code
                      WHERE p.loan_id = r.loan_id) AS "fee_paid_rm",
+                   (SELECT fee_rm FROM rental_rate WHERE FLOOR(MONTHS_BETWEEN(l.due_date,l.decision_date))
+                     BETWEEN min_months AND max_months) AS "fee_due_rm",
                    (SELECT pp.status FROM payment_proof pp WHERE pp.loan_id = r.loan_id) AS "proof_status",
                    (SELECT pp.reject_reason FROM payment_proof pp WHERE pp.loan_id = r.loan_id) AS "proof_reject_reason"
               FROM v_loan_register r
@@ -108,217 +236,24 @@ END;]');
         p_source_type    => ORDS.source_type_plsql,
         p_source         => q'[
 DECLARE
-    v_member      NUMBER := stso_portal.find_member(:full_name, :class_name, :ic4);
-    v_loan_id     NUMBER;
-    v_amount      NUMBER;
-    v_loan_mem    NUMBER;
-    v_loan_status VARCHAR2(10);
-    v_paid_count  PLS_INTEGER;
-    v_now         DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
-    v_receipt     CLOB := TO_CLOB(:receipt_data);
+    v_ok BOOLEAN := FALSE;
 BEGIN
-    OWA_UTIL.MIME_HEADER('application/json', TRUE);
-    APEX_JSON.OPEN_OBJECT;
-
-    IF v_member IS NULL THEN
-        :status_code := 404;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', 'Member verification failed. Please check your name, class, and IC last 4 digits.');
-        APEX_JSON.CLOSE_OBJECT;
-        RETURN;
-    END IF;
-
     BEGIN
-        v_loan_id := TO_NUMBER(:loan_id);
-        v_amount  := TO_NUMBER(:amount_rm);
-    EXCEPTION
-        WHEN VALUE_ERROR THEN
-            :status_code := 400;
-            APEX_JSON.WRITE('ok', FALSE);
-            APEX_JSON.WRITE('message', 'Invalid loan or amount.');
-            APEX_JSON.CLOSE_OBJECT;
-            RETURN;
+        stso_receipts.submit_receipt(stso_portal.find_member(:full_name,:class_name,:ic4),
+            TO_NUMBER(:loan_id), TO_NUMBER(:amount_rm), :reference_note, :receipt_data);
+        COMMIT;
+        v_ok := TRUE;
+    EXCEPTION WHEN OTHERS THEN
+        ROLLBACK;
     END;
-
-    IF v_receipt IS NULL OR DBMS_LOB.GETLENGTH(v_receipt) < 30 THEN
-        :status_code := 400;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', 'Please upload a clear screenshot or photo of your DuitNow receipt.');
-        APEX_JSON.CLOSE_OBJECT;
-        RETURN;
-    END IF;
-
-    BEGIN
-        SELECT member_id, status INTO v_loan_mem, v_loan_status
-          FROM loan WHERE loan_id = v_loan_id;
-    EXCEPTION
-        WHEN NO_DATA_FOUND THEN
-            :status_code := 404;
-            APEX_JSON.WRITE('ok', FALSE);
-            APEX_JSON.WRITE('message', 'Loan request not found.');
-            APEX_JSON.CLOSE_OBJECT;
-            RETURN;
-    END;
-
-    IF v_loan_mem <> v_member THEN
-        :status_code := 403;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', 'You can only upload receipts for your own loan requests.');
-        APEX_JSON.CLOSE_OBJECT;
-        RETURN;
-    END IF;
-
-    IF v_loan_status NOT IN ('Approved', 'Closed') THEN
-        :status_code := 400;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', 'Only approved loans can be paid.');
-        APEX_JSON.CLOSE_OBJECT;
-        RETURN;
-    END IF;
-
-    SELECT COUNT(*) INTO v_paid_count FROM payment WHERE loan_id = v_loan_id;
-    IF v_paid_count > 0 THEN
-        :status_code := 400;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', 'This loan has already been marked paid.');
-        APEX_JSON.CLOSE_OBJECT;
-        RETURN;
-    END IF;
-
-    MERGE INTO payment_proof pp
-    USING (SELECT v_loan_id AS loan_id FROM dual) src
-       ON (pp.loan_id = src.loan_id)
-    WHEN MATCHED THEN
-        UPDATE SET pp.amount_rm      = v_amount,
-                   pp.reference_note = SUBSTR(TRIM(:reference_note), 1, 120),
-                   pp.receipt_data   = v_receipt,
-                   pp.status         = 'Submitted',
-                   pp.submitted_at   = v_now,
-                   pp.verified_by    = NULL,
-                   pp.verified_at    = NULL,
-                   pp.reject_reason  = NULL
-    WHEN NOT MATCHED THEN
-        INSERT (loan_id, member_id, amount_rm, reference_note, receipt_data, status, submitted_at)
-        VALUES (v_loan_id, v_member, v_amount, SUBSTR(TRIM(:reference_note), 1, 120), v_receipt, 'Submitted', v_now);
-
-    COMMIT;
-    :status_code := 200;
-    APEX_JSON.WRITE('ok', TRUE);
-    APEX_JSON.WRITE('message', 'Receipt uploaded! A teacher will verify your payment soon.');
-    APEX_JSON.CLOSE_OBJECT;
-END;]');
-
-    -- PDPA-safe summary of submitted/rejected proofs for the APEX Teacher App (no student names/IC)
-    ensure_template('payment-proofs');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'payment-proofs',
-        p_method         => 'GET',
-        p_source_type    => ORDS.source_type_collection_feed,
-        p_source         => q'[
-            SELECT proof_id AS "proof_id",
-                   loan_id AS "loan_id",
-                   amount_rm AS "amount_rm",
-                   reference_note AS "reference_note",
-                   status AS "status",
-                   TO_CHAR(submitted_at, 'YYYY-MM-DD') AS "submitted_at",
-                   reject_reason AS "reject_reason"
-              FROM payment_proof
-             WHERE status IN ('Submitted', 'Rejected')
-             ORDER BY submitted_at DESC, proof_id DESC
-        ]');
-
-    -- Fetch a single receipt image for teacher inspection
-    ensure_template('payment-proof-image');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'payment-proof-image',
-        p_method         => 'GET',
-        p_source_type    => ORDS.source_type_plsql,
-        p_source         => q'[
-DECLARE
-    v_proof_id NUMBER;
-    v_loan_id  NUMBER;
-    v_amount   NUMBER;
-    v_ref      VARCHAR2(120);
-    v_status   VARCHAR2(12);
-    v_img      CLOB;
-BEGIN
-    v_proof_id := TO_NUMBER(:proof_id);
-    SELECT loan_id, amount_rm, reference_note, status, receipt_data
-      INTO v_loan_id, v_amount, v_ref, v_status, v_img
-      FROM payment_proof
-     WHERE proof_id = v_proof_id;
-
-    :status_code := 200;
+    :status_code := CASE WHEN v_ok THEN 200 ELSE 400 END;
     OWA_UTIL.MIME_HEADER('application/json', TRUE);
-    APEX_JSON.OPEN_OBJECT;
-    APEX_JSON.WRITE('ok', TRUE);
-    APEX_JSON.WRITE('proof_id', v_proof_id);
-    APEX_JSON.WRITE('loan_id', v_loan_id);
-    APEX_JSON.WRITE('amount_rm', v_amount);
-    APEX_JSON.WRITE('reference_note', v_ref);
-    APEX_JSON.WRITE('status', v_status);
-    APEX_JSON.WRITE('receipt_data', v_img);
-    APEX_JSON.CLOSE_OBJECT;
-EXCEPTION
-    WHEN OTHERS THEN
-        :status_code := 404;
-        OWA_UTIL.MIME_HEADER('application/json', TRUE);
-        APEX_JSON.OPEN_OBJECT;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.CLOSE_OBJECT;
+    apex_json.open_object;
+    apex_json.write('ok',v_ok);
+    apex_json.write('message',CASE WHEN v_ok THEN 'Receipt sent for review.'
+        ELSE 'Could not accept this receipt. Refresh My Request and check the amount and image.' END);
+    apex_json.close_object;
 END;]');
-
-    -- Teacher marks a receipt proof as Verified or Rejected
-    ensure_template('payment-proof-review');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'payment-proof-review',
-        p_method         => 'POST',
-        p_source_type    => ORDS.source_type_plsql,
-        p_source         => q'[
-DECLARE
-    v_proof_id   NUMBER;
-    v_teacher_id NUMBER;
-    v_action     VARCHAR2(12) := TRIM(:action);
-    v_now        DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
-BEGIN
-    OWA_UTIL.MIME_HEADER('application/json', TRUE);
-    APEX_JSON.OPEN_OBJECT;
-
-    IF v_action NOT IN ('Verified', 'Rejected') THEN
-        :status_code := 400;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', 'Action must be Verified or Rejected.');
-        APEX_JSON.CLOSE_OBJECT;
-        RETURN;
-    END IF;
-
-    v_proof_id   := TO_NUMBER(:proof_id);
-    v_teacher_id := NULLIF(TO_NUMBER(:teacher_id), 0);
-
-    UPDATE payment_proof
-       SET status        = v_action,
-           verified_by   = v_teacher_id,
-           verified_at   = v_now,
-           reject_reason = CASE WHEN v_action = 'Rejected'
-                                THEN NVL(SUBSTR(TRIM(:reject_reason), 1, 200), 'Receipt unclear or amount mismatch')
-                                ELSE NULL END
-     WHERE proof_id = v_proof_id;
-
-    COMMIT;
-    :status_code := 200;
-    APEX_JSON.WRITE('ok', SQL%ROWCOUNT > 0);
-    APEX_JSON.CLOSE_OBJECT;
-EXCEPTION
-    WHEN OTHERS THEN
-        :status_code := 400;
-        APEX_JSON.WRITE('ok', FALSE);
-        APEX_JSON.WRITE('message', SQLERRM);
-        APEX_JSON.CLOSE_OBJECT;
-END;]');
-
     COMMIT;
 END;
 /

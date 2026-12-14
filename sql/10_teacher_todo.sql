@@ -546,6 +546,11 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
         END IF;
 
+        -- Optional migration 12 is installed after this package.
+        IF v_job IN ('proof_list','proof_image','proof_verify','proof_reject') THEN
+            EXECUTE IMMEDIATE 'BEGIN stso_receipts.ajax; END;';
+            RETURN;
+        END IF;
         CASE v_job
             WHEN 'approve' THEN
                 approve(v_loan, v_teacher);
@@ -557,6 +562,16 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 hand_over(v_loan, v_code);
                 v_msg := v_code || ' handed over.';
             WHEN 'paid' THEN
+                -- Serialize cash with uploads and review, including stale browser tabs.
+                SELECT loan_id INTO v_closed FROM loan WHERE loan_id = v_loan FOR UPDATE;
+                SELECT COUNT(*) INTO v_closed FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
+                IF v_closed > 0 THEN
+                    EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM payment_proof WHERE loan_id = :id AND status = ''Submitted'''
+                        INTO v_closed USING v_loan;
+                    IF v_closed > 0 THEN
+                        raise_application_error(-20105,'Review the submitted DuitNow receipt first.');
+                    END IF;
+                END IF;
                 mark_paid(v_loan);
                 v_msg := 'Fee for request ' || v_loan || ' recorded as paid.';
             WHEN 'return' THEN

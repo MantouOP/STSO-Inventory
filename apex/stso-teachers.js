@@ -98,7 +98,6 @@
     }
     if (!loans.size) section.append(element('p', 'todo-empty', 'No unpaid fees on active loans.'));
     heading.append(element('span', 'todo-n', loans.size));
-    addCardFilter(section, 'Search student name, class, or instrument…', false);
     const ledger = [...document.querySelectorAll('.t-TreeNav .a-TreeView-label')]
       .find(link => link.textContent.trim() === 'Payments');
     if (ledger) section.append(button('stso-action', 'Open full Payments page', () => ledger.click()));
@@ -175,103 +174,105 @@
     }
   }
 
-  async function reviewProof(proofId, action, teacherId, rejectReason) {
-    const body = new URLSearchParams({
-      proof_id: String(proofId),
-      action,
-      teacher_id: teacherId ? String(teacherId) : '',
-      reject_reason: rejectReason || ''
-    });
-    const res = await fetch('/ords/stso-inventory/api/payment-proof-review', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: body.toString()
-    });
-    return res.json();
+  async function receiptRequest(job, proof = {}, reason = '') {
+    const result = await apex.server.process('TODO_ACTION', {
+      x01: job, x02: proof.loan_id, x03: proof.proof_id, x04: proof.revision, x06: reason
+    }, { dataType: 'json' });
+    if (!result?.ok) throw new Error('Refresh the list and check the receipt again.');
+    return result;
   }
 
-  function showReceiptModal(proof, paidBtn, badge, teacherSelect) {
-    let dlg = document.querySelector('.stso-receipt-modal');
-    if (dlg) dlg.remove();
-    dlg = document.createElement('dialog');
-    dlg.className = 'stso-receipt-modal';
-    const title = element('h3', '', `DuitNow Receipt · Request ${proof.loan_id}`);
-    const meta = element('p', 'todo-meta',
-      `Amount claimed: RM ${proof.amount_rm}${proof.reference_note ? ' · Ref: ' + proof.reference_note : ''}`);
-    const statusLine = element('p', 'todo-hint', 'Loading receipt photo…');
-    const img = document.createElement('img');
-    img.alt = 'Student DuitNow payment receipt';
-    img.hidden = true;
-    const acts = element('div', 'todo-acts');
-    const verifyBtn = button('t-Button t-Button--hot', 'Verify & Mark paid', async () => {
-      verifyBtn.disabled = true;
-      try {
-        await reviewProof(proof.proof_id, 'Verified', teacherSelect?.value || '', '');
-        dlg.close();
-        paidBtn.click();
-      } catch {
-        statusLine.textContent = 'Could not verify receipt right now. Please try again.';
-        verifyBtn.disabled = false;
+  async function showReceiptModal(proof) {
+    const dlg = element('dialog', 'stso-receipt-modal');
+    const title = 'DuitNow receipt · Request ' + proof.loan_id;
+    dlg.setAttribute('aria-label', title);
+    const status = element('p', 'todo-hint', 'Loading receipt…');
+    status.setAttribute('role', 'status');
+    const image = element('img', '');
+    image.alt = 'DuitNow receipt';
+    image.hidden = true;
+    const actions = element('div', 'todo-acts');
+    const close = button('t-Button', 'Close', () => dlg.close());
+    const verify = button('t-Button t-Button--hot', 'Verify & Mark paid', () => {
+      if (window.confirm('Confirmed RM ' + proof.amount_rm + ' in the STSO account for request ' + proof.loan_id + '?')) {
+        decide('proof_verify');
       }
     });
-    const rejectBtn = button('t-Button', 'Reject receipt…', async () => {
-      const reason = window.prompt('Reason for rejecting this receipt (shown to student):', 'Receipt unclear or wrong amount');
-      if (reason === null) return;
-      rejectBtn.disabled = true;
-      try {
-        await reviewProof(proof.proof_id, 'Rejected', teacherSelect?.value || '', reason);
-        badge.textContent = 'Receipt rejected — student notified';
-        badge.classList.add('is-rejected');
-        dlg.close();
-      } catch {
-        statusLine.textContent = 'Could not reject receipt right now.';
-        rejectBtn.disabled = false;
+    const reject = button('t-Button t-Button--danger', 'Reject receipt…', () => {
+      const reason = window.prompt('Reason for the student (1–200 characters, no banking details)')?.trim();
+      if (!reason) return;
+      if (reason.length > 200) {
+        status.textContent = 'Shorten the reason to 200 characters.';
+        return;
       }
+      decide('proof_reject', reason);
     });
-    const closeBtn = button('t-Button', 'Close', () => dlg.close());
-    acts.append(verifyBtn, rejectBtn, closeBtn);
-    dlg.append(title, meta, statusLine, img, acts);
+    async function decide(job, reason) {
+      close.disabled = verify.disabled = reject.disabled = true;
+      status.textContent = 'Saving…';
+      try {
+        await receiptRequest(job, proof, reason);
+        dlg.close();
+        apex.region('todo').refresh();
+        apex.message.showPageSuccess(job === 'proof_verify' ? 'Payment recorded.' : 'Receipt rejected.');
+      } catch {
+        close.disabled = false;
+        status.textContent = 'Could not confirm the result. Close and refresh before trying again.';
+      }
+    }
+    verify.disabled = reject.disabled = true;
+    actions.append(close, reject, verify);
+    dlg.append(element('h3', '', title), element('p', 'todo-meta', 'RM ' + proof.amount_rm +
+      (proof.reference_note ? ' · Reference ' + proof.reference_note : '')), status, image, actions);
+    dlg.addEventListener('cancel', event => { if (close.disabled) event.preventDefault(); });
+    dlg.addEventListener('close', () => dlg.remove(), { once: true });
     document.body.append(dlg);
-    if (typeof dlg.showModal === 'function') dlg.showModal();
-
-    fetch('/ords/stso-inventory/api/payment-proof-image?proof_id=' + encodeURIComponent(proof.proof_id), { cache: 'no-store' })
-      .then(r => r.json())
-      .then(d => {
-        if (d?.ok && d.receipt_data) {
-          img.src = d.receipt_data;
-          img.hidden = false;
-          statusLine.textContent = 'Check the amount and date on the receipt before verifying.';
-        } else {
-          statusLine.textContent = 'Receipt image not found.';
-        }
-      })
-      .catch(() => { statusLine.textContent = 'Could not load receipt image.'; });
+    dlg.showModal();
+    try {
+      const { image: data } = await receiptRequest('proof_image', proof);
+      if (!data?.startsWith('data:image/jpeg;base64,')) throw new Error('Invalid image');
+      image.src = data;
+      await image.decode();
+      image.hidden = verify.disabled = reject.disabled = false;
+      status.textContent = 'Match the amount and reference with the STSO bank statement before verifying.';
+    } catch {
+      status.textContent = 'Receipt unavailable. Refresh the list or reject an unreadable receipt.';
+      reject.disabled = false;
+    }
   }
 
   async function attachPaymentProofs(todo) {
-    if (typeof fetch !== 'function') return;
+    const section = todo.querySelector('#todo-pay');
+    const cash = [...todo.querySelectorAll('[data-todo="paid"]')];
+    cash.forEach(btn => { btn.disabled = true; });
     try {
-      const res = await fetch('/ords/stso-inventory/api/payment-proofs', { cache: 'no-store' });
-      if (!res.ok) return;
-      const data = await res.json();
-      const byLoan = new Map();
-      for (const item of (data.items || [])) byLoan.set(String(item.loan_id), item);
-      if (!byLoan.size) return;
-
-      const teacherSelect = todo.querySelector('#todo-teacher');
-      for (const paidBtn of todo.querySelectorAll('[data-todo="paid"]')) {
-        const proof = byLoan.get(String(paidBtn.dataset.loan));
-        if (!proof || proof.status !== 'Submitted') continue;
-        const feeWrap = paidBtn.closest('.todo-fee');
-        if (!feeWrap || feeWrap.querySelector('.stso-proof-badge')) continue;
-        const badge = element('span', 'stso-proof-badge',
-          `DuitNow receipt uploaded${proof.reference_note ? ' (' + proof.reference_note + ')' : ''}`);
-        const viewBtn = button('t-Button stso-view-proof', 'View receipt', () => {
-          showReceiptModal(proof, paidBtn, badge, teacherSelect);
-        });
-        feeWrap.append(badge, viewBtn);
+      const { items } = await receiptRequest('proof_list');
+      if (!todo.isConnected) return;
+      for (const proof of items) {
+        const matches = cash.filter(btn => btn.dataset.loan === String(proof.loan_id));
+        const controls = () => [
+          element('span', 'stso-proof-badge', 'DuitNow receipt uploaded'),
+          button('t-Button stso-view-proof', 'View receipt', () => showReceiptModal(proof))
+        ];
+        for (const btn of matches) btn.replaceWith(...controls());
+        // Returned instruments leave the active list before review in some cases.
+        if (!matches.length) {
+          const row = element('article', 'todo-card');
+          row.append(element('p', 'todo-name', 'Request ' + proof.loan_id + ' · RM ' + proof.amount_rm), ...controls());
+          section.querySelector('.todo-empty:not(.stso-filter-empty)')?.remove();
+          section.append(row);
+          const count = section.querySelector('.todo-n');
+          count.textContent = String(Number(count.textContent) + 1);
+          const tile = document.querySelector('[aria-controls="todo-pay"] .stso-task-count');
+          if (tile) tile.textContent = count.textContent + ' unpaid';
+        }
       }
-    } catch { /* Optional if 12_payment_proofs.sql is not installed yet. */ }
+    } catch {
+      section.querySelector('.todo-hint').textContent = 'Could not check DuitNow receipts. Refresh before taking cash.';
+    } finally {
+      cash.forEach(btn => { btn.disabled = false; });
+      addCardFilter(section, 'Search student name, class, or instrument…', false);
+    }
   }
 
   function simplifyForms(todo) {
@@ -302,27 +303,6 @@
         }
       }, true);
     }
-    // Prevent accidental cash payment clicks without confirmation.
-    todo.addEventListener('click', event => {
-      const paidBtn = event.target.closest('[data-todo="paid"]');
-      if (!paidBtn) return;
-      if (paidBtn.dataset.stsoBusy === '1') {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
-      const card = paidBtn.closest('.todo-card');
-      const name = card?.querySelector('.todo-name')?.textContent.trim() || 'this student';
-      const feeText = paidBtn.closest('.todo-fee')?.textContent.replace(/Mark paid.*/, '').trim() || 'rental fee';
-      if (!window.confirm(`Confirm cash received from ${name} (${feeText})?`)) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
-      paidBtn.dataset.stsoBusy = '1';
-      setTimeout(() => { delete paidBtn.dataset.stsoBusy; }, 2500);
-    }, true);
-
     // Guard against accidental double-clicks by older users on action buttons.
     todo.addEventListener('click', event => {
       const actBtn = event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"], [data-todo="handover"]');
@@ -337,7 +317,6 @@
     }, true);
 
     for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid…';
-    attachPaymentProofs(todo);
     // Disable Approve on conflicted cards so older teachers cannot trigger Oracle errors.
     for (const card of todo.querySelectorAll('#todo-decide .todo-card')) {
       if (card.querySelector('.todo-warn')) {
@@ -508,6 +487,7 @@
       previous = todo;
       simplifyForms(todo);
       payments(todo);
+      attachPaymentProofs(todo);
       if (!grid) grid = addDashboard(main, region);
       const views = tasks.map(([key, title, symbol, unit]) => {
         const section = todo.querySelector('#todo-' + key);
