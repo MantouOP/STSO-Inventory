@@ -45,9 +45,10 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Summary & Rationale:**
   - Tailored the Teacher App for ~60-year-old non-technical teachers: disabled `Approve` on conflicted cards (`Cannot approve (conflict)`), persisted the selected teacher name in `localStorage` across all 4 tabs, added a confirmation prompt before `Mark paid…`, and renamed `More Settings` → `All Records` with short subtitles.
   - Added a one-tap `A+ Bigger Text` button in the top bar, `scroll-margin-top` / `scroll-padding-top` fixes for sticky header clipping, `nowrap` table headers, and visible `Start of page` button contrast.
-  - Added live search filtering on `Approve Requests`, `Return Instrument`, and `Record Payment`; an `Overdue only` filter pill + `Copy WhatsApp reminder` button on overdue cards; and a `Print summary` button inside `Stock report`.
+  - Added live search filtering on `Approve Requests`, `Hand Over`, `Return Instrument`, and `Record Payment`; an `Overdue only` filter pill + `Copy WhatsApp reminder` button on overdue cards; and a `Print summary` button inside `Stock report`.
+  - Hardened edge cases: blocked `Enter` key form submission inside search inputs, added `stopImmediatePropagation()` when teacher name is unset, added 2.5s double-click protection (`data-stso-busy`) on all action buttons, and made `payments()` / `.todo-panel` DOM lookups null-safe.
 - **Verification:**
-  - `node --check apex/stso-teachers.js` and `git diff --check` passed.
+  - `node --check apex/stso-teachers.js`, `node --check` on all `web/js/**/*.js`, `git diff --check`, and simulated DOM edge-case tests (`test_edge_cases.mjs`) passed.
 
 ### 2026-12-14 23:12 MYT — Matched the teacher homepage to the student site
 

@@ -84,8 +84,12 @@
     for (const { card, codes } of loans.values()) {
       const row = element('article', 'todo-card');
       const info = element('div', 'todo-main');
-      info.append(card.querySelector('.todo-name').cloneNode(true),
-        card.querySelector('.todo-meta').cloneNode(true), element('p', 'todo-items', codes.join(', ')));
+      const itemSummary = codes.length
+        ? codes.join(', ')
+        : (card.querySelector('.todo-items')?.textContent.trim() || '');
+      info.append(card.querySelector('.todo-name')?.cloneNode(true) || element('p', 'todo-name', 'Student'),
+        card.querySelector('.todo-meta')?.cloneNode(true) || element('p', 'todo-meta', ''),
+        element('p', 'todo-items', itemSummary));
       // The region's delegated click handler reads the original data-loan and data-what.
       const fee = card.querySelector('.todo-fee').cloneNode(true);
       fee.querySelector('button').classList.add('t-Button--hot');
@@ -130,6 +134,9 @@
       emptyMsg.hidden = shown > 0;
     }
     input.addEventListener('input', apply);
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') event.preventDefault(); // Never submit the outer APEX form.
+    });
     bar.append(input);
     if (allowOverdue) {
       const lateCount = cards.filter(c => c.classList.contains('is-late')).length;
@@ -186,8 +193,9 @@
       label.textContent = 'Acting as (your name for the record)';
       todo.addEventListener('click', event => {
         const t = todo.querySelector('#todo-teacher');
-        if (t && !t.value && event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"], [data-todo="handover"], [data-todo="paid"]')) {
-          event.stopPropagation();
+        if (t && !t.value && event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"]')) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
           t.focus();
           t.setCustomValidity('Choose your name at the top before saving.');
           t.reportValidity();
@@ -199,13 +207,34 @@
     todo.addEventListener('click', event => {
       const paidBtn = event.target.closest('[data-todo="paid"]');
       if (!paidBtn) return;
+      if (paidBtn.dataset.stsoBusy === '1') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
       const card = paidBtn.closest('.todo-card');
       const name = card?.querySelector('.todo-name')?.textContent.trim() || 'this student';
       const feeText = paidBtn.closest('.todo-fee')?.textContent.replace(/Mark paid.*/, '').trim() || 'rental fee';
       if (!window.confirm(`Confirm cash received from ${name} (${feeText})?`)) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        return;
       }
+      paidBtn.dataset.stsoBusy = '1';
+      setTimeout(() => { delete paidBtn.dataset.stsoBusy; }, 2500);
+    }, true);
+
+    // Guard against accidental double-clicks by older users on action buttons.
+    todo.addEventListener('click', event => {
+      const actBtn = event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"], [data-todo="handover"]');
+      if (!actBtn) return;
+      if (actBtn.dataset.stsoBusy === '1') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      actBtn.dataset.stsoBusy = '1';
+      setTimeout(() => { delete actBtn.dataset.stsoBusy; }, 2500);
     }, true);
 
     for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid…';
@@ -222,12 +251,15 @@
       }
     }
     addCardFilter(todo.querySelector('#todo-decide'), 'Search student, class, or instrument…', false);
+    addCardFilter(todo.querySelector('#todo-handover'), 'Search student, class, or instrument…', false);
     addCardFilter(todo.querySelector('#todo-out'), 'Search student, class, or instrument…', true);
     addWhatsAppReminders(todo);
 
     for (const panel of todo.querySelectorAll('#todo-decide .todo-panel')) {
       const input = panel.querySelector('input');
-      panel.querySelector('label').textContent = 'Reason for the student. Choose one or type your own.';
+      const panelLabel = panel.querySelector('label');
+      if (!input || !panelLabel) continue;
+      panelLabel.textContent = 'Reason for the student. Choose one or type your own.';
       const choices = element('div', 'todo-acts');
       for (const reason of ['Already on loan', 'Needed for a performance', 'Needs repair']) {
         choices.append(button('t-Button', reason, () => {
