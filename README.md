@@ -55,9 +55,17 @@ Open **More Settings** at the top left of the teacher dashboard for the full pag
 - The teachers' app has a **Teachers** badge on its royal blue header. The student site uses gold buttons.
 - If the student site shows **Saved copy**, it is displaying [snapshot.json](web/snapshot.json). Submissions are disabled until live data is available. On the teacher dashboard, **Refresh** retries the summary. The task counts come from the signed-in list and work independently of the stock summary.
 
+## DuitNow receipts
+
+Open [My Request](https://stso-inventory.vercel.app/#/my-request) and look up an approved unpaid request. Check the fee and confirm **SAM TET SYMPHONY** in your banking app before paying. Use your name, instrument and date as the transfer reference. Pay once per request. Upload a JPG or PNG showing the amount, date and reference, with account numbers and balances cropped out.
+
+Use **Refresh status** to check the result. While a receipt is pending, wait for a teacher. If it is rejected, follow the teacher’s explanation and resubmit the corrected image. Check with a teacher before making any further payment.
+
+In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home), open **Record Payment** or **Return Instrument**, then **View receipt**. Match the transfer to the STSO bank statement before choosing **Verify & Mark paid**. If it does not match, choose **Reject receipt** and give a short reason without banking details. Review records the signed-in APEX account. The image is cleared on a decision. A submitted receipt blocks the dashboard cash action for the same request.
+
 ## Deployment status
 
-PR #3 went live on 14 December 2026. The gold student site, royal blue teacher dashboard and nine ORDS routes are deployed. Teachers must [issue a PIN](#committee-area) before a committee member can sign in.
+PR #3 went live on 14 December 2026. The gold student site and royal blue teacher dashboard include DuitNow receipt review. The new student POST uses the existing borrower check. Receipt images and review actions are restricted to the signed-in teachers’ app. Teachers must [issue a PIN](#committee-area) before a committee member can sign in.
 
 **All 55 Oracle tests passed** in APEX SQL Workshop, including 40 core tests and 15 committee tests. All eight original tables retained the same row counts and SHA-256 checksums. See the [deployment log](DEVLOG.md#current-deployment--sync-status) for verification details.
 
@@ -159,6 +167,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/09_rest_api.sql` | REST API for the website: public reads (summary, stock, instruments), the borrowing form (`submit_request`), the My Request lookup, and the committee sign-in (`stso_portal` package, `committee_access` and `committee_session` tables) | PL/SQL, ORDS |
 | `sql/10_committee_tests.sql` | 15 tests for the committee sign-in and member lookup. Optional, run after `09` | Testing |
 | `sql/10_teacher_todo.sql` | Package `stso_todo` behind the To do list on the teachers' home page: approve, reject, hand over, mark paid and return, with plain error messages | PL/SQL package |
+| `sql/12_payment_proofs.sql` | Receipt storage, fee checks, teacher review, student submission and status handlers | SQL / PL/SQL / ORDS |
 | `run_all.sql` | Runs 00 to 07 in one go | |
 | `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts and Larger Text control | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
@@ -234,7 +243,8 @@ The [apex/](apex/) directory contains styling and dashboard enhancements for Ora
 
 4. Keep the `stso-hero-photo` class on the Stock Dashboard hero. The script replaces it when the To do list is ready. The task buttons use that list. Only the stock totals use `/ords/stso-inventory/api/summary`.
 5. For the To do list, run [10_teacher_todo.sql](sql/10_teacher_todo.sql) in SQL Workshop. On page 1, add a **Dynamic Content** region named `To do` above the stock report, with Static ID and HTML DOM ID `todo` and the PL/SQL Function Body `RETURN stso_todo.render;`. Then add an **Ajax Callback** process named `TODO_ACTION` with the code `stso_todo.ajax;`. A teacher's name appears automatically when their APEX username matches their email on the Teachers page. Anyone else chooses which teacher they are.
-6. Check the four lists, counts, More Settings, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
+6. After installing `09_rest_api.sql` and `10_teacher_todo.sql`, run [12_payment_proofs.sql](sql/12_payment_proofs.sql). Reapply it after reinstalling `09` to restore the receipt fields in `status`. No sample import is needed. Keep App 166554 page 1 and `TODO_ACTION` restricted to authenticated staff. Upload `stso-teachers.js` and `stso.css`, save the stylesheet to regenerate `stso.min.css`, then deploy `web/`. Run `node --test tests/receipt-status.mjs` for an offline student workflow check.
+7. Check the four lists, counts, More Settings, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ## Where each business rule is enforced
 

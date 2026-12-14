@@ -27,15 +27,23 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
-| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | All nine routes installed. My Request verified. Teachers must issue individual PINs before committee members can sign in. |
+| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql`, `sql/12_payment_proofs.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Student payment-proof POST and extended status installed. Teacher review runs in APEX. |
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | PR #3 is live. All 26 public files matched `3d43787`. |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-15 00:03 MYT — DuitNow receipt rollout verified
+
+- Codex merged `b29c50d` with `896188c` in `161ee66` and shipped the student feedback fix in `7ac11a3`. Git, Oracle, App 166554 and Vercel are synced. No seed import or reset scripts ran.
+- SQL Workshop processed 6/6 statements for the merged `10_teacher_todo.sql` and `12_payment_proofs.sql`. Both package specs and bodies were valid. The one new ORDS template handles student submissions. Signed-in page 1 uses `TODO_ACTION` for listing, viewing and deciding receipts. Verification records the fee and decision in one transaction with revision checks. Only the decision metadata remains after review.
+- Nine checks using a temporary loan and a rollback covered ownership, fee, invalid and oversized input, submission, duplicate prevention, resubmission, payment rate and paid-loan protection. Counts and SHA-256 checksums matched for the eight core tables and `committee_access`. The original 55-test suite was not rerun for this release.
+- Uploaded the teacher JS and CSS and regenerated minified CSS. Record Payment and Return Instrument loaded. No actual receipt or payment was submitted or reviewed in production.
+- All 16 JS syntax checks, snapshot model assertions, nine student display cases and SQL object checks passed. A loopback browser fixture exercised upload, rejection, correction and paid states. It revealed stale success text on rejection. The offline regression test reproduced that issue and passed after the fix. The production alias served all 27 files with matching SHA-256 checksums.
 
 ### 2026-12-14 23:48 MYT — Move teacher receipt verification into authenticated APEX & add reference guide
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)
