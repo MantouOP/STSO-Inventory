@@ -29,6 +29,12 @@ BEGIN
     drop_if_exists('DROP PACKAGE stso_receipts');
     drop_if_exists('DROP TABLE payment_proof PURGE');
 
+    -- Student logins from 13_student_login.sql (MEMBER_SESSION is a child of
+    -- MEMBER_ACCOUNT, which is a child of MEMBER)
+    drop_if_exists('DROP PACKAGE stso_auth');
+    drop_if_exists('DROP TABLE member_session PURGE');
+    drop_if_exists('DROP TABLE member_account PURGE');
+
     -- Website sign-in tables from 09_rest_api.sql (children of MEMBER)
     drop_if_exists('DROP TABLE committee_session PURGE');
     drop_if_exists('DROP TABLE committee_access  PURGE');
