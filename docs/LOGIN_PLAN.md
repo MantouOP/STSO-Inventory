@@ -33,12 +33,12 @@ Teachers keep using the Oracle APEX app and its own sign-in. Nothing changes for
 
 ## What teachers see (APEX app 166554)
 
-All on the existing member pages and the To do list. No typing of passwords: the system makes them.
+A **Student logins** panel on the teachers' home page (page 1), listing every member with a search and a class filter. No typing of passwords: the system makes them.
 
 | Button | What it does |
 |---|---|
 | **Create login** (on a member) | Teacher enters the student's MOE email. The system makes a temporary password and shows it **once**, with a **Print slip** button. |
-| **Create logins for a class** | For every member in a class who has an email but no login: makes temporary passwords and prints one slip per student, ready to cut and hand out. |
+| **Create logins for a class** | Filter to a class, type each student's MOE email into their row, press **Create logins for all filled rows**. The system makes temporary passwords and prints one slip per student, ready to cut and hand out. |
 | **Reset password** | New temporary password, shown once with a slip. Ends the student's sessions and clears any lock. |
 | **Unlock** | Clears a lock without changing the password. |
 | **Turn off login** | For students who leave. Their loan history stays. |
@@ -94,20 +94,20 @@ All dates use MYT (`TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24)`),
 
 ## API changes (`stso.api`)
 
-New, all form-encoded POSTs (no CORS preflight):
+New, all form-encoded POSTs (no CORS preflight). Exact fields and answers: [LOGIN_API.md](LOGIN_API.md).
 
 | Route | Sends | Returns |
 |---|---|---|
 | `auth/login` | `email`, `password`, `remember` | `token`, `name`, `class`, `committee` (true/false), `must_change` — or 401 with tries left — or 423 with `locked_seconds` |
 | `auth/change-password` | `token`, `old`, `new` | ok, new `token` (other sessions ended) |
 | `auth/logout` | `token` | ok |
-| `app/data` | `token` | the student's name and requests, stock, instruments; plus holders and the loan register for committee members |
-| `request` (v2) | `token`, `codes`, `due_month`, `remark` | as today |
-| `payment-proof` (v2) | `token`, `loan_id`, `amount_rm`, `reference_note`, `receipt_data` | as today |
+| `me/data` | `token` | the student's name and requests, stock, instruments; plus holders and the loan register for committee members |
+| `me/request` | `token`, `codes`, `due_month`, `remark` | as today |
+| `me/payment-proof` | `token`, `loan_id`, `amount_rm`, `reference_note`, `receipt_data` | as today |
 
 Retired after cutover: `status`, the IC-based `request` and `payment-proof`, `committee/login`, `committee/data`, `committee/logout`. The `committee_access` and `committee_session` tables are dropped once nobody uses them.
 
-`GET summary` stays public for now because the teachers' dashboard reads it. It holds counts only. `GET stock`, `GET instruments` and `GET loans` are removed once the website reads `app/data`.
+`GET summary` stays public for now because the teachers' dashboard reads it. It holds counts only. `GET stock`, `GET instruments` and `GET loans` are removed once the website reads `me/data`.
 
 Privacy: emails never appear in public routes or committee screens. `ic_no`, `phone_no` and `address` are still never selected.
 
@@ -121,7 +121,7 @@ Privacy: emails never appear in public routes or committee screens. `ic_no`, `ph
 
 ## Tests
 
-- `sql/13_login_tests.sql`, in the same style as `10_committee_tests.sql`:
+- `sql/14_login_tests.sql`, in the same style as `10_committee_tests.sql`:
   - email rules
   - temporary password works once, then must change
   - temporary password expiry
