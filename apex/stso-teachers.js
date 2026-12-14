@@ -1,5 +1,4 @@
-/* Enhancements for the STSO teachers' Universal Theme pages: a dashboard of four
-   big task tiles with live counts, and a Larger Text switch under the theme picker. */
+/* STSO teachers' Universal Theme pages. The dashboard filters the existing APEX list. */
 (() => {
   'use strict';
 
@@ -39,9 +38,9 @@
   // Line icons (decorative). Built with DOM methods, so no HTML strings reach the page.
   const ICONS = {
     approve: 'M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z',
-    handover: 'M7 7h10l-3-3M17 17H7l3 3M4 12h16',
+    handover: 'M15 6l6 6-6 6M21 12H5M3 4v16',
     payment: 'M3 7h18v10H3zM3 11h18M7 15h3',
-    register: 'M6 4h12v16H6zM9 8h6M9 12h6M9 16h4'
+    return: 'M9 6l-6 6 6 6M3 12h16M21 4v16'
   };
   function icon(name) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -54,59 +53,169 @@
     return svg;
   }
 
-  // The four everyday jobs. Each tile clicks the signed-in teacher's own APEX
-  // menu entry, so sessions, checksums and authorisation stay with APEX.
-  const TASKS = [
-    { page: 'Loan Requests', icon: 'approve', title: 'Approve requests', hint: 'Say yes or no to new requests', count: 'pending_requests' },
-    { page: 'Hand-over and Returns', icon: 'handover', title: 'Hand over or return', hint: 'Record a collection or a return', count: 'on_loan' },
-    { page: 'Payments', icon: 'payment', title: 'Record a payment', hint: 'RM10 up to 2 months, RM20 longer' },
-    { page: 'Loan Register', icon: 'register', title: 'Loan register', hint: 'Every loan, past and present' }
+  // Work with the signed-in region. APEX still checks permissions and saves each action.
+  const tasks = [
+    ['decide', 'Approve Requests', 'approve'],
+    ['handover', 'Hand Over', 'handover'],
+    ['out', 'Return Instrument', 'return'],
+    ['pay', 'Record Payment', 'payment']
   ];
 
-  function addTasks(content) {
-    const links = [...document.querySelectorAll('.t-TreeNav .a-TreeView-label')];
-    const grid = element('div', 'stso-tasks');
-    const tiles = {};
-    for (const task of TASKS) {
-      const target = links.find(link => link.textContent.trim() === task.page);
-      if (!target) continue;
-      const tile = button('stso-task', null, () => target.click());
-      const iconBox = element('span', 'stso-task-icon');
-      iconBox.append(icon(task.icon));
-      const count = element('span', 'stso-task-count');
-      tile.append(iconBox, count, element('span', 'stso-task-title', task.title), element('span', 'stso-task-hint', task.hint));
-      tile.setAttribute('aria-label', task.title + '. ' + task.hint);
-      grid.append(tile);
-      tiles[task.page] = { tile, count, task };
-    }
-    if (grid.childElementCount) content.append(grid);
-    return tiles;
-  }
-
-  function showCounts(tiles, data) {
-    for (const { tile, count, task } of Object.values(tiles)) {
-      tile.querySelector('.stso-flag')?.remove();
-      if (!task.count) continue;
-      const n = data ? data[task.count] : null;
-      count.textContent = n == null ? '' : String(n);
-      let label = task.title + '. ' + task.hint;
-      if (n != null) label += '. ' + n + (task.count === 'on_loan' ? ' out on loan' : ' waiting');
-      if (task.count === 'pending_requests') tile.classList.toggle('is-hot', n > 0);
-      if (task.count === 'on_loan' && data && data.overdue > 0) {
-        tile.append(element('span', 'stso-flag', data.overdue + ' overdue'));
-        label += ', ' + data.overdue + ' overdue';
+  function payments(todo) {
+    const section = element('section', 'todo-sec');
+    section.id = 'todo-pay';
+    const heading = element('h2', 'todo-h', 'Unpaid fees');
+    section.append(heading, element('p', 'todo-hint',
+      'Check the name and amount. Only mark a fee paid after you receive the money.'));
+    // A partly collected request can appear in both lists. It has just one fee.
+    const loans = new Map();
+    for (const paid of todo.querySelectorAll('[data-todo="paid"]')) {
+      const card = paid.closest('.todo-card');
+      const id = paid.dataset.loan;
+      if (!loans.has(id)) loans.set(id, { card, codes: [] });
+      for (const code of card.querySelectorAll('.todo-rows b')) {
+        loans.get(id).codes.push(code.textContent);
       }
-      tile.setAttribute('aria-label', label);
+    }
+    for (const { card, codes } of loans.values()) {
+      const row = element('article', 'todo-card');
+      const info = element('div', 'todo-main');
+      info.append(card.querySelector('.todo-name').cloneNode(true),
+        card.querySelector('.todo-meta').cloneNode(true), element('p', 'todo-items', codes.join(', ')));
+      // The region's delegated click handler reads the original data-loan and data-what.
+      const fee = card.querySelector('.todo-fee').cloneNode(true);
+      fee.querySelector('button').classList.add('t-Button--hot');
+      row.append(info, fee);
+      section.append(row);
+    }
+    if (!loans.size) section.append(element('p', 'todo-empty', 'No unpaid fees on active loans.'));
+    heading.append(element('span', 'todo-n', loans.size));
+    const ledger = [...document.querySelectorAll('.t-TreeNav .a-TreeView-label')]
+      .find(link => link.textContent.trim() === 'Payments');
+    if (ledger) section.append(button('stso-action', 'Open full Payments page', () => ledger.click()));
+    todo.append(section);
+  }
+
+  function simplifyForms(todo) {
+    const label = todo.querySelector('label[for="todo-teacher"]');
+    if (label) {
+      label.textContent = 'Choose your name for the record';
+      todo.addEventListener('click', event => {
+        const teacher = todo.querySelector('#todo-teacher');
+        if (teacher && !teacher.value && event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"]')) {
+          event.stopPropagation();
+          teacher.focus();
+          teacher.setCustomValidity('Choose your name before saving.');
+          teacher.reportValidity();
+          teacher.setCustomValidity('');
+        }
+      });
+    }
+    for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid';
+    for (const panel of todo.querySelectorAll('#todo-decide .todo-panel')) {
+      const input = panel.querySelector('input');
+      panel.querySelector('label').textContent = 'Reason for the student. Choose one or type your own.';
+      const choices = element('div', 'todo-acts');
+      for (const reason of ['Already on loan', 'Needed for a performance', 'Needs repair']) {
+        choices.append(button('t-Button', reason, () => {
+          input.value = reason;
+          input.focus();
+        }));
+      }
+      input.before(choices);
     }
   }
 
-  function addSummary(content, tiles) {
+  function disclosure(label, target, expanded) {
+    const toggle = button('stso-action', label, () => {
+      target.hidden = !target.hidden;
+      toggle.setAttribute('aria-expanded', String(!target.hidden));
+      window.dispatchEvent(new Event('resize'));
+    });
+    if (target.id) toggle.setAttribute('aria-controls', target.id);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    target.hidden = !expanded;
+    target.before(toggle);
+    return toggle;
+  }
+
+  function addDashboard(main, region) {
+    main.classList.add('stso-dashboard');
+    const title = document.querySelector('.t-Body-title .stso-hero-photo');
+    if (title) {
+      const parent = title.parentElement;
+      title.remove();
+      if (!parent.childElementCount) parent.classList.add('stso-empty-title');
+    }
+    const tree = document.querySelector('.t-Body-nav .t-TreeNav');
+    if (tree) disclosure('More Settings', tree, false).classList.add('stso-settings');
+
+    const header = element('div', 'stso-jobs');
+    header.append(element('h1', '', 'Instrument loans'));
+    const grid = element('div', 'stso-tasks');
+    grid.setAttribute('role', 'group');
+    grid.setAttribute('aria-label', 'Choose a task');
+    header.append(grid);
+    region.before(header);
+    const report = main.querySelector('.t-IRR-region');
+    if (report) {
+      const stock = element('div', 'stso-stock');
+      report.before(stock);
+      disclosure('Stock report', stock, false);
+      addSummary(stock);
+      stock.append(report);
+    }
+    window.dispatchEvent(new Event('resize'));
+    return grid;
+  }
+
+  function mount() {
+    addTextControl();
+    const main = document.querySelector('.t-Body-contentInner');
+    const region = main?.querySelector('#todo');
+    if (!region) return;
+    let grid, previous, selected;
+    function render() {
+      const todo = region.querySelector('.todo');
+      if (!todo || previous === todo || !tasks.slice(0, 3).every(([key]) => todo.querySelector('#todo-' + key))) return;
+      previous = todo;
+      simplifyForms(todo);
+      payments(todo);
+      if (!grid) grid = addDashboard(main, region);
+      const views = tasks.map(([key, title, symbol]) => {
+        const section = todo.querySelector('#todo-' + key);
+        const count = section.querySelector('.todo-n').textContent;
+        const tile = button('stso-task', null, () => choose(key));
+        tile.setAttribute('aria-controls', section.id);
+        tile.append(icon(symbol), element('span', 'stso-task-count', count), element('span', 'stso-task-title', title));
+        const late = section.querySelector('.todo-n.is-late');
+        if (late) tile.append(element('span', 'todo-n is-late', late.textContent));
+        return { key, tile, section, count };
+      });
+      function choose(key) {
+        selected = key;
+        for (const view of views) {
+          view.tile.setAttribute('aria-pressed', String(view.key === key));
+          view.section.hidden = view.key !== key;
+        }
+        const who = todo.querySelector('.todo-who');
+        if (who) who.hidden = key === 'handover' || key === 'pay';
+      }
+      grid.replaceChildren(...views.map(view => view.tile));
+      choose(selected || views.find(view => Number(view.count) > 0)?.key || 'decide');
+    }
+    // Dynamic Content replaces the whole list after a save. Keep the chosen job open.
+    new MutationObserver(render).observe(region, { childList: true, subtree: true });
+    render();
+  }
+
+  function addSummary(content) {
     const bar = element('div', 'stso-summary');
     const status = element('span', 'stso-status');
     status.setAttribute('role', 'status');
     const details = element('div', 'stso-totals');
     const refresh = button('stso-refresh', 'Refresh', load);
-    refresh.setAttribute('aria-label', 'Refresh the counts');
+    refresh.setAttribute('aria-label', 'Refresh stock totals');
     bar.append(status, details, refresh);
     content.append(bar);
 
@@ -126,13 +235,9 @@
         if (!counts.every(key => Number.isInteger(data[key]) && data[key] >= 0)
             || data.available > data.instruments) throw new Error('Invalid counts');
 
-        showCounts(tiles, data);
         details.replaceChildren();
         if (data.instruments) {
-          const percent = Math.round(100 * data.available / data.instruments);
-          const meter = element('span', 'stso-meter');
-          meter.style.setProperty('--free', percent + '%');
-          details.append(meter, element('span', '', data.available + ' of ' + data.instruments + ' free'));
+          details.append(element('span', '', data.available + ' of ' + data.instruments + ' free'));
         }
         for (const [key, label] of [['asset_value_rm', 'Store Value'], ['fees_collected_rm', 'Fees Collected']]) {
           if (!Number.isFinite(data[key])) continue;
@@ -146,7 +251,6 @@
       } catch {
         status.textContent = 'Counts unavailable right now';
         details.replaceChildren();
-        showCounts(tiles, null);
       } finally {
         clearTimeout(timeout);
         refresh.disabled = false;
@@ -155,30 +259,6 @@
     // The To do region refreshes after a teacher saves an action.
     window.apex?.jQuery?.('#todo').on('apexafterrefresh.stsoSummary', load);
     load();
-  }
-
-  function mount() {
-    addTextControl();
-    const hero = document.querySelector('.t-Body-title .stso-hero-photo');
-    const content = hero?.querySelector('.t-HeroRegion-col--content');
-    const main = document.querySelector('.t-Body-contentInner');
-    if (!content || !main) return;
-
-    // Keep the dashboard out of APEX's sticky title so the report can scroll.
-    const title = hero.parentElement;
-    main.prepend(hero);
-    if (!title.childElementCount) title.classList.add('stso-empty-title');
-    const brand = element('div', 'stso-school', 'Sam Tet Symphony Orchestra');
-    brand.append(element('small', '', 'SMJK Sam Tet, Ipoh · Teachers'));
-    for (const node of [...content.childNodes]) {
-      if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
-        node.replaceWith(element('p', 'stso-description', node.textContent.trim()));
-      }
-    }
-    content.prepend(brand);
-    const tiles = addTasks(content);
-    addSummary(content, tiles);
-    window.dispatchEvent(new Event('resize'));
   }
 
   // Wait for APEX to build the navigation tree before looking up shortcuts.

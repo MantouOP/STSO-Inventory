@@ -38,11 +38,9 @@ PINs are stored salted and hashed (SHA-256). Five wrong PINs lock the account fo
 
 ## Manage loans as a teacher
 
-The **To do** list on the home page shows every job waiting for a teacher, each with its own button: **Approve** or **Reject…** a request, mark the fee **Paid**, record that an instrument was **Handed over**, and record when it is **Returned…** with its condition. Every button runs the same update as [05_daily_operations.sql](sql/05_daily_operations.sql), so the triggers still check every rule. The one-page [teachers' guide](docs/TEACHERS_GUIDE.md) explains each button.
+On **Stock Dashboard**, select **Approve Requests**, **Hand Over**, **Return Instrument** or **Record Payment**. Each button shows its count and opens one list on the same page. A partially collected request has only one fee. The existing APEX callback still applies the database rules. See the [teachers' guide](docs/TEACHERS_GUIDE.md).
 
-The full pages are still there for anything else. Use **Loan Requests** to approve or reject a request. In **Hand-over and Returns**, record dates and signatures for each instrument. Use **Payments** to record the rental fee and **Loan Register** to review the loan history.
-
-The Stock Dashboard opens with four big task tiles: **Approve requests** (with the number waiting), **Hand over or return** (with the number out and any overdue), **Record a payment** and **Loan register**. Each tile opens the matching menu page. Below them a line shows how many instruments are free, the store value and fees collected.
+Open **More Settings** in the side menu for the full pages, including **Loan Register** and **Payments**. Expand **Stock report** under the list for stock, store value and fees collected.
 
 | Dashboard metric | What it counts |
 |---|---|
@@ -53,9 +51,9 @@ The Stock Dashboard opens with four big task tiles: **Approve requests** (with t
 
 ### Display and data freshness
 
-- Choose **Light**, **Dark** or **Auto** and toggle **Larger Text** under **Display** in the student header or below **Rental Rates** in the expanded teacher menu. Auto follows the device theme. Each site remembers its own preferences. Committee tables print black on white.
+- Choose **Light**, **Dark** or **Auto** and toggle **Larger Text** under **Display** in the student header or in the expanded teacher menu. Auto follows the device theme. Each site remembers its own preferences. Committee tables print black on white.
 - The teachers' app has a **Teachers** badge on its royal blue header. The student site uses gold buttons.
-- If the student site shows **Saved copy**, it is displaying [snapshot.json](web/snapshot.json). Submissions are disabled until live data is available. On the teacher dashboard, **Refresh** retries the summary. The stock report stays visible if the task counts cannot load.
+- If the student site shows **Saved copy**, it is displaying [snapshot.json](web/snapshot.json). Submissions are disabled until live data is available. On the teacher dashboard, **Refresh** retries the summary. The task counts come from the signed-in list and work independently of the stock summary.
 
 ## Deployment status
 
@@ -234,9 +232,9 @@ The [apex/](apex/) directory contains styling and dashboard enhancements for Ora
    #APP_FILES#stso-teachers.js
    ```
 
-4. Apply the `stso-hero-photo` region class to the Stock Dashboard hero. Its task tiles click the signed-in user's existing menu entries named **Loan Requests**, **Hand-over and Returns**, **Payments** and **Loan Register**; a tile is left out if its menu entry is missing. The counts read `/ords/stso-inventory/api/summary` on the APEX host.
+4. Keep the `stso-hero-photo` class on the Stock Dashboard hero. The script replaces it when the To do list is ready. The task buttons use that list. Only the stock totals use `/ords/stso-inventory/api/summary`.
 5. For the To do list, run [10_teacher_todo.sql](sql/10_teacher_todo.sql) in SQL Workshop. On page 1, add a **Dynamic Content** region named `To do` above the stock report, with Static ID and HTML DOM ID `todo` and the PL/SQL Function Body `RETURN stso_todo.render;`. Then add an **Ajax Callback** process named `TODO_ACTION` with the code `stso_todo.ajax;`. A teacher's name appears automatically when their APEX username matches their email on the Teachers page. Anyone else chooses which teacher they are.
-6. Reload the dashboard and check the four tiles and their counts, the To do list, the summary line and the three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
+6. Check the four lists, counts, More Settings, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ## Where each business rule is enforced
 

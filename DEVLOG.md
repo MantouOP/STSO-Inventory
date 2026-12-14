@@ -28,7 +28,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | All nine routes installed. My Request verified. Teachers must issue individual PINs before committee members can sign in. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue task tiles and To do styles deployed on 2026-12-14. APEX regenerated `stso.min.css`. |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | PR #3 is live. The simplified dashboard needs a static file upload and CSS regeneration. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | PR #3 is live. All 26 public files matched `3d43787`. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
@@ -36,6 +36,12 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-14 16:07 MYT — Simplified the teacher dashboard
+
+- Codex updated `apex/stso-teachers.js`, `apex/stso.css`, the README and the teachers' guide. Four buttons filter the signed-in list. Unpaid active loans appear once per request. More Settings and Stock report keep the full pages accessible.
+- Local checks passed with `node --check apex/stso-teachers.js` and `git diff --check`. Chrome preview used fictional data and the existing delegated action handler with simulated confirmations and saves. Checked approval, rejection, collection, return, payment, split loans, refreshed lists, theme and larger text at phone and desktop sizes.
+- APEX 166554 still needs both static files and regenerated `stso.min.css`. No SQL, ORDS, snapshot or student deployment changes required. No production records edited.
 
 ### 2026-12-14 12:27 MYT — Deployed PR #3 to Oracle APEX, ORDS and Vercel
 - Codex installed only the new committee tables and portal package from `09`, then updated the handlers in the existing module. The original borrowing procedure and teacher To do package remain valid. No reset or sample data scripts ran.
