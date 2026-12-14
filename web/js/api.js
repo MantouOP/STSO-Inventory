@@ -1,67 +1,13 @@
-/* Talks to the ORDS API (sql/09_rest_api.sql).
-   Public data falls back to snapshot.json when the database does not answer.
-   Every POST is a plain form post, so browsers send no CORS preflight. */
+/* Talks to the ORDS API (docs/LOGIN_API.md, sql/13_student_login.sql).
+   Every call is a plain form POST, so browsers send no CORS preflight.
+   Every route except auth/login needs the session token. A 401 from any
+   call signs the student out here; a 403 with must_change sends them to
+   "Choose your password". */
 
 import { build } from './model.js';
-import { readSession, saveSession } from './ui.js';
 
 export const API = 'https://oracleapex.com/ords/stso-inventory/api/';
 export const TEACHER_APP = 'https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home';
-
-/* ---------------------------------------------------------------- public data store */
-
-export const store = { status: 'loading', m: null, source: null, at: null, refreshFailed: null, busy: false };
-const listeners = new Set();
-export const onStore = (fn) => listeners.add(fn);
-const emit = () => listeners.forEach((fn) => fn(store));
-
-async function getJSON(url, ms) {
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), ms);
-  try {
-    const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
-    if (!r.ok) throw new Error(`HTTP ${r.status} from ${url}`);
-    return await r.json();
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-const stamp = (raw) => new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(raw || '') ? raw : `${raw}Z`);
-
-export async function loadPublic() {
-  if (store.busy) return;
-  store.busy = true;
-  if (!store.m) store.status = 'loading';
-  emit();
-  try {
-    const [summary, stock, instruments] = await Promise.all(
-      ['summary', 'stock', 'instruments'].map((k) => getJSON(API + k, 12000).then((j) => j.items)));
-    store.m = build({ summary: summary[0], stock, instruments });
-    store.source = 'live';
-    store.at = new Date();
-    store.refreshFailed = null;
-  } catch (err) {
-    console.warn('The live database did not answer:', err);
-    if (store.source === 'live') {
-      store.refreshFailed = new Date();
-    } else {
-      try {
-        const snap = await getJSON('snapshot.json', 8000);
-        store.m = build(snap);
-        store.source = 'snapshot';
-        store.at = stamp(snap.summary.as_of);
-      } catch (err2) {
-        console.error('The saved copy could not be read either:', err2);
-      }
-    }
-  }
-  store.status = store.m ? 'ready' : 'error';
-  store.busy = false;
-  emit();
-}
-
-/* ---------------------------------------------------------------- form posts */
 
 /** POST a form and return the JSON answer, or throw if the database did not answer. */
 export async function postForm(path, fields, ms = 20000) {
@@ -79,39 +25,229 @@ export async function postForm(path, fields, ms = 20000) {
   }
 }
 
-/* ---------------------------------------------------------------- remembered details
-   Kept only for this browser tab (sessionStorage), so a shared school
-   computer forgets them when the tab is closed. */
+/* The API sends one-row objects; older handlers sent them as a one-row list. */
+const one = (x) => (Array.isArray(x) ? x[0] : x) || null;
+const yes = (v) => v === true || v === 1 || v === 'true' || v === 'Y';
+function cleanMe(me) {
+  const m = one(me);
+  return m ? { ...m, committee: yes(m.committee) } : null;
+}
 
-const ME = 'stso-me';
-export const rememberMe = (v) => saveSession(ME, { name: v.name, cls: v.cls, ic4: v.ic4 });
-export const recallMe = () => readSession(ME) || { name: '', cls: '', ic4: '' };
+/* ---------------------------------------------------------------- session
+   { token, expires, until, remember, me } in localStorage "stso-session" when
+   "Keep me signed in" is ticked, otherwise in sessionStorage, so a shared
+   computer forgets it when the tab closes. Kept in memory too, in case
+   the browser blocks storage. `until` is measured on this device's own
+   clock (30 days or 12 hours from sign-in), because many phones have the
+   wrong time; the server's 401 is what really ends a session. */
 
-/* ---------------------------------------------------------------- committee session */
+const LIFE = { true: 30 * 864e5, false: 12 * 36e5 };
 
-const SESSION = 'stso-committee';
-export const committee = {
-  get session() {
-    const s = readSession(SESSION);
-    if (s && s.expires && Date.parse(s.expires) <= Date.now()) { saveSession(SESSION, null); return null; }
-    return s;
+const KEY = 'stso-session';
+let memory = null;
+let lastMember = null; // whose page state is on screen; kept after a 401 so they can carry on
+
+function stores() {
+  const out = [];
+  try { out.push(localStorage); } catch { /* blocked */ }
+  try { out.push(sessionStorage); } catch { /* blocked */ }
+  return out;
+}
+
+function readStored() {
+  for (const s of stores()) {
+    try { const v = JSON.parse(s.getItem(KEY)); if (v && v.token) return v; } catch { /* bad JSON or blocked */ }
+  }
+  return null;
+}
+
+function writeStored(v) {
+  for (const s of stores()) { try { s.removeItem(KEY); } catch { /* blocked */ } }
+  if (!v) return;
+  try { (v.remember ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(v)); } catch { /* memory only */ }
+}
+
+export const session = {
+  /** The current session, or null. An expired one clears itself. */
+  get current() {
+    if (!memory) memory = readStored();
+    if (memory && memory.until && memory.until <= Date.now()) {
+      session.lastEmail = (memory.me && memory.me.email) || null;
+      memory = null;
+      writeStored(null);
+      notice = 'Please sign in again.';
+    }
+    return memory;
   },
-  async login(name, pin) {
-    const j = await postForm('committee/login', { full_name: name, pin });
-    if (j.ok) saveSession(SESSION, { token: j.token, name: j.name, post: j.post, expires: j.expires });
-    return j;
-  },
-  async logout() {
-    const s = readSession(SESSION);
-    saveSession(SESSION, null);
-    if (s) { try { await postForm('committee/logout', { token: s.token }, 8000); } catch { /* signed out here anyway */ } }
-  },
-  /** Returns { m, me } or throws; an ended session clears itself and throws 'signed-out'. */
-  async data() {
-    const s = readSession(SESSION);
-    if (!s) throw new Error('signed-out');
-    const j = await postForm('committee/data', { token: s.token }, 20000);
-    if (!j.ok) { saveSession(SESSION, null); throw new Error('signed-out'); }
-    return { m: build({ summary: j.summary[0], stock: j.stock, instruments: j.instruments, loans: j.loans }), me: j.me[0] };
-  },
+  lastEmail: null, // prefills Sign in after "Please sign in again."
+  save(v) { memory = v; writeStored(v); },
+  clear() { memory = null; writeStored(null); },
 };
+
+/* ---------------------------------------------------------------- data store */
+
+export const store = {
+  status: 'idle', // idle | loading | ready | error
+  m: null, // model.js build() of summary, stock, instruments (+ loans for committee)
+  me: null, // { member_id, name, class_name, email, committee, post }
+  requests: [], // this member's loan items, newest first
+  at: null, // when the data last loaded
+  refreshFailed: null,
+  busy: false,
+  mustChange: false,
+};
+
+const listeners = new Set();
+export const onStore = (fn) => listeners.add(fn);
+const emit = () => listeners.forEach((fn) => fn(store));
+
+/* main.js redraws the whole page (header, gate) when the sign-in state changes. */
+let authChanged = () => {};
+export const onAuthChange = (fn) => { authChanged = fn; };
+
+/* A one-off message for the sign-in screen, e.g. "Please sign in again." */
+let notice = null;
+export const takeNotice = () => { const n = notice; notice = null; return n; };
+
+function forgetData() {
+  Object.assign(store, { status: 'idle', m: null, me: null, requests: [], at: null, refreshFailed: null, mustChange: false });
+}
+
+/** Signs out on this device only (expired token, 401). The address is kept. */
+function expire(msg) {
+  const s = memory || readStored();
+  session.lastEmail = (s && s.me && s.me.email) || session.lastEmail;
+  session.clear();
+  forgetData();
+  notice = msg;
+  authChanged({ reason: 'expired' });
+}
+
+class AuthError extends Error {
+  constructor(msg) { super(msg); this.auth = true; }
+}
+
+/** POST with the session token. Throws AuthError after a 401 or a 403 must_change. */
+export async function call(path, fields = {}, ms = 20000) {
+  const s = session.current;
+  if (!s) { expire('Please sign in again.'); throw new AuthError('signed-out'); }
+  const j = await postForm(path, { token: s.token, ...fields }, ms);
+  const now = session.current;
+  if (!now) throw new AuthError('signed-out'); // signed out while waiting
+  if (now.token !== s.token) throw new AuthError('session changed'); // new password while waiting: ignore this answer
+  if (j.httpStatus === 401) { expire(j.message || 'Please sign in again.'); throw new AuthError('signed-out'); }
+  if (j.httpStatus === 403 && yes(j.must_change)) {
+    store.mustChange = true;
+    authChanged({ reason: 'must-change' });
+    throw new AuthError('must-change');
+  }
+  return j;
+}
+
+/** POST me/data and map it into the store the pages read. */
+export async function loadData() {
+  if (store.busy || !session.current) return;
+  store.busy = true;
+  if (!store.m) store.status = 'loading';
+  emit();
+  try {
+    const j = await call('me/data');
+    if (!j.ok) throw new Error(j.message || `HTTP ${j.httpStatus}`);
+    store.me = cleanMe(j.me) || store.me;
+    store.m = build({ summary: one(j.summary), stock: j.stock || [], instruments: j.instruments || [], loans: store.me && store.me.committee ? j.loans || [] : [] });
+    store.requests = j.requests || [];
+    store.at = new Date();
+    store.refreshFailed = null;
+    store.mustChange = false;
+    const s = session.current;
+    if (s && store.me) session.save({ ...s, me: store.me });
+  } catch (err) {
+    store.busy = false;
+    if (err.message === 'session changed') return loadData();
+    if (err.auth) return;
+    console.warn('The database did not answer:', err);
+    if (store.m) store.refreshFailed = new Date();
+  }
+  store.status = store.m ? 'ready' : 'error';
+  store.busy = false;
+  emit();
+}
+
+/* ---------------------------------------------------------------- sign in, out, change password */
+
+const LOGIN_FAIL = {
+  401: 'Email or password is wrong.',
+  410: 'Your temporary password has expired. Ask an orchestra teacher for a new one.',
+};
+
+/** Returns { ok } or { ok: false, status, message, lockedSeconds }. Throws if the database did not answer. */
+export async function signIn(email, password, remember) {
+  const j = await postForm('auth/login', { email, password, remember: remember ? '1' : '0' });
+  if (!j.ok || !j.token) {
+    return { ok: false, status: j.httpStatus, message: j.message || LOGIN_FAIL[j.httpStatus] || 'Sign-in did not work. Please try again.', lockedSeconds: Number(j.locked_seconds) || 0 };
+  }
+  const me = cleanMe(j.me);
+  const newMember = !me || me.member_id !== lastMember;
+  lastMember = me && me.member_id;
+  session.save({ token: j.token, expires: j.expires || null, until: Date.now() + LIFE[!!remember], remember: !!remember, me });
+  forgetData();
+  store.me = me;
+  store.mustChange = yes(j.must_change);
+  authChanged({ reason: 'signed-in', newMember });
+  if (!store.mustChange) loadData();
+  return { ok: true, mustChange: store.mustChange };
+}
+
+/** Returns the answer of auth/change-password. Throws AuthError after a 401, or if the database did not answer. */
+export async function changePassword(oldPw, newPw) {
+  const s = session.current;
+  const j = await call('auth/change-password', { old: oldPw, new: newPw });
+  if (j.ok && j.token) {
+    const me = cleanMe(j.me) || s.me;
+    session.save({ token: j.token, expires: j.expires || null, until: s.until, remember: s.remember, me });
+    store.me = me;
+    store.mustChange = false;
+    authChanged({ reason: 'password-changed' });
+    loadData();
+  }
+  return j;
+}
+
+/** Signs out everywhere this token is used: ends it on the server, then forgets it here. */
+export async function signOut() {
+  const s = session.current;
+  session.clear();
+  forgetData();
+  notice = 'You are signed out.';
+  lastMember = null;
+  session.lastEmail = null;
+  authChanged({ reason: 'signed-out' });
+  if (s) { try { await postForm('auth/logout', { token: s.token }, 8000); } catch { /* signed out here anyway */ } }
+}
+
+/** At start-up: picks up a saved session. Returns true when someone is signed in. */
+export function resume() {
+  const s = session.current;
+  if (!s) return false;
+  store.me = s.me || null;
+  lastMember = s.me && s.me.member_id;
+  return true;
+}
+
+/* Another tab signed out or changed the password: follow it. */
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key !== KEY && e.key !== null) return;
+    const had = memory;
+    memory = readStored();
+    if (had && !memory) { forgetData(); lastMember = null; authChanged({ reason: 'signed-out' }); }
+    else if (memory && (!had || had.token !== memory.token)) {
+      const newMember = !memory.me || memory.me.member_id !== lastMember;
+      lastMember = memory.me && memory.me.member_id;
+      store.me = memory.me;
+      store.mustChange = false;
+      authChanged({ reason: 'signed-in', newMember });
+      loadData();
+    }
+  });
+}

@@ -1,15 +1,15 @@
-/* My Request: a member types their name, class and IC last 4 digits and sees
-   only their own requests (POST status in sql/09_rest_api.sql), each with a
-   plain-language status and a four-stage tracker. */
+/* My Request: the signed-in member's own requests (the "requests" of
+   POST me/data, docs/LOGIN_API.md), each with a plain-language status and a
+   four-stage tracker. DuitNow receipts go to POST me/payment-proof. */
 
 import { esc, ICON, money, sectionIcon, plural, $ } from '../ui.js';
 import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween } from '../rules.js';
-import { postForm, rememberMe, recallMe } from '../api.js';
-import { saveSession } from '../ui.js';
-import { pageHead } from '../pieces.js';
+import { store, call, loadData } from '../api.js';
+import { groupRequests } from '../model.js';
+import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
 import { redraw } from '../redraw.js';
 
-const S = { v: recallMe(), bad: {}, busy: false, result: null, error: null, autoTried: false, uploading: null, uploadMsg: {} };
+const S = { uploading: null, uploadMsg: {}, seen: null };
 
 const STAGES = ['Sent', 'Approved', 'Collected', 'Returned'];
 
@@ -143,108 +143,35 @@ function loanCard(items) {
 }
 
 function results() {
-  const r = S.result;
-  if (!r) return '';
-  const groups = [];
-  const by = new Map();
-  r.items.forEach((it) => {
-    if (!by.has(it.loan_id)) { by.set(it.loan_id, []); groups.push(by.get(it.loan_id)); }
-    by.get(it.loan_id).push(it);
-  });
-  const open = groups.filter((g) => g.some((it) => !['Returned', 'Rejected'].includes(it.item_state)));
-  const past = groups.filter((g) => !open.includes(g));
+  // Upload problems belong to the answer they were about: a fresh load clears them.
+  if (store.at !== S.seen) { S.seen = store.at; S.uploadMsg = {}; }
+  const { open, past } = groupRequests(store.requests);
+  const busy = store.busy || S.uploading;
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
-      <h2 class="section-title" id="res-h">Hello, ${esc(r.name)}</h2>
-      <button class="link-btn" type="button" data-action="refresh-status"${S.busy || S.uploading ? ' disabled' : ''}>${S.busy ? 'Checking…' : 'Refresh status'}</button>
-      <button class="link-btn" type="button" data-action="forget"${S.busy || S.uploading ? ' disabled' : ''}>Not you? Clear</button>
+      <h2 class="section-title" id="res-h">${open.length || past.length ? 'Your requests' : 'No requests yet'}</h2>
+      <button class="link-btn" type="button" id="refresh-status" data-action="refresh-status"${busy ? ' disabled' : ''}>${store.busy ? 'Checking…' : 'Refresh status'}</button>
     </div>
-    ${S.error ? `<div class="notice bad" role="alert"><p>${esc(S.error)}</p></div>` : ''}
-    ${!groups.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument ${ICON.arrow}</a></div>` : ''}
+    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument ${ICON.arrow}</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
   </section>`;
 }
 
-function form() {
-  const v = S.v;
-  const f = (id, name, label, input) => {
-    const err = S.bad[name];
-    return `<div class="field${err ? ' bad' : ''}"><label for="${id}">${label}</label>
-      ${input.replace('<input', `<input id="${id}" name="${name}"${err ? ` aria-invalid="true" aria-describedby="${id}-err"` : ''}`)}
-      ${err ? `<p class="field-err" id="${id}-err">${ICON.alert}${esc(err)}</p>` : ''}</div>`;
-  };
-  return `<form class="lookup" novalidate>
-    ${f('s-name', 'name', 'Full name', `<input autocomplete="name" maxlength="80" placeholder="e.g. Lim Jia Hui" value="${esc(v.name)}">`)}
-    <div class="field-pair">
-      ${f('s-cls', 'cls', 'Class', `<input maxlength="20" autocomplete="off" placeholder="e.g. 4 Dedikasi" value="${esc(v.cls)}">`)}
-      ${f('s-ic4', 'ic4', 'Last 4 digits of your IC', `<input inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 0001" value="${esc(v.ic4)}" class="digits">`)}
-    </div>
-    ${S.error ? `<div class="notice bad" role="alert" id="lookup-error" tabindex="-1">${ICON.alert}<p>${esc(S.error)}</p></div>` : ''}
-    <button class="btn primary lg wide" type="submit"${S.busy ? ' disabled aria-busy="true"' : ''}>${S.busy ? '<span class="spinner" aria-hidden="true"></span>Looking…' : `Show my requests ${ICON.arrow}`}</button>
-    <p class="privacy">${ICON.lock}You'll only ever see your own requests.</p>
-  </form>`;
-}
-
-async function lookup() {
-  const v = S.v;
-  S.bad = {};
-  if (!v.name.trim()) S.bad.name = 'Type your full name.';
-  if (!v.cls.trim()) S.bad.cls = 'Type your class.';
-  if (!/^\d{4}$/.test(v.ic4)) S.bad.ic4 = 'Type exactly 4 numbers.';
-  if (Object.keys(S.bad).length) { redraw(); const el = $('#view [aria-invalid="true"]'); if (el) el.focus(); return; }
-  S.busy = true;
-  S.error = null;
-  redraw();
-  try {
-    const j = await postForm('status', { full_name: v.name.trim(), class_name: v.cls.trim(), ic4: v.ic4 });
-    if (j.ok) {
-      rememberMe(v);
-      S.uploadMsg = {};
-      S.result = { name: v.name.trim(), items: j.items || [] };
-    } else {
-      S.result = null;
-      S.error = j.message || 'No member matches those details.';
-    }
-  } catch (err) {
-    console.warn('Status lookup failed:', err);
-    S.error = "The school database isn't answering right now. Please try again in a few minutes.";
-  }
-  S.busy = false;
-  redraw();
-  const el = S.result ? $('#results') : $('#lookup-error');
-  if (el) el.focus();
-}
-
 export default {
   title: () => 'My Request',
   enter() {
-    // Details remembered from Borrow (this tab only) look up straight away.
-    S.v = { ...recallMe(), ...(S.result ? S.v : {}) };
-    if (!S.result && !S.autoTried && S.v.name && S.v.cls && /^\d{4}$/.test(S.v.ic4)) { S.autoTried = true; lookup(); }
+    if (store.m) loadData(); // show the latest status each visit
   },
+  reset() { Object.assign(S, { uploading: null, uploadMsg: {}, seen: null }); },
   render() {
-    return `${pageHead('My Request', 'Check my request', S.result ? '' : 'Type the same details you used on the borrowing form.')}
-      ${S.result ? results() : form()}`;
-  },
-  onInput(e) {
-    const { name, value } = e.target;
-    if (!(name in S.v)) return;
-    S.v[name] = name === 'ic4' ? value.replace(/\D/g, '').slice(0, 4) : value;
-    if (name === 'ic4' && e.target.value !== S.v.ic4) e.target.value = S.v.ic4;
-    if (S.bad[name]) { delete S.bad[name]; redraw(); }
+    const head = pageHead('My Request', 'Check my request', 'Everything you have asked to borrow, newest first.');
+    if (loading(store)) return head + skeleton(2, 'tall');
+    return `${head}${dataNotice(store)}${store.m ? results() : ''}`;
   },
   async onAction(action, el) {
-    if (S.uploading || S.busy) return;
-    if (action === 'refresh-status') return lookup();
-    if (action === 'forget') {
-      saveSession('stso-me', null);
-      Object.assign(S, { v: { name: '', cls: '', ic4: '' }, result: null, error: null, bad: {}, uploadMsg: {} });
-      redraw();
-      const nameEl = $('#s-name');
-      if (nameEl) nameEl.focus();
-      return;
-    }
+    if (S.uploading) return;
+    if (action === 'refresh-status') { if (store.busy) return; await loadData(); const b = $('#refresh-status'); if (b) b.focus(); return; }
     if (action === 'upload-proof' && el) {
       const loanId = el.dataset.loan;
       const amount = el.dataset.amount;
@@ -261,30 +188,28 @@ export default {
       redraw();
       try {
         const receiptData = await compressReceipt(file);
-        const j = await postForm('payment-proof', {
-          full_name: S.v.name.trim(),
-          class_name: S.v.cls.trim(),
-          ic4: S.v.ic4,
+        const j = await call('me/payment-proof', {
           loan_id: loanId,
           amount_rm: amount,
           reference_note: refInput?.value?.trim() || '',
           receipt_data: receiptData,
         });
         if (j.ok) {
-          for (const item of S.result.items) {
+          for (const item of store.requests) {
             if (String(item.loan_id) === loanId) item.proof_status = 'Submitted';
           }
           S.uploading = null;
-          await lookup();
+          await loadData();
           return;
         }
         S.uploadMsg[loanId] = j.message || 'Upload failed. Please try again.';
       } catch (err) {
+        S.uploading = null;
+        if (err.auth) return; // main.js shows Sign in
         S.uploadMsg[loanId] = (err.message || 'Upload interrupted.') + ' Check My Request before trying again.';
       }
       S.uploading = null;
       redraw();
     }
   },
-  onSubmit() { if (!S.busy) lookup(); },
 };

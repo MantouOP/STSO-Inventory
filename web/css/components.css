@@ -119,6 +119,8 @@
 .notice p { flex: 1 1 260px; }
 .notice.bad { background: var(--late-bg); border-color: color-mix(in srgb, var(--late) 45%, transparent); }
 .notice.bad > svg { color: var(--late); }
+.notice.ok { background: var(--free-bg); border-color: color-mix(in srgb, var(--free) 45%, transparent); }
+.notice.ok > svg { color: var(--free); }
 
 /* ---------------------------------------------------------------- status pills & tones */
 

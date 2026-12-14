@@ -1,18 +1,57 @@
-/* Home: one stage, three big choices. Nothing else competes for attention. */
+/* Home: a greeting, the member's own open requests, then three big choices.
+   Nothing else competes for attention. */
 
-import { ICON, plural } from '../ui.js';
+import { esc, ICON, plural, sectionIcon } from '../ui.js';
+import { fmtDate } from '../rules.js';
+import { groupRequests } from '../model.js';
 import { dataNotice } from '../pieces.js';
+
+/* Chinese surnames come first ("Lim Jia Hui" -> "Jia Hui"); Malay and Indian
+   names stop before bin / binti / a/l / a/p ("Muhammad Haziq bin Ahmad" -> "Muhammad Haziq"). */
+const SURNAME = new Set(('ang au chan chang chew chia chin chong choo choong chow chua chuah fong foo gan goh heng ho hong hoo khoo koh kok kong '
+  + 'lai lam lau law lee leong liew lim ling loh loke low lu mah ng ong pang phang poh quek seah see sim siew soh soo tai tan tang tay teh teng '
+  + 'teo teoh tey toh tong wee wong woo yap yee yeo yeoh yew yong yu').split(' '));
+export function firstName(full) {
+  const words = String(full || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const cut = words.findIndex((w, k) => k > 0 && /^(bin|binti|bt|bte|a\/l|a\/p|s\/o|d\/o|anak)$/i.test(w));
+  if (cut > 0) return words.slice(0, Math.min(cut, 2)).join(' ');
+  if (words.length >= 3 && SURNAME.has(words[0].toLowerCase())) return words.slice(1).join(' ');
+  return words[0];
+}
 
 function liveLine(store) {
   const m = store.m;
   if (!m) {
-    return store.status === 'error'
-      ? '<p class="live-line">The instrument list could not load. <button class="link-btn" type="button" data-action="retry">Try again</button></p>'
+    return store.status === 'error' ? ''
       : '<p class="live-line"><span class="pulse" aria-hidden="true"></span>Checking the instrument store…</p>';
   }
-  const saved = store.source === 'snapshot';
-  return `<p class="live-line"><span class="pulse${saved ? ' off' : ''}" aria-hidden="true"></span>
-    <span><b class="big-num">${m.c.free}</b> ${m.c.free === 1 ? 'instrument is' : 'instruments are'} free to borrow ${saved ? '(saved copy)' : 'right now'}</span></p>`;
+  return `<p class="live-line"><span class="pulse" aria-hidden="true"></span>
+    <span><b class="big-num">${m.c.free}</b> ${m.c.free === 1 ? 'instrument is' : 'instruments are'} free to borrow right now</span></p>`;
+}
+
+/** One line per open loan item: instrument, plain status, return date. */
+const PLAIN = {
+  Pending: ['wait', 'Waiting for a teacher'],
+  Approved: ['go', 'Approved. Go and collect it'],
+  Out: ['have', 'You have it'],
+  Overdue: ['late', 'Please return it now'],
+};
+function mine(store) {
+  const { open } = groupRequests(store.requests);
+  const items = open.flat().filter((it) => PLAIN[it.item_state]);
+  if (!items.length) return '';
+  return `<section class="mine" aria-labelledby="mine-h">
+    <h2 class="mine-title" id="mine-h">Your instruments and requests</h2>
+    <ul class="mine-list">${items.map((it) => {
+      const [tone, text] = PLAIN[it.item_state];
+      return `<li><a class="mine-item tone-${tone}" href="#/my-request">
+        <span class="tile-icon">${sectionIcon(it.section_name)}</span>
+        <span class="mine-words"><b>${esc(it.instrument_code)}</b><span class="mine-state">${text}</span></span>
+        <span class="mine-due">${it.due_date ? `Return by<b>${fmtDate(it.due_date)}</b>` : ''}</span>
+      </a></li>`;
+    }).join('')}</ul>
+  </section>`;
 }
 
 const choice = (href, cls, icon, title, text) => `<a class="choice ${cls}" href="${href}">
@@ -25,6 +64,7 @@ export default {
   title: () => 'Home',
   render({ store }) {
     const m = store.m;
+    const name = firstName(store.me && store.me.name);
     return `<section class="hero" aria-labelledby="hero-h">
       <div class="crest-stage" aria-hidden="true">
         <div class="rays"></div>
@@ -32,15 +72,16 @@ export default {
         <img class="crest" src="assets/stso-mark.png" width="192" height="192" alt="">
       </div>
       <p class="eyebrow">Sam Tet Symphony Orchestra</p>
-      <h1 class="display hero-title" id="hero-h"><span class="foil">Borrow an instrument</span><span class="hero-title-2">for the orchestra</span></h1>
+      <h1 class="display hero-title" id="hero-h"><span class="foil">${name ? `Hi ${esc(name)}` : 'Welcome'}</span><span class="hero-title-2">Borrow an instrument for the orchestra</span></h1>
       <p class="lead hero-lead">Choose a free instrument, send a request, and a teacher will approve it.</p>
       ${liveLine(store)}
     </section>
 
-    ${store.source === 'snapshot' || store.status === 'error' ? dataNotice(store) : ''}
+    ${dataNotice(store)}
+    ${mine(store)}
 
     <nav class="choices" aria-label="What would you like to do?">
-      ${choice('#/borrow', 'primary', ICON.borrow, 'Borrow an instrument', 'Send a request in 4 easy steps')}
+      ${choice('#/borrow', 'primary', ICON.borrow, 'Borrow an instrument', 'Send a request in 3 easy steps')}
       ${choice('#/my-request', '', ICON.ticket, 'Check my request', 'See if a teacher has approved it')}
       ${choice('#/instruments', '', ICON.grid, 'See all instruments', m ? `${plural(m.c.active, 'instrument')} in ${plural(m.sections.length, 'section')}` : 'Browse every section')}
     </nav>

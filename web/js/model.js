@@ -1,7 +1,7 @@
-/* Turns the API answers into the shapes the pages use, and checks that
-   every count agrees with the database's own summary (console.assert).
-   Public data (summary, stock, instruments) has no names or loans; the
-   committee data adds holders and the loan register. */
+/* Turns the me/data answer (docs/LOGIN_API.md) into the shapes the pages
+   use, and checks that every count agrees with the database's own summary
+   (console.assert). Every member gets summary, stock and instruments with
+   no names; a committee member also gets holders and the loan register. */
 
 import { day, daysBetween } from './rules.js';
 
@@ -95,4 +95,16 @@ export function build(d) {
   }
 
   return { full, today, summary: d.summary, instruments, active, loans, byCode, reqs, waiting, toCollect, out, overdue, dueSoon, damaged, c, sections };
+}
+
+/** A member's own loan items (me/data "requests") grouped by request, open ones first. */
+export function groupRequests(items) {
+  const groups = [];
+  const by = new Map();
+  (items || []).forEach((it) => {
+    if (!by.has(it.loan_id)) { by.set(it.loan_id, []); groups.push(by.get(it.loan_id)); }
+    by.get(it.loan_id).push(it);
+  });
+  const isOpen = (g) => g.some((it) => !['Returned', 'Rejected'].includes(it.item_state));
+  return { open: groups.filter(isOpen), past: groups.filter((g) => !isOpen(g)) };
 }

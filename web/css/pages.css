@@ -158,7 +158,7 @@
 /* ================================================================ BORROW WIZARD */
 
 .wizard { max-width: 760px; margin: 0 auto; }
-.progress { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.progress { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .progress li { display: grid; justify-items: center; gap: 8px; position: relative; color: var(--faint); font-weight: 700; font-size: 0.9375rem; }
 .progress li::before {
   content: ""; position: absolute; top: 22px; right: 50%; width: 100%; height: 3px; border-radius: 3px; background: var(--line); z-index: -1;
@@ -268,14 +268,6 @@
 
 /* ================================================================ MY REQUEST */
 
-.lookup, .login-card {
-  max-width: 640px; padding: clamp(22px, 4vw, 36px); border-radius: var(--r-lg);
-  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow);
-  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-}
-.lookup .field:first-child, .login-card .field:first-child { margin-top: 0; }
-.lookup .btn.wide, .login-card .btn.wide { margin-top: 28px; }
-.lookup .notice, .login-card .notice { margin: 20px 0 0; }
 
 .results { display: grid; gap: 18px; max-width: 760px; }
 .results-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -308,13 +300,107 @@
 .past[open] summary { margin-bottom: 12px; }
 .past .req-card + .req-card { margin-top: 14px; }
 
-/* ================================================================ COMMITTEE */
+/* ================================================================ SIGN IN & CHOOSE PASSWORD */
 
-.login { max-width: 640px; margin: 0 auto; }
-.login .lead { margin-bottom: 28px; }
+.signin { max-width: 560px; margin: 0 auto; }
+.signin-head { text-align: center; display: grid; justify-items: center; margin-bottom: 28px; }
+.signin-head .display { font-size: clamp(2.5rem, 1.8rem + 3.4vw, 4rem); line-height: 1.02; }
+.signin-head .lead { margin-inline: auto; }
+.signin > .notice { margin-bottom: 18px; }
+.crest-stage.small { width: 150px; height: 150px; margin-bottom: 12px; }
+.crest-stage.small .rays { inset: -60px; }
+.crest-stage.small .crest { width: 112px; height: 112px; border-radius: 28px; }
 .login-mark { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 24px; margin-bottom: 20px;
   background: linear-gradient(180deg, var(--gold-hi), var(--gold) 50%, var(--gold-lo)); color: var(--on-gold); box-shadow: var(--glow); }
 .login-mark svg { width: 38px; height: 38px; }
+
+.login-card {
+  padding: clamp(20px, 5vw, 36px); border-radius: var(--r-lg);
+  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow);
+  backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+}
+.login-card .field:first-of-type { margin-top: 0; }
+.login-card .btn.wide { margin-top: 24px; min-height: 64px; font-size: 1.25rem; }
+.login-card .notice { margin: 20px 0 0; align-items: flex-start; }
+.login-card .notice p { flex-basis: 180px; }
+.login-card .notice > svg { margin-top: 1px; }
+.login-card .field input { min-width: 0; }
+
+/* password box with a Show / Hide button inside it */
+.pw-wrap { position: relative; display: flex; }
+.pw-wrap input { padding-right: 112px; }
+.pw-toggle {
+  position: absolute; right: 6px; top: 6px; bottom: 6px; display: inline-flex; align-items: center; gap: 6px;
+  min-width: 96px; padding: 0 14px; justify-content: center; border-radius: 12px;
+  border: 1px solid var(--line-strong); background: var(--surface-2); color: var(--ink); font-weight: 800; font-size: 1rem;
+}
+.pw-toggle:hover { border-color: var(--gold-lo); }
+.pw-toggle[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); border-color: transparent; }
+.pw-toggle svg { width: 22px; height: 22px; }
+
+/* "Keep me signed in" */
+.check { position: relative; display: flex; align-items: center; gap: 14px; margin-top: 22px; min-height: var(--tap); cursor: pointer; }
+.check input { position: absolute; opacity: 0; width: 32px; height: 32px; margin: 0; left: 0; cursor: pointer; }
+.check-box {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px;
+  border: 2px solid var(--line-strong); background: var(--surface-solid); color: transparent; transition: all 0.2s var(--ease);
+}
+.check-box svg { width: 22px; height: 22px; stroke-width: 3; }
+.check input:checked + .check-box { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
+.check input:focus-visible + .check-box { outline: 3px solid var(--gold); outline-offset: 3px; }
+.check-text { display: grid; font-weight: 700; line-height: 1.35; }
+.check-text small { font-weight: 500; color: var(--muted); font-size: var(--fs-sm); }
+
+.forgot { margin-top: 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-2); }
+.forgot summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: var(--tap); padding: 0 18px; font-weight: 700; color: var(--gold-ink); border-radius: 16px;
+}
+.forgot summary::-webkit-details-marker { display: none; }
+.forgot summary::after { content: "+"; font: 600 1.5rem/1 var(--sans); }
+.forgot[open] summary::after { content: "–"; }
+.forgot p { padding: 0 18px 18px; }
+.login-card .privacy { margin-top: 18px; }
+
+.lock-box p { display: grid; gap: 2px; }
+.lock-line { font-size: var(--fs); }
+.lock-time { font: 700 2.25rem/1.1 var(--serif); color: var(--late); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+.rules { list-style: none; margin: 18px 0 0; padding: 14px 16px; display: grid; gap: 8px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
+.rules li { display: flex; align-items: center; gap: 12px; font-weight: 600; color: var(--muted); }
+.rule-dot { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-strong); }
+.rule-dot svg { width: 16px; height: 16px; stroke-width: 3; }
+.rules li.ok { color: var(--ink); }
+.rules li.ok .rule-dot { background: var(--free); border-color: var(--free); color: var(--bg); }
+.rules li.no { color: var(--late); }
+.rules li.no .rule-dot { border-color: var(--late); color: var(--late); }
+.signin-alt { margin-top: 14px; text-align: center; color: var(--muted); }
+.signin-cancel { margin-top: 12px !important; }
+
+/* ================================================================ HOME: your instruments */
+
+.mine { max-width: 760px; margin: 0 auto 36px; }
+.mine-title { font: 600 1.375rem/1.2 var(--serif); margin-bottom: 12px; }
+.mine-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mine-item {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center;
+  padding: 14px 18px; border-radius: var(--r); border: 1px solid var(--line-strong); border-left: 5px solid var(--t);
+  background: var(--surface); color: var(--ink); text-decoration: none; box-shadow: var(--shadow-sm);
+  transition: border-color 0.25s, transform 0.25s var(--ease);
+}
+.mine-item:hover { transform: translateY(-2px); border-color: var(--gold-lo); border-left-color: var(--t); }
+.mine-words { display: grid; min-width: 0; }
+.mine-words b { font-size: 1.125rem; }
+.mine-state { color: var(--t); font-weight: 700; }
+.mine-due { display: grid; text-align: right; color: var(--muted); font-size: var(--fs-sm); }
+.mine-due b { color: var(--ink); white-space: nowrap; }
+@media (max-width: 520px) {
+  .mine-item { grid-template-columns: auto minmax(0, 1fr); }
+  .mine-due { grid-column: 2; text-align: left; display: block; }
+  .mine-due b { margin-left: 4px; }
+}
+
+/* ================================================================ COMMITTEE */
 
 .dash-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
 .dash-head .display { font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem); }

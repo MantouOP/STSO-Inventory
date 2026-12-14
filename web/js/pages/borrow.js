@@ -1,16 +1,17 @@
-/* Borrow: a four-step wizard, one question per screen.
-   1 Who are you   2 Which instrument   3 Until when   4 Check and send
-   Sends POST request (submit_request in sql/09_rest_api.sql), which checks
-   every rule again; nothing is lent until a teacher approves. */
+/* Borrow: a three-step wizard, one question per screen.
+   1 Which instrument   2 Until when   3 Check and send
+   The name and class come from the signed-in account. Sends POST me/request
+   (docs/LOGIN_API.md), which checks every rule again; nothing is lent until
+   a teacher approves. */
 
 import { esc, ICON, money, listJoin, sectionIcon, $ } from '../ui.js';
 import { LIMIT, dueOptions, fmtDate } from '../rules.js';
-import { store, postForm, loadPublic, rememberMe, recallMe } from '../api.js';
+import { store, call, loadData } from '../api.js';
 import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
 import { redraw } from '../redraw.js';
 
-const STEPS = ['You', 'Instrument', 'Return date', 'Send'];
-const blank = () => ({ ...recallMe(), codes: [], due: '', remark: '' });
+const STEPS = ['Instrument', 'Return date', 'Send'];
+const blank = () => ({ codes: [], due: '', remark: '' });
 
 const W = { step: 1, v: blank(), bad: {}, error: null, errorFix: null, sending: false, sent: null, sec: 'all', usedCode: null };
 
@@ -32,18 +33,6 @@ function field(id, name, label, help, input) {
     ${input.replace('<input', `<input id="${id}" name="${name}" aria-describedby="${help ? `${id}-help` : ''}${err ? ` ${id}-err` : ''}"${err ? ' aria-invalid="true"' : ''}`)}
     ${err ? `<p class="field-err" id="${id}-err">${ICON.alert}${esc(err)}</p>` : ''}
   </div>`;
-}
-
-function stepWho() {
-  const v = W.v;
-  return `<h2 class="q">Who are you?</h2>
-    <p class="q-help">Type them exactly as on your STSO member form, so the teacher knows it's you.</p>
-    ${field('b-name', 'name', 'Full name', '', `<input autocomplete="name" maxlength="80" placeholder="e.g. Lim Jia Hui" value="${esc(v.name)}">`)}
-    <div class="field-pair">
-      ${field('b-cls', 'cls', 'Class', '', `<input maxlength="20" autocomplete="off" placeholder="e.g. 4 Dedikasi" value="${esc(v.cls)}">`)}
-      ${field('b-ic4', 'ic4', 'Last 4 digits of your IC', '', `<input inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 0001" value="${esc(v.ic4)}" class="digits">`)}
-    </div>
-    <p class="privacy">${ICON.lock}Only these 4 digits are checked. Your full IC is never shown.</p>`;
 }
 
 function stepWhat(m) {
@@ -88,35 +77,33 @@ function slip(m) {
   const v = W.v;
   const due = dueOptions(m.today).find((o) => o.value === v.due);
   const items = v.codes.map((c) => m.byCode[c]).filter(Boolean);
-  const row = (label, value, step) => `<div class="slip-row"><dt>${label}</dt><dd>${value}</dd><dd class="slip-edit"><button type="button" class="link-btn" data-action="goto" data-step="${step}">Change<span class="sr-only"> ${label}</span></button></dd></div>`;
+  const me = store.me || {};
+  const row = (label, value, step) => `<div class="slip-row"><dt>${label}</dt><dd>${value}</dd><dd class="slip-edit">${step ? `<button type="button" class="link-btn" data-action="goto" data-step="${step}">Change<span class="sr-only"> ${label}</span></button>` : ''}</dd></div>`;
   return `<div class="slip">
     <div class="slip-head"><img src="assets/stso-mark.png" width="36" height="36" alt=""><div><p class="slip-title">Borrowing request</p><p class="slip-sub">Sam Tet Symphony Orchestra</p></div></div>
     <dl>
-      ${row('Name', `<b>${esc(v.name)}</b>, ${esc(v.cls)}`, 1)}
-      ${row(items.length > 1 ? 'Instruments' : 'Instrument', items.map((i) => `<b>${esc(i.code)}</b> <span class="quiet">${esc(i.brand)}</span>`).join('<br>'), 2)}
-      ${row('Return by', due ? `<b>${fmtDate(due.iso)}</b>` : '', 3)}
-      ${v.remark ? row('Note', esc(v.remark), 3) : ''}
+      ${row('Name', `<b>${esc(me.name)}</b>${me.class_name ? `, ${esc(me.class_name)}` : ''}`, 0)}
+      ${row(items.length > 1 ? 'Instruments' : 'Instrument', items.map((i) => `<b>${esc(i.code)}</b> <span class="quiet">${esc(i.brand)}</span>`).join('<br>'), 1)}
+      ${row('Return by', due ? `<b>${fmtDate(due.iso)}</b>` : '', 2)}
+      ${v.remark ? row('Note', esc(v.remark), 2) : ''}
     </dl>
     <div class="slip-fee"><span>Rental fee, paid once after approval</span><b>${due ? money(due.fee) : ''}</b></div>
   </div>`;
 }
 
-function stepSend(m, store) {
-  const offline = store.source !== 'live';
+function stepSend(m) {
   return `<h2 class="q">Check and send</h2>
     <p class="q-help">Is everything right? Tap <b>Change</b> to fix anything.</p>
     ${slip(m)}
-    ${W.error ? `<div class="notice bad" role="alert" tabindex="-1" id="send-error">${ICON.alert}<p>${esc(W.error)}</p>${W.errorFix ? `<button class="btn small" type="button" data-action="goto" data-step="${W.errorFix}">Fix it</button>` : ''}</div>` : ''}
-    ${offline ? `<div class="notice" role="status">${ICON.clock}<p>The school database isn't answering, so requests can't be sent right now. Please try again later, or ask a teacher for a paper slip.</p><button class="btn small" type="button" data-action="retry">${ICON.refresh}Try again</button></div>` : ''}`;
+    ${W.error ? `<div class="notice bad" role="alert" tabindex="-1" id="send-error">${ICON.alert}<p>${esc(W.error)}</p>${W.errorFix ? `<button class="btn small" type="button" data-action="goto" data-step="${W.errorFix}">Fix it</button>` : ''}</div>` : ''}`;
 }
 
-function nav(store) {
+function nav() {
   const last = W.step === STEPS.length;
-  const offline = store.source !== 'live';
   return `<div class="wizard-nav">
     ${W.step > 1 ? `<button type="button" class="btn ghost lg" data-action="back">${ICON.back}Back</button>` : '<span></span>'}
     ${last
-      ? `<button type="submit" class="btn primary lg" ${offline || W.sending ? 'disabled' : ''}${W.sending ? ' aria-busy="true"' : ''}>${W.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : `Send request ${ICON.arrow}`}</button>`
+      ? `<button type="submit" class="btn primary lg" ${W.sending ? 'disabled aria-busy="true"' : ''}>${W.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : `Send request ${ICON.arrow}`}</button>`
       : `<button type="submit" class="btn primary lg">Next ${ICON.arrow}</button>`}
   </div>`;
 }
@@ -147,16 +134,10 @@ function check(step, m) {
   const v = W.v;
   const bad = {};
   if (step === 1) {
-    if (!v.name.trim()) bad.name = 'Type your full name.';
-    else if (v.name.trim().split(/\s+/).length < 2) bad.name = 'Type your full name, not just one word.';
-    if (!v.cls.trim()) bad.cls = 'Type your class.';
-    if (!/^\d{4}$/.test(v.ic4)) bad.ic4 = 'Type exactly 4 numbers.';
-  }
-  if (step === 2) {
     v.codes = v.codes.filter((c) => m.byCode[c] && m.byCode[c].state === 'Available');
     if (!v.codes.length) bad.codes = 'Tap an instrument to choose it.';
   }
-  if (step === 3 && !dueOptions(m.today).some((o) => o.value === v.due)) bad.due = 'Tap a month.';
+  if (step === 2 && !dueOptions(m.today).some((o) => o.value === v.due)) bad.due = 'Tap a month.';
   return bad;
 }
 
@@ -189,18 +170,17 @@ async function send(m) {
   const v = W.v;
   const due = dueOptions(m.today).find((o) => o.value === v.due);
   try {
-    const j = await postForm('request', {
-      full_name: v.name.trim(), class_name: v.cls.trim(), ic4: v.ic4, codes: v.codes.join(','), due_month: v.due, remark: v.remark.trim(),
-    });
+    const j = await call('me/request', { codes: v.codes.join(','), due_month: v.due, remark: v.remark.trim() });
     if (j.ok) {
-      rememberMe(v);
       W.sent = { id: j.loan_id, due: j.due_date || due.iso, codes: [...v.codes], fee: due.fee };
-      loadPublic();
+      loadData();
     } else {
       W.error = j.message || 'The request was not accepted.';
-      W.errorFix = /member matches|name and class/i.test(W.error) ? 1 : /instrument|out on loan|cannot be lent|hold/i.test(W.error) ? 2 : /month/i.test(W.error) ? 3 : null;
+      W.errorFix = /instrument|out on loan|cannot be lent|hold/i.test(W.error) ? 1 : /month/i.test(W.error) ? 2 : null;
     }
   } catch (err) {
+    W.sending = false;
+    if (err.auth) return; // main.js shows Sign in or Choose your password; the wizard keeps its answers
     console.warn('The request did not go through:', err);
     W.error = "The school database didn't answer, so your request may not have arrived. Check My Request before you try again.";
   }
@@ -230,25 +210,24 @@ export default {
     }
     if (loading(store)) return pageHead('Borrow', 'Borrow an instrument') + skeleton(1, 'tall');
     if (!m) return pageHead('Borrow', 'Borrow an instrument') + dataNotice(store);
-    const body = [stepWho, stepWhat, stepWhen, stepSend][W.step - 1](m, store);
+    const body = [stepWhat, stepWhen, stepSend][W.step - 1](m);
     return `<div class="wizard">
       <p class="eyebrow">Borrow an instrument</p>
       <h1 class="sr-only">Borrow an instrument, step ${W.step} of ${STEPS.length}: ${STEPS[W.step - 1]}</h1>
       ${progress()}
-      ${W.step < STEPS.length && store.source === 'snapshot' ? dataNotice(store) : ''}
+      ${dataNotice(store)}
       <form class="wizard-card" novalidate autocomplete="on">
         <div class="wizard-body">${body}</div>
-        ${nav(store)}
+        ${nav()}
       </form>
     </div>`;
   },
   onInput(e) {
     const { name, value } = e.target;
-    if (!(name in W.v) || name === 'codes') return;
-    W.v[name] = name === 'ic4' ? value.replace(/\D/g, '').slice(0, 4) : value;
-    if (name === 'ic4' && e.target.value !== W.v.ic4) e.target.value = W.v.ic4;
-    if (W.bad[name]) { delete W.bad[name]; redraw(); }
+    if (name !== 'remark') return;
+    W.v.remark = value;
   },
+  reset,
   enter() {
     // Coming back to Borrow after a request was sent starts a fresh one.
     if (W.sent) reset();
@@ -282,6 +261,6 @@ export default {
     W.bad = check(W.step, m);
     if (Object.keys(W.bad).length) { redraw(); focusFirstProblem(); return; }
     if (W.step < STEPS.length) go(W.step + 1);
-    else if (store.source === 'live') send(m);
+    else send(m);
   },
 };
