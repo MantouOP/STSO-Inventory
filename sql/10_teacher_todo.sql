@@ -258,7 +258,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         BEGIN
             SELECT COUNT(*) INTO v_paid FROM payment WHERE loan_id = p_loan_id;
             IF v_paid > 0 THEN
-                add('<div class="todo-fee is-paid">Fee paid</div>');
+                add('<div class="todo-fee is-paid" data-loan="' || p_loan_id || '">Fee paid</div>');
                 RETURN;
             END IF;
             SELECT MAX(rr.fee_rm) INTO v_fee

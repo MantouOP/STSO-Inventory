@@ -37,6 +37,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-15 00:30 MYT — Keep verified DuitNow receipts viewable in Teacher APEX
+- **Author / Agent:** Chew Wei Jian (+ Antigravity)
+- **Commit / Status:** `main` (pending `12_payment_proofs.sql`, `10_teacher_todo.sql`, and APEX `166554` upload)
+- **Deployment Sync:** Git [x] · Oracle SQL 10/12 [ ] · APEX CSS/JS [ ] · Vercel `web/` [x]
+- **Files Changed:** `sql/12_payment_proofs.sql`, `sql/10_teacher_todo.sql`, `apex/stso-teachers.js`, `apex/stso.css`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Updated `proof_list` and `proof_image` in `sql/12_payment_proofs.sql` so authenticated teachers can view `Verified` DuitNow receipts in read-only mode (while `proof_verify` and `proof_reject` remain strictly locked to `Submitted`).
+  - Added `data-loan` to `.todo-fee.is-paid` in `sql/10_teacher_todo.sql` so paid active loans on `Return Instrument` display a `DuitNow verified` badge + read-only `View receipt` button.
+  - Added a collapsible `Verified DuitNow receipts (N)` archive inside `Record Payment` (`apex/stso-teachers.js`, `apex/stso.css`) so closed historical loans' receipts remain accessible too.
+- **Verification:**
+  - `node --check apex/stso-teachers.js`, `node tests/receipt-status.mjs`, `git diff --check`, and UTC+8/`SYSDATE` SQL checks passed.
+
 ### 2026-12-15 00:03 MYT — DuitNow receipt rollout verified
 
 - Codex merged `b29c50d` with `896188c` in `161ee66` and shipped the student feedback fix in `7ac11a3`. Git, Oracle, App 166554 and Vercel are synced. No seed import or reset scripts ran.

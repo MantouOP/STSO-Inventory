@@ -129,17 +129,22 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
         IF v_job = 'proof_list' THEN
             OPEN v_items FOR
                 SELECT p.proof_id AS "proof_id", p.loan_id AS "loan_id", p.revision AS "revision",
-                       p.amount_rm AS "amount_rm", p.reference_note AS "reference_note", p.status AS "status"
+                       p.amount_rm AS "amount_rm", p.reference_note AS "reference_note", p.status AS "status",
+                       TO_CHAR(p.verified_at, 'YYYY-MM-DD HH24:MI') AS "verified_at"
                   FROM payment_proof p
-                 WHERE p.status IN ('Submitted','Rejected') AND NOT EXISTS
-                       (SELECT 1 FROM payment f WHERE f.loan_id = p.loan_id);
+                 WHERE p.status = 'Verified'
+                    OR (p.status IN ('Submitted','Rejected') AND NOT EXISTS
+                        (SELECT 1 FROM payment f WHERE f.loan_id = p.loan_id))
+                 ORDER BY p.proof_id DESC;
             apex_json.open_object;
             apex_json.write('items',v_items);
         ELSIF v_job IN ('proof_image','proof_verify','proof_reject') THEN
             SELECT * INTO v_proof FROM payment_proof
              WHERE loan_id = TO_NUMBER(apex_application.g_x02)
                AND proof_id = TO_NUMBER(apex_application.g_x03)
-               AND revision = TO_NUMBER(apex_application.g_x04) AND status = 'Submitted';
+               AND revision = TO_NUMBER(apex_application.g_x04)
+               AND ((v_job = 'proof_image' AND status IN ('Submitted','Verified'))
+                    OR (v_job <> 'proof_image' AND status = 'Submitted'));
             IF v_job = 'proof_image' THEN
                 apex_json.open_object;
                 apex_json.write('image',v_proof.receipt_data);

@@ -183,6 +183,7 @@
   }
 
   async function showReceiptModal(proof) {
+    const readOnly = proof.status === 'Verified';
     const dlg = element('dialog', 'stso-receipt-modal');
     const title = 'DuitNow receipt · Request ' + proof.loan_id;
     dlg.setAttribute('aria-label', title);
@@ -221,9 +222,11 @@
       }
     }
     verify.disabled = reject.disabled = true;
-    actions.append(close, reject, verify);
+    if (readOnly) actions.append(close);
+    else actions.append(close, reject, verify);
     dlg.append(element('h3', '', title), element('p', 'todo-meta', 'RM ' + proof.amount_rm +
-      (proof.reference_note ? ' · Reference ' + proof.reference_note : '')), status, image, actions);
+      (proof.reference_note ? ' · Reference ' + proof.reference_note : '') +
+      (proof.verified_at ? ' · Verified ' + proof.verified_at : '')), status, image, actions);
     dlg.addEventListener('cancel', event => { if (close.disabled) event.preventDefault(); });
     dlg.addEventListener('close', () => dlg.remove(), { once: true });
     document.body.append(dlg);
@@ -233,22 +236,39 @@
       if (!data?.startsWith('data:image/jpeg;base64,')) throw new Error('Invalid image');
       image.src = data;
       await image.decode();
-      image.hidden = verify.disabled = reject.disabled = false;
-      status.textContent = 'Match the amount and reference with the STSO bank statement before verifying.';
+      image.hidden = false;
+      if (!readOnly) verify.disabled = reject.disabled = false;
+      status.textContent = readOnly
+        ? 'Verified DuitNow receipt (saved for reference).'
+        : 'Match the amount and reference with the STSO bank statement before verifying.';
     } catch {
-      status.textContent = 'Receipt unavailable. Refresh the list or reject an unreadable receipt.';
-      reject.disabled = false;
+      status.textContent = readOnly
+        ? 'Receipt unavailable.'
+        : 'Receipt unavailable. Refresh the list or reject an unreadable receipt.';
+      if (!readOnly) reject.disabled = false;
     }
   }
 
   async function attachPaymentProofs(todo) {
     const section = todo.querySelector('#todo-pay');
     const cash = [...todo.querySelectorAll('[data-todo="paid"]')];
+    const paidTags = [...todo.querySelectorAll('.todo-fee.is-paid[data-loan]')];
     cash.forEach(btn => { btn.disabled = true; });
     try {
       const { items } = await receiptRequest('proof_list');
       if (!todo.isConnected) return;
+      const verified = [];
       for (const proof of items) {
+        if (proof.status === 'Verified') {
+          verified.push(proof);
+          for (const tag of paidTags.filter(el => el.dataset.loan === String(proof.loan_id))) {
+            if (!tag.querySelector('.stso-view-proof')) {
+              tag.append(' ', element('span', 'stso-proof-badge', 'DuitNow verified'),
+                ' ', button('t-Button stso-view-proof', 'View receipt', () => showReceiptModal(proof)));
+            }
+          }
+          continue;
+        }
         const matches = cash.filter(btn => btn.dataset.loan === String(proof.loan_id));
         if (proof.status === 'Rejected') {
           for (const btn of matches) btn.before(element('span', 'stso-proof-badge is-rejected', 'Receipt rejected'));
@@ -270,6 +290,25 @@
           const tile = document.querySelector('[aria-controls="todo-pay"] .stso-task-count');
           if (tile) tile.textContent = count.textContent + ' unpaid';
         }
+      }
+      if (verified.length && section) {
+        const archive = element('details', 'stso-verified-proofs');
+        archive.append(element('summary', '', 'Verified DuitNow receipts (' + verified.length + ')'));
+        for (const proof of verified) {
+          const row = element('article', 'todo-card');
+          row.append(
+            element('div', 'todo-main', ''),
+            button('t-Button stso-view-proof', 'View receipt', () => showReceiptModal(proof))
+          );
+          row.firstChild.append(
+            element('p', 'todo-name', 'Request ' + proof.loan_id + ' · RM ' + proof.amount_rm),
+            element('p', 'todo-meta',
+              (proof.verified_at ? 'Verified ' + proof.verified_at : 'Verified') +
+              (proof.reference_note ? ' · Ref: ' + proof.reference_note : ''))
+          );
+          archive.append(row);
+        }
+        section.append(archive);
       }
     } catch {
       section.querySelector('.todo-hint').textContent = 'Could not check DuitNow receipts. Refresh before taking cash.';
