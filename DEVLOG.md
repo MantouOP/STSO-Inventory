@@ -43,11 +43,11 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Deployment Sync:** Git [x] · Oracle SQL 00–07 [ ] (`11_prod_seed_data.sql` ready to run) · ORDS 09 [x] · APEX CSS [x] · Vercel `web/` [x]
 - **Files Changed:** `sql/11_prod_seed_data.sql`, `DEVLOG.md`
 - **Summary & Rationale:**
-  - Added an additive production-scale seed script (`sql/11_prod_seed_data.sql`) grounded in the official `STSO instruments borrowing form.pdf` and Teacher Advisor interview notes (`STSO_Database_System_Interview_Result.pdf`).
-  - Expands the database from 99 baseline rows to **20 sections** (all 19 borrowing-form instruments + Percussion), **5 teacher advisors**, **122 instruments** (with official replacement prices and realistic Good/Fair/Damaged/Written Off mix), **96 synthetic PDPA-safe student members**, **105 loans** (Closed historical, Active, Overdue, Pending, Rejected), and **70 payment records**.
+  - Added an additive production-scale seed script (`sql/11_prod_seed_data.sql`) grounded in the 2025 Logbook Photo (151 strings/woodwinds/brass), `Stock Check 2023 FULL.docx` (42 symphonic & auxiliary percussion), `STSO instruments borrowing form.pdf` official prices, and the ~160 member count.
+  - Expands the database from 99 baseline rows to **20 sections** (all 19 borrowing-form instruments + Percussion), **5 teacher advisors**, **193 playable instruments** (~RM 954k+ total replacement value), **160 synthetic PDPA-safe student members**, **160 loans** (70+ Closed history, Active, Overdue, Pending, Rejected), and **116 payment records**.
   - Leaves `04_sample_data.sql` IDs (`1..15` / `900..902` and base 30 instruments) untouched so `07_tests.sql` (`T01`–`T40`) and `10_committee_tests.sql` (`C01`–`C15`) remain compatible.
 - **Verification:**
-  - Static Python validation verified all 90 new loans, 102 loan items, 63 payments, 80 synthetic members, and 92 instruments against `01_create_tables.sql` CHECK constraints, `02_triggers.sql` (`BR1`–`BR11`), and zero bare `SYSDATE` usage.
+  - Static Python validation verified all 145 new loans, 162 loan items, 109 payments, 144 synthetic members, and 163 new instruments against `01_create_tables.sql` CHECK constraints, `02_triggers.sql` (`BR1`–`BR11`), and zero bare `SYSDATE` usage.
   - Not yet executed on live `oracleapex.com` SQL Workshop (ready for team/APEX run).
 
 ### 2026-12-14 17:37 MYT — Published the four teacher tasks
