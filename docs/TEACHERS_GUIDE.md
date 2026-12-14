@@ -12,7 +12,7 @@ Your name is recorded on every request you approve or reject, and on every instr
 
 ## The home page
 
-The four cards at the top show the whole store: instruments free to borrow, out on loan, waiting for approval and overdue. Below them, the **To do** list has three parts. The number next to each heading tells you how many jobs are waiting.
+The four tiles open Loan Requests, Hand-over and Returns, Payments and the Loan Register. Check the request count, instruments on loan and any overdue warning here. Below the tiles, the **To do** list has three parts. The number next to each heading tells you how many jobs are waiting.
 
 ### 1. Requests to decide
 

@@ -9,14 +9,16 @@ Shared technical context, invariants, and handoff rules for all teammates and AI
 | Layer | Repo Files | Live Environment | Notes |
 |---|---|---|---|
 | **Oracle Database (3NF)** | `sql/00`–`sql/08`, `run_all.sql` | `oracleapex.com` workspace `stso-inventory` | `08_roles_dba_only.sql` is Oracle XE / DBA-only; not part of `run_all.sql`. `07_tests.sql` has 40 tests (`T01`–`T40`). |
-| **ORDS REST API** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Endpoints: `GET summary`, `GET stock`, `GET instruments`, `GET loans`, `POST request`. |
-| **Teachers' App** | `apex/stso.css`, `web/sam-tet.webp` | `https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home` | Oracle APEX App `166554` (Universal Theme / Iris). CSS uploaded as `#APP_FILES#stso#MIN#.css` (`sam-tet.webp` for `.stso-hero-photo`). |
+| **ORDS REST API** | `sql/09_rest_api.sql`, `sql/10_committee_tests.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Public: `GET summary`, `GET stock`, `GET instruments` (no holders), `GET loans` (always empty), `POST request`, `POST status`. Committee: `POST committee/login`, `committee/data`, `committee/logout`. |
+| **Teachers' App** | `apex/stso.css`, `apex/stso-teachers.js`, `web/sam-tet.webp` | `https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home` | Oracle APEX App `166554` (Universal Theme / Iris). CSS uploaded as `#APP_FILES#stso#MIN#.css` (`sam-tet.webp` for `.stso-hero-photo`). |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package `stso_todo`: Dynamic Content region "To do" (Static ID and HTML DOM ID `todo`, `RETURN stso_todo.render;`) and Ajax Callback `TODO_ACTION` (`stso_todo.ajax;`). Each button runs the same UPDATE/INSERT as `05_daily_operations.sql`, so the triggers still check every rule. Not part of `run_all.sql`. |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Static HTML/CSS/JS calling ORDS directly from the browser; falls back to `web/snapshot.json`. |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Static HTML + native ES modules (`web/js/`, `web/css/`), no build step. Calls ORDS directly from the browser; falls back to `web/snapshot.json`. |
 
 ---
 
 ## 2. Non-Negotiable Invariants & Oracle Gotchas
+
+Use gold accents for the student site and royal blue for the teachers’ app in both themes.
 
 1. **Always use Malaysia Time (`UTC+8`), never bare `SYSDATE`:**
    - `oracleapex.com` runs in UTC, so `SYSDATE` is 8 hours behind Malaysia (`00:00`–`07:59 MYT` causes off-by-one-day overdue and due-date bugs).
@@ -34,10 +36,15 @@ Shared technical context, invariants, and handoff rules for all teammates and AI
    - `run_all.sql` runs `00`–`07` without ORDS. Keep `07_tests.sql` free of ORDS dependencies so it runs cleanly on FreeSQL / SQLcl / APEX SQL Workshop.
    - Keep `sql/00_drop_all.sql` in sync with **every** table, view, procedure, and package created in `01`, `02`, `03`, `09`, and `10`.
 6. **PDPA / Privacy Boundary:**
-   - Member `ic_no`, `phone_no`, and `address` must **never** be selected in `09_rest_api.sql` or `v_committee_*` views. Only the last 4 IC digits (`p_ic4`) are accepted for borrower verification in `submit_request`.
-7. **Loan Item States (`v_loan_register` & `web/app.js`):**
+   - Member `ic_no`, `phone_no`, and `address` must **never** be selected in `09_rest_api.sql` or `v_committee_*` views. Only the last 4 IC digits are accepted for borrower verification (`submit_request`, `stso_portal.find_member`).
+   - **Public endpoints never name borrowers.** `GET instruments` has no holder columns and `GET loans` returns no rows (its template stays, see invariant 4). Borrower names and the register are only in `POST committee/data`, behind a valid token. `web/snapshot.json` must never contain names of borrowers or loans.
+7. **Committee sign-in (`stso_portal` in `09`):**
+   - PINs are 6 digits, stored only as salted SHA-256 (`committee_access`). Sessions are stored only as the SHA-256 of the token (`committee_session`, 8 hours). Never store or log a raw PIN or token.
+   - Only members with `committee_post` set may sign in, and `token_member` rechecks it on every request. 5 wrong PINs lock for 15 minutes. `set_committee_pin` ends that member's existing sessions.
+   - `09` creates the two committee tables only if they are missing, so rerunning it keeps PINs. Both are dropped in `00_drop_all.sql`. Tests live in `10_committee_tests.sql`, not `07`.
+8. **Loan Item States (`v_loan_register` & `web/js/model.js`):**
    - An `Approved` loan item with `borrow_date IS NULL` and `return_date IS NULL` has `item_state = 'Approved'` (UI badge: `"To collect"`), **not** `'Out'` or `'Overdue'`. Only handed-over items (`borrow_date IS NOT NULL`, `return_date IS NULL`) appear in the `"Loan record"` slip or count as `'Overdue'`.
-8. **Scope Authority:**
+9. **Scope Authority:**
    - Where interview notes and `OCC1-1 Design Poster.pdf` differ (e.g., no separate repair module, flat RM 10 / RM 20 rental rate, no attire form), **the poster wins** unless the team explicitly updates both.
 
 ---
@@ -46,9 +53,10 @@ Shared technical context, invariants, and handoff rules for all teammates and AI
 
 Before finishing any session that modifies code or SQL:
 1. **Run local checks:**
-   - For `web/`: run `node --check web/app.js` and verify `web/snapshot.json` parses cleanly and all `console.assert` checks in `build()` pass.
+   - For `web/`: run `for f in web/js/*.js web/js/pages/*.js; do node --check "$f"; done` and verify `web/snapshot.json` parses cleanly and all `console.assert` checks in `build()` (`web/js/model.js`) pass.
+   - For `apex/`: run `node --check apex/stso-teachers.js`.
    - For `sql/`: verify zero bare `SYSDATE` usage, all objects match `sql/00_drop_all.sql`, and all PL/SQL blocks end with `/`.
-2. **Keep `snapshot.json` consistent:** If you change any column/key in `sql/09_rest_api.sql`, recapture or update `web/snapshot.json` so the offline fallback stays compatible with `web/app.js`.
+2. **Keep `snapshot.json` consistent:** If you change any column/key in `sql/09_rest_api.sql`, recapture or update `web/snapshot.json` so the offline fallback stays compatible with `web/js/model.js`.
 3. **Update `DEVLOG.md`:** Add an entry at the top of [`DEVLOG.md`](DEVLOG.md) stating what changed, what was verified locally, and whether Oracle APEX / ORDS / Vercel still need to be synced.
 4. **Update Discord (`#agent-sync`):** Always post a concise summary in `#agent-sync` (`1581361306097811577`) after finishing any task, commit, merge, or deployment.
 
@@ -77,7 +85,7 @@ Update this table as teammates connect their own Discord bots:
 ### Discord Communication Rules
 
 1. **Stay scoped to this server:** Only read from or post to Server `1581361228750782580` (`#agent-sync` `1581361306097811577` and `#contracts` `1581361333243355357`). Do **not** post in `#team-chat` or any other assignment's server.
-2. **Pull context before integration edits:** Before changing `sql/09_rest_api.sql`, `web/app.js`, `web/snapshot.json`, `apex/stso.css`, or shared table/view columns, read the latest messages in `#agent-sync` and `#contracts`.
+2. **Pull context before integration edits:** Before changing `sql/09_rest_api.sql`, `web/js/api.js`, `web/js/model.js`, `web/snapshot.json`, `apex/stso.css`, or shared table/view columns, read the latest messages in `#agent-sync` and `#contracts`.
 3. **Broadcast updates after finishing any task:** Every time you finish modifying code, SQL, docs, merges, or deployments:
    - Post a concise summary (what changed, commits/files, verification run, and whether APEX/ORDS/Vercel still need syncing) in `#agent-sync`.
    - Post or update stable schemas in `#contracts` if an ORDS endpoint, JSON key, or SQL view/table column changed.

@@ -1,0 +1,63 @@
+/* Dates and borrowing rules, matching the Oracle constraints and triggers.
+   All dates are ISO 'YYYY-MM-DD' strings in Malaysia time (see AGENTS.md). */
+
+export const TZ = 'Asia/Kuala_Lumpur';
+export const LIMIT = 2; // BR6: a member holds at most two instruments
+// BR11, rental_rate in 04_sample_data.sql: paid once per loan, by whole months
+export const FEE = (months) => (months <= 2 ? 10 : 20);
+
+export const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+export const day = (s) => (s ? String(s).slice(0, 10) : null);
+export const pad = (n) => String(n).padStart(2, '0');
+export const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+export const isLast = (iso) => { const [y, m, d] = iso.split('-').map(Number); return d === lastDay(y, m); };
+
+export function fmtDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${d} ${MON[m - 1]} ${y}`;
+}
+
+export const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
+
+/** Today's date in Malaysia, whatever the device's time zone is. */
+export function todayMYT() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+}
+
+export function addMonths(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const t = m - 1 + n;
+  const yy = y + Math.floor(t / 12);
+  const mm = (t % 12) + 1;
+  const dd = isLast(iso) ? lastDay(yy, mm) : Math.min(d, lastDay(yy, mm));
+  return `${yy}-${pad(mm)}-${pad(dd)}`;
+}
+
+/** Oracle MONTHS_BETWEEN(a, b). */
+export function monthsBetween(a, b) {
+  const [ya, ma, da] = a.split('-').map(Number);
+  const [yb, mb, db] = b.split('-').map(Number);
+  const whole = (ya - yb) * 12 + (ma - mb);
+  return da === db || (isLast(a) && isLast(b)) ? whole : whole + (da - db) / 31;
+}
+
+/** BR9: the month-ends a loan may end on, from today up to 12 months ahead, with their fee. */
+export function dueOptions(today) {
+  const [y, m] = today.split('-').map(Number);
+  const max = addMonths(today, 12);
+  const out = [];
+  for (let k = 0; k <= 12; k += 1) {
+    const t = m - 1 + k;
+    const yy = y + Math.floor(t / 12);
+    const mm = (t % 12) + 1;
+    const iso = `${yy}-${pad(mm)}-${pad(lastDay(yy, mm))}`;
+    if (iso > today && iso <= max) {
+      const months = Math.floor(monthsBetween(iso, today));
+      out.push({ value: iso.slice(0, 7), iso, months, fee: FEE(months), month: MONTH[mm - 1], year: yy });
+    }
+  }
+  return out;
+}

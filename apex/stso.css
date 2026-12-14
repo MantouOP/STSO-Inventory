@@ -1,4 +1,4 @@
-/* STSO Inventory, teachers’ APEX app 166554. See README for static file setup. */
+/* STSO Inventory, teachers' APEX app 166554. Royal blue identifies staff actions. */
 
 @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
 
@@ -29,12 +29,12 @@
   --a-base-font-weight-semibold: 600;
 
   /* one hue, and the status colours of the website */
-  --ut-palette-primary: var(--stso-accent);
-  --ut-palette-primary-contrast: var(--stso-on-accent);
+  --ut-palette-primary: var(--stso-royal);
+  --ut-palette-primary-contrast: #fff;
   --ut-palette-primary-shade: var(--stso-accent-soft);
   --ut-palette-primary-text: var(--stso-accent);
-  --ut-palette-primary-alt: var(--stso-accent);
-  --ut-palette-primary-alt-contrast: var(--stso-on-accent);
+  --ut-palette-primary-alt: var(--stso-royal);
+  --ut-palette-primary-alt-contrast: #fff;
   --ut-palette-primary-alt-shade: var(--stso-accent-soft);
   --ut-palette-primary-alt-text: var(--stso-accent-ink);
   --ut-palette-info: var(--stso-accent);
@@ -65,14 +65,14 @@
   --ut-body-title-border-color: var(--stso-border);
   --ut-body-title-text-color: var(--stso-text);
   --ut-header-background-color: var(--stso-royal);
-  --ut-header-text-color: #fff;
-  --ut-header-border-color: var(--stso-royal-hover);
+  --ut-header-text-color: #f8fafc;
+  --ut-header-border-color: var(--stso-royal-active);
   --ut-header-box-shadow: none;
   --ut-body-nav-background-color: var(--stso-surface);
   --ut-body-nav-text-color: var(--stso-text);
   --ut-body-nav-border-color: var(--stso-border);
   --ut-body-nav-scrollbar-track-background-color: var(--stso-surface);
-  --ut-body-nav-scrollbar-thumb-background-color: #d1d5db;
+  --ut-body-nav-scrollbar-thumb-background-color: #cbd5e1;
   --ut-navtabs-background-color: var(--stso-surface);
   --ut-navtabs-text-color: var(--stso-text);
   --ut-navtabs-item-active-background-color: var(--stso-accent-soft);
@@ -87,18 +87,18 @@
   --ut-region-header-border-color: var(--stso-rule);
   --ut-region-text-color: var(--stso-text);
   --ut-component-border-color: var(--stso-border);
-  --ut-component-border-radius: 8px;
-  --ut-border-radius-lg: 8px;
-  --ut-shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
-  --a-button-border-radius: 6px;
-  --a-field-input-border-radius: 6px;
+  --ut-component-border-radius: 12px;
+  --ut-border-radius-lg: 12px;
+  --ut-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --a-button-border-radius: 10px;
+  --a-field-input-border-radius: 10px;
   --ut-login-page-background-color: var(--stso-ground);
   --ut-login-region-background-color: var(--stso-surface);
   --ut-login-region-filter: none;
-  --ut-login-region-box-shadow: 0 24px 48px -28px rgba(15, 23, 42, 0.35);
+  --ut-login-region-box-shadow: 0 24px 48px -28px rgba(15, 23, 42, 0.4);
 }
 
-/* The shared theme picker resolves Auto. Teachers use navy and sky blue in dark mode. */
+/* Auto follows the system. Light blue accents keep text readable on navy. */
 @media screen {
   :root[data-stso-theme="dark"] {
     color-scheme: dark;
@@ -132,7 +132,7 @@
     --ut-palette-danger-contrast: var(--stso-ground);
 
     --ut-body-title-background-color: var(--stso-ground);
-    --ut-body-nav-scrollbar-thumb-background-color: #70717d;
+    --ut-body-nav-scrollbar-thumb-background-color: #657b9b;
     --ut-body-actions-text-color: var(--stso-text);
     --ut-body-sidebar-text-color: var(--stso-text);
     --ut-breadcrumb-item-text-color: var(--stso-muted);
@@ -160,7 +160,7 @@
     --ut-field-label-text-color: var(--stso-text);
     --ut-field-fl-input-focus-icon-color: var(--stso-on-accent);
     --a-field-input-text-color: var(--stso-text);
-    --a-field-input-border-color: #70717d;
+    --a-field-input-border-color: #7085a5;
     --a-field-input-background-color: var(--stso-ground);
     --a-field-input-hover-background-color: var(--stso-raised);
     --a-field-input-focus-background-color: var(--stso-ground);
@@ -193,8 +193,8 @@
 
 body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialiased; }
 
-/* The blue header identifies teacher pages even with the menu collapsed. */
-.t-Header { border-bottom: 1px solid var(--ut-header-border-color); }
+/* The royal blue header with its "Teachers" badge identifies teacher pages. */
+.t-Header { border-bottom: 2px solid var(--ut-header-border-color); }
 .t-Header::before { display: none; }
 .t-Header-branding { background-color: var(--ut-header-background-color); }
 .t-Header-logo, .t-Header-logo-link, .t-Header-logo-link:hover {
@@ -208,7 +208,13 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   --a-button-hover-background-color: #0002;
 }
 .t-Header :is(.t-Button--header, .t-Button--headerTree):hover { background-color: #0002; }
-.t-Header-branding :focus-visible { outline: 2px solid white; outline-offset: 1px; }
+.t-Header-branding :focus-visible { outline: 3px solid #dbeafe; outline-offset: 2px; }
+.t-Header-logo-link::after {
+  content: "Teachers";
+  padding: 3px 10px; border-radius: 99px;
+  background: #e3eeff; color: #1e40af;
+  font: 800 .75rem/1.3 var(--a-base-font-family); letter-spacing: .04em; text-transform: uppercase;
+}
 
 /* side menu: quiet rows, the open page in the accent (the theme's own tree-view settings) */
 .t-Body-nav { border-right: 1px solid var(--stso-border); }
@@ -271,15 +277,16 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   background: var(--stso-surface);
   color: var(--stso-text);
   font: 700 .875rem/1.35 var(--a-base-font-family);
-  min-height: 42px;
+  min-height: 48px;
   cursor: pointer;
 }
 .stso-size { width: calc(100% - 20px); margin: 0 10px 20px; }
-.stso-size::before { content: "A+"; font: 700 1rem var(--stso-serif); }
+.stso-size::before { content: "A+"; font: 700 1.1rem var(--stso-serif); }
 .stso-size:hover, .stso-size[aria-pressed="true"] { background: var(--stso-accent-soft); border-color: var(--stso-accent); }
 .js-navCollapsed .t-Body-nav .stso-size { display: none; }
 @media screen {
-  html.stso-large { font-size: 112.5%; }
+  html { font-size: 112.5%; }
+  html.stso-large { font-size: 125%; }
   /* Universal Theme sets a 20rem body minimum that grows with text size. */
   .stso-large body { min-width: min(20rem, 100%); }
   .stso-large .t-Body-nav .t-TreeNav { --a-treeview-node-font-size: .84rem; }
@@ -291,29 +298,32 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-Header-logo-link { display: flex; align-items: center; gap: 10px; }
 .t-Header-logo-link::before, .stso-school::before {
   content: "";
-  background: #110d04 url("stso-mark.png") center / cover no-repeat;
+  background: #0f172a url("stso-mark.png") center / cover no-repeat;
   width: 36px;
   height: 36px;
   flex: none;
   border-radius: 10px;
-  box-shadow: 0 3px 12px #0f172a24;
+  box-shadow: 0 0 0 1px #93c5fd55, 0 4px 14px #2563eb40;
 }
 .t-Header .t-Button--header { border-radius: 99px; }
 .t-Body-title.stso-empty-title { display: none; }
 .t-Body-title:has(.stso-hero-photo) { position: static; background: transparent; border: none; }
 .t-Body-title > .stso-hero-photo { margin: 16px; }
 .stso-hero-photo.t-HeroRegion {
-  --ut-hero-region-text-color: #e2e8f0;
+  --ut-hero-region-text-color: #f8fafc;
+  position: relative;
   margin-bottom: 18px;
   padding: clamp(22px, 2.5vw, 38px);
-  background: linear-gradient(90deg, #071531fa, #102b5ed9 42%, #1644a040),
-              linear-gradient(0deg, #071531ed, transparent 70%),
-              #0f172a url("sam-tet.webp") center 48% / cover no-repeat;
-  border: none;
+  background: radial-gradient(ellipse 50% 90% at 50% -10%, #60a5fa40, transparent 70%),
+              linear-gradient(90deg, #091933fa, #091933d9 45%, #09193366),
+              linear-gradient(0deg, #091933f0, transparent 70%),
+              #091933 url("sam-tet.webp") center 48% / cover no-repeat;
+  border: 1px solid #93c5fd38;
   border-radius: 28px;
-  box-shadow: 0 18px 42px -22px #0f172a55;
+  box-shadow: 0 24px 50px -26px #091933aa;
   overflow: hidden;
 }
+/* fine blue staff lines */
 .stso-hero-photo::before {
   content: "";
   position: absolute;
@@ -321,7 +331,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   width: 54%;
   aspect-ratio: 800 / 180;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 180'%3E%3Cpath d='M0 32 Q200 10 400 32 T800 32 M0 52 Q200 30 400 52 T800 52 M0 72 Q200 50 400 72 T800 72 M0 92 Q200 70 400 92 T800 92 M0 112 Q200 90 400 112 T800 112' stroke='%2393c5fd' stroke-width='1.2' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
-  opacity: .21;
+  opacity: .22;
   pointer-events: none;
 }
 .stso-hero-photo :is(.t-HeroRegion-col--left,.t-HeroRegion-bottom:empty) { display: none; }
@@ -344,120 +354,132 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   color: #93c5fd;
   font-size: .8rem;
   font-weight: 800;
-  letter-spacing: .07em;
+  letter-spacing: .1em;
   text-transform: uppercase;
 }
-.stso-school::before { grid-row: span 2; width: 42px; height: 42px; box-shadow: 0 0 22px #60a5fa40; }
-.stso-school small { color: #cbd5e1; font-size: .78rem; letter-spacing: 0; font-weight: 600; }
+.stso-school::before { grid-row: span 2; width: 46px; height: 46px; box-shadow: 0 0 0 1px #93c5fd66, 0 0 26px #2563eb55; }
+.stso-school small { color: #dbeafe; font-size: .8rem; letter-spacing: 0; font-weight: 600; text-transform: none; }
 .stso-hero-photo .t-HeroRegion-title {
-  font: 700 clamp(2rem, 3vw, 3.125rem)/1.1 var(--stso-serif);
+  font: 600 clamp(2rem, 3vw, 3.125rem)/1.1 var(--stso-serif);
   letter-spacing: -.025em;
   margin: 16px 0 8px;
-  color: #ffffff;
+  background: linear-gradient(100deg, #bfdbfe, #ffffff 40%, #93c5fd 80%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-.stso-actions, .stso-summary, .stso-totals {
+
+/* Four big task tiles: the first thing a teacher sees. */
+.stso-tasks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 24px;
+}
+.stso-task {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas: "icon count" "title title" "hint hint";
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 150px;
+  padding: 18px;
+  border-radius: 20px;
+  border: 1px solid #93c5fd40;
+  background: #ffffff12;
+  backdrop-filter: blur(14px);
+  color: #f8fafc;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: transform .25s var(--stso-ease), background .25s, box-shadow .3s var(--stso-ease), border-color .25s;
+}
+.stso-task:hover { transform: translateY(-3px); background: #ffffff1f; border-color: #93c5fd99; box-shadow: 0 14px 34px -14px #2563eb70; }
+.stso-task:active { transform: translateY(0) scale(.98); }
+.stso-task:focus-visible { outline: 3px solid #dbeafe; outline-offset: 3px; }
+.stso-task-icon {
+  grid-area: icon;
+  display: grid; place-items: center;
+  width: 52px; height: 52px; border-radius: 16px;
+  background: #93c5fd1f; border: 1px solid #93c5fd55; color: #93c5fd;
+}
+.stso-task-icon svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.stso-task-count { grid-area: count; justify-self: end; font: 700 2.25rem/1 var(--stso-serif); color: #fff; }
+.stso-task-count:empty { display: none; }
+.stso-task-title { grid-area: title; font: 700 1.15rem/1.25 var(--a-base-font-family); margin-top: 6px; }
+.stso-task-hint { grid-area: hint; font-size: .85rem; color: #dbeafe; line-height: 1.35; }
+.stso-task.is-hot {
+  background: linear-gradient(180deg, var(--stso-royal), var(--stso-royal-hover) 50%, var(--stso-royal-active));
+  color: #fff; border-color: transparent;
+  box-shadow: 0 12px 34px -12px #2563ebaa;
+}
+.stso-task.is-hot .stso-task-icon { background: #ffffff14; border-color: #ffffff33; color: #fff; }
+.stso-task.is-hot .stso-task-count, .stso-task.is-hot .stso-task-hint { color: #fff; }
+.stso-task .stso-flag {
+  grid-column: 1 / -1; justify-self: start; margin-top: 4px;
+  padding: 2px 10px; border-radius: 99px;
+  background: #ff7a7a; color: #1c0505; font-size: .72rem; font-weight: 800;
+}
+
+.stso-summary, .stso-totals {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
 }
-.stso-actions { margin-top: 20px; }
-.stso-action, .stso-refresh {
-  color: #ffffff;
-  background: #ffffff1c;
-  border-color: #ffffff4a;
+.stso-refresh {
+  color: #f8fafc;
+  background: #ffffff14;
+  border-color: #ffffff3a;
   backdrop-filter: blur(12px);
 }
-.stso-action:hover, .stso-refresh:hover { background: #ffffff36; }
-.stso-action:first-child {
-  background: var(--stso-royal);
-  border-color: transparent;
-  color: white;
-  box-shadow: 0 6px 18px #2563eb55;
-}
-.stso-action:first-child:hover { background: var(--stso-royal-hover); }
-.stso-action:first-child::after { content: "→"; }
+.stso-refresh:hover { background: #ffffff2a; }
 .stso-summary {
-  border-top: 1px solid #ffffff2e;
+  border-top: 1px solid #93c5fd2e;
   padding-top: 14px;
   margin-top: 20px;
-  font-size: .84rem;
+  font-size: .9rem;
   gap: 12px 20px;
 }
-.stso-refresh { margin-left: auto; font-size: inherit; min-height: 36px; padding: 0 14px; }
+.stso-refresh { margin-left: auto; font-size: inherit; min-height: 44px; padding: 0 16px; }
 .stso-refresh::before { content: "↻"; font-size: 1.2em; }
 .stso-refresh:disabled { opacity: .7; cursor: wait; }
-.stso-hero-photo button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
-.stso-meter { width: 92px; height: 7px; background: #ffffff36; border-radius: 10px; }
+.stso-hero-photo button:focus-visible { outline: 3px solid #dbeafe; outline-offset: 3px; }
+.stso-meter { width: 92px; height: 8px; background: #ffffff2a; border-radius: 10px; }
 .stso-meter::before {
   content: "";
   display: block;
   height: 100%;
   width: var(--free);
   border-radius: inherit;
-  background: linear-gradient(90deg, #34d399, var(--stso-sky));
+  background: linear-gradient(90deg, #4fd8a0, var(--stso-royal));
 }
-.stso-amount { padding-left: 14px; margin-left: 4px; border-left: 1px solid #ffffff42; }
-.stso-amount b { color: white; margin-left: 4px; }
-.stso-stats:not([hidden]) {
-  display: grid;
-  position: relative;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin: -40px 22px 24px;
-}
-.stso-hero-photo:has(+ .stso-stats:not([hidden])) { padding-bottom: 50px; }
-.stso-stat {
-  --tone: var(--stso-text);
-  --stripe: var(--stso-border);
-  display: grid;
-  gap: 6px;
-  padding: 18px 20px;
-  border: 1px solid var(--stso-border);
-  border-radius: 18px;
-  background: linear-gradient(var(--stripe), var(--stripe)) top / 100% 4px no-repeat var(--stso-surface);
-  box-shadow: 0 3px 6px #0f172a0a, 0 16px 28px -20px #0f172a47;
-  font-size: .9rem;
-  line-height: 1.35;
-  font-weight: 700;
-  color: var(--tone);
-}
-.stso-available { --tone: var(--ut-palette-success); --stripe: var(--tone); }
-.stso-pending_requests { --tone: var(--ut-palette-warning); --stripe: #f59e0b; }
-.stso-overdue { --tone: var(--ut-palette-danger); --stripe: var(--tone); }
-.stso-stat strong { font: 700 2.1rem/1.1 var(--stso-serif); }
-.stso-stat small { font-size: .8rem; font-weight: 500; color: var(--stso-muted); }
-.stso-stat strong small { font-size: .7em; }
+.stso-amount { padding-left: 14px; margin-left: 4px; border-left: 1px solid #93c5fd42; }
+.stso-amount b { color: #93c5fd; margin-left: 4px; }
 @media (max-width: 1050px) {
+  .stso-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stso-amount { display: none; }
-  .stso-stats:not([hidden]) { margin-inline: 12px; gap: 10px; }
-  .stso-stat { padding: 16px 12px; }
 }
 @media (max-width: 820px) {
-  .stso-stats:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stso-hero-photo .t-HeroRegion-wrap { display: block; }
-  .stso-hero-photo.t-HeroRegion { background-color: #757575; background-blend-mode: normal, normal, multiply; border-radius: 20px; }
-  .stso-action { padding: 0 12px; font-size: .8rem; }
+  .stso-hero-photo.t-HeroRegion { border-radius: 20px; }
 }
 @media (max-width: 600px) {
   .t-Header-logo-link::before { width: 28px; height: 28px; }
+  .t-Header-logo-link::after { display: none; }
   .stso-hero-photo.t-HeroRegion { padding-inline: 16px; }
-  .stso-school { font-size: .72rem; letter-spacing: .03em; gap: 4px 8px; }
-  .stso-school small { font-size: .66rem; }
-  .stso-hero-photo .t-HeroRegion-col--content { font-size: .9rem; }
-  .stso-actions { gap: 8px; }
-  .stso-action { flex: 1 0 auto; min-height: 44px; }
-  .stso-summary { gap: 8px; font-size: .78rem; }
+  .stso-school { font-size: .72rem; letter-spacing: .05em; gap: 4px 8px; }
+  .stso-hero-photo .t-HeroRegion-col--content { font-size: .95rem; }
+  .stso-tasks { grid-template-columns: 1fr; gap: 10px; }
+  .stso-task { min-height: 0; grid-template-columns: auto 1fr auto; grid-template-areas: "icon title count" "icon hint count"; }
+  .stso-task-title { margin: 0; }
+  .stso-summary { gap: 8px; font-size: .85rem; }
   .stso-totals { display: none; }
-  .stso-stats:not([hidden]) { margin-inline: 6px; }
-  .stso-stat { font-size: .8rem; padding: 14px 10px; }
-  .stso-stat > small { display: none; }
-  .stso-stat strong { font-size: 1.7rem; }
 }
 @media print {
-  .stso-hero-photo.t-HeroRegion { background: white; padding: 0; box-shadow: none; }
-  .stso-hero-photo :is(.stso-school, .stso-actions, .stso-summary), .stso-size, .stso-stats:not([hidden]) { display: none; }
-  .stso-hero-photo .t-HeroRegion-col--content, .stso-hero-photo .t-HeroRegion-title { color: black; }
+  .stso-hero-photo.t-HeroRegion { background: white; padding: 0; box-shadow: none; border: 0; }
+  .stso-hero-photo :is(.stso-school, .stso-tasks, .stso-summary), .stso-size { display: none; }
+  .stso-hero-photo .t-HeroRegion-col--content { color: black; }
+  .stso-hero-photo .t-HeroRegion-title { color: black; background: none; }
 }
 
 /* page title bar */
@@ -477,7 +499,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 /* buttons */
 .t-Button { font-weight: 600; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease; }
 .t-Button:not(.t-Button--noUI):not(.t-Button--link):active { transform: translateY(1px); }
-/* main buttons, grid toolbar Save, dialog buttons and chosen radio pills in the accent (Iris paints them near-black) */
+/* main buttons, grid toolbar Save, dialog buttons and chosen radio pills in royal blue with white text (Iris paints them near-black) */
 .a-Button--hot, .a-CardView-button--hot, .apex-button-group input:checked + label, .t-Button--hot,
 .t-Form-fieldContainer--radioButtonGroup .apex-item-group--rc input:checked + label, .ui-button--hot {
   --a-button-background-color: var(--stso-royal);
@@ -496,7 +518,9 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-IRR-region .a-IRR-paginationWrap { border-radius: 0 0 16px 16px; }
 .t-IRR-region .a-IRR-header { background-color: var(--stso-raised); }
 .t-IRR-region .a-IRR-headerLink { color: var(--stso-text); font-weight: 700; }
-.t-IRR-region .a-IRR-table td { border-color: var(--stso-rule); padding-block: .65rem; }
+.t-IRR-region .a-IRR-table td { border-color: var(--stso-rule); padding-block: .8rem; }
+.t-Form-fieldContainer .apex-item-text, .t-Form-fieldContainer .apex-item-select, .t-Form-fieldContainer .apex-item-textarea { min-height: 44px; }
+.t-Button:not(.t-Button--noUI):not(.t-Button--link):not(.t-Button--small) { min-height: 44px; }
 .t-Button--hot { border-radius: 99px; }
 .a-IRR-header, .a-GV-header, .t-Report-colHead { font-weight: 600; }
 .a-IRR-table tr:hover td, .a-GV-row:hover .a-GV-cell { background-color: var(--stso-accent-soft); }
