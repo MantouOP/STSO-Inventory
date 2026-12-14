@@ -40,7 +40,7 @@ PINs are stored salted and hashed (SHA-256). Five wrong PINs lock the account fo
 
 On **Stock Dashboard**, select **Approve Requests**, **Hand Over**, **Return Instrument** or **Record Payment**. Each button shows its count and opens one list on the same page. A partially collected request has only one fee. The existing APEX callback still applies the database rules. See the [teachers' guide](docs/TEACHERS_GUIDE.md).
 
-Open **More Settings** in the side menu for the full pages, including **Loan Register** and **Payments**. Expand **Stock report** under the list for stock, store value and fees collected.
+Open **More Settings** at the top left of the teacher dashboard for the full pages, including **Loan Register** and **Payments**. Select the availability count under **Manage instrument loans** or expand **Stock report** below the list for stock, store value and fees collected.
 
 | Dashboard metric | What it counts |
 |---|---|
@@ -51,7 +51,7 @@ Open **More Settings** in the side menu for the full pages, including **Loan Reg
 
 ### Display and data freshness
 
-- Choose **Light**, **Dark** or **Auto** and toggle **Larger Text** under **Display** in the student header or in the expanded teacher menu. Auto follows the device theme. Each site remembers its own preferences. Committee tables print black on white.
+- Choose **Light**, **Dark** or **Auto** and toggle **Larger Text** under **Display** on either homepage. Other teacher pages keep these controls in the expanded side menu. Auto follows the device theme. Each site remembers its own preferences. Committee tables print black on white.
 - The teachers' app has a **Teachers** badge on its royal blue header. The student site uses gold buttons.
 - If the student site shows **Saved copy**, it is displaying [snapshot.json](web/snapshot.json). Submissions are disabled until live data is available. On the teacher dashboard, **Refresh** retries the summary. The task counts come from the signed-in list and work independently of the stock summary.
 

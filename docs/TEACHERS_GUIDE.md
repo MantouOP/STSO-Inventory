@@ -14,7 +14,7 @@ Your name is recorded on every request you approve or reject, and on every instr
 
 Choose a button to see just that list. The app opens the first list with work waiting. After you save, it updates the counts and keeps you on the same list.
 
-On a phone, open the menu at the top left for **Larger Text** or **Light**, **Dark** and **Auto**. Auto follows your device.
+Open **Display** at the top right for **Larger Text** or **Light**, **Dark** and **Auto**. Auto follows your device.
 
 ### 1. Approve Requests
 
@@ -51,7 +51,8 @@ Find the student and check the request number. Each active request has one fee, 
 - After every button, the list updates itself and a green message at the top confirms what was saved.
 - A decision cannot be undone in the app. If you press the wrong button, tell the committee so they can correct the record.
 - Two teachers may open the list at the same time. If someone else has already dealt with a job, the app tells you and refreshes the list.
-- Choose **Stock report** below the list to see instrument totals. In the side menu, **More Settings** opens the full list of pages, including **Loan Register**.
+- Tap the number of free instruments under **Manage instrument loans** to open the stock report. You can also choose **Stock report** below the list.
+- Open **More Settings** at the top left for all pages, including **Loan Register**. Choose **Stock Dashboard** from the side menu on those pages to come back.
 
 ## For the committee
 

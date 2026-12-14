@@ -40,7 +40,10 @@
     approve: 'M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z',
     handover: 'M15 6l6 6-6 6M21 12H5M3 4v16',
     payment: 'M3 7h18v10H3zM3 11h18M7 15h3',
-    return: 'M9 6l-6 6 6 6M3 12h16M21 4v16'
+    return: 'M9 6l-6 6 6 6M3 12h16M21 4v16',
+    arrow: 'M5 12h14m-6-6 6 6-6 6',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    display: 'M2 18 8 4l6 14M4 13h8M16 10h6m-3 0v8'
   };
   function icon(name) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -55,10 +58,10 @@
 
   // Work with the signed-in region. APEX still checks permissions and saves each action.
   const tasks = [
-    ['decide', 'Approve Requests', 'approve'],
-    ['handover', 'Hand Over', 'handover'],
-    ['out', 'Return Instrument', 'return'],
-    ['pay', 'Record Payment', 'payment']
+    ['decide', 'Approve Requests', 'approve', 'waiting'],
+    ['handover', 'Hand Over', 'handover', 'to collect'],
+    ['out', 'Return Instrument', 'return', 'on loan'],
+    ['pay', 'Record Payment', 'payment', 'unpaid']
   ];
 
   function payments(todo) {
@@ -139,6 +142,49 @@
     return toggle;
   }
 
+  // Use the same menu entries APEX has authorised for this signed-in user.
+  function homeControls(header) {
+    const tree = document.querySelector('.t-Body-nav .t-TreeNav');
+    const links = tree?.querySelectorAll('.a-TreeView-label');
+    const picker = document.querySelector('.t-Body-nav .stso-theme-picker');
+    const size = document.querySelector('.t-Body-nav .stso-size');
+    if (!links?.length || !picker || !size) return;
+    const tools = element('div', 'stso-tools');
+    function panel(label, symbol) {
+      const details = element('details', 'stso-menu');
+      const trigger = element('summary', '');
+      trigger.append(icon(symbol), label);
+      const body = element('div', 'stso-popover');
+      details.append(trigger, body);
+      tools.append(details);
+      details.addEventListener('keydown', event => {
+        if (event.key !== 'Escape' || !details.open) return;
+        details.open = false;
+        trigger.focus();
+      });
+      return body;
+    }
+    const menu = panel('More Settings', 'menu');
+    for (const link of links) {
+      menu.append(button('stso-page-link', link.textContent.trim(), () => link.click()));
+    }
+    const display = panel('Display', 'display');
+    display.append(element('strong', '', 'Colour'), picker, element('strong', '', 'Text size'), size);
+    for (const event of ['click', 'focusin']) {
+      document.addEventListener(event, e => {
+        for (const item of tools.children) {
+          if (!item.contains(e.target)) item.open = false;
+        }
+      });
+    }
+    header.append(tools);
+    const logo = document.querySelector('.t-Header-logo-link .apex-logo-text');
+    if (logo?.textContent.trim() === 'STSO Instruments · Teachers') {
+      logo.replaceChildren('STSO ', element('span', 'stso-long-name', 'Instruments · '), 'Teachers');
+    }
+    document.body.classList.add('stso-home');
+  }
+
   function addDashboard(main, region) {
     main.classList.add('stso-dashboard');
     const title = document.querySelector('.t-Body-title .stso-hero-photo');
@@ -147,11 +193,14 @@
       title.remove();
       if (!parent.childElementCount) parent.classList.add('stso-empty-title');
     }
-    const tree = document.querySelector('.t-Body-nav .t-TreeNav');
-    if (tree) disclosure('More Settings', tree, false).classList.add('stso-settings');
-
     const header = element('div', 'stso-jobs');
-    header.append(element('h1', '', 'Instrument loans'));
+    homeControls(header);
+    const intro = element('div', 'stso-intro');
+    const crest = element('div', 'stso-crest');
+    crest.setAttribute('aria-hidden', 'true');
+    intro.append(crest, element('p', 'stso-orchestra', 'Sam Tet Symphony Orchestra'),
+      element('h1', '', 'Manage instrument loans'));
+    header.append(intro);
     const grid = element('div', 'stso-tasks');
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Choose a task');
@@ -161,8 +210,17 @@
     if (report) {
       const stock = element('div', 'stso-stock');
       report.before(stock);
-      disclosure('Stock report', stock, false);
-      addSummary(stock);
+      stock.id = 'stso-stock';
+      const toggle = disclosure('Stock report', stock, false);
+      const availability = button('stso-live', 'Checking the instrument store…', () => {
+        if (stock.hidden) toggle.click();
+        toggle.focus({ preventScroll: true });
+        toggle.scrollIntoView({ block: 'center' });
+      });
+      availability.setAttribute('aria-controls', stock.id);
+      availability.setAttribute('title', 'View stock report');
+      intro.append(availability);
+      addSummary(stock, availability);
       stock.append(report);
     }
     window.dispatchEvent(new Event('resize'));
@@ -182,14 +240,27 @@
       simplifyForms(todo);
       payments(todo);
       if (!grid) grid = addDashboard(main, region);
-      const views = tasks.map(([key, title, symbol]) => {
+      const views = tasks.map(([key, title, symbol, unit]) => {
         const section = todo.querySelector('#todo-' + key);
         const count = section.querySelector('.todo-n').textContent;
-        const tile = button('stso-task', null, () => choose(key));
+        const tile = button('stso-task', null, () => {
+          choose(key);
+          // Keep the task switcher and the first record together on small screens.
+          if (region.getBoundingClientRect().top > window.innerHeight / 2) {
+            grid.scrollIntoView({ block: 'start' });
+          }
+        });
         tile.setAttribute('aria-controls', section.id);
-        tile.append(icon(symbol), element('span', 'stso-task-count', count), element('span', 'stso-task-title', title));
+        const badge = element('span', 'stso-task-icon');
+        badge.append(icon(symbol));
+        const words = element('span', 'stso-task-words');
+        const detail = element('span', 'stso-task-count', count + ' ' + unit);
         const late = section.querySelector('.todo-n.is-late');
-        if (late) tile.append(element('span', 'todo-n is-late', late.textContent));
+        if (late) detail.append(' ', element('span', 'stso-overdue', late.textContent));
+        words.append(element('span', 'stso-task-title', title), detail);
+        const arrow = element('span', 'stso-arrow');
+        arrow.append(icon('arrow'));
+        tile.append(badge, words, arrow);
         return { key, tile, section, count };
       });
       function choose(key) {
@@ -209,7 +280,7 @@
     render();
   }
 
-  function addSummary(content) {
+  function addSummary(content, availability) {
     const bar = element('div', 'stso-summary');
     const status = element('span', 'stso-status');
     status.setAttribute('role', 'status');
@@ -236,9 +307,10 @@
             || data.available > data.instruments) throw new Error('Invalid counts');
 
         details.replaceChildren();
-        if (data.instruments) {
-          details.append(element('span', '', data.available + ' of ' + data.instruments + ' free'));
-        }
+        const free = data.available + ' of ' + data.instruments + ' instruments free';
+        availability.replaceChildren(element('b', '', data.available), ' of ' + data.instruments + ' instruments free', icon('arrow'));
+        availability.classList.add('is-ready');
+        details.append(element('span', '', free));
         for (const [key, label] of [['asset_value_rm', 'Store Value'], ['fees_collected_rm', 'Fees Collected']]) {
           if (!Number.isFinite(data[key])) continue;
           const item = element('span', 'stso-amount', label + ' ');
@@ -249,6 +321,8 @@
           timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', minute: '2-digit', hour12: true
         });
       } catch {
+        availability.classList.remove('is-ready');
+        availability.textContent = 'View stock report';
         status.textContent = 'Counts unavailable right now';
         details.replaceChildren();
       } finally {

@@ -28,7 +28,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
 | **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | All nine routes installed. My Request verified. Teachers must issue individual PINs before committee members can sign in. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/sam-tet.webp`, `web/assets/stso-mark.png` | APEX App `166554` | Four-task dashboard from `8d5b398` deployed and verified on 2026-12-14. |
+| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | PR #3 is live. All 26 public files matched `3d43787`. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
@@ -36,6 +36,12 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-14 23:12 MYT — Matched the teacher homepage to the student site
+
+- Codex updated `apex/stso-teachers.js`, `apex/stso.css`, the README and the teachers' guide. The homepage uses the school crest, royal blue task cards, a stock shortcut and menus for More Settings and Display. Other pages retain APEX navigation.
+- Uploaded both teacher assets to APEX 166554 and regenerated `stso.min.css`. Verified task counts and filtering, the stock report, navigation to Instruments and back, light and dark modes, and 320 px and 390 px layouts. Live checks were read-only.
+- Local checks covered JavaScript syntax, whitespace, larger text, mobile and desktop layouts, and all five simulated actions with fictional loans. No changes to student files, ORDS, the snapshot or production records. The separate seed script was not run.
 
 ### 2026-12-14 23:00 MYT — Add production-scale seed dataset (`sql/11_prod_seed_data.sql`)
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)
