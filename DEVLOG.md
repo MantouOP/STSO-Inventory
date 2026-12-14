@@ -37,6 +37,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-14 23:28 MYT — Teacher UX guardrails, search, overdue filter & print summary (`apex/`)
+- **Author / Agent:** Chew Wei Jian (+ Antigravity)
+- **Commit / Status:** `main` (pending APEX 166554 static file upload)
+- **Deployment Sync:** Git [x] · Oracle SQL 00–07 [x] · ORDS 09 [x] · APEX CSS [ ] (needs upload + `stso.min.css`) · Vercel `web/` [x]
+- **Files Changed:** `apex/stso-teachers.js`, `apex/stso.css`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Tailored the Teacher App for ~60-year-old non-technical teachers: disabled `Approve` on conflicted cards (`Cannot approve (conflict)`), persisted the selected teacher name in `localStorage` across all 4 tabs, added a confirmation prompt before `Mark paid…`, and renamed `More Settings` → `All Records` with short subtitles.
+  - Added a one-tap `A+ Bigger Text` button in the top bar, `scroll-margin-top` / `scroll-padding-top` fixes for sticky header clipping, `nowrap` table headers, and visible `Start of page` button contrast.
+  - Added live search filtering on `Approve Requests`, `Return Instrument`, and `Record Payment`; an `Overdue only` filter pill + `Copy WhatsApp reminder` button on overdue cards; and a `Print summary` button inside `Stock report`.
+- **Verification:**
+  - `node --check apex/stso-teachers.js` and `git diff --check` passed.
+
 ### 2026-12-14 23:12 MYT — Matched the teacher homepage to the student site
 
 - Codex updated `apex/stso-teachers.js`, `apex/stso.css`, the README and the teachers' guide. The homepage uses the school crest, royal blue task cards, a stock shortcut and menus for More Settings and Display. Other pages retain APEX navigation.

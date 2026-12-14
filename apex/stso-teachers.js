@@ -17,6 +17,7 @@
   }
 
   const sizeKey = 'stso-teachers-large';
+  const teacherKey = 'stso-teachers-name';
   const root = document.documentElement;
   try {
     root.classList.toggle('stso-large', localStorage.getItem(sizeKey) === 'true');
@@ -25,7 +26,7 @@
   function addTextControl() {
     const picker = document.querySelector('.t-Body-nav .stso-theme-picker');
     if (!picker || document.querySelector('.stso-size')) return;
-    const toggle = button('stso-size', 'Larger Text', () => {
+    const toggle = button('stso-size', 'A+ Bigger Text', () => {
       const large = root.classList.toggle('stso-large');
       toggle.setAttribute('aria-pressed', String(large));
       try { localStorage.setItem(sizeKey, String(large)); } catch { /* Current page only. */ }
@@ -93,28 +94,137 @@
     }
     if (!loans.size) section.append(element('p', 'todo-empty', 'No unpaid fees on active loans.'));
     heading.append(element('span', 'todo-n', loans.size));
+    addCardFilter(section, 'Search student name, class, or instrument…', false);
     const ledger = [...document.querySelectorAll('.t-TreeNav .a-TreeView-label')]
       .find(link => link.textContent.trim() === 'Payments');
     if (ledger) section.append(button('stso-action', 'Open full Payments page', () => ledger.click()));
     todo.append(section);
   }
 
-  function simplifyForms(todo) {
-    const label = todo.querySelector('label[for="todo-teacher"]');
-    if (label) {
-      label.textContent = 'Choose your name for the record';
-      todo.addEventListener('click', event => {
-        const teacher = todo.querySelector('#todo-teacher');
-        if (teacher && !teacher.value && event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"]')) {
-          event.stopPropagation();
-          teacher.focus();
-          teacher.setCustomValidity('Choose your name before saving.');
-          teacher.reportValidity();
-          teacher.setCustomValidity('');
+  function addCardFilter(section, placeholder, allowOverdue) {
+    const cards = [...section.querySelectorAll(':scope > .todo-card')];
+    if (!cards.length) return;
+    const bar = element('div', 'stso-filterbar');
+    const input = document.createElement('input');
+    input.type = 'search';
+    input.className = 'todo-input stso-search';
+    input.placeholder = placeholder;
+    input.setAttribute('aria-label', placeholder);
+    let onlyLate = false;
+    let emptyMsg = section.querySelector('.stso-filter-empty');
+    if (!emptyMsg) {
+      emptyMsg = element('p', 'todo-empty stso-filter-empty', 'No matching records.');
+      emptyMsg.hidden = true;
+      section.append(emptyMsg);
+    }
+    function apply() {
+      const q = input.value.trim().toLowerCase();
+      let shown = 0;
+      for (const card of cards) {
+        const matchText = !q || card.textContent.toLowerCase().includes(q);
+        const matchLate = !onlyLate || card.classList.contains('is-late');
+        const visible = matchText && matchLate;
+        card.hidden = !visible;
+        if (visible) shown++;
+      }
+      emptyMsg.hidden = shown > 0;
+    }
+    input.addEventListener('input', apply);
+    bar.append(input);
+    if (allowOverdue) {
+      const lateCount = cards.filter(c => c.classList.contains('is-late')).length;
+      if (lateCount > 0) {
+        const lateBtn = button('t-Button stso-late-filter', 'Overdue only (' + lateCount + ')', () => {
+          onlyLate = !onlyLate;
+          lateBtn.setAttribute('aria-pressed', String(onlyLate));
+          apply();
+        });
+        lateBtn.setAttribute('aria-pressed', 'false');
+        bar.append(lateBtn);
+      }
+    }
+    const hint = section.querySelector('.todo-hint');
+    if (hint) hint.after(bar);
+    else section.prepend(bar);
+  }
+
+  function addWhatsAppReminders(todo) {
+    for (const card of todo.querySelectorAll('#todo-out .todo-card.is-late')) {
+      const name = card.querySelector('.todo-name')?.textContent.trim() || 'student';
+      const meta = card.querySelector('.todo-meta')?.textContent.trim() || '';
+      const codes = [...card.querySelectorAll('.todo-rows b')].map(b => b.textContent.trim()).join(', ');
+      const msg = `Hi ${name}, gentle reminder from STSO that your loaned instrument (${codes || 'STSO instrument'}) is overdue (${meta}). Please return it to the band room or update Cikgu soon. Thank you!`;
+      const copyBtn = button('t-Button stso-wa-copy', 'Copy WhatsApp reminder', async () => {
+        try {
+          await navigator.clipboard.writeText(msg);
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = 'Copy WhatsApp reminder'; }, 2000);
+        } catch {
+          window.prompt('Copy this reminder message:', msg);
         }
       });
+      const main = card.querySelector('.todo-main') || card;
+      main.append(copyBtn);
     }
-    for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid';
+  }
+
+  function simplifyForms(todo) {
+    const teacher = todo.querySelector('#todo-teacher');
+    const label = todo.querySelector('label[for="todo-teacher"]');
+    if (teacher) {
+      try {
+        const saved = localStorage.getItem(teacherKey);
+        if (saved && [...teacher.options].some(o => o.value === saved)) {
+          teacher.value = saved;
+        }
+      } catch { /* Browser storage is optional. */ }
+      teacher.addEventListener('change', () => {
+        try { localStorage.setItem(teacherKey, teacher.value); } catch { /* Optional. */ }
+      });
+    }
+    if (label) {
+      label.textContent = 'Acting as (your name for the record)';
+      todo.addEventListener('click', event => {
+        const t = todo.querySelector('#todo-teacher');
+        if (t && !t.value && event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"], [data-todo="handover"], [data-todo="paid"]')) {
+          event.stopPropagation();
+          t.focus();
+          t.setCustomValidity('Choose your name at the top before saving.');
+          t.reportValidity();
+          t.setCustomValidity('');
+        }
+      }, true);
+    }
+    // Prevent accidental cash payment clicks without confirmation.
+    todo.addEventListener('click', event => {
+      const paidBtn = event.target.closest('[data-todo="paid"]');
+      if (!paidBtn) return;
+      const card = paidBtn.closest('.todo-card');
+      const name = card?.querySelector('.todo-name')?.textContent.trim() || 'this student';
+      const feeText = paidBtn.closest('.todo-fee')?.textContent.replace(/Mark paid.*/, '').trim() || 'rental fee';
+      if (!window.confirm(`Confirm cash received from ${name} (${feeText})?`)) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
+
+    for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid…';
+    // Disable Approve on conflicted cards so older teachers cannot trigger Oracle errors.
+    for (const card of todo.querySelectorAll('#todo-decide .todo-card')) {
+      if (card.querySelector('.todo-warn')) {
+        const app = card.querySelector('[data-todo="approve"]');
+        if (app) {
+          app.disabled = true;
+          app.textContent = 'Cannot approve (conflict)';
+          app.classList.remove('t-Button--hot');
+          app.title = 'Resolve or reject this request — see the warning below.';
+        }
+      }
+    }
+    addCardFilter(todo.querySelector('#todo-decide'), 'Search student, class, or instrument…', false);
+    addCardFilter(todo.querySelector('#todo-out'), 'Search student, class, or instrument…', true);
+    addWhatsAppReminders(todo);
+
     for (const panel of todo.querySelectorAll('#todo-decide .todo-panel')) {
       const input = panel.querySelector('input');
       panel.querySelector('label').textContent = 'Reason for the student. Choose one or type your own.';
@@ -164,15 +274,42 @@
       });
       return body;
     }
-    const menu = panel('More Settings', 'menu');
+    const linkNotes = {
+      'Stock Dashboard': 'Availability & condition',
+      'Loan Requests': 'Pending & past forms',
+      'Hand-over and Returns': 'Issue & check-in items',
+      'Loan Register': 'Full borrowing history',
+      'Payments': 'RM 10 / RM 20 fee ledger',
+      'Instruments': 'All 193 items & prices',
+      'Members': 'Student profiles',
+      'Committee Members': 'PINs & student posts',
+      'Committee Loans': 'Read-only committee view',
+      'Teachers': 'Teacher advisor list',
+      'Sections': '20 orchestra sections',
+      'Rental Rates': 'SHORT / LONG fee bands'
+    };
+    const menu = panel('All Records', 'menu');
     for (const link of links) {
-      menu.append(button('stso-page-link', link.textContent.trim(), () => link.click()));
+      const name = link.textContent.trim();
+      const itemBtn = button('stso-page-link', null, () => link.click());
+      itemBtn.append(element('span', 'stso-link-title', name));
+      if (linkNotes[name]) itemBtn.append(element('span', 'stso-link-sub', linkNotes[name]));
+      menu.append(itemBtn);
     }
+    const rightTools = element('div', 'stso-tools-right');
+    const quickSize = button('stso-quick-size', 'A+ Bigger Text', () => size.click());
+    quickSize.setAttribute('aria-pressed', String(root.classList.contains('stso-large')));
+    size.addEventListener('click', () => {
+      quickSize.setAttribute('aria-pressed', String(root.classList.contains('stso-large')));
+    });
+    rightTools.append(quickSize);
+    tools.append(rightTools);
     const display = panel('Display', 'display');
+    rightTools.append(display.parentElement);
     display.append(element('strong', '', 'Colour'), picker, element('strong', '', 'Text size'), size);
     for (const event of ['click', 'focusin']) {
       document.addEventListener(event, e => {
-        for (const item of tools.children) {
+        for (const item of tools.querySelectorAll('.stso-menu')) {
           if (!item.contains(e.target)) item.open = false;
         }
       });
@@ -270,7 +407,7 @@
           view.section.hidden = view.key !== key;
         }
         const who = todo.querySelector('.todo-who');
-        if (who) who.hidden = key === 'handover' || key === 'pay';
+        if (who) who.hidden = false;
       }
       grid.replaceChildren(...views.map(view => view.tile));
       choose(selected || views.find(view => Number(view.count) > 0)?.key || 'decide');
@@ -287,7 +424,8 @@
     const details = element('div', 'stso-totals');
     const refresh = button('stso-refresh', 'Refresh', load);
     refresh.setAttribute('aria-label', 'Refresh stock totals');
-    bar.append(status, details, refresh);
+    const printBtn = button('stso-print', 'Print summary', () => window.print());
+    bar.append(status, details, refresh, printBtn);
     content.append(bar);
 
     async function load() {
