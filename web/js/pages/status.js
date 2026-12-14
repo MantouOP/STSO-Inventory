@@ -99,15 +99,16 @@ function duitNowBox(first, fee) {
         <div class="duitnow-steps">
           <p class="duitnow-amt">Rental fee: <b>${money(fee)}</b></p>
           <ol>
-            <li>Confirm the recipient is <b>SAM TET SYMPHONY</b> in your bank app. Pay only once.</li>
+            ${ps === 'Rejected' ? '' : `<li>Confirm the recipient is <b>SAM TET SYMPHONY</b> in your bank app. Pay only once.</li>
+            <li>Enter <b>[Your Name] [Instrument] [Date]</b> as the transfer reference, for example <code>Haziq Trumpet-1 14/12</code>.</li>`}
             <li>Keep the amount, date and reference visible. Crop out account numbers and balances.</li>
             <li>Upload the receipt below so a teacher can verify and mark it paid.</li>
           </ol>
           <div class="duitnow-form">
             <label for="proof-file-${lid}">Receipt screenshot (JPG / PNG)</label>
             <input id="proof-file-${lid}" type="file" accept="image/jpeg,image/png">
-            <label for="proof-ref-${lid}">Bank reference or time paid (optional)</label>
-            <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. MAE 14/12 9:15pm" autocomplete="off">
+            <label for="proof-ref-${lid}">Transfer reference (optional)</label>
+            <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. Haziq Trumpet-1 14/12" autocomplete="off">
             ${msg ? `<p class="field-${msg.ok ? 'ok' : 'err'}">${esc(msg.text)}</p>` : ''}
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy ? ' disabled aria-busy="true"' : ''}>
               ${busy ? '<span class="spinner" aria-hidden="true"></span>Uploading…' : `Upload receipt ${ICON.arrow}`}
@@ -155,8 +156,10 @@ function results() {
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
       <h2 class="section-title" id="res-h">Hello, ${esc(r.name)}</h2>
-      <button class="link-btn" type="button" data-action="forget">Not you? Clear</button>
+      <button class="link-btn" type="button" data-action="refresh-status"${S.busy || S.uploading ? ' disabled' : ''}>${S.busy ? 'Checking…' : 'Refresh status'}</button>
+      <button class="link-btn" type="button" data-action="forget"${S.busy || S.uploading ? ' disabled' : ''}>Not you? Clear</button>
     </div>
+    ${S.error ? `<div class="notice bad" role="alert"><p>${esc(S.error)}</p></div>` : ''}
     ${!groups.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument ${ICON.arrow}</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
@@ -231,7 +234,8 @@ export default {
     if (S.bad[name]) { delete S.bad[name]; redraw(); }
   },
   async onAction(action, el) {
-    if (S.uploading) return;
+    if (S.uploading || S.busy) return;
+    if (action === 'refresh-status') return lookup();
     if (action === 'forget') {
       saveSession('stso-me', null);
       Object.assign(S, { v: { name: '', cls: '', ic4: '' }, result: null, error: null, bad: {}, uploadMsg: {} });
@@ -266,6 +270,9 @@ export default {
           receipt_data: receiptData,
         });
         if (j.ok) {
+          for (const item of S.result.items) {
+            if (String(item.loan_id) === loanId) item.proof_status = 'Submitted';
+          }
           S.uploadMsg[loanId] = { ok: true, text: j.message || 'Receipt uploaded!' };
           S.uploading = null;
           await lookup();

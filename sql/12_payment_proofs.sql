@@ -41,6 +41,17 @@ BEGIN
                 CONSTRAINT fk_proof_teacher      FOREIGN KEY (verified_by) REFERENCES teacher (teacher_id)
             )
         ]';
+    ELSE
+        SELECT COUNT(*) INTO v_exists FROM user_tab_columns
+         WHERE table_name = 'PAYMENT_PROOF' AND column_name = 'REVISION';
+        IF v_exists = 0 THEN
+            EXECUTE IMMEDIATE 'ALTER TABLE payment_proof ADD revision NUMBER DEFAULT 1 NOT NULL';
+        END IF;
+        SELECT COUNT(*) INTO v_exists FROM user_tab_columns
+         WHERE table_name = 'PAYMENT_PROOF' AND column_name = 'REVIEWED_USER';
+        IF v_exists = 0 THEN
+            EXECUTE IMMEDIATE 'ALTER TABLE payment_proof ADD reviewed_user VARCHAR2(255 CHAR)';
+        END IF;
     END IF;
 END;
 /
@@ -118,9 +129,9 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
         IF v_job = 'proof_list' THEN
             OPEN v_items FOR
                 SELECT p.proof_id AS "proof_id", p.loan_id AS "loan_id", p.revision AS "revision",
-                       p.amount_rm AS "amount_rm", p.reference_note AS "reference_note"
+                       p.amount_rm AS "amount_rm", p.reference_note AS "reference_note", p.status AS "status"
                   FROM payment_proof p
-                 WHERE p.status = 'Submitted' AND NOT EXISTS
+                 WHERE p.status IN ('Submitted','Rejected') AND NOT EXISTS
                        (SELECT 1 FROM payment f WHERE f.loan_id = p.loan_id);
             apex_json.open_object;
             apex_json.write('items',v_items);

@@ -250,6 +250,10 @@
       if (!todo.isConnected) return;
       for (const proof of items) {
         const matches = cash.filter(btn => btn.dataset.loan === String(proof.loan_id));
+        if (proof.status === 'Rejected') {
+          for (const btn of matches) btn.before(element('span', 'stso-proof-badge is-rejected', 'Receipt rejected'));
+          continue;
+        }
         const controls = () => [
           element('span', 'stso-proof-badge', 'DuitNow receipt uploaded'),
           button('t-Button stso-view-proof', 'View receipt', () => showReceiptModal(proof))
