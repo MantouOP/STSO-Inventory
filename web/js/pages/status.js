@@ -109,7 +109,7 @@ function duitNowBox(first, fee) {
             <input id="proof-file-${lid}" type="file" accept="image/jpeg,image/png">
             <label for="proof-ref-${lid}">Transfer reference (optional)</label>
             <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. Haziq Trumpet-1 14/12" autocomplete="off">
-            ${msg ? `<p class="field-${msg.ok ? 'ok' : 'err'}">${esc(msg.text)}</p>` : ''}
+            ${msg ? `<p class="field-err" role="alert">${esc(msg)}</p>` : ''}
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy ? ' disabled aria-busy="true"' : ''}>
               ${busy ? '<span class="spinner" aria-hidden="true"></span>Uploading…' : `Upload receipt ${ICON.arrow}`}
             </button>
@@ -200,6 +200,7 @@ async function lookup() {
     const j = await postForm('status', { full_name: v.name.trim(), class_name: v.cls.trim(), ic4: v.ic4 });
     if (j.ok) {
       rememberMe(v);
+      S.uploadMsg = {};
       S.result = { name: v.name.trim(), items: j.items || [] };
     } else {
       S.result = null;
@@ -251,7 +252,7 @@ export default {
       const refInput = $(`#proof-ref-${loanId}`);
       const file = fileInput?.files?.[0];
       if (!file) {
-        S.uploadMsg[loanId] = { ok: false, text: 'Please choose your receipt screenshot first.' };
+        S.uploadMsg[loanId] = 'Please choose your receipt screenshot first.';
         redraw();
         return;
       }
@@ -273,14 +274,13 @@ export default {
           for (const item of S.result.items) {
             if (String(item.loan_id) === loanId) item.proof_status = 'Submitted';
           }
-          S.uploadMsg[loanId] = { ok: true, text: j.message || 'Receipt uploaded!' };
           S.uploading = null;
           await lookup();
           return;
         }
-        S.uploadMsg[loanId] = { ok: false, text: j.message || 'Upload failed. Please try again.' };
+        S.uploadMsg[loanId] = j.message || 'Upload failed. Please try again.';
       } catch (err) {
-        S.uploadMsg[loanId] = { ok: false, text: (err.message || 'Upload interrupted.') + ' Check My Request before trying again.' };
+        S.uploadMsg[loanId] = (err.message || 'Upload interrupted.') + ' Check My Request before trying again.';
       }
       S.uploading = null;
       redraw();
