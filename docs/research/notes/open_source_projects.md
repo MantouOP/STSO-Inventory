@@ -342,7 +342,7 @@ The strongest projects keep docs **in the repo**, build them in CI, and generate
   - roles, auth and accessibility: `roles-and-permissions.md`, `accessibility.md`, `sso/*`
   - data and engineering: `asset-import.md`, `import-column-mapping.md`, `labels-export.md`, `handling-errors.md`, `booking-conflict-queries.md`, `database-triggers.md`
   - process and agents: `pr-review.md`, `security-review-agent.md`, `watchdog.md`, `contributing.md`, `code-of-conduct.md`
-  
+
   `docs-build.yml` and `docs-deploy.yml` build and publish them. — [apps/docs](https://github.com/Shelf-nu/shelf.nu/tree/main/apps/docs); [.github/workflows](https://github.com/Shelf-nu/shelf.nu/tree/main/.github/workflows)
 - Shelf's agent and contributor guidance is `AGENTS.md` (about 12 KB, with sections on Key Commands, Testing Approach, Implementation Guidelines, Git Practices and Environment Reminders) plus `CLAUDE.md` (about 45 KB). — [AGENTS.md](https://github.com/Shelf-nu/shelf.nu/blob/main/AGENTS.md); [CLAUDE.md](https://github.com/Shelf-nu/shelf.nu/blob/main/CLAUDE.md)
 - InvenTree's docs are MkDocs in `docs/`. CI builds them as "Style [Documentation]" and exports `inventree_settings.json`, `inventree_tags.yml` and `inventree_filters.yml` into the docs. The docs include a threat model, MFA, permissions and error codes. — [qc_checks.yaml](https://github.com/inventree/InvenTree/blob/master/.github/workflows/qc_checks.yaml); [docs/docs](https://github.com/inventree/InvenTree/tree/master/docs/docs)
