@@ -188,6 +188,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `DEVLOG.md` | Progress log, deployment sync status across Git / Oracle APEX / Vercel, and detailed changelogs | Docs |
 | `AGENTS.md` | Shared invariants, Oracle/ORDS gotchas, and handoff checklist for teammates and AI agents (also referenced by `CLAUDE.md`) | Docs |
 | `docs/TEACHERS_GUIDE.md` | One-page guide for teachers: signing in and each button on the To do list | Docs |
+| `docs/research/` | Research on production loan systems (CutTime, Cheqroom, Shelf, Snipe-IT, Koha and others) and a prioritised roadmap for STSO. Start with [`docs/research/README.md`](docs/research/README.md) | Docs |
 
 ## How to run
 

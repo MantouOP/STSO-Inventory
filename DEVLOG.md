@@ -37,6 +37,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-17 00:40 MYT — Research: lessons from production loan systems
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9` (docs only; no code changed)
+- **Deployment Sync:** Git [x] · Oracle — · ORDS — · APEX — · Vercel — (nothing to deploy)
+- **Files Changed:** `docs/research/README.md` (new, one-page team summary), `docs/research/LESSONS_FROM_PRODUCTION_SYSTEMS.md` (new, full report), `docs/research/notes/*.md` (new, six research notes), `README.md` (files table)
+- **Summary & Rationale:**
+  - Compared STSO with music-programme tools (CutTime, SOCS Music), checkout products (Cheqroom, Shelf, Booqable), open-source projects (Snipe-IT, Shelf.nu, Koha, leihs), UX and security standards (GOV.UK, WCAG 2.2, OWASP ASVS 5.0, NIST) and the Malaysian school context (DELIMa, KEW.PA-9, PDPA).
+  - Main findings: the loan lifecycle is right; oracleapex.com terms forbid production use and sensitive data and it has no backups, so move to OCI Always Free before the login goes live; the UI gap is the stage effects, not the structure; raise PBKDF2 rounds, password length and temporary-password life in `sql/13` before slips are printed; teachers' app text is too small.
+  - Roadmap of 29 items in Now / Next / Later. Team decisions needed are listed in `docs/research/README.md`.
+- **Verification:**
+  - Re-checked findings against the code: the verified-receipt image is still set to NULL on verify (`sql/12_payment_proofs.sql`), so the archive shows blanks. Some web sources were read from search summaries only (network limits); key quotes, especially Oracle's terms, should be checked before acting.
+
 ### 2026-12-15 04:46 MYT — Student login with MOE email and teacher-issued temporary passwords
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9` (not merged, not deployed)
