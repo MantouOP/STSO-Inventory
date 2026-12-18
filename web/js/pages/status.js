@@ -1,17 +1,24 @@
-/* My Request: a member types their name, class and IC last 4 digits and sees
-   only their own requests (POST status in sql/09_rest_api.sql), each with a
-   plain-language status and a four-stage tracker. */
+/* My Request: the signed-in member's own requests (the "requests" of
+   POST me/data, docs/LOGIN_API.md), each with a plain-language status and a
+   four-stage tracker with dates. DuitNow receipts go to POST me/payment-proof.
+   The receipt picture is shrunk as soon as it is chosen and kept here (S.pic),
+   so a redraw never loses it; the student sees a thumbnail before sending. */
 
-import { esc, ICON, money, sectionIcon, plural, $ } from '../ui.js';
+import { esc, ICON, money, sectionIcon, plural, $, toast } from '../ui.js';
 import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween } from '../rules.js';
-import { postForm, rememberMe, recallMe } from '../api.js';
-import { saveSession } from '../ui.js';
-import { pageHead } from '../pieces.js';
+import { store, call, loadData } from '../api.js';
+import { groupRequests } from '../model.js';
+import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
 import { redraw } from '../redraw.js';
 
-const S = { v: recallMe(), bad: {}, busy: false, result: null, error: null, autoTried: false, uploading: null, uploadMsg: {} };
+const S = { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {} };
 
 const STAGES = ['Sent', 'Approved', 'Collected', 'Returned'];
+const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
+const short = (iso) => (iso ? dayFmt.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`)) : '');
+
+/** The reference to type in the bank app: letters and digits only, which every bank accepts. */
+export const payRef = (loanId) => `STSO${loanId}`;
 
 /** What a loan item's state means for the student, in plain words. */
 function explain(it, fee) {
@@ -30,11 +37,13 @@ function explain(it, fee) {
   }
 }
 
-function tracker(stage, tone) {
+function tracker(stage, tone, it) {
   if (!stage) return '';
+  const when = [it.request_date, it.decision_date, it.borrow_date, it.return_date];
   return `<ol class="tracker ${tone}" aria-label="Progress: ${STAGES[stage - 1]}">${STAGES.map((s, k) => {
     const n = k + 1;
-    return `<li class="${n < stage ? 'done' : n === stage ? 'now' : ''}"><span class="t-dot">${n <= stage ? ICON.check : ''}</span><span class="t-label">${s}</span></li>`;
+    const date = n <= stage ? short(when[k]) : '';
+    return `<li class="${n < stage ? 'done' : n === stage ? 'now' : ''}"><span class="t-dot">${n <= stage ? ICON.check : ''}</span><span class="t-label">${s}</span>${date ? `<span class="t-date">${date}</span>` : ''}</li>`;
   }).join('')}</ol>`;
 }
 
@@ -73,45 +82,60 @@ function compressReceipt(file) {
   });
 }
 
+function receiptPicker(lid, msg) {
+  const pic = S.pic[lid];
+  const err = msg ? ` aria-invalid="true" aria-describedby="proof-err-${lid}"` : '';
+  return `<div class="proof-pick">
+    <p class="proof-label">Your receipt picture</p>
+    ${pic && pic.data ? `<img class="proof-thumb" src="${pic.data}" alt="The receipt picture you chose">` : ''}
+    <input class="proof-input" id="proof-file-${lid}" type="file" accept="image/jpeg,image/png" data-loan="${lid}"${err}${pic && pic.busy ? ' disabled' : ''}>
+    <label class="btn proof-btn" for="proof-file-${lid}">${pic && pic.busy ? '<span class="spinner" aria-hidden="true"></span>Getting it ready…' : pic ? 'Choose a different picture' : 'Choose receipt picture'}</label>
+    ${msg ? `<p class="field-err" id="proof-err-${lid}" role="alert">${ICON.alert}<span>${esc(msg)}</span></p>` : ''}
+  </div>`;
+}
+
 function duitNowBox(first, fee) {
   if (first.fee_paid_rm) return '';
   if (!Number(first.fee_due_rm) || (first.status !== 'Approved' &&
       !(first.status === 'Closed' && first.proof_status))) return '';
   const lid = esc(first.loan_id);
+  const ref = payRef(lid);
   const ps = first.proof_status;
   const msg = S.uploadMsg[first.loan_id];
   const busy = S.uploading === String(first.loan_id);
-  let statusBadge = '';
+  const fixing = ps === 'Rejected';
   if (ps === 'Submitted') {
     return `<div class="notice ok">${ICON.check}<p><b>Receipt uploaded. Please don’t pay again.</b> Waiting for a teacher to verify your ${money(fee)} DuitNow payment.</p></div>`;
-  } else if (ps === 'Rejected') {
-    statusBadge = `<div class="notice bad">${ICON.alert}<p><b>Receipt not verified:</b> ${esc(first.proof_reject_reason || 'Please upload a clearer screenshot.')}</p></div>`;
   }
-  return `<details class="duitnow-box"${ps || msg || busy ? ' open' : ''}>
-    <summary class="duitnow-sum">${ps === 'Rejected' ? 'Upload a corrected receipt' : `Pay ${money(fee)} via STSO DuitNow QR`}</summary>
+  const rejected = fixing ? `<div class="notice bad">${ICON.alert}<p><b>Receipt not verified:</b> ${esc(first.proof_reject_reason || 'Please upload a clearer screenshot.')}</p></div>` : '';
+  const qr = fixing ? '<p>Already paid? Send the corrected receipt. Check with a teacher before paying again.</p>'
+    : `<figure class="duitnow-qr">
+        <img src="assets/stso-duitnow-qr.png" alt="DuitNow QR code for SAM TET SYMPHONY" width="360" height="360" loading="lazy">
+        <figcaption>
+          <a class="btn small" href="assets/stso-duitnow-qr.png" download="STSO-DuitNow-QR.png">${ICON.download}Save QR to Photos</a>
+          <a class="link-btn" href="assets/stso-duitnow-qr.png" target="_blank" rel="noopener">Open it bigger</a>
+        </figcaption>
+      </figure>`;
+  return `<details class="duitnow-box"${ps || msg || busy || S.pic[lid] ? ' open' : ''}>
+    <summary class="duitnow-sum">${fixing ? 'Upload a corrected receipt' : `Pay ${money(fee)} with DuitNow`}</summary>
     <div class="duitnow-body">
-      ${statusBadge}
+      ${rejected}
       <div class="duitnow-grid">
-        ${ps === 'Rejected' ? '<p>Already paid? Send the corrected receipt. Check with a teacher before paying again.</p>' : `<a class="duitnow-qr-wrap" href="assets/stso-duitnow-qr.png" target="_blank" rel="noopener" title="Open full-size DuitNow QR">
-          <img src="assets/stso-duitnow-qr.png" alt="STSO Sam Tet Symphony DuitNow QR" loading="lazy">
-          <span>Tap QR to enlarge</span>
-        </a>`}
+        ${qr}
         <div class="duitnow-steps">
-          <p class="duitnow-amt">Rental fee: <b>${money(fee)}</b></p>
+          <p class="duitnow-amt">Rental fee: <b>${money(fee)}</b>, paid once for this request.</p>
           <ol>
-            ${ps === 'Rejected' ? '' : `<li>Confirm the recipient is <b>SAM TET SYMPHONY</b> in your bank app. Pay only once.</li>
-            <li>Enter <b>[Your Name] [Instrument] [Date]</b> as the transfer reference, for example <code>Haziq Trumpet-1 14/12</code>.</li>`}
-            <li>Keep the amount, date and reference visible. Crop out account numbers and balances.</li>
-            <li>Upload the receipt below so a teacher can verify and mark it paid.</li>
+            ${fixing ? '' : `<li>Paying on this phone? Tap <b>Save QR to Photos</b>, then in your bank app choose <b>Scan</b> and pick the QR from your photos.</li>
+            <li>Check the name says <b>SAM TET SYMPHONY</b>. Pay only once.</li>
+            <li>For the reference, type <span class="pay-ref"><code id="pay-ref-${lid}">${ref}</code><button class="link-btn" type="button" data-action="copy-ref" data-ref="${ref}" aria-label="Copy the reference ${ref}">Copy</button></span></li>`}
+            <li>Take a screenshot of the receipt. Keep the amount, date and reference; crop out your balance.</li>
           </ol>
           <div class="duitnow-form">
-            <label for="proof-file-${lid}">Receipt screenshot (JPG / PNG)</label>
-            <input id="proof-file-${lid}" type="file" accept="image/jpeg,image/png">
-            <label for="proof-ref-${lid}">Transfer reference (optional)</label>
-            <input id="proof-ref-${lid}" maxlength="120" placeholder="e.g. Haziq Trumpet-1 14/12" autocomplete="off">
-            ${msg ? `<p class="field-err" role="alert">${esc(msg)}</p>` : ''}
-            <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy ? ' disabled aria-busy="true"' : ''}>
-              ${busy ? '<span class="spinner" aria-hidden="true"></span>Uploading…' : `Upload receipt ${ICON.arrow}`}
+            ${receiptPicker(lid, msg)}
+            <label for="proof-ref-${lid}">Reference you typed in the bank app</label>
+            <input id="proof-ref-${lid}" data-loan="${lid}" maxlength="120" value="${esc(S.ref[lid] ?? ref)}" autocomplete="off" spellcheck="false">
+            <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy || (S.pic[lid] && S.pic[lid].busy) ? ' disabled aria-busy="true"' : ''}>
+              ${busy ? '<span class="spinner" aria-hidden="true"></span>Sending…' : `Send receipt to the teacher ${ICON.arrow}`}
             </button>
           </div>
         </div>
@@ -135,7 +159,7 @@ function loanCard(items) {
         <div class="req-inst"><span class="tile-icon">${sectionIcon(it.section_name)}</span><div><p class="req-code">${esc(it.instrument_code)}</p><p class="quiet">${esc(it.brand)}</p></div></div>
         <p class="req-state">${e.title}</p>
         ${e.text ? `<p class="req-text">${e.text}</p>` : ''}
-        ${tracker(e.stage, e.tone)}
+        ${tracker(e.stage, e.tone, it)}
       </div>`;
     }).join('')}
     ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : duitNowBox(first, fee)}
@@ -143,148 +167,103 @@ function loanCard(items) {
 }
 
 function results() {
-  const r = S.result;
-  if (!r) return '';
-  const groups = [];
-  const by = new Map();
-  r.items.forEach((it) => {
-    if (!by.has(it.loan_id)) { by.set(it.loan_id, []); groups.push(by.get(it.loan_id)); }
-    by.get(it.loan_id).push(it);
-  });
-  const open = groups.filter((g) => g.some((it) => !['Returned', 'Rejected'].includes(it.item_state)));
-  const past = groups.filter((g) => !open.includes(g));
+  // Upload problems belong to the answer they were about: a fresh load clears them.
+  if (store.at !== S.seen) { S.seen = store.at; S.uploadMsg = {}; }
+  const { open, past } = groupRequests(store.requests);
+  const busy = store.busy || S.uploading;
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
-      <h2 class="section-title" id="res-h">Hello, ${esc(r.name)}</h2>
-      <button class="link-btn" type="button" data-action="refresh-status"${S.busy || S.uploading ? ' disabled' : ''}>${S.busy ? 'Checking…' : 'Refresh status'}</button>
-      <button class="link-btn" type="button" data-action="forget"${S.busy || S.uploading ? ' disabled' : ''}>Not you? Clear</button>
+      <h2 class="section-title" id="res-h">${open.length || past.length ? 'Your requests' : 'No requests yet'}</h2>
+      <button class="link-btn" type="button" id="refresh-status" data-action="refresh-status"${busy ? ' disabled' : ''}>${store.busy ? 'Checking…' : 'Refresh status'}</button>
     </div>
-    ${S.error ? `<div class="notice bad" role="alert"><p>${esc(S.error)}</p></div>` : ''}
-    ${!groups.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument ${ICON.arrow}</a></div>` : ''}
+    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument ${ICON.arrow}</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
   </section>`;
 }
 
-function form() {
-  const v = S.v;
-  const f = (id, name, label, input) => {
-    const err = S.bad[name];
-    return `<div class="field${err ? ' bad' : ''}"><label for="${id}">${label}</label>
-      ${input.replace('<input', `<input id="${id}" name="${name}"${err ? ` aria-invalid="true" aria-describedby="${id}-err"` : ''}`)}
-      ${err ? `<p class="field-err" id="${id}-err">${ICON.alert}${esc(err)}</p>` : ''}</div>`;
-  };
-  return `<form class="lookup" novalidate>
-    ${f('s-name', 'name', 'Full name', `<input autocomplete="name" maxlength="80" placeholder="e.g. Lim Jia Hui" value="${esc(v.name)}">`)}
-    <div class="field-pair">
-      ${f('s-cls', 'cls', 'Class', `<input maxlength="20" autocomplete="off" placeholder="e.g. 4 Dedikasi" value="${esc(v.cls)}">`)}
-      ${f('s-ic4', 'ic4', 'Last 4 digits of your IC', `<input inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="e.g. 0001" value="${esc(v.ic4)}" class="digits">`)}
-    </div>
-    ${S.error ? `<div class="notice bad" role="alert" id="lookup-error" tabindex="-1">${ICON.alert}<p>${esc(S.error)}</p></div>` : ''}
-    <button class="btn primary lg wide" type="submit"${S.busy ? ' disabled aria-busy="true"' : ''}>${S.busy ? '<span class="spinner" aria-hidden="true"></span>Looking…' : `Show my requests ${ICON.arrow}`}</button>
-    <p class="privacy">${ICON.lock}You'll only ever see your own requests.</p>
-  </form>`;
-}
-
-async function lookup() {
-  const v = S.v;
-  S.bad = {};
-  if (!v.name.trim()) S.bad.name = 'Type your full name.';
-  if (!v.cls.trim()) S.bad.cls = 'Type your class.';
-  if (!/^\d{4}$/.test(v.ic4)) S.bad.ic4 = 'Type exactly 4 numbers.';
-  if (Object.keys(S.bad).length) { redraw(); const el = $('#view [aria-invalid="true"]'); if (el) el.focus(); return; }
-  S.busy = true;
-  S.error = null;
-  redraw();
-  try {
-    const j = await postForm('status', { full_name: v.name.trim(), class_name: v.cls.trim(), ic4: v.ic4 });
-    if (j.ok) {
-      rememberMe(v);
-      S.uploadMsg = {};
-      S.result = { name: v.name.trim(), items: j.items || [] };
-    } else {
-      S.result = null;
-      S.error = j.message || 'No member matches those details.';
-    }
-  } catch (err) {
-    console.warn('Status lookup failed:', err);
-    S.error = "The school database isn't answering right now. Please try again in a few minutes.";
-  }
-  S.busy = false;
-  redraw();
-  const el = S.result ? $('#results') : $('#lookup-error');
-  if (el) el.focus();
-}
-
 export default {
   title: () => 'My Request',
   enter() {
-    // Details remembered from Borrow (this tab only) look up straight away.
-    S.v = { ...recallMe(), ...(S.result ? S.v : {}) };
-    if (!S.result && !S.autoTried && S.v.name && S.v.cls && /^\d{4}$/.test(S.v.ic4)) { S.autoTried = true; lookup(); }
+    if (store.m) loadData(); // show the latest status each visit
   },
-  render() {
-    return `${pageHead('My Request', 'Check my request', S.result ? '' : 'Type the same details you used on the borrowing form.')}
-      ${S.result ? results() : form()}`;
+  reset() { Object.assign(S, { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {} }); },
+  /* Choosing a picture: shrink it now and keep it, so redraws can't lose it. */
+  async onChange(e) {
+    const input = e.target;
+    if (!input.matches('.proof-input')) return;
+    const lid = input.dataset.loan;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    S.uploadMsg[lid] = null;
+    S.pic[lid] = { busy: true };
+    redraw();
+    try {
+      S.pic[lid] = { data: await compressReceipt(file) };
+    } catch (err) {
+      delete S.pic[lid];
+      S.uploadMsg[lid] = err.message;
+    }
+    redraw();
+    const next = S.pic[lid] ? $(`[data-action="upload-proof"][data-loan="${lid}"]`) : $(`#proof-file-${lid}`);
+    if (next) next.focus();
   },
   onInput(e) {
-    const { name, value } = e.target;
-    if (!(name in S.v)) return;
-    S.v[name] = name === 'ic4' ? value.replace(/\D/g, '').slice(0, 4) : value;
-    if (name === 'ic4' && e.target.value !== S.v.ic4) e.target.value = S.v.ic4;
-    if (S.bad[name]) { delete S.bad[name]; redraw(); }
+    if (e.target.id && e.target.id.startsWith('proof-ref-')) S.ref[e.target.dataset.loan] = e.target.value;
+  },
+  render() {
+    const head = pageHead('My Request', 'Check my request', 'Everything you have asked to borrow, newest first.');
+    if (loading(store)) return head + skeleton(2, 'tall');
+    return `${head}${dataNotice(store)}${store.m ? results() : ''}`;
   },
   async onAction(action, el) {
-    if (S.uploading || S.busy) return;
-    if (action === 'refresh-status') return lookup();
-    if (action === 'forget') {
-      saveSession('stso-me', null);
-      Object.assign(S, { v: { name: '', cls: '', ic4: '' }, result: null, error: null, bad: {}, uploadMsg: {} });
-      redraw();
-      const nameEl = $('#s-name');
-      if (nameEl) nameEl.focus();
+    if (S.uploading) return;
+    if (action === 'refresh-status') { if (store.busy) return; await loadData(); const b = $('#refresh-status'); if (b) b.focus(); return; }
+    if (action === 'copy-ref' && el) {
+      const ref = el.dataset.ref;
+      try { await navigator.clipboard.writeText(ref); toast(`Copied ${ref}`); }
+      catch { const code = el.previousElementSibling; if (code) getSelection().selectAllChildren(code); toast(`Type ${ref} as the reference`); }
       return;
     }
     if (action === 'upload-proof' && el) {
       const loanId = el.dataset.loan;
       const amount = el.dataset.amount;
-      const fileInput = $(`#proof-file-${loanId}`);
-      const refInput = $(`#proof-ref-${loanId}`);
-      const file = fileInput?.files?.[0];
-      if (!file) {
-        S.uploadMsg[loanId] = 'Please choose your receipt screenshot first.';
+      const pic = S.pic[loanId];
+      if (!pic || !pic.data) {
+        S.uploadMsg[loanId] = 'Choose your receipt picture first.';
         redraw();
+        const f = $(`#proof-file-${loanId}`);
+        if (f) f.focus();
         return;
       }
       S.uploading = loanId;
       S.uploadMsg[loanId] = null;
       redraw();
       try {
-        const receiptData = await compressReceipt(file);
-        const j = await postForm('payment-proof', {
-          full_name: S.v.name.trim(),
-          class_name: S.v.cls.trim(),
-          ic4: S.v.ic4,
+        const j = await call('me/payment-proof', {
           loan_id: loanId,
           amount_rm: amount,
-          reference_note: refInput?.value?.trim() || '',
-          receipt_data: receiptData,
+          reference_note: String(S.ref[loanId] ?? payRef(loanId)).trim(),
+          receipt_data: pic.data,
         });
         if (j.ok) {
-          for (const item of S.result.items) {
+          for (const item of store.requests) {
             if (String(item.loan_id) === loanId) item.proof_status = 'Submitted';
           }
           S.uploading = null;
-          await lookup();
+          delete S.pic[loanId];
+          delete S.ref[loanId];
+          await loadData();
           return;
         }
         S.uploadMsg[loanId] = j.message || 'Upload failed. Please try again.';
       } catch (err) {
+        S.uploading = null;
+        if (err.auth) return; // main.js shows Sign in
         S.uploadMsg[loanId] = (err.message || 'Upload interrupted.') + ' Check My Request before trying again.';
       }
       S.uploading = null;
       redraw();
     }
   },
-  onSubmit() { if (!S.busy) lookup(); },
 };

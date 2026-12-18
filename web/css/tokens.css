@@ -1,7 +1,8 @@
 /* STSO design tokens: one palette for the whole STSO website.
    Dark = "concert stage" (default look), Light = "daylight hall".
    web/stso-theme.js sets <html data-stso-theme="light|dark">.
-   Contrast: body text ≥ 7:1, muted text ≥ 4.5:1 on its background. */
+   Contrast: body text ≥ 7:1, muted text ≥ 4.5:1 on its background, and
+   every colour stop of the gold foil ≥ 4.5:1 (dark ≥ 6:1, light ≥ 4.6:1). */
 
 :root {
   color-scheme: dark;
@@ -81,7 +82,8 @@
   --faint: #7a6c58;
 
   --gold-ink: #8a5a00;
-  --foil: linear-gradient(100deg, #7a4d00 0%, #b8860b 25%, #d9a514 45%, #8a5a00 65%, #c8930a 85%, #7a4d00 100%);
+  /* every stop is ≥ 4.6:1 on the light background, so foil headings stay readable */
+  --foil: linear-gradient(100deg, #6b4300 0%, #94620a 25%, #9a6500 45%, #7a4d00 65%, #94620a 85%, #6b4300 100%);
   --glow: 0 0 0 1px rgba(184, 134, 11, 0.4), 0 10px 32px -10px rgba(184, 134, 11, 0.45);
 
   --free: #0a7348;   --free-bg: #e3f5ec;

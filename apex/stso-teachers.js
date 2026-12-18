@@ -44,7 +44,8 @@
     return: 'M9 6l-6 6 6 6M3 12h16M21 4v16',
     arrow: 'M5 12h14m-6-6 6 6-6 6',
     menu: 'M4 6h16M4 12h16M4 18h16',
-    display: 'M2 18 8 4l6 14M4 13h8M16 10h6m-3 0v8'
+    display: 'M2 18 8 4l6 14M4 13h8M16 10h6m-3 0v8',
+    key: 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4'
   };
   function icon(name) {
     const ns = 'http://www.w3.org/2000/svg';
@@ -393,6 +394,831 @@
     }
   }
 
+  // ---------- Student logins (docs/LOGIN_API.md, "Teachers' app actions") ----------
+  // Temporary passwords live only in the open panel's memory. Nothing is saved in the browser,
+  // and everything is dropped when the panel closes.
+  const LOGIN_DOMAIN = '@moe-dl.edu.my';
+  const LOGIN_EMAIL = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
+  const LOGIN_SITE = 'stso-inventory.vercel.app';
+  const LOGIN_PILLS = [
+    ['all', 'All', () => true],
+    ['none', 'No login yet', state => state === 'none'],
+    ['temp', 'Temporary', state => state === 'temp' || state === 'expired'],
+    ['locked', 'Locked', state => state === 'locked'],
+    ['off', 'Off', state => state === 'off']
+  ];
+  const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  let loginPanel = null;
+  let slipSheet = null;
+
+  function tidyEmail(value) {
+    const email = String(value || '').trim().toLowerCase();
+    // Many teachers type only the part before @. Add the one domain the database accepts.
+    return email && !email.includes('@') && /^[a-z0-9._%+-]+$/.test(email) ? email + LOGIN_DOMAIN : email;
+  }
+
+  function emailProblem(email) {
+    if (!email) return "Type the student's MOE email first.";
+    return LOGIN_EMAIL.test(email) ? '' : 'Check the email. It must end in @moe-dl.edu.my, for example name@moe-dl.edu.my.';
+  }
+
+  // Server dates are MYT text: YYYY-MM-DD or YYYY-MM-DD HH24:MI. Read them as text, not as Date.
+  function stamp(text) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2}))?/.exec(text || '');
+    return m && { year: +m[1], month: +m[2], day: +m[3], time: m[4] || '', date: m[1] + '-' + m[2] + '-' + m[3] };
+  }
+  function mytToday() {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date());
+  }
+  function dayName(s, withYear) {
+    return s.day + ' ' + MONTHS[s.month - 1] + (withYear ? ' ' + s.year : '');
+  }
+
+  function loginStatus(item) {
+    const today = mytToday();
+    switch (item.state) {
+      case 'none': return 'No login yet';
+      case 'temp': return 'Waiting for first sign-in';
+      case 'expired': return 'Temporary password expired';
+      case 'off': return 'Turned off';
+      case 'active': {
+        const s = stamp(item.last_login);
+        return s ? 'Active · last signed in ' + dayName(s, String(s.year) !== today.slice(0, 4)) : 'Active';
+      }
+      case 'locked': {
+        const s = stamp(item.locked_until);
+        if (!s) return 'Locked';
+        return 'Locked until ' + (s.date === today ? s.time : dayName(s, false) + ', ' + s.time);
+      }
+      default: return 'Unknown';
+    }
+  }
+
+  // The slip wording is fixed in docs/LOGIN_PLAN.md ("What teachers see").
+  function slipLines(slip) {
+    const s = stamp(slip.expires);
+    return {
+      title: 'STSO Instruments — your login',
+      name: slip.name + (slip.class_name ? ' (' + slip.class_name + ')' : ''),
+      email: slip.email,
+      password: slip.temp_password,
+      go: 'Go to ' + LOGIN_SITE + ', sign in, and choose your own password.',
+      expires: 'This password stops working on ' + (s ? dayName(s, true) : slip.expires) + '.'
+    };
+  }
+  function slipText(slip) {
+    const t = slipLines(slip);
+    return [t.title, 'Name: ' + t.name, 'Email: ' + t.email, 'Temporary password: ' + t.password, t.go, t.expires].join('\n');
+  }
+  function slipCard(slip) {
+    const t = slipLines(slip);
+    const card = element('article', 'stso-slip');
+    const rows = element('dl', 'stso-slip-rows');
+    for (const [label, value, className] of [['Name:', t.name, ''], ['Email:', t.email, ''],
+      ['Temporary password:', t.password, 'stso-slip-code']]) {
+      const row = element('div', '');
+      row.append(element('dt', '', label), element('dd', className, value));
+      rows.append(row);
+    }
+    card.append(element('p', 'stso-slip-title', t.title), rows, element('p', '', t.go),
+      element('p', 'stso-slip-expiry', t.expires));
+    return card;
+  }
+
+  // Only this sheet prints (see @media print in stso.css). It is removed after printing.
+  function clearSlipSheet() {
+    slipSheet?.remove();
+    slipSheet = null;
+    document.body.classList.remove('stso-printing-slips');
+  }
+  function printSlips(list) {
+    clearSlipSheet();
+    slipSheet = element('div', 'stso-slip-sheet');
+    slipSheet.setAttribute('aria-hidden', 'true');
+    slipSheet.append(...list.map(slipCard));
+    document.body.append(slipSheet);
+    document.body.classList.add('stso-printing-slips');
+    window.addEventListener('afterprint', clearSlipSheet, { once: true });
+    window.print();
+  }
+
+  async function loginRequest(job, memberId, email) {
+    let result;
+    try {
+      result = await apex.server.process('TODO_ACTION', {
+        x01: job, x02: memberId == null ? '' : String(memberId), x03: email || ''
+      }, { dataType: 'json' });
+    } catch {
+      result = null;
+    }
+    if (!result || typeof result !== 'object') {
+      const error = new Error('Could not reach the database. Check the connection and try again.');
+      error.network = true;
+      throw error;
+    }
+    if (!result.ok) {
+      throw new Error(result.message === 'Unknown job.'
+        ? 'Student logins are not installed on the database yet.'
+        : result.message || 'That did not work. Press Refresh list and try again.');
+    }
+    return result;
+  }
+
+  // Student logins fills the screen like a page of its own. It has its own address
+  // (#student-logins), so the browser's Back button closes it and the address can
+  // be bookmarked; Home opens it again from that address.
+  const LOGINS_HASH = '#student-logins';
+
+  function openStudentLogins(opener) {
+    if (loginPanel) {
+      loginPanel.querySelector('h2')?.focus();
+      return;
+    }
+    const dlg = element('dialog', 'stso-logins');
+    dlg.setAttribute('aria-labelledby', 'stso-logins-title');
+    loginPanel = dlg;
+
+    let items = [];
+    let filter = 'all';
+    let className = '';
+    let query = '';
+    let running = false;
+    let stopping = false;
+    let loadSeq = 0;
+    let bulk = null; // { slips, skipped, classes, kept }
+    const drafts = new Map(); // member_id -> email typed in a "No login yet" row
+    const notes = new Map(); // member_id -> { mode, text, kind }
+    const slips = new Map(); // member_id -> { slip, kept }
+    const pinned = new Set(); // rows acted on stay in view until the filter changes
+    const busy = new Set(); // the double-click guard: one request per member at a time
+
+    const lbtn = (text, variant, action) => button('stso-lbtn' + (variant ? ' ' + variant : ''), text, action);
+
+    const head = element('header', 'stso-logins-head');
+    const titles = element('div', 'stso-logins-titles');
+    const title = element('h2', '', 'Student logins');
+    title.id = 'stso-logins-title';
+    title.tabIndex = -1;
+    titles.append(title, element('p', '', 'Website sign-in for orchestra members'));
+    const back = lbtn('Back to Home', 'stso-logins-back', requestClose);
+    back.prepend(element('span', '', '\u2190 '));
+    back.firstChild.setAttribute('aria-hidden', 'true');
+    head.append(back, titles);
+
+    const main = element('div', 'stso-logins-main');
+    const intro = element('p', 'stso-logins-hint',
+      "To give a student a login, type their MOE email and press Create login. Print the slip and hand it to them. Each new password is shown once only.");
+    const status = element('p', 'stso-logins-status');
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+
+    const tools = element('div', 'stso-logins-tools');
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.placeholder = 'Name or email';
+    search.autocomplete = 'off';
+    search.spellcheck = false;
+    const classSelect = document.createElement('select');
+    function field(label, control) {
+      const wrap = element('label', 'stso-logins-field');
+      wrap.append(element('span', '', label), control);
+      return wrap;
+    }
+    const refresh = lbtn('Refresh list', '', async () => {
+      if (running || refresh.disabled) return;
+      pinned.clear();
+      if (await load()) renderAll();
+    });
+    tools.append(field('Search', search), field('Class', classSelect), refresh);
+
+    const pills = element('div', 'stso-logins-pills');
+    pills.setAttribute('role', 'group');
+    pills.setAttribute('aria-label', 'Show');
+    const pillButtons = new Map();
+    for (const [key, label] of LOGIN_PILLS) {
+      const pill = button('stso-pill', label, () => {
+        filter = key;
+        pinned.clear();
+        renderAll();
+      });
+      pill.append(element('span', 'stso-pill-n', ''));
+      pill.setAttribute('aria-pressed', String(key === filter));
+      pillButtons.set(key, pill);
+      pills.append(pill);
+    }
+    const count = element('p', 'stso-logins-count');
+    count.setAttribute('aria-live', 'polite');
+    const classTip = element('p', 'stso-logins-tip');
+    const results = element('section', 'stso-bulk-result');
+    results.setAttribute('aria-label', 'New logins');
+    const list = element('div', 'stso-logins-list');
+    const bulkBar = element('div', 'stso-logins-bulk');
+
+    search.addEventListener('input', () => {
+      query = search.value.trim().toLowerCase();
+      pinned.clear();
+      renderAll();
+    });
+    for (const control of [search, classSelect]) {
+      control.addEventListener('keydown', event => {
+        if (event.key === 'Enter') event.preventDefault();
+      });
+    }
+    classSelect.addEventListener('change', () => {
+      className = classSelect.value;
+      pinned.clear();
+      renderAll();
+    });
+
+    function setStatus(text, isError) {
+      status.textContent = text;
+      status.hidden = !text;
+      status.classList.toggle('is-error', !!isError);
+    }
+
+    async function load(quiet) {
+      const seq = ++loadSeq;
+      if (!quiet) {
+        setStatus('Loading members…');
+        refresh.disabled = true;
+      }
+      try {
+        const result = await loginRequest('login_list');
+        if (!Array.isArray(result.items)) throw new Error('The list came back empty. Press Refresh list to try again.');
+        if (seq !== loadSeq || !dlg.isConnected) return false;
+        items = result.items.map(item => ({
+          member_id: Number(item.member_id),
+          name: String(item.name || ''),
+          class_name: String(item.class_name || ''),
+          post: item.post || '',
+          email: item.email || '',
+          state: item.state,
+          locked_until: item.locked_until || null,
+          last_login: item.last_login || null
+        }));
+        const classes = [...new Set(items.map(item => item.class_name).filter(Boolean))];
+        if (className && !classes.includes(className)) className = '';
+        const all = document.createElement('option');
+        all.value = '';
+        all.textContent = 'All classes';
+        classSelect.replaceChildren(all, ...classes.map(name => {
+          const option = document.createElement('option');
+          option.value = option.textContent = name;
+          return option;
+        }));
+        classSelect.value = className;
+        setStatus('');
+        return true;
+      } catch (error) {
+        if (seq === loadSeq && dlg.isConnected) {
+          setStatus((quiet ? 'Could not refresh the list. ' : 'Could not load the members. ') + error.message, true);
+        }
+        return false;
+      } finally {
+        if (!quiet) refresh.disabled = running;
+      }
+    }
+
+    const inClass = item => !className || item.class_name === className;
+    const inSearch = item => !query || item.name.toLowerCase().includes(query) || item.email.includes(query);
+    const pillTest = () => LOGIN_PILLS.find(([key]) => key === filter)[2];
+    function visibleItems() {
+      const test = pillTest();
+      return items.filter(item => (inClass(item) && inSearch(item) && test(item.state))
+        || slips.has(item.member_id) || pinned.has(item.member_id));
+    }
+
+    function renderControls() {
+      const scope = items.filter(inClass);
+      const searched = scope.filter(inSearch);
+      for (const [key, , test] of LOGIN_PILLS) {
+        const pill = pillButtons.get(key);
+        pill.setAttribute('aria-pressed', String(key === filter));
+        pill.disabled = running;
+        pill.querySelector('.stso-pill-n').textContent = searched.filter(item => test(item.state)).length;
+      }
+      search.disabled = classSelect.disabled = running;
+      refresh.disabled = running;
+      const have = scope.filter(item => item.state !== 'none' && item.state !== 'off').length;
+      count.replaceChildren();
+      if (items.length) {
+        const line = element('span', '');
+        line.append(element('b', '', have + ' of ' + scope.length), ' have a login' + (className ? ' in ' + className : ''));
+        count.append(line);
+        const shown = visibleItems().length;
+        if (shown !== scope.length) count.append(element('span', 'stso-logins-shown', 'Showing ' + shown));
+      }
+      const waiting = scope.filter(item => item.state === 'none').length;
+      classTip.hidden = !waiting;
+      classTip.textContent = className
+        ? 'To make many logins at once, type each email in its row, then press Create logins for all filled rows at the bottom.'
+        : 'To make logins for a whole class at once, choose the class first.';
+      renderBulkBar();
+    }
+
+    function bulkRows() {
+      return className ? items.filter(item => item.class_name === className && item.state === 'none') : [];
+    }
+    // Updated in place: an email box tidies itself on blur, which must not swap the button mid-click.
+    const bulkNote = element('p', 'stso-bulk-note');
+    const bulkGo = lbtn('', 'is-hot', runBulk);
+    function renderBulkBar() {
+      if (running) return; // The progress display owns the bar during a run.
+      const rows = bulkRows();
+      bulkBar.hidden = !rows.length;
+      if (!rows.length) return;
+      const filled = rows.filter(item => (drafts.get(item.member_id) || '').trim()).length;
+      bulkNote.textContent = filled + ' of ' + rows.length + ' rows in ' + className + ' have an email typed in.';
+      bulkGo.textContent = 'Create logins for all filled rows (' + filled + ')';
+      bulkGo.disabled = !filled;
+      bulkBar.classList.toggle('is-idle', !filled); // Sticks to the bottom only once there is something to send.
+      if (bulkGo.parentNode !== bulkBar) bulkBar.replaceChildren(bulkNote, bulkGo);
+    }
+
+    function renderResults(focus) {
+      results.replaceChildren();
+      results.hidden = !bulk;
+      if (!bulk) return;
+      const made = bulk.slips.length;
+      const heading = element('h3', '', made
+        ? (made === 1 ? '1 login made' : made + ' logins made') + (bulk.classes.size === 1 ? ' for ' + [...bulk.classes][0] : '')
+        : 'No logins made');
+      heading.tabIndex = -1;
+      results.append(heading);
+      const acts = element('div', 'stso-login-acts');
+      if (made) {
+        results.append(element('p', 'stso-slip-warn',
+          'Print the slips now. These passwords will not be shown again once you hide them or close this panel.'));
+        acts.append(lbtn('Print all slips (' + made + ')', 'is-hot', () => {
+          bulk.kept = true;
+          printSlips(bulk.slips);
+        }), lbtn('Done, hide passwords', '', () => {
+          if (!bulk.kept && !window.confirm('Hide these ' + made + ' passwords without printing? They will not be shown again. You would need to press Reset password for each student.')) return;
+          bulk = null;
+          renderAll();
+          title.focus();
+        }));
+        results.append(acts);
+        const slipList = element('ol', 'stso-bulk-slips');
+        for (const slip of bulk.slips) {
+          const row = element('li', '');
+          const who = element('div', '');
+          who.append(element('b', '', slip.name + (slip.class_name ? ' (' + slip.class_name + ')' : '')),
+            element('span', '', slip.email));
+          row.append(who, element('span', 'stso-slip-pass is-small', slip.temp_password));
+          slipList.append(row);
+        }
+        results.append(slipList);
+      }
+      if (bulk.skipped.length) {
+        const skipped = element('div', 'stso-bulk-skipped');
+        skipped.append(element('h4', '', bulk.skipped.length === 1 ? '1 row skipped' : bulk.skipped.length + ' rows skipped'));
+        const ul = element('ul', '');
+        for (const skip of bulk.skipped) {
+          const li = element('li', '');
+          li.append(element('b', '', skip.name + ':'), ' ', skip.text);
+          ul.append(li);
+        }
+        skipped.append(ul);
+        if (!made) {
+          acts.append(lbtn('Close this report', '', () => {
+            bulk = null;
+            renderAll();
+            title.focus();
+          }));
+          skipped.append(acts);
+        }
+        results.append(skipped);
+      }
+      if (focus) {
+        heading.focus({ preventScroll: true });
+        results.scrollIntoView({ block: 'start' });
+      }
+    }
+
+    function renderList(focus) {
+      const shown = visibleItems();
+      list.replaceChildren(...shown.map(card));
+      if (!shown.length && items.length) {
+        const empty = element('div', 'stso-logins-empty');
+        empty.append(element('p', '', 'No members match.'), lbtn('Show everyone', '', () => {
+          filter = 'all';
+          className = query = search.value = classSelect.value = '';
+          renderAll();
+          search.focus();
+        }));
+        list.append(empty);
+      }
+      if (focus) list.querySelector('[data-member="' + focus.id + '"] ' + focus.sel)?.focus();
+    }
+
+    function renderAll(focus) {
+      renderControls();
+      renderResults(focus === 'results');
+      renderList(focus === 'results' ? null : focus);
+    }
+
+    function redraw(id, sel) {
+      const old = list.querySelector('[data-member="' + id + '"]');
+      const item = items.find(entry => entry.member_id === id);
+      if (!old || !item) return;
+      const fresh = card(item);
+      old.replaceWith(fresh);
+      if (sel) fresh.querySelector(sel)?.focus();
+    }
+
+    function card(item) {
+      const id = item.member_id;
+      const note = notes.get(id) || {};
+      const node = element('article', 'stso-login-card is-' + item.state);
+      node.dataset.member = id;
+      const who = element('div', 'stso-login-who');
+      const name = element('h3', 'stso-login-name', item.name);
+      name.id = 'stso-login-name-' + id;
+      node.setAttribute('aria-labelledby', name.id);
+      const meta = element('p', 'stso-login-meta', item.class_name || 'No class');
+      if (item.post) meta.append(' ', element('span', 'stso-login-post', item.post));
+      who.append(name, meta);
+      if (item.email) who.append(element('p', 'stso-login-email', item.email));
+      node.append(who, element('span', 'stso-login-badge is-' + item.state, loginStatus(item)));
+      const entry = slips.get(id);
+      if (entry) node.append(slipBox(id, entry));
+      else if (note.mode) node.append(confirmBox(item, note.mode));
+      else node.append(actions(item));
+      if (note.text) {
+        const msg = element('p', 'stso-login-msg is-' + note.kind, note.text);
+        msg.id = 'stso-login-msg-' + id;
+        msg.tabIndex = -1;
+        msg.setAttribute('role', note.kind === 'error' ? 'alert' : 'status');
+        const input = node.querySelector('input');
+        if (input && note.kind === 'error') {
+          // The message goes with its field, between the label and the box.
+          msg.prepend(element('span', 'stso-sr', 'Error: '));
+          input.before(msg);
+          input.setAttribute('aria-invalid', 'true');
+          input.setAttribute('aria-describedby', msg.id);
+        } else {
+          node.append(msg);
+        }
+      }
+      const off = busy.has(id) || running;
+      for (const control of node.querySelectorAll('button, input')) control.disabled ||= off;
+      return node;
+    }
+
+    function emailInput(id, value) {
+      const input = document.createElement('input');
+      input.type = 'email';
+      input.id = 'stso-login-email-' + id;
+      input.className = 'stso-login-input';
+      input.placeholder = 'name' + LOGIN_DOMAIN;
+      input.value = value || '';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+      input.inputMode = 'email';
+      input.setAttribute('autocapitalize', 'none');
+      input.addEventListener('blur', () => {
+        const tidy = tidyEmail(input.value);
+        if (tidy !== input.value.trim()) {
+          input.value = tidy;
+          input.dispatchEvent(new Event('input'));
+        }
+      });
+      return input;
+    }
+
+    function actions(item) {
+      const id = item.member_id;
+      const ask = mode => () => {
+        notes.set(id, { mode });
+        redraw(id, mode === 'email' ? 'input' : '.stso-login-confirm button');
+      };
+      if (item.state === 'none') {
+        const box = element('div', 'stso-login-create');
+        const input = emailInput(id, drafts.get(id));
+        const label = element('label', 'stso-login-label', 'MOE email');
+        label.htmlFor = input.id;
+        const create = lbtn('Create login', 'is-hot', () => {
+          const email = tidyEmail(input.value);
+          input.value = email;
+          drafts.set(id, email);
+          const problem = emailProblem(email);
+          if (problem) {
+            notes.set(id, { text: problem, kind: 'error' });
+            redraw(id, 'input');
+            return;
+          }
+          act(item, 'login_create', email);
+        });
+        input.addEventListener('input', () => {
+          drafts.set(id, input.value);
+          if (input.getAttribute('aria-invalid')) {
+            input.removeAttribute('aria-invalid');
+          }
+          renderBulkBar();
+        });
+        input.addEventListener('keydown', event => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          create.click();
+        });
+        const row = element('div', 'stso-login-row');
+        row.append(input, create);
+        box.append(label, row);
+        return box;
+      }
+      const box = element('div', 'stso-login-acts');
+      if (item.state === 'off') {
+        box.append(lbtn('Reset password', 'is-hot', ask('reset')),
+          element('p', 'stso-login-note', 'Reset password turns this login back on with a new temporary password.'));
+        return box;
+      }
+      if (item.state === 'locked') box.append(lbtn('Unlock', 'is-hot', () => act(item, 'login_unlock')));
+      box.append(lbtn('Reset password', item.state === 'expired' ? 'is-hot' : '', ask('reset')),
+        lbtn('Change email', '', ask('email')),
+        lbtn('Turn off login', 'is-danger', ask('off')));
+      return box;
+    }
+
+    function confirmBox(item, mode) {
+      const id = item.member_id;
+      const cancel = lbtn('Cancel', '', () => {
+        notes.delete(id);
+        redraw(id, 'button');
+      });
+      const box = element('div', 'stso-login-confirm');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', 'Confirm for ' + item.name);
+      const acts = element('div', 'stso-login-acts');
+      if (mode === 'email') {
+        const input = emailInput(id, item.email);
+        const label = element('label', 'stso-login-label', 'New MOE email for ' + item.name);
+        label.htmlFor = input.id;
+        const save = lbtn('Save email', 'is-hot', () => {
+          const email = tidyEmail(input.value);
+          input.value = email;
+          const problem = emailProblem(email);
+          if (problem || email === item.email) {
+            notes.set(id, { mode, text: problem || 'That is already their email.', kind: 'error' });
+            redraw(id, 'input');
+            return;
+          }
+          act(item, 'login_email', email);
+        });
+        input.addEventListener('keydown', event => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+          save.click();
+        });
+        acts.append(save, cancel);
+        box.append(label, input, element('p', 'stso-login-note',
+          'They will be signed out and must sign in with the new email. Their password does not change.'), acts);
+        return box;
+      }
+      const question = element('p', '');
+      if (mode === 'off') {
+        question.append(element('strong', '', 'Turn off ' + item.name + "'s login?"),
+          ' They are signed out at once and cannot sign in. Their loan history stays. To turn it back on later, press Reset password.');
+        acts.append(lbtn('Yes, turn off login', 'is-danger-solid', () => act(item, 'login_off')), cancel);
+      } else {
+        const back = item.state === 'off';
+        question.append(element('strong', '', back
+          ? 'Turn ' + item.name + "'s login back on?"
+          : 'Make a new password for ' + item.name + '?'),
+        back
+          ? ' The system makes a new temporary password. You will get a slip to give them.'
+          : ' Their old password stops working and they are signed out on every device. Any lock is cleared. You will get a new slip to give them.');
+        acts.append(lbtn(back ? 'Yes, turn it back on' : 'Yes, reset password', 'is-hot', () => act(item, 'login_reset')), cancel);
+      }
+      box.append(question, acts);
+      return box;
+    }
+
+    function copyButton(slip, mark) {
+      const copy = lbtn('Copy', '', async () => {
+        const text = slipText(slip);
+        try {
+          await navigator.clipboard.writeText(text);
+          copy.textContent = 'Copied';
+          setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+        } catch {
+          window.prompt('Copy this slip:', text);
+        }
+        mark();
+      });
+      return copy;
+    }
+
+    function slipBox(id, entry) {
+      const { slip } = entry;
+      const t = slipLines(slip);
+      const box = element('div', 'stso-slip-box');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', 'New temporary password');
+      const label = element('p', 'stso-slip-label', 'Temporary password for ' + slip.name);
+      label.tabIndex = -1;
+      const pass = element('p', 'stso-slip-pass', slip.temp_password);
+      const acts = element('div', 'stso-login-acts');
+      acts.append(lbtn('Print slip', 'is-hot', () => {
+        entry.kept = true;
+        printSlips([slip]);
+      }), copyButton(slip, () => { entry.kept = true; }), lbtn('Done, hide password', '', () => {
+        if (!entry.kept && !window.confirm('Hide the password without printing or copying it? It will not be shown again.')) return;
+        slips.delete(id);
+        notes.delete(id);
+        redraw(id, 'button');
+      }));
+      box.append(label, pass,
+        element('p', 'stso-slip-warn', 'Shown once only. Print the slip or copy it now.'),
+        element('p', 'stso-slip-info', 'Email: ' + t.email + ' · ' + t.expires), acts);
+      return box;
+    }
+
+    function updateLocal(item, job, email) {
+      if (job === 'login_create') {
+        item.state = 'temp';
+        item.email = email;
+      } else if (job === 'login_reset') {
+        item.state = 'temp';
+        item.locked_until = null;
+      } else if (job === 'login_email') {
+        item.email = email;
+      } else if (job === 'login_unlock') {
+        item.state = item.last_login ? 'active' : 'temp';
+        item.locked_until = null;
+      } else if (job === 'login_off') {
+        item.state = 'off';
+      }
+    }
+
+    const DONE = {
+      login_create: 'Login made.', login_reset: 'New password made.', login_email: 'Email changed.',
+      login_unlock: 'Unlocked.', login_off: 'Login turned off.'
+    };
+
+    async function act(item, job, email) {
+      const id = item.member_id;
+      if (busy.has(id) || running) return;
+      busy.add(id);
+      pinned.add(id);
+      const mode = notes.get(id)?.mode;
+      notes.set(id, { mode, text: 'Saving…', kind: 'wait' });
+      redraw(id, '.stso-login-msg');
+      let focus = '.stso-login-msg';
+      try {
+        const result = await loginRequest(job, id, email);
+        if (!dlg.isConnected) return;
+        updateLocal(item, job, result.slip?.email || email);
+        if (job === 'login_create') drafts.delete(id);
+        if (result.slip) {
+          slips.set(id, { slip: result.slip, kept: false });
+          focus = '.stso-slip-label';
+        }
+        notes.set(id, { text: result.message || DONE[job], kind: 'ok' });
+      } catch (error) {
+        const unsure = error.network && (job === 'login_create' || job === 'login_reset');
+        notes.set(id, {
+          mode: job === 'login_email' ? mode : undefined,
+          kind: 'error',
+          text: unsure
+            ? 'Could not confirm the result. Press Refresh list. If the login now shows, press Reset password to get a new slip.'
+            : error.message
+        });
+      } finally {
+        busy.delete(id);
+      }
+      if (!dlg.isConnected) return;
+      await load(true);
+      renderAll({ id, sel: focus });
+    }
+
+    async function runBulk() {
+      if (running) return;
+      const rows = bulkRows().filter(item => (drafts.get(item.member_id) || '').trim());
+      if (!rows.length) return;
+      running = true;
+      stopping = false;
+      const report = bulk || { slips: [], skipped: [], classes: new Set(), kept: false };
+      const before = report.slips.length;
+      report.skipped = [];
+      report.classes.add(className);
+      const progressText = element('p', 'stso-bulk-note');
+      progressText.setAttribute('role', 'status');
+      const bar = document.createElement('progress');
+      bar.max = rows.length;
+      bar.value = 0;
+      const stop = lbtn('Stop after this one', '', () => {
+        stopping = true;
+        stop.disabled = true;
+        stop.textContent = 'Stopping…';
+      });
+      bulkBar.classList.remove('is-idle');
+      bulkBar.replaceChildren(progressText, bar, stop);
+      renderAll();
+      for (let n = 0; n < rows.length; n++) {
+        const item = rows[n];
+        const id = item.member_id;
+        if (stopping) {
+          for (const rest of rows.slice(n)) {
+            report.skipped.push({ name: rest.name, text: 'Not tried, because the run stopped. The email is still in the row.' });
+          }
+          break;
+        }
+        progressText.textContent = 'Creating login ' + (n + 1) + ' of ' + rows.length + ': ' + item.name;
+        const email = tidyEmail(drafts.get(id));
+        drafts.set(id, email);
+        const problem = emailProblem(email);
+        if (problem) {
+          report.skipped.push({ name: item.name, text: problem });
+          notes.set(id, { text: problem, kind: 'error' });
+        } else {
+          try {
+            const result = await loginRequest('login_create', id, email);
+            if (!dlg.isConnected) return;
+            updateLocal(item, 'login_create', result.slip?.email || email);
+            drafts.delete(id);
+            notes.delete(id);
+            if (result.slip) report.slips.push(result.slip);
+          } catch (error) {
+            if (!dlg.isConnected) return;
+            const text = error.network
+              ? 'Could not confirm this one, so the run stopped. Press Refresh list before trying again.'
+              : error.message;
+            report.skipped.push({ name: item.name, text });
+            notes.set(id, { text, kind: 'error' });
+            if (error.network) stopping = true;
+          }
+        }
+        pinned.add(id);
+        bar.value = n + 1;
+        redraw(id);
+      }
+      running = false;
+      if (report.slips.length > before) report.kept = false;
+      bulk = report;
+      await load(true);
+      if (!dlg.isConnected) return;
+      renderAll('results');
+    }
+
+    function unshown() {
+      return [...slips.values()].filter(entry => !entry.kept).length + (bulk && !bulk.kept ? bulk.slips.length : 0);
+    }
+    /** Closes the panel unless work would be lost; true when it closed. */
+    function requestClose() {
+      if (running) {
+        setStatus('Wait until the logins are finished, or press Stop after this one.', true);
+        return false;
+      }
+      const n = unshown();
+      if (n && !window.confirm((n === 1 ? '1 new password has' : n + ' new passwords have')
+        + ' not been printed or copied. Close anyway? They will not be shown again.')) return false;
+      dlg.close();
+      return true;
+    }
+    dlg.addEventListener('cancel', event => {
+      event.preventDefault();
+      requestClose();
+    });
+    // The browser's Back button: close, or stay (and keep the address) if work would be lost.
+    const onBack = () => {
+      if (location.hash === LOGINS_HASH || !dlg.open) return;
+      if (!requestClose()) history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
+    };
+    window.addEventListener('popstate', onBack);
+    dlg.addEventListener('close', () => {
+      window.removeEventListener('popstate', onBack);
+      if (location.hash === LOGINS_HASH) {
+        if (history.state?.stsoLogins) history.back();
+        else history.replaceState(history.state, '', location.pathname + location.search);
+      }
+      loadSeq++;
+      items = [];
+      bulk = null;
+      drafts.clear();
+      notes.clear();
+      slips.clear();
+      pinned.clear();
+      clearSlipSheet();
+      dlg.remove();
+      loginPanel = null;
+      root.classList.remove('stso-modal-open');
+      if (opener?.isConnected) opener.focus();
+    }, { once: true });
+
+    main.append(intro, status, tools, pills, count, classTip, results, list, bulkBar);
+    dlg.append(head, main);
+    results.hidden = bulkBar.hidden = classTip.hidden = true;
+    document.body.append(dlg);
+    root.classList.add('stso-modal-open');
+    dlg.showModal();
+    if (location.hash !== LOGINS_HASH) history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
+    title.focus();
+    load().then(ok => { if (ok) renderAll(); });
+  }
+
   function disclosure(label, target, expanded) {
     const toggle = button('stso-action', label, () => {
       target.hidden = !target.hidden;
@@ -443,6 +1269,15 @@
       'Rental Rates': 'SHORT / LONG fee bands'
     };
     const menu = panel('All Records', 'menu');
+    const loginsLink = button('stso-page-link', null, () => {
+      const details = menu.parentElement;
+      details.open = false;
+      openStudentLogins(details.querySelector('summary'));
+    });
+    loginsLink.setAttribute('aria-haspopup', 'dialog');
+    loginsLink.append(element('span', 'stso-link-title', 'Student logins'),
+      element('span', 'stso-link-sub', 'Website passwords for members'));
+    menu.append(loginsLink);
     for (const link of links) {
       const name = link.textContent.trim();
       const itemBtn = button('stso-page-link', null, () => link.click());
@@ -496,7 +1331,26 @@
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Choose a task');
     header.append(grid);
+    // Student logins sit under the four tasks: a separate job, opened in its own panel.
+    const more = element('div', 'stso-more');
+    const logins = button('stso-open-logins', null, () => openStudentLogins(logins));
+    logins.setAttribute('aria-haspopup', 'dialog');
+    const keyBadge = element('span', 'stso-task-icon');
+    keyBadge.append(icon('key'));
+    const loginWords = element('span', 'stso-task-words');
+    loginWords.append(element('span', 'stso-task-title', 'Student logins'),
+      element('span', 'stso-task-count', 'Create, reset or unlock website passwords'));
+    const loginArrow = element('span', 'stso-arrow');
+    loginArrow.append(icon('arrow'));
+    logins.append(keyBadge, loginWords, loginArrow);
+    more.append(logins);
+    header.append(more);
     region.before(header);
+    if (location.hash === LOGINS_HASH) openStudentLogins(logins);
+    // A bookmark or the Forward button can bring the address back while Home is open.
+    window.addEventListener('hashchange', () => {
+      if (location.hash === LOGINS_HASH && !loginPanel) openStudentLogins(logins);
+    });
     const report = main.querySelector('.t-IRR-region');
     if (report) {
       const stock = element('div', 'stso-stock');

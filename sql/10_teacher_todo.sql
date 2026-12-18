@@ -546,6 +546,11 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
         END IF;
 
+        -- Optional migration 13 (student logins) is installed after this package.
+        IF v_job LIKE 'login\_%' ESCAPE '\' THEN
+            EXECUTE IMMEDIATE 'BEGIN stso_auth.teacher_ajax; END;';
+            RETURN;
+        END IF;
         -- Optional migration 12 is installed after this package.
         IF v_job IN ('proof_list','proof_image','proof_verify','proof_reject') THEN
             EXECUTE IMMEDIATE 'BEGIN stso_receipts.ajax; END;';

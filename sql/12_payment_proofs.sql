@@ -163,7 +163,10 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
                    SET status = CASE WHEN v_job = 'proof_verify' THEN 'Verified' ELSE 'Rejected' END,
                        verified_by = v_teacher, reviewed_user = v_user, reject_reason = v_reason,
                        verified_at = CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24,
-                       receipt_data = NULL
+                       -- A verified receipt is kept as the record of the payment (the
+                       -- teachers' archive shows it). A rejected one is dropped: the
+                       -- student sends a new picture and nobody needs the old one.
+                       receipt_data = CASE WHEN v_job = 'proof_verify' THEN receipt_data END
                  WHERE proof_id = v_proof.proof_id AND revision = v_proof.revision AND status = 'Submitted';
                 IF SQL%ROWCOUNT <> 1 THEN
                     raise_application_error(-20206,'Receipt changed.');

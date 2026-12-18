@@ -1,93 +1,21 @@
 /* Committee: read-only records for STSO committee members (R8).
-   Sign in with full name and a 6-digit PIN that a teacher sets
-   (stso_portal.set_committee_pin). The session lasts 8 hours and is kept
-   only in this browser tab. Nothing here can change the data. */
+   Shown only when me.committee is true (a committee post on the member).
+   The holders and the loan register come with POST me/data for committee
+   members (docs/LOGIN_API.md). Nothing here can change the data. */
 
 import { esc, ICON, money, num, plural, downloadCSV, $, sectionIcon } from '../ui.js';
 import { fmtDate } from '../rules.js';
-import { committee } from '../api.js';
+import { store, loadData } from '../api.js';
+import { dataNotice } from '../pieces.js';
 import { redraw } from '../redraw.js';
 
 const TABS = [['overview', 'Overview'], ['requests', 'Requests'], ['onloan', 'On loan'], ['register', 'Loan register'], ['instruments', 'Instruments']];
-const C = { tab: 'overview', m: null, me: null, status: 'idle', error: null, q: '', filter: 'all', login: { name: '', pin: '', bad: {}, busy: false, error: null } };
+const C = { tab: 'overview', q: '', filter: 'all' };
 
 const STATE_LABEL = { Pending: 'Waiting', Approved: 'To collect', Out: 'Out', Overdue: 'Overdue', Returned: 'Returned', Rejected: 'Rejected', Closed: 'Closed' };
 const TONE = { Pending: 'wait', Waiting: 'wait', Approved: 'go', 'To collect': 'go', Out: 'have', 'On loan': 'have', Overdue: 'late', Returned: 'done', Rejected: 'no', Closed: 'done', Available: 'free', Damaged: 'fix', 'Written off': 'no' };
 const pill = (label) => `<span class="pill tone-${TONE[label] || 'done'}">${esc(STATE_LABEL[label] || label)}</span>`;
 const d = (iso) => (iso ? `<span class="nowrap">${fmtDate(iso)}</span>` : '<span class="quiet">–</span>');
-
-/* ---------------------------------------------------------------- data */
-
-async function load() {
-  C.status = C.m ? 'refreshing' : 'loading';
-  C.error = null;
-  redraw();
-  try {
-    const { m, me } = await committee.data();
-    C.m = m;
-    C.me = me;
-    C.status = 'ready';
-  } catch (err) {
-    if (err.message === 'signed-out') {
-      Object.assign(C, { m: null, me: null, status: 'idle' });
-      C.login.error = 'Your sign-in has ended. Please sign in again.';
-    } else {
-      console.warn('Committee data did not load:', err);
-      C.status = C.m ? 'ready' : 'error';
-      C.error = "The school database isn't answering right now.";
-    }
-  }
-  redraw();
-}
-
-async function signIn() {
-  const L = C.login;
-  L.bad = {};
-  if (!L.name.trim()) L.bad.name = 'Type your full name.';
-  if (!/^\d{6}$/.test(L.pin)) L.bad.pin = 'Your PIN is 6 numbers.';
-  if (Object.keys(L.bad).length) { redraw(); const el = $('#view [aria-invalid="true"]'); if (el) el.focus(); return; }
-  L.busy = true;
-  L.error = null;
-  redraw();
-  try {
-    const j = await committee.login(L.name.trim(), L.pin);
-    if (j.ok) { L.pin = ''; L.busy = false; load(); return; }
-    L.error = j.message || 'That name and PIN do not match.';
-  } catch (err) {
-    console.warn('Sign-in failed:', err);
-    L.error = "The school database isn't answering right now. Please try again later.";
-  }
-  L.busy = false;
-  L.pin = '';
-  redraw();
-  const el = $('#login-error');
-  if (el) el.focus();
-}
-
-/* ---------------------------------------------------------------- sign-in */
-
-function loginView() {
-  const L = C.login;
-  const f = (id, name, label, input) => {
-    const err = L.bad[name];
-    return `<div class="field${err ? ' bad' : ''}"><label for="${id}">${label}</label>
-      ${input.replace('<input', `<input id="${id}" name="${name}"${err ? ` aria-invalid="true" aria-describedby="${id}-err"` : ''}`)}
-      ${err ? `<p class="field-err" id="${id}-err">${ICON.alert}${esc(err)}</p>` : ''}</div>`;
-  };
-  return `<section class="login" aria-labelledby="login-h">
-    <div class="login-mark" aria-hidden="true">${ICON.key}</div>
-    <p class="eyebrow">Committee only</p>
-    <h1 class="display" id="login-h">Committee sign-in</h1>
-    <p class="lead">See who has which instrument, every request and the full loan record.</p>
-    <form class="login-card" novalidate>
-      ${f('c-name', 'name', 'Full name', `<input autocomplete="username" maxlength="80" placeholder="As on your member form" value="${esc(L.name)}">`)}
-      ${f('c-pin', 'pin', '6-digit PIN', '<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="current-password" class="digits pin">')}
-      ${L.error ? `<div class="notice bad" role="alert" id="login-error" tabindex="-1">${ICON.alert}<p>${esc(L.error)}</p></div>` : ''}
-      <button class="btn primary lg wide" type="submit"${L.busy ? ' disabled aria-busy="true"' : ''}>${L.busy ? '<span class="spinner" aria-hidden="true"></span>Signing in…' : `Sign in ${ICON.arrow}`}</button>
-      <p class="privacy">${ICON.lock}No PIN yet, or forgot it? Ask a teacher to set one for you. Signing in lasts 8 hours on this tab only.</p>
-    </form>
-  </section>`;
-}
 
 /* ---------------------------------------------------------------- tabs */
 
@@ -191,7 +119,7 @@ function instruments(m) {
 const VIEWS = { overview, requests, onloan, register, instruments };
 
 function csv(kind) {
-  const m = C.m;
+  const m = store.m;
   const stamp = m.today;
   if (kind === 'requests') {
     downloadCSV(`stso-requests-${stamp}.csv`, ['Request', 'Member', 'Class', 'Instruments', 'Asked', 'Return by', 'Status', 'Decided by', 'Decided on'],
@@ -211,56 +139,44 @@ function csv(kind) {
 /* ---------------------------------------------------------------- page */
 
 function dashboard() {
-  const m = C.m;
-  const s = committee.session;
+  const m = store.m;
+  const me = store.me || {};
   return `<div class="committee">
     <header class="dash-head">
       <div>
         <p class="eyebrow">Committee records · read only</p>
-        <h1 class="display">Hello, ${esc((C.me && C.me.name) || (s && s.name) || '')}</h1>
-        <p class="quiet">${esc((C.me && C.me.post) || (s && s.post) || '')}${m ? ` · updated ${fmtDate(m.today)}` : ''}</p>
+        <h1 class="display">Hello, ${esc(me.name || '')}</h1>
+        <p class="quiet">${esc(me.post || '')}${m ? ` · updated ${fmtDate(m.today)}` : ''}</p>
       </div>
       <div class="dash-actions no-print">
-        <button class="btn" type="button" data-action="refresh"${C.status === 'refreshing' || C.status === 'loading' ? ' disabled aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
-        <button class="btn ghost" type="button" data-action="signout">${ICON.logout}Sign out</button>
+        <button class="btn" type="button" id="c-refresh" data-action="refresh"${store.busy ? ' disabled aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
       </div>
     </header>
-    ${C.error ? `<div class="notice bad" role="alert">${ICON.alert}<p>${esc(C.error)}</p><button class="btn small" type="button" data-action="refresh">Try again</button></div>` : ''}
+    ${dataNotice(store)}
     <nav class="tabs no-print" aria-label="Committee records">${TABS.map(([k, l]) => `<button type="button" class="tab-btn" data-action="tab" data-tab="${k}" aria-pressed="${C.tab === k}">${l}</button>`).join('')}</nav>
     <div class="print-area">
       <div class="print-head"><img src="assets/stso-crest-mono.png" width="22" height="40" alt=""><div><b>Sam Tet Symphony Orchestra</b><br>${esc(TABS.find((t) => t[0] === C.tab)[1])}${m ? ` · ${fmtDate(m.today)}` : ''}</div></div>
-      ${m ? VIEWS[C.tab](m) : '<div class="skeleton-row" aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><p class="sr-only" role="status">Loading…</p>'}
+      ${m ? VIEWS[C.tab](m) : store.status === 'error' ? '' : '<div class="skeleton-row" aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><p class="sr-only" role="status">Loading…</p>'}
     </div>
   </div>`;
 }
 
 export default {
-  title: () => (committee.session ? 'Committee records' : 'Committee sign-in'),
+  title: () => 'Committee records',
   enter() {
-    if (committee.session && C.status !== 'loading') load();
+    if (store.m) loadData(); // the register changes often: fetch it fresh
   },
-  render() {
-    return committee.session ? dashboard() : loginView();
-  },
+  reset() { Object.assign(C, { tab: 'overview', q: '', filter: 'all' }); },
+  render: dashboard,
   onInput(e) {
     const t = e.target;
-    if (t.dataset.role === 'q') { C.q = t.value; redraw(); return; }
-    if (t.name === 'name') C.login.name = t.value;
-    if (t.name === 'pin') { C.login.pin = t.value.replace(/\D/g, '').slice(0, 6); if (t.value !== C.login.pin) t.value = C.login.pin; }
-    if (C.login.bad[t.name]) { delete C.login.bad[t.name]; }
+    if (t.dataset.role === 'q') { C.q = t.value; redraw(); }
   },
   onAction(action, el) {
     if (action === 'tab') { C.tab = el.dataset.tab; C.q = ''; C.filter = 'all'; redraw(); const b = $(`#view .tab-btn[data-tab="${C.tab}"]`); if (b) b.focus(); window.scrollTo({ top: 0 }); }
     if (action === 'filter') { C.filter = el.dataset.filter; redraw(); const b = $(`#view [data-filter="${C.filter}"]`); if (b) b.focus(); }
-    if (action === 'refresh') load();
+    if (action === 'refresh') loadData();
     if (action === 'csv') csv(el.dataset.csv);
     if (action === 'print') window.print();
-    if (action === 'signout') {
-      committee.logout();
-      Object.assign(C, { m: null, me: null, status: 'idle', tab: 'overview', error: null });
-      C.login = { name: '', pin: '', bad: {}, busy: false, error: null };
-      redraw();
-    }
   },
-  onSubmit() { if (!C.login.busy) signIn(); },
 };

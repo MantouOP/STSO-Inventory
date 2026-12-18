@@ -1,5 +1,14 @@
 {
- "note": "Offline public stock from Oracle ORDS. The summary timestamp is in Malaysia time. Borrower details and the loan register are excluded.",
+ "note": "Made-up sample data in the shape of POST me/data (docs/LOGIN_API.md). Test fixture only; never served.",
+ "ok": true,
+ "me": {
+  "member_id": 4,
+  "name": "Muhammad Haziq bin Rahman",
+  "class_name": "4 Cemerlang",
+  "email": "m-1004@moe-dl.edu.my",
+  "committee": false,
+  "post": null
+ },
  "summary": {
   "instruments": 28,
   "available": 20,
@@ -388,5 +397,5 @@
    "due_date": null
   }
  ],
- "loans": []
+ "requests": []
 }

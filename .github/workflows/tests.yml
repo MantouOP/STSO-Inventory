@@ -1,0 +1,40 @@
+# Runs the offline checks on every push and pull request, free on GitHub.
+# Nothing here talks to Oracle or Vercel: the website tests use demo mode
+# (made-up data in the browser) and the SQL tests only read the files.
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install the test tools
+        run: npm ci
+
+      - name: Install Chromium for the browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Check JavaScript syntax
+        run: for f in web/js/*.js web/js/pages/*.js web/stso-theme.js apex/stso-teachers.js; do node --check "$f"; done
+
+      - name: Run the tests
+        run: npm test

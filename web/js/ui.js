@@ -33,6 +33,9 @@ export const ICON = {
   note: svg('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
   key: svg('<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8m-3 3 2 2m-4 0 2 2"/>'),
   logout: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>'),
+  eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: svg('<path d="M4 4l16 16M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.9 3.5M6.5 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
+  mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>'),
   text: svg('<path d="M4 18 9 6l5 12M5.6 14h6.8M15 18l3-7 3 7m-5-2h4"/>'),
 };
 
@@ -74,5 +77,3 @@ export function downloadCSV(filename, headers, rows) {
 
 export function readPref(key, def) { try { return localStorage.getItem(key) ?? def; } catch { return def; } }
 export function savePref(key, val) { try { localStorage.setItem(key, val); } catch { /* storage blocked */ } }
-export function readSession(key) { try { return JSON.parse(sessionStorage.getItem(key)); } catch { return null; } }
-export function saveSession(key, val) { try { if (val == null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, JSON.stringify(val)); } catch { /* storage blocked */ } }
