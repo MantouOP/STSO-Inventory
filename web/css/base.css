@@ -50,13 +50,13 @@ b, strong { font-weight: 700; }
   position: absolute; left: 50%; top: -30vh;
   width: 140vmax; height: 120vh; transform: translateX(-50%);
   background: radial-gradient(ellipse 34% 60% at 50% 0%, var(--spot-color), transparent 70%);
-  animation: breathe 9s ease-in-out infinite;
 }
+/* Anything that loops runs only with Stage effects on (js/stage.js). */
+html.stage-on .stage .spot { animation: breathe 9s ease-in-out infinite; }
 .stage .spot-2 {
   left: var(--spot-x); top: var(--spot-y);
   width: 70vmax; height: 70vmax; transform: translate(-50%, -50%);
   background: radial-gradient(circle, var(--spot-color-2), transparent 60%);
-  animation: none;
   transition: left 1.2s var(--ease), top 1.2s var(--ease);
 }
 .stage .floor {
@@ -65,6 +65,7 @@ b, strong { font-weight: 700; }
 }
 [data-stso-theme="light"] .stage .floor { background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(200, 147, 10, 0.1), transparent 70%); }
 #dust { position: fixed; inset: 0; z-index: -1; pointer-events: none; width: 100vw; height: 100vh; }
+html:not(.stage-on) #dust { display: none; }
 
 @keyframes breathe {
   0%, 100% { opacity: 0.85; transform: translateX(-50%) scaleX(1); }
@@ -136,9 +137,12 @@ b, strong { font-weight: 700; }
   position: absolute; right: 0; top: calc(100% + 10px); width: min(320px, calc(100vw - 32px));
   padding: 18px; border-radius: var(--r); background: var(--surface-solid); border: 1px solid var(--line-strong);
   box-shadow: var(--shadow); display: grid; gap: 10px; z-index: 60;
+  max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain;
   animation: pop 0.25s var(--ease);
 }
 .panel-label { font-size: 0.875rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.panel-hint { font-size: var(--fs-sm); color: var(--muted); line-height: 1.4; margin-top: -2px; }
+.switch:disabled { opacity: 0.6; cursor: not-allowed; }
 
 /* Signed-in name, Change password and Sign out at the top of the Display menu */
 .account { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }

@@ -16,8 +16,9 @@
 .foil {
   background: var(--foil); background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: foil 7s ease-in-out infinite;
 }
+html.stage-on .foil { animation: foil 7s ease-in-out infinite; }
+@media (forced-colors: active) { .foil { background: none; color: CanvasText; } }
 @keyframes foil { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 /* ---------------------------------------------------------------- buttons */

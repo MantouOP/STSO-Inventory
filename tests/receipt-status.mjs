@@ -24,7 +24,7 @@ test('one transfer per request, including correction and refresh', async (t) => 
   };
   globalThis.document = {
     createElement: () => canvas,
-    querySelector: selector => selector.startsWith('#proof-file-') ? { files: [file] } : null
+    querySelector: () => ({ focus() {} })
   };
   globalThis.Image = class {
     width = 100;
@@ -52,10 +52,19 @@ test('one transfer per request, including correction and refresh', async (t) => 
   });
 
   const refresh = () => page.onAction('refresh-status');
+  // Choosing the picture shrinks it at once; Send uses the kept copy.
+  const choose = () => page.onChange({ target: { matches: (s) => s === '.proof-input', dataset: { loan: '901' }, files: [file] } });
   const upload = () => page.onAction('upload-proof', { dataset: { loan: '901', amount: '10' } });
   await loadData();
   assert.match(page.render(), /stso-duitnow-qr\.png/);
   await upload();
+  assert.match(page.render(), /Choose your receipt picture first/);
+  assert.equal(uploads.length, 0, 'nothing is sent without a picture');
+  await choose();
+  assert.match(page.render(), /class="proof-thumb" src="data:image\/jpeg;base64,/);
+  assert.doesNotMatch(page.render(), /Choose your receipt picture first/);
+  await upload();
+  assert.equal(uploads[0].reference_note, 'STSO901', 'the suggested reference is sent unless changed');
   assert.match(page.render(), /Waiting for a teacher/);
   assert.doesNotMatch(page.render(), /upload-proof|stso-duitnow-qr/);
   item.proof_status = 'Rejected';
@@ -63,7 +72,8 @@ test('one transfer per request, including correction and refresh', async (t) => 
   await refresh();
   assert.match(page.render(), /Clearer image &lt;please&gt;/);
   assert.match(page.render(), /upload-proof/);
-  assert.doesNotMatch(page.render(), /Receipt sent for review|stso-duitnow-qr/);
+  assert.doesNotMatch(page.render(), /Receipt sent for review|stso-duitnow-qr|proof-thumb/);
+  await choose();
   await upload();
   assert.equal(uploads.length, 2);
   assert.deepEqual(Object.keys(uploads[1]).sort(), ['amount_rm', 'loan_id', 'receipt_data', 'reference_note', 'token']);

@@ -1,10 +1,12 @@
 /* The page frame shared by every page: header, navigation, footer and the
    phone tab bar. To grow this into the full STSO website later, add entries
    to NAV and a page module in js/pages/; nothing else needs to change.
-   The Display menu also holds the signed-in name, Change password and Sign out. */
+   The Display menu also holds the signed-in name, Change password and Sign out,
+   and the Stage effects switch (js/stage.js), which is off unless turned on. */
 
 import { ICON, esc, $, $$, readPref, savePref, toast } from './ui.js';
 import { TEACHER_APP, signOut } from './api.js';
+import { setStage, stageOn } from './stage.js';
 
 export const NAV = [
   { route: 'home', href: '#/', label: 'Home', icon: ICON.home, tabOnly: true },
@@ -33,6 +35,9 @@ function header() {
         <div id="stso-theme-slot"></div>
         <p class="panel-label">Text size</p>
         <button class="switch" type="button" id="text-size-btn" aria-pressed="false"><span class="switch-track"><span class="switch-dot"></span></span>Larger text</button>
+        <p class="panel-label">Effects</p>
+        <button class="switch" type="button" id="stage-btn" aria-pressed="false" aria-describedby="stage-hint"><span class="switch-track"><span class="switch-dot"></span></span>Stage effects</button>
+        <p class="panel-hint" id="stage-hint">Moving lights, gold dust and a curtain. Off keeps pages calm and quick.</p>
       </div>
     </div>
   </div>`;
@@ -95,6 +100,24 @@ export function mountShell() {
     const large = !document.documentElement.classList.contains('text-lg');
     savePref(TEXT_KEY, large ? '1' : '0');
     applyTextSize(large, true);
+  });
+
+  const stageBtn = $('#stage-btn');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const showStage = () => {
+    stageBtn.setAttribute('aria-pressed', String(stageOn()));
+    stageBtn.disabled = still.matches;
+    $('#stage-hint').textContent = still.matches
+      ? 'Off, because this device asks for less motion.'
+      : 'Moving lights, gold dust and a curtain. Off keeps pages calm and quick.';
+  };
+  showStage();
+  still.addEventListener('change', showStage);
+  stageBtn.addEventListener('click', () => {
+    const on = !stageOn();
+    setStage(on);
+    showStage();
+    toast(on ? 'Stage effects are on' : 'Stage effects are off');
   });
 
   const btn = $('#display-btn');

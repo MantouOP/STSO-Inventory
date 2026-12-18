@@ -1,25 +1,38 @@
 /* Concert-stage atmosphere: drifting gold dust behind the page, a soft
-   spotlight that follows the pointer, and a curtain that rises once per
-   visit. All of it switches off for people who ask for reduced motion,
-   and the dust pauses while the tab is hidden. Purely decorative. */
+   spotlight that follows the pointer, a slowly breathing light and a
+   curtain that rises once per visit. Purely decorative.
 
+   It is OFF unless the person turns on "Stage effects" in the Display menu
+   (saved in this browser). Off, the page keeps its stage colours and
+   lighting but nothing moves on its own. That keeps the pages calm and
+   quick on old phones, and meets WCAG 2.2.2 (a way to stop anything that
+   moves for more than 5 seconds). Effects never run for people whose
+   device asks for reduced motion, and the dust pauses while the tab is
+   hidden. CSS animations that loop are written under html.stage-on. */
+
+import { readPref, savePref } from './ui.js';
+
+const KEY = 'stso-stage';
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function curtain() {
+export const stageOn = () => readPref(KEY, '0') === '1' && !still();
+
+function curtain(play) {
   const el = document.getElementById('curtain');
   if (!el) return;
   let seen = false;
   try { seen = sessionStorage.getItem('stso-curtain') === '1'; sessionStorage.setItem('stso-curtain', '1'); } catch { /* storage blocked */ }
-  if (seen || still()) { el.remove(); return; }
+  if (!play || seen) { el.remove(); return; }
   el.hidden = false;
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('up')));
   el.addEventListener('animationend', () => el.remove(), { once: true });
   setTimeout(() => el.remove(), 2600);
 }
 
+/** Gold dust on a canvas. Returns a function that stops it and clears the canvas. */
 function dust() {
   const canvas = document.getElementById('dust');
-  if (!canvas || still()) return;
+  if (!canvas) return () => {};
   const ctx = canvas.getContext('2d');
   let w = 0;
   let h = 0;
@@ -68,20 +81,29 @@ function dust() {
     raf = requestAnimationFrame(frame);
   }
 
-  size();
-  window.addEventListener('resize', size);
-  document.addEventListener('visibilitychange', () => {
+  const onVisible = () => {
     cancelAnimationFrame(raf);
     if (!document.hidden) raf = requestAnimationFrame(frame);
-  });
+  };
+
+  size();
+  window.addEventListener('resize', size);
+  document.addEventListener('visibilitychange', onVisible);
   raf = requestAnimationFrame(frame);
+  return () => {
+    cancelAnimationFrame(raf);
+    window.removeEventListener('resize', size);
+    document.removeEventListener('visibilitychange', onVisible);
+    ctx.clearRect(0, 0, w, h);
+  };
 }
 
+/** A soft light that follows a mouse. Returns a function that stops it. */
 function spotlight() {
-  if (still() || !matchMedia('(pointer: fine)').matches) return;
+  if (!matchMedia('(pointer: fine)').matches) return () => {};
   const root = document.documentElement;
   let pending = false;
-  window.addEventListener('pointermove', (e) => {
+  const move = (e) => {
     if (pending) return;
     pending = true;
     requestAnimationFrame(() => {
@@ -89,11 +111,32 @@ function spotlight() {
       root.style.setProperty('--spot-y', `${(e.clientY / window.innerHeight) * 100}%`);
       pending = false;
     });
-  }, { passive: true });
+  };
+  window.addEventListener('pointermove', move, { passive: true });
+  return () => {
+    window.removeEventListener('pointermove', move);
+    root.style.removeProperty('--spot-x');
+    root.style.removeProperty('--spot-y');
+  };
+}
+
+let stops = [];
+
+function run(on) {
+  stops.forEach((stop) => stop());
+  stops = on ? [dust(), spotlight()] : [];
+  document.documentElement.classList.toggle('stage-on', on);
+}
+
+/** Turns the effects on or off, and remembers the choice in this browser. */
+export function setStage(on) {
+  savePref(KEY, on ? '1' : '0');
+  run(on && !still());
 }
 
 export function startStage() {
-  curtain();
-  dust();
-  spotlight();
+  const on = stageOn();
+  curtain(on);
+  run(on);
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => run(stageOn()));
 }

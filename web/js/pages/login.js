@@ -41,7 +41,7 @@ function focusFirstProblem() {
   if (el) { if (!el.matches('input')) el.setAttribute('tabindex', '-1'); el.focus(); }
 }
 
-const restingNotice = (id) => `<div class="notice bad" role="alert">${ICON.alert}<p>The system is resting. Try again later.</p>
+const restingNotice = (id) => `<div class="notice bad" role="alert">${ICON.alert}<p><b>We can't reach the school's system right now.</b> Nothing was sent. Try again in a few minutes, or ask an orchestra teacher.</p>
   <button class="btn small" type="button" id="${id}" data-action="retry-send">${ICON.refresh}Retry</button></div>`;
 
 /* ---------------------------------------------------------------- sign in */

@@ -1,5 +1,6 @@
 /* Home: a greeting, the member's own open requests, then three big choices.
-   Nothing else competes for attention. */
+   Nothing else competes for attention. With open requests, the greeting is
+   short so "Your instruments and requests" is on the first screen. */
 
 import { esc, ICON, plural, sectionIcon } from '../ui.js';
 import { fmtDate } from '../rules.js';
@@ -65,23 +66,31 @@ export default {
   render({ store }) {
     const m = store.m;
     const name = firstName(store.me && store.me.name);
-    return `<section class="hero" aria-labelledby="hero-h">
+    const own = mine(store);
+    // A student who already has something on the go sees it first, above
+    // the big choices; the crest and the "free right now" line step aside.
+    const hello = `<p class="eyebrow">Sam Tet Symphony Orchestra</p>
+      <h1 class="display hero-title" id="hero-h"><span class="foil">${name ? `Hi ${esc(name)}` : 'Welcome'}</span>${own ? '' : '<span class="hero-title-2">Borrow an instrument for the orchestra</span>'}</h1>`;
+    const hero = own
+      ? `<section class="hero compact" aria-labelledby="hero-h">${hello}</section>`
+      : `<section class="hero" aria-labelledby="hero-h">
       <div class="crest-stage" aria-hidden="true">
         <div class="rays"></div>
         <div class="halo"></div>
         <img class="crest" src="assets/stso-mark.png" width="192" height="192" alt="">
       </div>
-      <p class="eyebrow">Sam Tet Symphony Orchestra</p>
-      <h1 class="display hero-title" id="hero-h"><span class="foil">${name ? `Hi ${esc(name)}` : 'Welcome'}</span><span class="hero-title-2">Borrow an instrument for the orchestra</span></h1>
+      ${hello}
       <p class="lead hero-lead">Choose a free instrument, send a request, and a teacher will approve it.</p>
       ${liveLine(store)}
-    </section>
+    </section>`;
+    const borrowText = own && m ? `${plural(m.c.free, 'instrument')} free right now` : 'Send a request in 3 easy steps';
+    return `${hero}
 
     ${dataNotice(store)}
-    ${mine(store)}
+    ${own}
 
     <nav class="choices" aria-label="What would you like to do?">
-      ${choice('#/borrow', 'primary', ICON.borrow, 'Borrow an instrument', 'Send a request in 3 easy steps')}
+      ${choice('#/borrow', 'primary', ICON.borrow, 'Borrow an instrument', borrowText)}
       ${choice('#/my-request', '', ICON.ticket, 'Check my request', 'See if a teacher has approved it')}
       ${choice('#/instruments', '', ICON.grid, 'See all instruments', m ? `${plural(m.c.active, 'instrument')} in ${plural(m.sections.length, 'section')}` : 'Browse every section')}
     </nav>

@@ -38,9 +38,9 @@ describe('student website in demo mode', () => {
   });
 
   /** A phone-sized page that records console problems and any call to Oracle. */
-  async function open(t, { scheme = 'light', width = 390 } = {}) {
+  async function open(t, { scheme = 'light', width = 390, motion = 'reduce' } = {}) {
     if (!browser) { t.skip(why); return null; }
-    const ctx = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme, reducedMotion: 'reduce' });
+    const ctx = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme, reducedMotion: motion });
     const page = await ctx.newPage();
     page.problems = [];
     page.oracle = [];
@@ -108,6 +108,47 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
+  it('home shows the student\'s own instruments first, on a calm page', async (t) => {
+    const page = await open(t, { motion: 'no-preference' });
+    if (!page) return;
+    await signInAs(page, 0);
+    await page.waitForSelector('.mine-item');
+    const mine = await page.locator('.mine').boundingBox();
+    assert.ok(mine.y + 120 < 844, `"Your instruments and requests" starts on the first screen (y=${Math.round(mine.y)})`);
+    assert.match(await page.textContent('.mine-item'), /Please return it now/);
+
+    const looping = () => page.evaluate(() => document.getAnimations().filter((a) => a.effect.getTiming().iterations === Infinity).length);
+    const on = () => page.evaluate(() => document.documentElement.classList.contains('stage-on'));
+    assert.equal(await on(), false, 'Stage effects are off at first');
+    assert.equal(await page.locator('#curtain').count(), 0, 'no curtain over the page');
+    assert.equal(await looping(), 0, 'nothing on the page moves on a loop');
+
+    await page.click('#display-btn');
+    await page.click('#stage-btn');
+    assert.equal(await page.getAttribute('#stage-btn', 'aria-pressed'), 'true');
+    assert.equal(await on(), true);
+    await page.reload();
+    await page.waitForSelector('.mine-item');
+    assert.equal(await on(), true, 'the choice is remembered');
+    await page.click('#display-btn');
+    await page.click('#stage-btn');
+    assert.equal(await on(), false);
+    assert.equal(await looping(), 0, 'switching off stops every loop');
+    clean(page);
+  });
+
+  it('Stage effects stay off when the device asks for less motion', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.goto(`${base}/?demo#/`);
+    await page.evaluate(() => localStorage.setItem('stso-stage', '1'));
+    await page.reload();
+    await page.waitForSelector('#login-h');
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('stage-on')), false);
+    assert.equal(await page.locator('#stage-btn').isDisabled(), true);
+    clean(page);
+  });
+
   it('a new student must choose a password before anything else', async (t) => {
     const page = await open(t);
     if (!page) return;
@@ -169,10 +210,19 @@ describe('student website in demo mode', () => {
     await page.click('[data-demo="step"]');
     await page.waitForSelector('.req-state:has-text("Approved")');
 
+    assert.ok(await page.locator('.req-card:first-of-type .t-date').count() >= 2, 'the tracker shows when it was sent and approved');
     await page.click('.duitnow-sum');
-    const file = page.locator('input[type="file"][id^="proof-file-"]').first();
+    const ref = await page.textContent('.req-card:first-of-type .pay-ref code');
+    assert.match(ref, /^STSO\d+$/, 'a reference every bank app accepts');
+    await page.click('.req-card:first-of-type [data-action="upload-proof"]');
+    await page.waitForSelector('.req-card:first-of-type .proof-pick .field-err:has-text("Choose your receipt picture first")');
+    assert.equal(await page.getAttribute('.req-card:first-of-type .proof-input', 'aria-invalid'), 'true');
+    const file = page.locator('.req-card:first-of-type .proof-input');
     await file.setInputFiles({ name: 'receipt.png', mimeType: 'image/png', buffer: PNG });
-    await page.click('[data-action="upload-proof"]');
+    await page.waitForSelector('.req-card:first-of-type .proof-thumb');
+    assert.equal(await page.locator('.req-card:first-of-type .proof-pick .field-err').count(), 0, 'the error goes once a picture is chosen');
+    assert.equal(await page.inputValue('.req-card:first-of-type [id^="proof-ref-"]'), ref);
+    await page.click('.req-card:first-of-type [data-action="upload-proof"]');
     await page.waitForSelector('text=Receipt uploaded');
 
     await page.click('[data-demo="step"]'); // the teacher checks the receipt

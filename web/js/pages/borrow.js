@@ -101,7 +101,8 @@ function stepSend(m) {
 function nav() {
   const last = W.step === STEPS.length;
   return `<div class="wizard-nav">
-    ${W.step > 1 ? `<button type="button" class="btn ghost lg" data-action="back">${ICON.back}Back</button>` : '<span></span>'}
+    ${W.step > 1 ? `<button type="button" class="btn ghost lg" data-action="back">${ICON.back}Back</button>`
+    : `<span class="nav-picked" aria-hidden="true">${W.v.codes.length ? `${W.v.codes.length} chosen` : ''}</span>`}
     ${last
       ? `<button type="submit" class="btn primary lg" ${W.sending ? 'disabled aria-busy="true"' : ''}>${W.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : `Send request ${ICON.arrow}`}</button>`
       : `<button type="submit" class="btn primary lg">Next ${ICON.arrow}</button>`}

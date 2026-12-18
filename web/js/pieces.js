@@ -18,7 +18,7 @@ export function pageHead(eyebrow, title, lead = '') {
 export function dataNotice(store) {
   const busy = store.busy ? ' disabled aria-busy="true"' : '';
   if (store.status === 'error') {
-    return `<div class="notice bad" role="alert">${ICON.alert}<p>The system is resting. Try again later.</p>
+    return `<div class="notice bad" role="alert">${ICON.alert}<p><b>We can't reach the school's system right now.</b> Anything you already sent is safe. Try again in a few minutes.</p>
       <button class="btn small" type="button" data-action="retry"${busy}>${ICON.refresh}${store.busy ? 'Trying…' : 'Retry'}</button></div>`;
   }
   if (store.refreshFailed) {
