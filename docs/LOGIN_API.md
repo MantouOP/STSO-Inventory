@@ -7,8 +7,8 @@ The fixed contract between the database (`sql/13_student_login.sql`), the websit
 | Rule | Value |
 |---|---|
 | Email | Lower case, trimmed, must match `^[a-z0-9._%+-]+@moe-dl\.edu\.my$`, unique across accounts |
-| Temporary password | 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, shown as `XXXX-XXXX`. Valid 14 days. When checking a temporary password, the server ignores case, spaces and hyphens |
-| Own password | 8–64 characters. Not equal to the temporary password (after the same normalising) and not equal to the email. Checked exactly as typed (case-sensitive) |
+| Temporary password | 8 characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789`, shown as `XXXX-XXXX`. Valid 7 days. When checking a temporary password, the server ignores case, spaces and hyphens |
+| Own password | 12–64 characters. Not equal to the temporary password (after the same normalising), not equal to the email, and must not contain the part of the email before `@` when that part has 4 or more letters and digits. It needs at least one letter, at least 5 different characters, and its letters alone must not be on the short list of easy guesses (`c_blocked` in `sql/13`, the same list as `web/js/password.js`). Capitals, digits and symbols are never required. Checked exactly as typed (case-sensitive) |
 | Wrong password | 5 in a row → locked 15 minutes. Locked a second time on the same MYT day → 60 minutes. A correct sign-in sets the count to 0 |
 | Unknown email | Same 401 answer as a wrong password, and the server still runs one password hash so the timing matches |
 | Session | 64 hex characters, only the SHA-256 is stored. `remember=1` → 30 days, otherwise 12 hours |

@@ -14,6 +14,7 @@ import { INSTRUMENTS, LOANS } from './demo-data.js';
 import { FEE, LIMIT, TZ, addMonths, daysBetween, lastDay, monthsBetween, pad, todayMYT } from './rules.js';
 import { session, loadData, signOut } from './api.js';
 import { toast } from './ui.js';
+import { passwordProblem } from './password.js';
 
 const KEY = 'stso-demo';
 const VERSION = 1;
@@ -21,8 +22,6 @@ const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
 const MAX_TRIES = 5;
-const PW_MIN = 8;
-const PW_MAX = 64;
 
 const CLASSES = {
   'Hafiz bin Osman': '1 Dedikasi', 'Siti Aisyah binti Kamal': '3 Dedikasi', 'Low Pei Shan': '2 Amanah', 'Lim Jia Hui': '5 Bestari',
@@ -215,9 +214,9 @@ function handle(st, path, f) {
     const oldOk = a.temp ? norm(f.old) === a.temp : f.old === a.password;
     if (!oldOk) return ok({ ok: false, message: 'Your old password is wrong.' }, 400);
     const n = String(f.new || '');
-    if (n.length < PW_MIN || n.length > PW_MAX) return ok({ ok: false, message: `Your new password needs ${PW_MIN} to ${PW_MAX} characters.` }, 400);
-    if (a.temp && norm(n) === a.temp) return ok({ ok: false, message: 'Choose a password that is different from your temporary one.' }, 400);
-    if (n.toLowerCase() === email) return ok({ ok: false, message: "Don't use your email as your password." }, 400);
+    // The same rules as stso_auth.change_password (password.js).
+    const why = passwordProblem(n, { email, temp: a.temp || '' });
+    if (why) return ok({ ok: false, message: why }, 400);
     a.password = n;
     a.temp = null;
     for (const t of Object.keys(st.sessions)) if (st.sessions[t].name === s.name) delete st.sessions[t];

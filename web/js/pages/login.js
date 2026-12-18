@@ -8,6 +8,7 @@ import { pad } from '../rules.js';
 import { store, session, signIn, signOut, changePassword, takeNotice } from '../api.js';
 import { redraw } from '../redraw.js';
 import { DEMO, DEMO_ACCOUNTS } from '../demo-flag.js';
+import { PW_MIN, PW_MAX, pwLength, sameAsTemp, hasEmail, easyReason, passwordProblem } from '../password.js';
 
 const EMAIL = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
 const DOMAIN = '@moe-dl.edu.my';
@@ -32,7 +33,7 @@ function field(id, name, label, input, { help = '', after = '', describe = '', b
 
 /** A password box with a big Show / Hide button inside it. */
 function pwInput(id, value, show, autocomplete, extra = '') {
-  return `<div class="pw-wrap"><input type="${show ? 'text' : 'password'}" autocomplete="${autocomplete}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" value="${esc(value)}"${extra}>
+  return `<div class="pw-wrap"><input type="${show ? 'text' : 'password'}" autocomplete="${autocomplete}" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${PW_MAX}" value="${esc(value)}"${extra}>
     <button type="button" class="pw-toggle" id="${id}-show" data-action="show" aria-pressed="${show}" aria-controls="${id}">${show ? ICON.eyeOff : ICON.eye}<span>${show ? 'Hide' : 'Show'}</span><span class="sr-only"> password</span></button></div>`;
 }
 
@@ -46,10 +47,16 @@ const restingNotice = (id) => `<div class="notice bad" role="alert">${ICON.alert
 
 /* ---------------------------------------------------------------- sign in */
 
+/** "m-1234" is enough: the part before the @ gets the one domain the school uses. */
+export function tidyEmail(raw) {
+  const e = String(raw || '').trim().toLowerCase();
+  return e && !e.includes('@') && /^[a-z0-9._%+-]+$/.test(e) ? e + DOMAIN : e;
+}
+
 function emailProblem(raw) {
-  const e = raw.trim().toLowerCase();
+  const e = tidyEmail(raw);
   if (!e) return 'Type your MOE email.';
-  if (!e.includes('@')) return `Type your whole MOE email, ending in ${DOMAIN}`;
+  if (!e.includes('@')) return 'Check your email for spaces or typing mistakes.';
   if (!e.endsWith(DOMAIN)) return `Use your MOE school email. It ends in ${DOMAIN}`;
   if (!EMAIL.test(e)) return 'Check your email for spaces or typing mistakes.';
   return null;
@@ -98,7 +105,7 @@ function loginView() {
     </div>
     ${L.notice ? `<div class="notice" role="status">${ICON.user}<p>${esc(L.notice)}</p></div>` : ''}
     <form class="login-card" novalidate>
-      ${field('l-email', 'email', 'MOE email', `<input type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="120" placeholder="name${DOMAIN}" value="${esc(L.email)}">`, { bad: L.bad })}
+      ${field('l-email', 'email', 'MOE email', `<input type="email" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="120" placeholder="name${DOMAIN}" value="${esc(L.email)}">`, { bad: L.bad, help: `The part before ${DOMAIN} is enough.` })}
       ${field('l-pw', 'password', 'Password', pwInput('l-pw', L.password, L.show, 'current-password'), { bad: L.bad })}
       <label class="check" for="l-remember">
         <input type="checkbox" id="l-remember" name="remember"${L.remember ? ' checked' : ''}>
@@ -137,7 +144,7 @@ async function submitLogin() {
   if (e) L.bad.email = e;
   if (!L.password) L.bad.password = 'Type your password.';
   if (Object.keys(L.bad).length) { L.error = null; L.resting = false; redraw(); focusFirstProblem(); return; }
-  L.email = L.email.trim().toLowerCase();
+  L.email = tidyEmail(L.email);
   L.busy = true;
   L.error = null;
   L.resting = false;
@@ -205,16 +212,16 @@ export const login = {
 
 /* ---------------------------------------------------------------- choose password */
 
-const norm = (s) => String(s || '').toUpperCase().replace(/[\s-]/g, '');
-
 function rules(forced) {
   const email = ((store.me && store.me.email) || '').toLowerCase();
   const n = P.next;
   const oldPw = forced && typed && !P.revealOld ? typed : P.old;
+  const long = pwLength(n) >= PW_MIN;
   const list = [
-    ['len', 'At least 8 characters', n.length >= 8],
-    ...(forced ? [['temp', 'Not your temporary password', n && oldPw ? norm(n) !== norm(oldPw) : null]] : []),
-    ['email', 'Not your email', n ? !email || n.trim().toLowerCase() !== email : null],
+    ['len', `At least ${PW_MIN} characters`, long],
+    ...(forced ? [['temp', 'Not your temporary password', n && oldPw ? !sameAsTemp(n, oldPw) : null]] : []),
+    ['email', 'Not your email', n ? !hasEmail(n, email) : null],
+    ['easy', 'Not an easy guess', long ? !easyReason(n) : null],
     ['same', 'Both boxes match', P.again ? P.again === n : null],
   ];
   return list.map(([k, text, ok]) => {
@@ -237,8 +244,8 @@ function passwordView(forced) {
     <form class="login-card" novalidate>
       <input class="sr-only" type="email" name="username" autocomplete="username" value="${esc(email)}" tabindex="-1" aria-hidden="true" readonly>
       ${showOld ? field('p-old', 'old', forced ? 'Temporary password' : 'Current password', pwInput('p-old', P.old, P.show, 'current-password'), { bad: P.bad, help: forced ? 'The one on the slip from your teacher.' : '' }) : ''}
-      ${field('p-new', 'next', 'New password', pwInput('p-new', P.next, P.show, 'new-password'), { bad: P.bad, describe: 'p-rules' })}
-      ${field('p-again', 'again', 'Type it again', `<input type="${P.show ? 'text' : 'password'}" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" value="${esc(P.again)}">`, { bad: P.bad })}
+      ${field('p-new', 'next', 'New password', pwInput('p-new', P.next, P.show, 'new-password'), { bad: P.bad, describe: 'p-rules', help: 'Tip: three or four words that only you would put together. Capitals and symbols are not needed.' })}
+      ${field('p-again', 'again', 'Type it again', `<input type="${P.show ? 'text' : 'password'}" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="${PW_MAX}" value="${esc(P.again)}">`, { bad: P.bad })}
       <ul class="rules" id="p-rules" aria-label="Your new password must be">${rules(forced)}</ul>
       ${P.resting ? restingNotice('p-retry') : ''}
       ${P.error ? `<div class="notice bad" role="alert" id="p-status" tabindex="-1">${ICON.alert}<p>${esc(P.error)}</p></div>` : ''}
@@ -259,9 +266,8 @@ async function submitPassword(forced) {
   P.error = null;
   P.resting = false;
   if (!old) P.bad.old = forced ? 'Type your temporary password.' : 'Type your current password.';
-  if (P.next.length < 8) P.bad.next = 'Use at least 8 characters.';
-  else if (forced && norm(P.next) === norm(old)) P.bad.next = 'Choose a password that is different from your temporary one.';
-  else if (email && P.next.trim().toLowerCase() === email) P.bad.next = "Don't use your email as your password.";
+  const why = passwordProblem(P.next, { email, temp: forced ? old : '' });
+  if (why) P.bad.next = why;
   if (!P.bad.next && P.again !== P.next) P.bad.again = 'The two passwords are not the same. Type it again.';
   if (Object.keys(P.bad).length) { redraw(); focusFirstProblem(); return; }
   P.busy = true;

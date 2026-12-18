@@ -113,7 +113,10 @@ CREATE OR REPLACE PACKAGE stso_auth AS
     -- may not, and HMAC is built from STANDARD_HASH, which is much slower
     -- per round. Both paths give the same hash for the same rounds.
     -- -----------------------------------------------------------------
-    c_rounds_crypto   CONSTANT PLS_INTEGER := 10000;
+    -- 100 000 rounds follows the research (docs/research, "Now" list).
+    -- If the benchmark shows more than 0.5 seconds per hash, lower it; if
+    -- under 0.1 seconds, raise it. Logins move to the new value by themselves.
+    c_rounds_crypto   CONSTANT PLS_INTEGER := 100000;
     c_rounds_portable CONSTANT PLS_INTEGER := 5000;
 
     -- Test hooks for 14_login_tests.sql. Leave g_test_rounds NULL in normal use.
@@ -210,7 +213,18 @@ CREATE OR REPLACE PACKAGE BODY stso_auth AS
     c_lock_mins_again CONSTANT PLS_INTEGER := 60;    -- locked again on the same MYT day
     c_session_hrs     CONSTANT PLS_INTEGER := 12;
     c_remember_days   CONSTANT PLS_INTEGER := 30;
-    c_temp_days       CONSTANT PLS_INTEGER := 14;
+    c_temp_days       CONSTANT PLS_INTEGER := 7;     -- a printed slip is risky; a teacher can reset it
+    -- An own password: 12 to 64 characters, with letters, not an easy guess.
+    -- The same rules and list are in web/js/password.js; tests/password.test.mjs
+    -- checks that the two lists match. Compared on the letters only, so
+    -- "Orchestra2027!" counts as "orchestra".
+    c_pw_min          CONSTANT PLS_INTEGER := 12;
+    c_pw_max          CONSTANT PLS_INTEGER := 64;
+    c_blocked         CONSTANT VARCHAR2(1000) :=
+        ',password,passwd,passcode,qwerty,qwertyuiop,asdfgh,asdfghjkl,zxcvbnm,abcdef,abcdefgh,abcdefghijkl'
+        || ',iloveyou,letmein,welcome,admin,secret,changeme,temporary,monkey,dragon,sunshine,princess'
+        || ',football,sayang,sayangku,student,students,school,samtet,smjksamtet,stso,orchestra,symphony'
+        || ',samtetsymphony,samtetsymphonyorchestra,music,violin,ipoh,perak,malaysia,moedl,moedledumy,';
     c_max_input       CONSTANT PLS_INTEGER := 256;   -- longest password text that is hashed
     c_alphabet        CONSTANT VARCHAR2(31) := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     c_dummy_salt      CONSTANT VARCHAR2(32) := '5354534F2D6E6F2D7375636820757365';
@@ -420,6 +434,37 @@ END;]'
     BEGIN
         RETURN UPPER(REGEXP_REPLACE(p_text, '[[:space:]-]', ''));
     END norm_temp;
+
+    -- Why an own password is too easy to guess, or NULL when it is fine.
+    -- The length, temporary-password and exact-email checks come first in
+    -- change_password; web/js/password.js gives the same answers.
+    FUNCTION weak_reason (p_new IN VARCHAR2, p_email IN VARCHAR2) RETURN VARCHAR2 IS
+        v_letters  VARCHAR2(256) := LOWER(REGEXP_REPLACE(p_new, '[^[:alpha:]]', ''));
+        v_alnum    VARCHAR2(256) := LOWER(REGEXP_REPLACE(p_new, '[^[:alnum:]]', ''));
+        v_local    VARCHAR2(256) := LOWER(REGEXP_REPLACE(SUBSTR(p_email, 1, INSTR(p_email || '@', '@') - 1), '[^[:alnum:]]', ''));
+        v_seen     VARCHAR2(256);
+        v_char     VARCHAR2(4);
+    BEGIN
+        IF v_local IS NOT NULL AND LENGTH(v_local) >= 4 AND INSTR(v_alnum, v_local) > 0 THEN
+            RETURN 'Your password cannot contain your email address.';
+        END IF;
+        IF v_letters IS NULL THEN
+            RETURN 'Use some words, not only numbers and symbols.';
+        END IF;
+        IF INSTR(c_blocked, ',' || v_letters || ',') > 0 THEN
+            RETURN 'That password is too easy to guess. Try three or four words that only you would put together.';
+        END IF;
+        FOR i IN 1 .. LENGTH(p_new) LOOP
+            v_char := LOWER(SUBSTR(p_new, i, 1));
+            IF v_seen IS NULL OR INSTR(v_seen, v_char) = 0 THEN
+                v_seen := v_seen || v_char;
+            END IF;
+        END LOOP;
+        IF LENGTH(v_seen) < 5 THEN
+            RETURN 'That password is too easy to guess. Try three or four words that only you would put together.';
+        END IF;
+        RETURN NULL;
+    END weak_reason;
 
     -- 8 characters from c_alphabet, from random bytes (bytes 248-255 are
     -- skipped so every character is equally likely).
@@ -711,8 +756,8 @@ END;]'
         END IF;
 
         -- the rules for an own password (docs/LOGIN_API.md)
-        IF p_new IS NULL OR LENGTH(p_new) NOT BETWEEN 8 AND 64 THEN
-            o_error := 'Your new password must be 8 to 64 characters long.';
+        IF p_new IS NULL OR LENGTH(p_new) NOT BETWEEN c_pw_min AND c_pw_max THEN
+            o_error := 'Your new password must be ' || c_pw_min || ' to ' || c_pw_max || ' characters long.';
             RETURN;
         END IF;
         IF v_acc.must_change = 'Y' AND norm_temp(p_new) = norm_temp(p_old) THEN
@@ -721,6 +766,10 @@ END;]'
         END IF;
         IF LOWER(TRIM(p_new)) = v_acc.email THEN
             o_error := 'Your password cannot be your email address.';
+            RETURN;
+        END IF;
+        o_error := weak_reason(p_new, v_acc.email);
+        IF o_error IS NOT NULL THEN
             RETURN;
         END IF;
 

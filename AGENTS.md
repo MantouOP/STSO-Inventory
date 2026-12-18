@@ -44,7 +44,8 @@ Use gold accents for the student site and royal blue for the teachers’ app in 
    - `09` creates the two committee tables only if they are missing, so rerunning it keeps PINs. Both are dropped in `00_drop_all.sql`. Tests live in `10_committee_tests.sql`, not `07`.
 8. **Student sign-in (`stso_auth` in `13`, contract `docs/LOGIN_API.md`):**
    - Emails must end in `@moe-dl.edu.my` and are stored lower case. Passwords are PBKDF2-HMAC-SHA256 with a per-account salt and `pw_rounds`; both hashing paths (DBMS_CRYPTO and the portable `STANDARD_HASH` one) must give identical output. Never store, log or return a password or token, except a teacher-issued temporary password returned once in a `slip`.
-   - Temporary passwords: 8 characters, 14 days, compared ignoring case, spaces and hyphens; `must_change = 'Y'` blocks every route except `auth/change-password` and `auth/logout` (403).
+   - Temporary passwords: 8 characters, 7 days, compared ignoring case, spaces and hyphens; `must_change = 'Y'` blocks every route except `auth/change-password` and `auth/logout` (403).
+   - Own passwords: 12–64 characters plus the easy-guess checks of `stso_auth.weak_reason`. `web/js/password.js` has the same rules and list for instant feedback; change both together (`tests/password.test.mjs` compares them).
    - 5 wrong tries lock for 15 minutes, a second lock the same MYT day 60 minutes. Unknown emails get the same 401 after one hash. Password change or teacher reset ends all sessions.
    - Committee access is `member.committee_post IS NOT NULL` checked on every request, never cached at sign-in.
    - Teacher actions (`login_*` jobs) run only through `stso_todo.ajax` on authenticated App 166554 page 1. `13` creates its tables only if missing and leaves ORDS untouched unless `stso_auth` compiled (error `-20309`). Tests live in `14_login_tests.sql`, not `07`.

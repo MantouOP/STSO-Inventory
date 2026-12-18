@@ -156,7 +156,16 @@ describe('student website in demo mode', () => {
     assert.equal(await page.textContent('#pw-h'), 'Choose your password');
     await page.goto(`${base}/?demo#/borrow`);
     await page.waitForSelector('#pw-h');
+    // An easy guess is marked as you type and refused with the server's words.
+    await page.fill('#p-new', 'Orchestra2027!');
+    assert.equal(await page.getAttribute('[data-rule="easy"]', 'class'), 'no');
+    await page.fill('#p-again', 'Orchestra2027!');
+    await page.click('#p-submit');
+    await page.waitForSelector('#p-new-err');
+    assert.match(await page.textContent('#p-new-err'), /too easy to guess/);
+    assert.equal(await page.getAttribute('#p-new', 'aria-invalid'), 'true');
     await page.fill('#p-new', 'Cello-at-dawn-2027');
+    assert.equal(await page.getAttribute('[data-rule="easy"]', 'class'), 'ok');
     await page.fill('#p-again', 'Cello-at-dawn-2027');
     await page.click('#p-submit');
     await page.waitForFunction(() => !document.body.classList.contains('gate'));
@@ -168,7 +177,7 @@ describe('student website in demo mode', () => {
     const page = await open(t);
     if (!page) return;
     await page.goto(`${base}/?demo#/`);
-    await page.fill('#l-email', 'm-1004@moe-dl.edu.my');
+    await page.fill('#l-email', 'm-1004'); // the part before @moe-dl.edu.my is enough
     for (let k = 1; k <= 5; k += 1) {
       await page.fill('#l-pw', `wrong-${k}`);
       await page.click('#l-submit');

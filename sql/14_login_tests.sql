@@ -224,7 +224,7 @@ BEGIN
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || '--- Teachers create logins ---');
 
-    expect_ok('L06 a new login: email in lower case, temporary password XXXX-XXXX for 14 days, only its hash kept',
+    expect_ok('L06 a new login: email in lower case, temporary password XXXX-XXXX for 7 days, only its hash kept',
         c_decl || q'~BEGIN
                fresh;
                stso_auth.create_login(8, '  ZT.Priya@MOE-DL.edu.my ', 'zt_teacher', tmp, te);
@@ -240,8 +240,8 @@ BEGIN
                   OR a.pw_rounds <> stso_auth.default_rounds THEN
                    fail('password not hashed as expected');
                END IF;
-               IF ABS(a.temp_expires - (now_d + 14)) > 2/1440 OR TRUNC(te) <> TRUNC(a.temp_expires) THEN
-                   fail('temporary password not valid for 14 days');
+               IF ABS(a.temp_expires - (now_d + 7)) > 2/1440 OR TRUNC(te) <> TRUNC(a.temp_expires) THEN
+                   fail('temporary password not valid for 7 days');
                END IF;
            END;~');
 
@@ -321,14 +321,23 @@ BEGIN
                END IF;
            END;~');
 
-    expect_ok('L15 a new password must be 8-64 characters, not the temporary one, not the email',
+    expect_ok('L15 a new password must be 12-64 characters, not the temporary one, not the email, not an easy guess',
         c_decl || q'~BEGIN
                new_login;
-               stso_auth.change_password(t, tmp, 'short', st, t3, m, e, err);
-               IF st <> 400 OR err NOT LIKE '%8 to 64%' THEN fail('too short accepted: ' || err); END IF;
+               stso_auth.change_password(t, tmp, 'short one', st, t3, m, e, err);
+               IF st <> 400 OR err NOT LIKE '%12 to 64%' THEN fail('too short accepted: ' || err); END IF;
                stso_auth.change_password(t, tmp, RPAD('x', 65, 'x'), st, t3, m, e, err);
-               IF st <> 400 OR err NOT LIKE '%8 to 64%' THEN fail('too long accepted: ' || err); END IF;
-               stso_auth.change_password(t, tmp, LOWER(REPLACE(tmp, '-')), st, t3, m, e, err);
+               IF st <> 400 OR err NOT LIKE '%12 to 64%' THEN fail('too long accepted: ' || err); END IF;
+               stso_auth.change_password(t, tmp, 'Orchestra2027!', st, t3, m, e, err);
+               IF st <> 400 OR err NOT LIKE '%too easy%' THEN fail('a listed word accepted: ' || err); END IF;
+               stso_auth.change_password(t, tmp, '1234567890123', st, t3, m, e, err);
+               IF st <> 400 OR err NOT LIKE '%words%' THEN fail('only numbers accepted: ' || err); END IF;
+               stso_auth.change_password(t, tmp, 'abababababab', st, t3, m, e, err);
+               IF st <> 400 OR err NOT LIKE '%too easy%' THEN fail('a repeated pattern accepted: ' || err); END IF;
+               stso_auth.change_password(t, tmp, 'my zt.priya pass', st, t3, m, e, err);
+               IF st <> 400 OR err NOT LIKE '%email%' THEN fail('the email inside accepted: ' || err); END IF;
+               -- spaced out to pass the length rule; spaces and hyphens are ignored when compared
+               stso_auth.change_password(t, tmp, REGEXP_REPLACE(LOWER(REPLACE(tmp, '-')), '(.)', '\1 '), st, t3, m, e, err);
                IF st <> 400 OR err NOT LIKE '%temporary password%' THEN fail('temporary password reused: ' || err); END IF;
                stso_auth.change_password(t, tmp, 'ZT.PRIYA@MOE-DL.EDU.MY', st, t3, m, e, err);
                IF st <> 400 OR err NOT LIKE '%email%' THEN fail('email as password accepted: ' || err); END IF;

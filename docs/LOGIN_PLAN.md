@@ -20,7 +20,7 @@ Teachers keep using the Oracle APEX app and its own sign-in. Nothing changes for
    - **Password**, with a **Show** button
    - **Keep me signed in on this phone** (ticked by default; 30 days. Unticked: until the browser tab closes)
    - **Forgot your password?** opens: "Ask an orchestra teacher to reset it. They will give you a new temporary password."
-2. **First sign-in** with a temporary password goes straight to **Choose your password**: type it twice, at least 8 characters, then they are in. No other rules (no symbols or capitals required), so it is easy for Form 1 students.
+2. **First sign-in** with a temporary password goes straight to **Choose your password**: type it twice, at least 12 characters, then they are in. No symbols or capitals are required: the screen suggests three or four words, which is easy for Form 1 students. A short list of easy guesses (`password`, `orchestra`, `samtet`…) is refused.
 3. **Wrong password:** "Email or password is wrong. 3 tries left."
 4. **Locked:** "Too many wrong tries. Try again in **14:32**." The timer counts down on screen and the Sign in button wakes up when it reaches zero.
 5. **Signed in:** the site as it is now, but simpler:
@@ -61,8 +61,8 @@ This password stops working on 28 Dec 2026.
 | Rule | Value |
 |---|---|
 | Email | Must end in `@moe-dl.edu.my`, stored in lower case, unique |
-| Temporary password | 8 characters from letters and digits that are hard to mix up (no `0/O`, `1/I/L`), shown as `KM7Q-4RTP`. Works for 14 days, then a teacher must reset it |
-| Student's own password | At least 8 characters, not the same as the temporary one, not their email |
+| Temporary password | 8 characters from letters and digits that are hard to mix up (no `0/O`, `1/I/L`), shown as `KM7Q-4RTP`. Works for 7 days, then a teacher must reset it |
+| Student's own password | 12 to 64 characters, not the same as the temporary one, not containing their email, not an easy guess (see `docs/LOGIN_API.md`) |
 | Wrong passwords | 5 in a row locks the account for 15 minutes. If it is locked again the same day, 1 hour. A correct sign-in resets the count |
 | Session | 30 days with "Keep me signed in", otherwise 12 hours. Only a hash of the token is stored |
 | Password reset or change | Ends all sessions for that account |
@@ -147,4 +147,4 @@ Privacy: emails never appear in public routes or committee screens. `ic_no`, `ph
 1. **DELIMa addresses:** do all students, including new Form 1s, have a working `@moe-dl.edu.my` address in the first week of school? If not, a student without one cannot get an account. Do we allow a teacher-approved exception, or wait?
 2. **Address format:** is it always `@moe-dl.edu.my`, or do some students have other MOE domains?
 3. **Who can reset passwords:** teachers only, or committee members too? (The plan says teachers only, in APEX. Allowing committee members means a reset button on the website.)
-4. **Is a 14-day temporary password long enough** for slips to reach students during holidays?
+4. **Is a 7-day temporary password long enough** for slips to reach students during holidays? (It was 14 days; shortened in December 2026. A teacher can always press Reset for a new slip.)

@@ -18,8 +18,8 @@ This is Part 2 of the WIA2001 Database group project (OCC1, Group 1). It impleme
 
 Every student signs in before using the website, with their MOE (DELIMa) email ending in `@moe-dl.edu.my`.
 
-1. A teacher creates the login in the teachers' app (**Student logins**) and hands the student a printed slip with a temporary password such as `KM7Q-4RTP`. It works for 14 days, and case, spaces and hyphens do not matter.
-2. The first sign-in asks the student to choose their own password: at least 8 characters, not the temporary password, not their email.
+1. A teacher creates the login in the teachers' app (**Student logins**) and hands the student a printed slip with a temporary password such as `KM7Q-4RTP`. It works for 7 days, and case, spaces and hyphens do not matter.
+2. The first sign-in asks the student to choose their own password: at least 12 characters, not the temporary password, not their email, and not an easy guess such as `orchestra2027`. Three or four words is the advice; capitals and symbols are not needed. Students can sign in with just the part before `@moe-dl.edu.my`.
 3. **Keep me signed in on this phone** keeps them signed in for 30 days; otherwise until 12 hours or the tab closes. **Display → Sign out** and **Display → Change password** are in the header. Changing a password signs out every other device.
 4. Five wrong passwords in a row lock the login for 15 minutes, with a countdown on screen. A second lock on the same day lasts 1 hour. Teachers can **Unlock** or **Reset password** at any time.
 5. Forgot the password? Ask an orchestra teacher for a new temporary password.
@@ -280,7 +280,7 @@ Do these in order. Until step 6, the current website keeps working on the old ro
    /
    ```
 
-   Change `c_rounds_crypto` or `c_rounds_portable` in the `stso_auth` spec if needed, and re-run `13`.
+   `c_rounds_crypto` is 100 000. If one hash takes more than about 0.5 seconds, lower it (or `c_rounds_portable`, 5 000, when DBMS_CRYPTO is not usable) in the `stso_auth` spec, and re-run `13`.
 3. **On live**, re-run `10_teacher_todo.sql`, then run `13_student_login.sql`. Check that it finished without error `-20309`, which means the package did not compile and ORDS was left unchanged.
 4. Upload the new `stso-teachers.js` and `stso.css` to App 166554 and re-save `stso.css`.
 5. Teachers open **Student logins**, type each member's MOE email, press **Create logins for all filled rows** and print the slips. Hand them out at practice.
