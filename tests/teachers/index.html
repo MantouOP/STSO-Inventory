@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<!-- A stand-in for page 1 of the teachers' APEX app (166554), for tests and
+     for trying changes to apex/stso.css and apex/stso-teachers.js without
+     Oracle. The to-do markup copies what sql/10_teacher_todo.sql writes.
+     A few Universal Theme layout rules below make it look roughly like
+     APEX; the real colours and sizes come from apex/stso.css.
+     Open it with: npm run demo, then http://localhost:8081/tests/teachers/ -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2563eb">
+<title>Home - STSO teachers (test page)</title>
+<link rel="stylesheet" href="../../apex/stso.css">
+<script src="../../web/stso-theme.js"></script>
+<style>
+/* Universal Theme stand-ins: layout only. */
+body { margin: 0; background: var(--ut-body-background-color); color: var(--ut-body-text-color); font: var(--a-base-font-size, .875rem)/1.5 var(--a-base-font-family); }
+.t-Header { background: var(--ut-header-background-color); }
+.t-Header-branding { display: flex; align-items: center; min-height: 56px; padding: 0 16px; }
+.t-Header-logo-link { color: var(--ut-header-text-color); text-decoration: none; font-size: 1.1rem; }
+.t-Body { display: grid; grid-template-columns: 240px minmax(0, 1fr); }
+.t-Body-main { grid-column: 2; min-width: 0; }
+.t-Body-nav { background: var(--ut-body-nav-background-color); }
+.t-TreeNav ul { list-style: none; margin: 0; padding: 8px 0; }
+.a-TreeView-label { display: block; padding: 8px 18px; color: inherit; text-decoration: none; font-size: var(--a-treeview-node-font-size); }
+.t-Body-contentInner { padding: 24px 20px; }
+.t-Region { background: var(--stso-surface); padding: 12px; }
+.t-Button { display: inline-flex; align-items: center; justify-content: center; padding: 0 14px; border: 1px solid var(--stso-border); border-radius: var(--a-button-border-radius);
+  background: var(--a-button-background-color, var(--stso-surface)); color: var(--a-button-text-color, var(--stso-text)); font: inherit; cursor: pointer; }
+.t-Button:hover { background: var(--a-button-hover-background-color, var(--stso-raised)); }
+.t-Button--danger { --a-button-background-color: #b91c1c; --a-button-text-color: #fff; }
+.t-Button--noUI { border-color: transparent; background: none; }
+.t-Button--small { padding: 0 10px; }
+.todo-card .todo-main { min-width: 0; }
+@media (max-width: 640px) { .t-Body-nav { display: none; } } /* stso.css gives page 1 a 0 | main | 0 grid, as Universal Theme does */
+</style>
+</head>
+<body class="t-PageBody">
+<form id="wwvFlowForm" action="about:blank" onsubmit="return false;">
+<header class="t-Header"><div class="t-Header-branding"><div class="t-Header-logo"><a class="t-Header-logo-link" href="#"><span class="apex-logo-text">STSO Instruments · Teachers</span></a></div><div class="t-Header-controls"></div></div></header>
+<div class="t-Body">
+  <div class="t-Body-nav"><div class="t-TreeNav"><ul>
+    <li class="a-TreeView-node a-TreeView-node--topLevel"><a class="a-TreeView-label is-current" href="#">Stock Dashboard</a></li>
+    <li class="a-TreeView-node a-TreeView-node--topLevel"><a class="a-TreeView-label" href="#">Loan Requests</a></li>
+    <li class="a-TreeView-node a-TreeView-node--topLevel"><a class="a-TreeView-label" href="#">Hand-over and Returns</a></li>
+    <li class="a-TreeView-node a-TreeView-node--topLevel"><a class="a-TreeView-label" href="#">Loan Register</a></li>
+    <li class="a-TreeView-node a-TreeView-node--topLevel"><a class="a-TreeView-label" href="#">Payments</a></li>
+    <li class="a-TreeView-node a-TreeView-node--topLevel"><a class="a-TreeView-label" href="#">Members</a></li>
+    <li class="a-TreeView-node a-TreeView-node--topLevel"><a class="a-TreeView-label" href="#">Instruments</a></li>
+  </ul></div></div>
+  <div class="t-Body-main">
+    <div class="t-Body-title"><span class="stso-hero-photo"></span></div>
+    <div class="t-Body-content"><div class="t-Body-contentInner">
+      <div id="todo" class="t-Region"><div class="t-Region-header">To do</div><div class="t-Region-body">
+        <div class="todo" data-teacher="1">
+          <p class="todo-who">Signed in as <strong>Tan Mei Ling</strong>. Your name goes on every decision and return you record.</p>
+
+          <section class="todo-sec" id="todo-decide"><h2 class="todo-h">Requests to decide <span class="todo-n is-due">2</span></h2>
+            <p class="todo-hint">Sent from the borrowing form on the website. Approve when the instruments are free and in good order.</p>
+            <article class="todo-card"><div class="todo-main"><h3 class="todo-name">Lim Jia Hui</h3>
+              <p class="todo-meta">5 Bestari &middot; Violin &middot; request 41, sent 12 Dec 2026</p>
+              <ul class="todo-items"><li><b>Violin-7</b> Yamaha, good<span class="todo-remark">&ldquo;For the year-end concert&rdquo;</span></li></ul>
+              <p class="todo-meta">Until the end of <b>Feb 2027</b></p></div>
+              <div class="todo-acts"><button type="button" class="t-Button t-Button--hot" data-todo="approve" data-loan="41" data-what="request 41 from Lim Jia Hui">Approve</button><button type="button" class="t-Button" data-todo="open">Reject&hellip;</button></div>
+              <div class="todo-panel" hidden><label class="todo-label" for="todo-r41">Reason (shown in the loan record on the website)</label>
+                <input type="text" class="todo-input" id="todo-r41" maxlength="150" placeholder="e.g. Violin-3 is kept for the school concert">
+                <div class="todo-panel-acts"><button type="button" class="t-Button t-Button--danger" data-todo="reject" data-loan="41">Reject request</button><button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div>
+            </article>
+            <article class="todo-card"><div class="todo-main"><h3 class="todo-name">Muhammad Haziq bin Rahman</h3>
+              <p class="todo-meta">4 Dedikasi &middot; Brass &middot; request 42, sent 13 Dec 2026</p>
+              <ul class="todo-items"><li><b>Trumpet-2</b> Bach, fair</li><li><b>Trumpet-3</b> Yamaha, good</li></ul>
+              <p class="todo-meta">Until the end of <b>Mar 2027</b></p>
+              <ul class="todo-warn"><li>Muhammad Haziq bin Rahman already has 1 instrument. Nobody may hold more than 2.</li></ul></div>
+              <div class="todo-acts"><button type="button" class="t-Button t-Button--hot" data-todo="approve" data-loan="42" data-what="request 42 from Muhammad Haziq bin Rahman">Approve</button><button type="button" class="t-Button" data-todo="open">Reject&hellip;</button></div>
+              <div class="todo-panel" hidden><label class="todo-label" for="todo-r42">Reason (shown in the loan record on the website)</label>
+                <input type="text" class="todo-input" id="todo-r42" maxlength="150" placeholder="e.g. Violin-3 is kept for the school concert">
+                <div class="todo-panel-acts"><button type="button" class="t-Button t-Button--danger" data-todo="reject" data-loan="42">Reject request</button><button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div>
+            </article>
+          </section>
+
+          <section class="todo-sec" id="todo-handover"><h2 class="todo-h">Instruments to hand over <span class="todo-n is-due">1</span></h2>
+            <p class="todo-hint">Approved and waiting to be collected. Press Handed over when the member signs the slip and takes the instrument.</p>
+            <article class="todo-card"><div class="todo-main"><h3 class="todo-name">Wong Jia Le</h3>
+              <p class="todo-meta">2 Amanah &middot; request 39, approved 10 Dec 2026 &middot; until the end of Jan 2027</p>
+              <div class="todo-fee">Fee RM 10 not paid yet <button type="button" class="t-Button t-Button--small" data-todo="paid" data-loan="39" data-what="the fee of RM 10 for request 39">Paid</button></div></div>
+              <ul class="todo-rows"><li><span><b>Flute-2</b> Pearl</span><button type="button" class="t-Button t-Button--hot" data-todo="handover" data-loan="39" data-code="Flute-2" data-what="Flute-2 to Wong Jia Le">Handed over</button></li></ul>
+            </article>
+          </section>
+
+          <section class="todo-sec" id="todo-out"><h2 class="todo-h">Out on loan <span class="todo-n">2</span> <span class="todo-n is-late">1 overdue</span></h2>
+            <p class="todo-hint">Press Returned when an instrument comes back. The loan closes by itself when everything on it is back.</p>
+            <article class="todo-card is-late"><div class="todo-main"><h3 class="todo-name">Muhammad Haziq bin Rahman</h3>
+              <p class="todo-meta">4 Dedikasi &middot; request 7 &middot; due <b class="todo-late">30 Nov 2026, 18 days late</b></p>
+              <div class="todo-fee">Fee RM 10 not paid yet <button type="button" class="t-Button t-Button--small" data-todo="paid" data-loan="7" data-what="the fee of RM 10 for request 7">Paid</button></div></div>
+              <ul class="todo-rows"><li class="todo-row"><span><b>Trumpet-1</b> Yamaha &middot; since 5 Sep 2026</span><button type="button" class="t-Button" data-todo="open">Returned&hellip;</button>
+                <div class="todo-panel" hidden><label class="todo-label" for="todo-c71">Condition now</label>
+                  <select class="todo-select todo-cond" id="todo-c71"><option value="">As before</option><option>Good</option><option>Fair</option><option>Damaged</option></select>
+                  <label class="todo-label" for="todo-n71">Note (optional)</label>
+                  <input type="text" class="todo-input" id="todo-n71" maxlength="150" placeholder="e.g. one string missing">
+                  <div class="todo-panel-acts"><button type="button" class="t-Button t-Button--hot" data-todo="return" data-loan="7" data-code="Trumpet-1">Record return</button><button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div></li></ul>
+            </article>
+            <article class="todo-card"><div class="todo-main"><h3 class="todo-name">Lim Jia Hui</h3>
+              <p class="todo-meta">5 Bestari &middot; request 30 &middot; due 31 Jan 2027</p>
+              <div class="todo-fee is-paid" data-loan="30">Fee paid</div></div>
+              <ul class="todo-rows"><li class="todo-row"><span><b>Viola-2</b> Stentor &middot; since 2 Nov 2026</span><button type="button" class="t-Button" data-todo="open">Returned&hellip;</button>
+                <div class="todo-panel" hidden><label class="todo-label" for="todo-c301">Condition now</label>
+                  <select class="todo-select todo-cond" id="todo-c301"><option value="">As before</option><option>Good</option><option>Fair</option><option>Damaged</option></select>
+                  <label class="todo-label" for="todo-n301">Note (optional)</label>
+                  <input type="text" class="todo-input" id="todo-n301" maxlength="150" placeholder="e.g. one string missing">
+                  <div class="todo-panel-acts"><button type="button" class="t-Button t-Button--hot" data-todo="return" data-loan="30" data-code="Viola-2">Record return</button><button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div></li></ul>
+            </article>
+          </section>
+        </div>
+      </div></div>
+      <div class="t-IRR-region"><p>Stock report (interactive report)</p></div>
+    </div></div>
+  </div>
+</div>
+</form>
+<script src="mock-apex.js"></script>
+<script src="../../apex/stso-teachers.js"></script>
+</body>
+</html>

@@ -526,6 +526,11 @@
     return result;
   }
 
+  // Student logins fills the screen like a page of its own. It has its own address
+  // (#student-logins), so the browser's Back button closes it and the address can
+  // be bookmarked; Home opens it again from that address.
+  const LOGINS_HASH = '#student-logins';
+
   function openStudentLogins(opener) {
     if (loginPanel) {
       loginPanel.querySelector('h2')?.focus();
@@ -557,7 +562,10 @@
     title.id = 'stso-logins-title';
     title.tabIndex = -1;
     titles.append(title, element('p', '', 'Website sign-in for orchestra members'));
-    head.append(titles, lbtn('Close', '', requestClose));
+    const back = lbtn('Back to Home', 'stso-logins-back', requestClose);
+    back.prepend(element('span', '', '\u2190 '));
+    back.firstChild.setAttribute('aria-hidden', 'true');
+    head.append(back, titles);
 
     const main = element('div', 'stso-logins-main');
     const intro = element('p', 'stso-logins-hint',
@@ -844,11 +852,15 @@
         msg.id = 'stso-login-msg-' + id;
         msg.tabIndex = -1;
         msg.setAttribute('role', note.kind === 'error' ? 'alert' : 'status');
-        node.append(msg);
         const input = node.querySelector('input');
         if (input && note.kind === 'error') {
+          // The message goes with its field, between the label and the box.
+          msg.prepend(element('span', 'stso-sr', 'Error: '));
+          input.before(msg);
           input.setAttribute('aria-invalid', 'true');
           input.setAttribute('aria-describedby', msg.id);
+        } else {
+          node.append(msg);
         }
       }
       const off = busy.has(id) || running;
@@ -1154,21 +1166,34 @@
     function unshown() {
       return [...slips.values()].filter(entry => !entry.kept).length + (bulk && !bulk.kept ? bulk.slips.length : 0);
     }
+    /** Closes the panel unless work would be lost; true when it closed. */
     function requestClose() {
       if (running) {
         setStatus('Wait until the logins are finished, or press Stop after this one.', true);
-        return;
+        return false;
       }
       const n = unshown();
       if (n && !window.confirm((n === 1 ? '1 new password has' : n + ' new passwords have')
-        + ' not been printed or copied. Close anyway? They will not be shown again.')) return;
+        + ' not been printed or copied. Close anyway? They will not be shown again.')) return false;
       dlg.close();
+      return true;
     }
     dlg.addEventListener('cancel', event => {
       event.preventDefault();
       requestClose();
     });
+    // The browser's Back button: close, or stay (and keep the address) if work would be lost.
+    const onBack = () => {
+      if (location.hash === LOGINS_HASH || !dlg.open) return;
+      if (!requestClose()) history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
+    };
+    window.addEventListener('popstate', onBack);
     dlg.addEventListener('close', () => {
+      window.removeEventListener('popstate', onBack);
+      if (location.hash === LOGINS_HASH) {
+        if (history.state?.stsoLogins) history.back();
+        else history.replaceState(history.state, '', location.pathname + location.search);
+      }
       loadSeq++;
       items = [];
       bulk = null;
@@ -1189,6 +1214,7 @@
     document.body.append(dlg);
     root.classList.add('stso-modal-open');
     dlg.showModal();
+    if (location.hash !== LOGINS_HASH) history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
     title.focus();
     load().then(ok => { if (ok) renderAll(); });
   }
@@ -1320,6 +1346,11 @@
     more.append(logins);
     header.append(more);
     region.before(header);
+    if (location.hash === LOGINS_HASH) openStudentLogins(logins);
+    // A bookmark or the Forward button can bring the address back while Home is open.
+    window.addEventListener('hashchange', () => {
+      if (location.hash === LOGINS_HASH && !loginPanel) openStudentLogins(logins);
+    });
     const report = main.querySelector('.t-IRR-region');
     if (report) {
       const stock = element('div', 'stso-stock');
