@@ -39,7 +39,7 @@ describe('student website in demo mode', () => {
 
   /** A phone-sized page that records console problems and any call to Oracle. */
   async function open(t, { scheme = 'light', width = 390, motion = 'reduce' } = {}) {
-    if (!browser) { t.skip(why); return null; }
+    if (!browser) { if (process.env.CI) throw new Error(why); t.skip(why); return null; }
     const ctx = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme, reducedMotion: motion });
     const page = await ctx.newPage();
     page.problems = [];
@@ -276,7 +276,7 @@ describe('student website in demo mode', () => {
     for (const scheme of ['light', 'dark']) {
       for (const [name, who, hash] of PAGES) {
         it(`${name}, ${scheme} theme: no serious or critical problems`, async (t) => {
-          if (!axePath) { t.skip('axe-core is not installed'); return; }
+          if (!axePath) { if (process.env.CI) throw new Error('axe-core is not installed'); t.skip('axe-core is not installed'); return; }
           const page = await open(t, { scheme });
           if (!page) return;
           if (who !== null) await signInAs(page, who);

@@ -40,7 +40,7 @@ describe("teachers' app (test page)", () => {
   });
 
   async function open(t, { width = 1280, height = 900, scheme = 'light', large = false } = {}) {
-    if (!browser) { t.skip(why); return null; }
+    if (!browser) { if (process.env.CI) throw new Error(why); t.skip(why); return null; }
     const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     const page = await ctx.newPage();
@@ -94,7 +94,8 @@ describe("teachers' app (test page)", () => {
     const style = () => approve.evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]);
     assert.deepEqual(await style(), ['rgb(37, 99, 235)', 'rgb(255, 255, 255)']);
     await approve.hover();
-    await page.waitForTimeout(300); // the colour change is a 0.15s transition
+    // The colour change is a 0.15s transition: wait for it to finish (slow CI machines need longer).
+    await page.waitForFunction((el) => getComputedStyle(el).backgroundColor === 'rgb(29, 78, 216)', await approve.elementHandle(), { timeout: 3000 }).catch(() => {});
     assert.deepEqual(await style(), ['rgb(29, 78, 216)', 'rgb(255, 255, 255)'], 'darker, never paler, on hover');
     const [a, r] = await Promise.all([approve.boundingBox(), page.locator('.todo-card [data-todo="open"]').first().boundingBox()]);
     assert.ok(Math.abs(a.y - r.y) < 4 && r.x > a.x, 'Approve and Reject… sit side by side');
@@ -127,6 +128,8 @@ describe("teachers' app (test page)", () => {
     await page.waitForSelector('.stso-login-card');
     await page.click('.stso-logins-back');
     await page.waitForSelector('dialog.stso-logins', { state: 'detached' });
+    // The address clears through history.back(), a moment after the panel closes.
+    await page.waitForFunction(() => location.hash === '', null, { timeout: 3000 }).catch(() => {});
     assert.equal(new URL(page.url()).hash, '', 'Back to Home also clears the address');
     assert.equal(await page.evaluate(() => document.activeElement.className), 'stso-open-logins', 'focus goes back to where it was');
 
@@ -134,6 +137,8 @@ describe("teachers' app (test page)", () => {
     await page.waitForSelector('.stso-login-card');
     assert.equal(await page.locator('dialog.stso-logins[open]').count(), 1, 'Forward opens it again');
     await page.click('.stso-logins-back');
+    // Closing goes back in history; let that finish before leaving, or it lands on top of the next page.
+    await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-logins'));
     await page.goto('about:blank');
     await page.goto(`${url}#student-logins`); // a bookmark
     await page.waitForSelector('.stso-login-card');
@@ -165,7 +170,7 @@ describe("teachers' app (test page)", () => {
 
   for (const scheme of ['light', 'dark']) {
     it(`passes an axe WCAG 2.2 AA scan (${scheme})`, async (t) => {
-      if (!axePath) { t.skip('axe-core is not installed'); return; }
+      if (!axePath) { if (process.env.CI) throw new Error('axe-core is not installed'); t.skip('axe-core is not installed'); return; }
       const page = await open(t, { scheme });
       if (!page) return;
       await page.addScriptTag({ path: axePath });

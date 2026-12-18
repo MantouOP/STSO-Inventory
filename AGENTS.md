@@ -60,9 +60,10 @@ Use gold accents for the student site and royal blue for the teachers’ app in 
 
 Before finishing any session that modifies code or SQL:
 1. **Run local checks:**
-   - For `web/`: run `for f in web/js/*.js web/js/pages/*.js; do node --check "$f"; done` and `node --test tests/*.mjs` (this runs every `console.assert` in `build()` against `tests/fixtures/`).
-   - For `apex/`: run `node --check apex/stso-teachers.js`.
-   - For `sql/`: verify zero bare `SYSDATE` usage, all objects match `sql/00_drop_all.sql`, and all PL/SQL blocks end with `/`.
+   - For `web/`: run `for f in web/js/*.js web/js/pages/*.js; do node --check "$f"; done` and `npm test` (the same as `node --test tests/*.mjs`). It runs every `console.assert` in `build()` against `tests/fixtures/`, and the browser tests on demo mode (`?demo`, `web/js/demo.js`). If you change what a page shows or a route's shape, update `web/js/demo.js` too, so demo mode and its tests stay true to the live site.
+   - For `apex/`: run `node --check apex/stso-teachers.js`. `tests/e2e-teachers.test.mjs` checks the CSS and JS on `tests/teachers/index.html`, a copy of page 1; if `sql/10_teacher_todo.sql` changes its HTML, update that copy.
+   - For `sql/`: verify zero bare `SYSDATE` usage, all objects match `sql/00_drop_all.sql`, and all PL/SQL blocks end with `/`. `tests/sql-rules.test.mjs` checks these and the PDPA and ORDS rules by reading the files; it does not replace running `07`, `10_committee_tests` and `14` on Oracle.
+   - GitHub runs all of the above on every push (`.github/workflows/tests.yml`). Do not merge with a red check.
 2. **Keep the contract and fixtures consistent:** If you change any route, field or JSON key in `sql/13_student_login.sql` (or the shapes it reuses from `09`/`12`), update [`docs/LOGIN_API.md`](docs/LOGIN_API.md) first, then `tests/fixtures/me-data-*.json`, so `web/js/model.js` stays compatible.
 3. **Update `DEVLOG.md`:** Add an entry at the top of [`DEVLOG.md`](DEVLOG.md) stating what changed, what was verified locally, and whether Oracle APEX / ORDS / Vercel still need to be synced.
 4. **Update Discord (`#agent-sync`):** Always post a concise summary in `#agent-sync` (`1581361306097811577`) after finishing any task, commit, merge, or deployment.

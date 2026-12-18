@@ -177,13 +177,14 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/12_payment_proofs.sql` | Receipt storage, fee checks, teacher review, student submission and status handlers | SQL / PL/SQL / ORDS |
 | `sql/13_student_login.sql` | Student sign-in: `member_account`, `member_session`, package `stso_auth` (PBKDF2 passwords, lockouts, teacher actions) and the `auth/*` and `me/*` routes | SQL / PL/SQL / ORDS |
 | `sql/14_login_tests.sql` | 39 tests for the student sign-in (`L01`–`L39`). Optional, run after `13` on sample data | Testing |
-| `tests/` | Offline Node tests for the website: `model.test.mjs` (the `build()` checks on `fixtures/`) and `receipt-status.mjs` (My Request receipts) | Testing |
+| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a copy of APEX page 1) | Testing |
+| `.github/workflows/tests.yml` | Runs every test on GitHub for each push and pull request (free) | Testing |
 | `run_all.sql` | Runs 00 to 07 in one go | |
 | `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts, receipts, the **Student logins** panel and Larger Text control | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
 | `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. Every page needs a signed-in student | |
-| `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `stage.js` (curtain, spotlight, gold dust), `pages/*.js` (one file per page, including `login.js`) | |
+| `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `password.js` (the student password rules, same as `sql/13`), `stage.js` (curtain, spotlight, gold dust; off unless turned on under Display), `demo.js` and `demo-data.js` (demo mode, see below), `pages/*.js` (one file per page, including `login.js`) | |
 | `web/css/` | `tokens.css` (colours, fonts, sizes for both themes), `base.css`, `components.css`, `pages.css`, `print.css` | |
 | `DEVLOG.md` | Progress log, deployment sync status across Git / Oracle APEX / Vercel, and detailed changelogs | Docs |
 | `AGENTS.md` | Shared invariants, Oracle/ORDS gotchas, and handoff checklist for teammates and AI agents (also referenced by `CLAUDE.md`) | Docs |
@@ -206,11 +207,32 @@ Open [the local preview](http://127.0.0.1:8000/). If Python is installed as `pyt
 
 To publish the student site, run `vercel deploy --prod` from `web/` with the STSO Vercel project linked.
 
-Offline checks need Node 22 and no network:
+### Try it without Oracle (demo mode)
+
+Add `?demo` to the address, for example `http://127.0.0.1:8000/?demo`. The whole site then runs on made-up members and loans kept in your browser. Nothing is sent to the school's database, so anyone can try every screen without an account:
+
+- Sign in with one of the **Try a demo account** buttons: a student with an overdue trumpet, a committee member, or a new student with a temporary password.
+- The yellow bar at the top has **Teacher's next step**, which plays the teacher's part for the signed-in student's newest request, one step per press (approve, hand over, check the DuitNow receipt, take the instrument back), and **Reset demo**.
+- Demo mode never turns on at `stso-inventory.vercel.app`, so a shared link cannot confuse students.
+
+With Node installed, `npm run demo` starts two local servers: the student site at <http://127.0.0.1:8080/?demo> and a copy of the teachers' home page at <http://127.0.0.1:8081/tests/teachers/> (with the real `apex/stso.css` and `apex/stso-teachers.js`, and a few made-up To do cards).
+
+### Run the tests
+
+The tests need Node 22 and no network or Oracle account. Once per computer:
 
 ```sh
-node --test tests/*.mjs
+npm install
+npx playwright install chromium
 ```
+
+Then, from the repository root:
+
+```sh
+npm test
+```
+
+This checks the loan logic, the password rules, the SQL rules in `AGENTS.md`, and both sites in a real browser (text sizes, tap sizes, colours and an accessibility scan with axe). Without Playwright, the browser tests are skipped with a note. GitHub runs the same tests on every push (the **Actions** tab).
 
 ### Build and test the sample database
 
