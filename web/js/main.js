@@ -15,6 +15,7 @@ import borrow from './pages/borrow.js';
 import status from './pages/status.js';
 import committee from './pages/committee.js';
 import { login, password } from './pages/login.js';
+import { DEMO } from './demo-flag.js';
 
 const PAGES = { home, instruments, borrow, 'my-request': status, committee, password };
 // Old addresses from the previous site keep working (and still ask for sign-in first).
@@ -118,6 +119,10 @@ onAuthChange(({ reason, newMember }) => {
 
 setRedraw(() => render());
 mountShell();
+if (DEMO) {
+  document.documentElement.classList.add('demo');
+  import('./demo.js').then((d) => d.mountBanner());
+}
 if (resume()) loadData();
 updateShell(session.current ? store.me : null);
 onStore(() => { updateShell(session.current ? store.me : null); render(); });

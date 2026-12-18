@@ -7,6 +7,7 @@ import { esc, ICON, $ } from '../ui.js';
 import { pad } from '../rules.js';
 import { store, session, signIn, signOut, changePassword, takeNotice } from '../api.js';
 import { redraw } from '../redraw.js';
+import { DEMO, DEMO_ACCOUNTS } from '../demo-flag.js';
 
 const EMAIL = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
 const DOMAIN = '@moe-dl.edu.my';
@@ -112,6 +113,18 @@ function loginView() {
       </details>
       <p class="privacy">${ICON.lock}After 5 wrong tries, your account locks for 15 minutes.</p>
     </form>
+    ${DEMO ? demoAccounts() : ''}
+  </section>`;
+}
+
+/* Demo mode only (demo-flag.js): one-tap sample accounts. */
+function demoAccounts() {
+  return `<section class="demo-accounts" aria-labelledby="demo-acc-h">
+    <h2 id="demo-acc-h">Try a demo account</h2>
+    <p class="quiet">Tap one to fill in its email and password, then press Sign in. In the demo, 5 wrong tries lock an account for 1 minute.</p>
+    <ul>${DEMO_ACCOUNTS.map((a, k) => `<li>
+      <button class="btn small" type="button" data-action="demo-fill" data-i="${k}">${esc(a.label)}</button>
+      <span>${esc(a.note)}</span></li>`).join('')}</ul>
   </section>`;
 }
 
@@ -176,9 +189,16 @@ export const login = {
     }
   },
   onChange(e) { if (e.target.name === 'remember') L.remember = e.target.checked; },
-  onAction(action) {
+  onAction(action, el) {
     if (action === 'show') { L.show = !L.show; redraw(); }
     if (action === 'retry-send') submitLogin();
+    if (action === 'demo-fill' && DEMO) {
+      const a = DEMO_ACCOUNTS[Number(el.dataset.i)];
+      Object.assign(L, { email: a.email, password: a.password, bad: {}, error: null });
+      redraw();
+      const b = $('#l-submit');
+      if (b) b.focus();
+    }
   },
   onSubmit() { submitLogin(); },
 };

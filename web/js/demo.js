@@ -1,0 +1,359 @@
+/* Demo mode's pretend database. It answers the website routes of
+   docs/LOGIN_API.md inside this browser, using the made-up data in
+   demo-data.js, so the whole site can be tried with no Oracle at all.
+   api.js loads it only when demo-flag.js says DEMO, so the real site never
+   downloads it. What you do (sign-ins, requests, receipts) is kept in
+   localStorage "stso-demo" until you press Reset demo.
+
+   The rules follow sql/13_student_login.sql and the borrowing rules:
+   5 wrong passwords lock the account (1 minute here instead of 15), a
+   temporary password must be changed first, a request covers 1 or 2 free
+   instruments and ends on a month-end within 12 months. */
+
+import { INSTRUMENTS, LOANS } from './demo-data.js';
+import { FEE, LIMIT, TZ, addMonths, daysBetween, lastDay, monthsBetween, pad, todayMYT } from './rules.js';
+import { session, loadData, signOut } from './api.js';
+import { toast } from './ui.js';
+
+const KEY = 'stso-demo';
+const VERSION = 1;
+const BASE = '2026-12-14'; // the day the sample data describes
+const TEACHER = 'Tan Mei Ling';
+const LOCK_SECONDS = 60;
+const MAX_TRIES = 5;
+const PW_MIN = 8;
+const PW_MAX = 64;
+
+const CLASSES = {
+  'Hafiz bin Osman': '1 Dedikasi', 'Siti Aisyah binti Kamal': '3 Dedikasi', 'Low Pei Shan': '2 Amanah', 'Lim Jia Hui': '5 Bestari',
+  'Chan Hao Ran': '1 Bestari', 'Teoh Zhen Yu': '1 Cemerlang', 'Ng Shu Qi': '2 Cemerlang', 'Goh Xin Yi': '2 Bestari',
+  'Muhammad Haziq bin Rahman': '4 Dedikasi', 'Ong Wei Xiang': '5 Cemerlang', 'Lee Kai Wen': '3 Bestari', 'Tan Zi Xuan': '3 Amanah',
+  'Yap Jun Hao': '5 Dedikasi', 'Nur Aisyah binti Rahman': '1 Cemerlang', 'Wong Jia Le': '2 Amanah',
+};
+const POSTS = { 'Lim Jia Hui': 'President' };
+const MEMBERS = Object.keys(CLASSES);
+
+/* Temporary passwords are stored the way the server compares them: upper case, no spaces or hyphens. */
+const START_ACCOUNTS = {
+  'm-1004@moe-dl.edu.my': { name: 'Muhammad Haziq bin Rahman', password: 'Bow-and-Strings' },
+  'm-1001@moe-dl.edu.my': { name: 'Lim Jia Hui', password: 'Bow-and-Strings' },
+  'm-1020@moe-dl.edu.my': { name: 'Nur Aisyah binti Rahman', temp: 'KM7Q4RTP' },
+  'm-1030@moe-dl.edu.my': { name: 'Wong Jia Le', temp: 'ZZZZ2222', expired: true },
+};
+
+const norm = (s) => String(s || '').toUpperCase().replace(/[\s-]/g, '');
+const addDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+const monthEnd = (iso) => { const [y, m] = iso.split('-').map(Number); return `${y}-${pad(m)}-${pad(lastDay(y, m))}`; };
+const emailOf = (name) => Object.keys(START_ACCOUNTS).find((e) => START_ACCOUNTS[e].name === name) || null;
+const byCode = Object.fromEntries(INSTRUMENTS.map(([code, section, brand, condition, price, remark, fixed]) => [code, { code, section, brand, condition, price, remark, fixed }]));
+
+function me(name) {
+  return { member_id: MEMBERS.indexOf(name) + 1, name, class_name: CLASSES[name], email: emailOf(name), committee: !!POSTS[name], post: POSTS[name] || null };
+}
+
+/* MYT "now" as the API writes it: 2026-12-18T14:03:22+08:00. */
+function stamp(ms = Date.now()) {
+  const d = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms);
+  const t = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(ms);
+  return `${d}T${t}+08:00`;
+}
+
+/* ---------------------------------------------------------------- state */
+
+/** A fresh demo: the sample loans moved so they sit the same distance from today as from 14 Dec 2026. */
+function fresh() {
+  const shift = Math.max(0, daysBetween(BASE, todayMYT()));
+  const mv = (iso) => (iso ? addDays(iso, shift) : null);
+  return {
+    v: VERSION,
+    loans: LOANS.map(([id, member, code, status, req, dec, by, bor, due, ret, remark, paid]) => ({
+      id, member, code, status, request: mv(req), decided: mv(dec), by, borrow: mv(bor), due: monthEnd(mv(due)), ret: mv(ret), remark, paid, proof: null,
+    })),
+    accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, fails: 0, lockedUntil: 0 }])),
+    sessions: {},
+  };
+}
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.v === VERSION) return s;
+  } catch { /* blocked or bad JSON */ }
+  return fresh();
+}
+
+function save(st) {
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* the demo still works for this page */ }
+}
+
+/* ---------------------------------------------------------------- what the database would work out */
+
+function itemState(l, today) {
+  if (l.status === 'Pending') return 'Pending';
+  if (l.status === 'Rejected') return 'Rejected';
+  if (l.ret) return 'Returned';
+  if (l.borrow) return l.due < today ? 'Overdue' : 'Out';
+  return 'Approved';
+}
+
+const openLoanFor = (st, code) => st.loans.find((l) => l.code === code && l.status === 'Approved' && !l.ret);
+
+function feeOf(st, id) {
+  const l = st.loans.find((x) => x.id === id);
+  return FEE(Math.floor(monthsBetween(l.due, l.decided || l.request)));
+}
+
+function instruments(st, today, full) {
+  return INSTRUMENTS.map(([code, section, brand, condition, price, remark, fixed]) => {
+    const open = fixed ? null : openLoanFor(st, code);
+    const state = fixed || (open ? (itemState(open, today) === 'Overdue' ? 'Overdue' : 'On loan') : 'Available');
+    const row = { code, section, brand, condition, price_rm: price, remark, state, due_date: open ? open.due : null };
+    if (!full) return row;
+    return { ...row, holder: open ? open.member : null, holder_class: open ? CLASSES[open.member] : null, loan_id: open ? open.id : null, borrow_date: open ? open.borrow : null };
+  });
+}
+
+function stock(inst) {
+  const sections = [...new Set(inst.map((i) => i.section))].sort();
+  return sections.map((section, k) => {
+    const items = inst.filter((i) => i.section === section && i.state !== 'Written off');
+    const n = (...states) => items.filter((i) => states.includes(i.state)).length;
+    return { no: k + 1, section, codes: items.map((i) => i.code).join(', '), total: items.length, available: n('Available'), on_loan: n('On loan', 'Overdue'), damaged: n('Damaged') };
+  });
+}
+
+function summary(st, inst) {
+  const active = inst.filter((i) => i.state !== 'Written off');
+  const n = (...states) => active.filter((i) => states.includes(i.state)).length;
+  const paid = [...new Set(st.loans.filter((l) => l.paid).map((l) => l.id))];
+  return {
+    instruments: active.length, available: n('Available'), on_loan: n('On loan', 'Overdue'), overdue: n('Overdue'), damaged: n('Damaged'),
+    members: MEMBERS.length, pending_requests: new Set(st.loans.filter((l) => l.status === 'Pending').map((l) => l.id)).size,
+    asset_value_rm: active.reduce((t, i) => t + i.price_rm, 0), fees_collected_rm: paid.reduce((t, id) => t + feeOf(st, id), 0), as_of: stamp(),
+  };
+}
+
+const newestFirst = (a, b) => b.request.localeCompare(a.request) || b.id - a.id;
+
+function requests(st, name, today) {
+  return st.loans.filter((l) => l.member === name).sort(newestFirst).map((l) => {
+    const i = byCode[l.code];
+    const fee = feeOf(st, l.id);
+    return {
+      loan_id: l.id, instrument_code: l.code, section_name: i.section, brand: i.brand, status: l.status, request_date: l.request, decision_date: l.decided,
+      borrow_date: l.borrow, due_date: l.due, return_date: l.ret, remark: l.remark, item_state: itemState(l, today),
+      fee_paid_rm: l.paid ? fee : null, fee_due_rm: l.status === 'Approved' || l.status === 'Closed' ? fee : null,
+      proof_status: l.proof, proof_reject_reason: null,
+    };
+  });
+}
+
+function register(st, today) {
+  return [...st.loans].sort(newestFirst).map((l) => {
+    const i = byCode[l.code];
+    const s = itemState(l, today);
+    return {
+      loan_id: l.id, member_name: l.member, class_name: CLASSES[l.member], instrument_code: l.code, section_name: i.section, brand: i.brand,
+      status: l.status, request_date: l.request, decided_by: l.by, decision_date: l.decided, borrow_date: l.borrow, borrow_sign: l.borrow ? l.member : null,
+      due_date: l.due, return_date: l.ret, return_sign: l.ret ? l.member : null, remark: l.remark, item_state: s,
+      days_overdue: s === 'Overdue' ? daysBetween(l.due, today) : null,
+    };
+  });
+}
+
+/* ---------------------------------------------------------------- the routes */
+
+function token() {
+  const b = new Uint8Array(32);
+  crypto.getRandomValues(b);
+  return [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+function openSession(st, name, remember, mustChange) {
+  const t = token();
+  const life = remember ? 30 * 864e5 : 12 * 36e5;
+  st.sessions[t] = { name, remember, mustChange, until: Date.now() + life };
+  return { token: t, expires: stamp(Date.now() + life) };
+}
+
+function handle(st, path, f) {
+  const ok = (body, status = 200) => ({ status, body });
+  const today = todayMYT();
+
+  if (path === 'auth/login') {
+    const email = String(f.email || '').trim().toLowerCase();
+    const a = st.accounts[email];
+    if (a && a.lockedUntil > Date.now()) {
+      return ok({ ok: false, locked_seconds: Math.ceil((a.lockedUntil - Date.now()) / 1000), message: 'Too many wrong tries. Try again in 1 minute.' }, 423);
+    }
+    const good = a && (a.temp ? norm(f.password) === a.temp : f.password === a.password);
+    if (!good) {
+      if (a) {
+        a.fails += 1;
+        if (a.fails >= MAX_TRIES) {
+          a.fails = 0;
+          a.lockedUntil = Date.now() + LOCK_SECONDS * 1000;
+          return ok({ ok: false, locked_seconds: LOCK_SECONDS, message: 'Too many wrong tries. Try again in 1 minute.' }, 423);
+        }
+      }
+      return ok({ ok: false, message: 'Email or password is wrong.' }, 401);
+    }
+    if (a.expired) return ok({ ok: false, message: 'Your temporary password has expired. Ask an orchestra teacher for a new one.' }, 410);
+    a.fails = 0;
+    const s = openSession(st, a.name, f.remember === '1', !!a.temp);
+    return ok({ ok: true, ...s, must_change: !!a.temp, me: me(a.name) });
+  }
+
+  if (path === 'auth/logout') { delete st.sessions[f.token]; return ok({ ok: true }); }
+
+  const s = st.sessions[f.token];
+  if (!s || s.until < Date.now()) return ok({ ok: false, message: 'Please sign in again.' }, 401);
+  const email = emailOf(s.name);
+  const a = st.accounts[email];
+
+  if (path === 'auth/change-password') {
+    const oldOk = a.temp ? norm(f.old) === a.temp : f.old === a.password;
+    if (!oldOk) return ok({ ok: false, message: 'Your old password is wrong.' }, 400);
+    const n = String(f.new || '');
+    if (n.length < PW_MIN || n.length > PW_MAX) return ok({ ok: false, message: `Your new password needs ${PW_MIN} to ${PW_MAX} characters.` }, 400);
+    if (a.temp && norm(n) === a.temp) return ok({ ok: false, message: 'Choose a password that is different from your temporary one.' }, 400);
+    if (n.toLowerCase() === email) return ok({ ok: false, message: "Don't use your email as your password." }, 400);
+    a.password = n;
+    a.temp = null;
+    for (const t of Object.keys(st.sessions)) if (st.sessions[t].name === s.name) delete st.sessions[t];
+    const fresh2 = openSession(st, s.name, s.remember, false);
+    return ok({ ok: true, ...fresh2, me: me(s.name) });
+  }
+
+  if (s.mustChange) return ok({ ok: false, must_change: true, message: 'Choose your own password first.' }, 403);
+
+  if (path === 'me/data') {
+    const m = me(s.name);
+    const inst = instruments(st, today, m.committee);
+    const body = { ok: true, me: m, summary: summary(st, inst), stock: stock(inst), instruments: inst, requests: requests(st, s.name, today) };
+    if (m.committee) body.loans = register(st, today);
+    return ok(body);
+  }
+
+  if (path === 'me/request') {
+    const codes = [...new Set(String(f.codes || '').split(',').map((c) => c.trim()).filter(Boolean))];
+    const fail = (message) => ok({ ok: false, loan_id: null, due_date: null, message }, 400);
+    if (!codes.length) return fail('Choose at least one instrument.');
+    if (codes.length > LIMIT) return fail(`One request can cover at most ${LIMIT} instruments.`);
+    const inst = instruments(st, today, false);
+    for (const c of codes) {
+      const i = inst.find((x) => x.code === c);
+      if (!i) return fail(`We don't have an instrument called ${c}.`);
+      if (i.state !== 'Available') return fail(`${c} is not free right now. Choose another one.`);
+    }
+    const due = /^\d{4}-\d{2}$/.test(f.due_month || '') ? monthEnd(`${f.due_month}-01`) : null;
+    if (!due || due <= today || due > addMonths(today, 12)) return fail('Choose a return month within the next 12 months.');
+    const id = Math.max(...st.loans.map((l) => l.id)) + 1;
+    const remark = String(f.remark || '').trim().slice(0, 200) || null;
+    for (const c of codes) st.loans.push({ id, member: s.name, code: c, status: 'Pending', request: today, decided: null, by: null, borrow: null, due, ret: null, remark, paid: false, proof: null });
+    return ok({ ok: true, loan_id: id, due_date: due, message: null }, 201);
+  }
+
+  if (path === 'me/payment-proof') {
+    const id = Number(f.loan_id);
+    const items = st.loans.filter((l) => l.id === id && l.member === s.name);
+    if (!items.length || items[0].status !== 'Approved') return ok({ ok: false, message: 'This request has no fee to pay yet.' }, 400);
+    if (items[0].paid) return ok({ ok: false, message: 'This fee is already paid.' }, 400);
+    if (items[0].proof === 'Submitted') return ok({ ok: false, message: 'A receipt for this request is already waiting for a teacher.' }, 400);
+    if (!String(f.receipt_data || '').startsWith('data:image/jpeg;base64,')) return ok({ ok: false, message: 'Could not accept this receipt. Please choose a JPG or PNG screenshot.' }, 400);
+    items.forEach((l) => { l.proof = 'Submitted'; });
+    return ok({ ok: true, message: 'Receipt sent for review.' });
+  }
+
+  return ok({ ok: false, message: 'Unknown route' }, 404);
+}
+
+/** The demo's answer to a form POST: { status, body }, after a short pause like a real network. */
+export async function demoPost(path, fields) {
+  await new Promise((r) => { setTimeout(r, 120 + Math.random() * 280); });
+  const f = Object.fromEntries(Object.entries(fields || {}).map(([k, v]) => [k, v == null ? '' : String(v)]));
+  const st = load();
+  const res = handle(st, path, f);
+  save(st);
+  return res;
+}
+
+/* ---------------------------------------------------------------- playing the teacher */
+
+const plural = (n, word) => `${word}${n > 1 ? 's' : ''}`;
+
+/** Moves the signed-in student's newest open request one step on, as a teacher would. Returns what happened. */
+export function teacherStep() {
+  const cur = session.current;
+  const name = cur && cur.me && cur.me.name;
+  if (!name) return 'Sign in first, then try the teacher’s next step.';
+  const st = load();
+  const today = todayMYT();
+  const mine = st.loans.filter((l) => l.member === name).sort(newestFirst);
+  for (const id of [...new Set(mine.map((l) => l.id))]) {
+    const items = mine.filter((l) => l.id === id);
+    const first = items[0];
+    let said = null;
+    if (first.status === 'Pending') {
+      const holding = st.loans.filter((l) => l.member === name && l.status === 'Approved' && !l.ret).length;
+      if (holding + items.length > LIMIT) {
+        items.forEach((l) => { l.status = 'Rejected'; l.decided = today; l.by = TEACHER; l.remark = `You would hold more than ${LIMIT} instruments. Return one first.`; });
+        said = `A teacher could not approve request ${id}: you would hold more than ${LIMIT} instruments.`;
+      } else {
+        items.forEach((l) => { l.status = 'Approved'; l.decided = today; l.by = TEACHER; });
+        said = `A teacher approved request ${id}.`;
+      }
+    } else if (first.proof === 'Submitted') {
+      items.forEach((l) => { l.paid = true; l.proof = 'Verified'; });
+      said = `A teacher checked your receipt for request ${id}. The fee is paid.`;
+    } else if (first.status === 'Approved') {
+      const toGive = items.filter((l) => !l.borrow);
+      const out = items.filter((l) => l.borrow && !l.ret);
+      if (toGive.length) {
+        toGive.forEach((l) => { l.borrow = today; });
+        said = `You collected the ${plural(toGive.length, 'instrument')} for request ${id}.`;
+      } else if (out.length) {
+        out.forEach((l) => { l.ret = today; });
+        items.forEach((l) => { l.status = 'Closed'; });
+        said = `You returned the ${plural(out.length, 'instrument')} for request ${id}. A teacher checked ${out.length > 1 ? 'them' : 'it'} in.`;
+      }
+    }
+    if (said) { save(st); return said; }
+  }
+  return 'Nothing to move on. Send a request from Borrow first.';
+}
+
+/** Starts the demo again from the sample data, signed out. */
+export async function resetDemo() {
+  try { localStorage.removeItem(KEY); } catch { /* blocked */ }
+  await signOut();
+}
+
+/** The strip at the top of every demo page. */
+export function mountBanner() {
+  if (document.getElementById('demo-bar')) return;
+  const bar = document.createElement('div');
+  bar.id = 'demo-bar';
+  bar.className = 'demo-bar';
+  bar.setAttribute('role', 'region');
+  bar.setAttribute('aria-label', 'Demo mode');
+  bar.innerHTML = `<p class="demo-what"><b>Demo</b><span>Made-up data, kept in this browser only. Nothing reaches the school.</span></p>
+    <div class="demo-actions">
+      <button type="button" class="btn small" data-demo="step">Teacher’s next step</button>
+      <button type="button" class="btn small ghost" data-demo="reset">Reset demo</button>
+    </div>`;
+  const skip = document.querySelector('.skip-link');
+  if (skip) skip.after(bar); else document.body.prepend(bar);
+  bar.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-demo]');
+    if (!b) return;
+    if (b.dataset.demo === 'step') {
+      toast(teacherStep());
+      if (session.current) loadData();
+    }
+    if (b.dataset.demo === 'reset') {
+      await resetDemo();
+      toast('Demo reset. Everything is back to the start.');
+    }
+  });
+}

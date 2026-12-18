@@ -5,12 +5,18 @@
    "Choose your password". */
 
 import { build } from './model.js';
+import { DEMO } from './demo-flag.js';
 
 export const API = 'https://oracleapex.com/ords/stso-inventory/api/';
 export const TEACHER_APP = 'https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home';
 
 /** POST a form and return the JSON answer, or throw if the database did not answer. */
 export async function postForm(path, fields, ms = 20000) {
+  if (DEMO) { // ?demo on a test copy: answered by the made-up data in demo.js
+    const { demoPost } = await import('./demo.js');
+    const { status, body } = await demoPost(path, fields);
+    return { ...body, httpStatus: status };
+  }
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   try {
@@ -43,7 +49,7 @@ function cleanMe(me) {
 
 const LIFE = { true: 30 * 864e5, false: 12 * 36e5 };
 
-const KEY = 'stso-session';
+const KEY = DEMO ? 'stso-demo-session' : 'stso-session'; // a demo token never meets the real API
 let memory = null;
 let lastMember = null; // whose page state is on screen; kept after a 401 so they can carry on
 

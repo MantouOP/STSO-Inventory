@@ -1,0 +1,58 @@
+/* Made-up sample data for demo mode (web/js/demo.js). Every name is invented.
+   Dates are as of 14 Dec 2026; demo.js moves them so they stay relative to today. */
+
+// [code, section, brand, condition, price_rm, remark, fixed state]
+export const INSTRUMENTS = [
+  ["Cello-1", "Cello", "Yamaha", "Fair", 3500, "Endpin loose, check before the next loan", null],
+  ["Cello-2", "Cello", "Yamaha", "Good", 3500, "", null],
+  ["Cello-3", "Cello", "Stentor", "Fair", 3200, "", null],
+  ["Cello-4", "Cello", "Eastman", "Good", 4800, "", null],
+  ["Clarinet-1", "Clarinet", "Buffet", "Good", 3000, "", null],
+  ["Clarinet-2", "Clarinet", "Yamaha", "Good", 2600, "", null],
+  ["Clarinet-3", "Clarinet", "Yamaha", "Damaged", 2600, "Cracked barrel", "Damaged"],
+  ["DoubleBass-1", "Double Bass", "Yamaha", "Good", 8500, "", null],
+  ["DoubleBass-2", "Double Bass", "Stentor", "Good", 7800, "", null],
+  ["Flute-1", "Flute", "Yamaha", "Good", 2200, "", null],
+  ["Flute-2", "Flute", "Yamaha", "Good", 2200, "", null],
+  ["Flute-3", "Flute", "Pearl", "Fair", 1800, "Sticky G key", null],
+  ["Percussion-1", "Percussion", "Majestic", "Good", 18000, "Timpani 29 inch", null],
+  ["Percussion-2", "Percussion", "Pearl", "Good", 1500, "Snare drum 14 inch", null],
+  ["Percussion-3", "Percussion", "Yamaha", "Good", 2800, "Glockenspiel", null],
+  ["Trumpet-1", "Trumpet", "Yamaha", "Good", 2400, "", null],
+  ["Trumpet-2", "Trumpet", "Yamaha", "Good", 2400, "", null],
+  ["Trumpet-3", "Trumpet", "Bach", "Good", 3100, "", null],
+  ["Viola-1", "Viola", "Yamaha", "Good", 900, "", null],
+  ["Viola-2", "Viola", "Yamaha", "Good", 900, "", null],
+  ["Viola-3", "Viola", "Stentor", "Fair", 850, "Pegs slip in humid weather", null],
+  ["Viola-4", "Viola", "Eastman", "Good", 1500, "Reserved for concerts", null],
+  ["Violin-1", "Violin", "Yamaha", "Good", 700, "", null],
+  ["Violin-2", "Violin", "Yamaha", "Good", 700, "", null],
+  ["Violin-3", "Violin", "Yamaha", "Fair", 700, "Small scratch on the back", null],
+  ["Violin-4", "Violin", "Stentor", "Good", 650, "", null],
+  ["Violin-5", "Violin", "Stentor", "Written Off", 650, "Bridge and top cracked, repair not worth the cost", "Written off"],
+  ["Violin-6", "Violin", "Eastman", "Good", 1200, "", null],
+  ["Violin-7", "Violin", "Eastman", "Good", 1200, "", null],
+  ["Violin-8", "Violin", "Yamaha", "Written Off", 700, "Neck broken in 2025", "Written off"],
+];
+
+// [loan_id, member, instrument, status, requested, decided, decided_by, borrowed, due, returned, remark, fee paid]
+export const LOANS = [
+  [16, "Hafiz bin Osman", "Trumpet-2", "Pending", "2026-12-09", null, null, null, "2027-06-30", null, null, false],
+  [14, "Siti Aisyah binti Kamal", "Flute-2", "Rejected", "2026-12-07", "2026-12-09", "Wong Kah Hoe", null, "2027-02-28", null, "Rejected: Flute-2 is booked for the school concert", false],
+  [13, "Low Pei Shan", "Viola-1", "Pending", "2026-12-04", null, null, null, "2027-06-30", null, null, false],
+  [12, "Lim Jia Hui", "Violin-4", "Pending", "2026-12-03", null, null, null, "2027-05-31", null, null, false],
+  [11, "Chan Hao Ran", "Violin-2", "Approved", "2026-12-01", "2026-12-09", "Tan Mei Ling", "2026-12-10", "2027-11-30", null, null, false],
+  [10, "Teoh Zhen Yu", "Percussion-2", "Approved", "2026-11-16", "2026-11-17", "Nurul Aina binti Hassan", "2026-11-18", "2027-01-31", null, null, true],
+  [9, "Ng Shu Qi", "Flute-1", "Approved", "2026-11-02", "2026-11-03", "Wong Kah Hoe", "2026-11-04", "2026-12-31", null, null, true],
+  [8, "Goh Xin Yi", "Cello-2", "Approved", "2026-10-05", "2026-10-06", "Tan Mei Ling", "2026-10-07", "2027-03-31", null, null, true],
+  [8, "Goh Xin Yi", "Cello-3", "Approved", "2026-10-05", "2026-10-06", "Tan Mei Ling", "2026-10-07", "2027-03-31", "2026-11-20", "Returned early, only needs one cello", true],
+  [7, "Muhammad Haziq bin Rahman", "Trumpet-1", "Approved", "2026-09-01", "2026-09-02", "Nurul Aina binti Hassan", "2026-09-03", "2026-10-31", null, null, false],
+  [6, "Ong Wei Xiang", "Cello-1", "Closed", "2026-08-03", "2026-08-04", "Wong Kah Hoe", "2026-08-05", "2026-11-30", "2026-12-11", "Returned 11 days late; endpin loose", true],
+  [5, "Lim Jia Hui", "Viola-1", "Approved", "2026-07-01", "2026-07-02", "Tan Mei Ling", "2026-07-03", "2027-06-30", null, "For viola section practice", true],
+  [5, "Lim Jia Hui", "Violin-7", "Approved", "2026-07-01", "2026-07-02", "Tan Mei Ling", "2026-07-03", "2027-06-30", null, null, true],
+  [4, "Lee Kai Wen", "Viola-4", "Rejected", "2026-03-02", "2026-03-04", "Nurul Aina binti Hassan", null, "2026-08-31", null, "Rejected: kept for concerts", false],
+  [2, "Tan Zi Xuan", "Violin-1", "Closed", "2026-02-02", "2026-02-03", "Wong Kah Hoe", "2026-02-04", "2026-03-31", "2026-03-30", null, true],
+  [3, "Yap Jun Hao", "DoubleBass-1", "Closed", "2026-01-10", "2026-01-12", "Tan Mei Ling", "2026-01-13", "2026-12-31", "2026-10-30", "Returned early before SPM", true],
+  [1, "Lim Jia Hui", "Violin-6", "Closed", "2026-01-05", "2026-01-07", "Tan Mei Ling", "2026-01-08", "2026-06-30", "2026-06-26", null, true],
+  [15, "Muhammad Haziq bin Rahman", "Clarinet-1", "Closed", "2026-02-10", "2026-02-11", "Tan Mei Ling", "2026-02-12", "2026-04-30", "2026-04-28", null, true],
+];

@@ -20,9 +20,9 @@ const TEXT_KEY = 'stso-text-lg';
 
 function header() {
   return `<div class="bar">
-    <a class="brand" href="#/" aria-label="STSO Instruments, home">
+    <a class="brand" href="#/">
       <img class="brand-mark" src="assets/stso-mark.png" width="44" height="44" alt="">
-      <span class="brand-words"><span class="brand-name">STSO Instruments</span><span class="brand-sub">Sam Tet Symphony Orchestra</span></span>
+      <span class="brand-words"><span class="brand-name">STSO Instruments</span><span class="brand-sub">Sam Tet Symphony Orchestra</span></span><span class="sr-only">, home</span>
     </a>
     <nav class="top-nav" id="top-nav" aria-label="Main"></nav>
     <div class="display-menu">
