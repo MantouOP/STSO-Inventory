@@ -26,8 +26,8 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
-| **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
-| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql`, `sql/12_payment_proofs.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Student payment-proof POST and extended status installed. Teacher review runs in APEX. |
+| **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. **Pending:** re-run `02_triggers.sql` (approval locking), then `07_tests.sql`. |
+| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql`, `sql/12_payment_proofs.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Student payment-proof POST and extended status installed. Teacher review runs in APEX. **Pending:** re-run `12_payment_proofs.sql` (keeps verified receipt images). |
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
@@ -36,6 +36,23 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-23 01:45 MYT — Keep verified receipt images and lock approvals (two fixes from PR #4)
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `fix/keep-receipts-lock-approvals` (PR to `main`). The SQL is copied unchanged from `4aee976` on `claude/ecstatic-turing-9kqcc9`. Nothing else from PR #4 is included.
+- **Deployment Sync:** Git [x] · Oracle `02` re-run [ ] then `07` [ ] · Oracle `10_teacher_todo` + `12` [ ] · ORDS 09 — · APEX JS/CSS from 2026-12-15 00:30 [ ] · Vercel `web/` — (no change)
+- **Files Changed:** `sql/12_payment_proofs.sql`, `sql/02_triggers.sql`, `README.md`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - `12`: verifying a DuitNow receipt set `receipt_data` to NULL, so the read-only **View receipt** archive had no picture to show. Verified images are now kept. Rejected images are still deleted. Images cleared by earlier verifications cannot be restored by this script.
+  - `02`: two teachers approving at the same moment could both pass the BR6 (2 instruments per member) and BR8 (one open loan per instrument) checks. `check_loan_rules` now locks the member, then the instruments in code order, before checking an approved loan.
+- **Verification:**
+  - Static checks only: both SQL files match the PR #4 versions, no bare `SYSDATE`, `node --check` on all `web/` and `apex/` scripts, `node --test tests/receipt-status.mjs`, `git diff --check`.
+  - **Not run on Oracle.**
+- **For Mantou, in this order (SQL Workshop, no reset or seed scripts):**
+  1. Run `02_triggers.sql`, then `07_tests.sql` (expect `Result: 40 passed, 0 failed`).
+  2. Run `10_teacher_todo.sql`, then `12_payment_proofs.sql`. Check that `STSO_TODO` and `STSO_RECEIPTS` are valid.
+  3. Upload `apex/stso-teachers.js` and `apex/stso.css` to App 166554 and save the stylesheet to regenerate `stso.min.css`.
+  4. After the next real receipt is verified, open **Record Payment → Verified DuitNow receipts** and check that the picture appears.
 
 ### 2026-12-15 00:30 MYT — Keep verified DuitNow receipts viewable in Teacher APEX
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)

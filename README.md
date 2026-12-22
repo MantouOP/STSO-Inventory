@@ -61,7 +61,7 @@ Open [My Request](https://stso-inventory.vercel.app/#/my-request) and look up an
 
 Use **Refresh status** to check the result. While a receipt is pending, wait for a teacher. If it is rejected, follow the teacher’s explanation and resubmit the corrected image. Check with a teacher before making any further payment.
 
-In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home), open **Record Payment** or **Return Instrument**, then **View receipt**. Match the transfer to the STSO bank statement before choosing **Verify & Mark paid**. If it does not match, choose **Reject receipt** and give a short reason without banking details. Review records the signed-in APEX account. The image is cleared on a decision. A submitted receipt blocks the dashboard cash action for the same request.
+In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home), open **Record Payment** or **Return Instrument**, then **View receipt**. Match the transfer to the STSO bank statement before choosing **Verify & Mark paid**. If it does not match, choose **Reject receipt** and give a short reason without banking details. Review records the signed-in APEX account. A verified image is kept as the payment record. A rejected image is deleted. A submitted receipt blocks the dashboard cash action for the same request.
 
 ## Deployment status
 
