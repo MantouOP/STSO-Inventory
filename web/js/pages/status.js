@@ -5,7 +5,7 @@
    so a redraw never loses it; the student sees a thumbnail before sending. */
 
 import { esc, ICON, money, sectionIcon, plural, $, toast } from '../ui.js';
-import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween } from '../rules.js';
+import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween, returnEvent } from '../rules.js';
 import { store, call, loadData } from '../api.js';
 import { groupRequests } from '../model.js';
 import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
@@ -160,6 +160,7 @@ function loanCard(items) {
         <p class="req-state">${e.title}</p>
         ${e.text ? `<p class="req-text">${e.text}</p>` : ''}
         ${tracker(e.stage, e.tone, it)}
+        ${['Approved', 'Out'].includes(it.item_state) ? `<button class="btn small cal-btn" type="button" data-action="calendar" data-loan="${esc(it.loan_id)}" data-code="${esc(it.instrument_code)}" data-due="${esc(it.due_date)}">${ICON.clock}Add return date to calendar</button>` : ''}
       </div>`;
     }).join('')}
     ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : duitNowBox(first, fee)}
@@ -219,6 +220,17 @@ export default {
   async onAction(action, el) {
     if (S.uploading) return;
     if (action === 'refresh-status') { if (store.busy) return; await loadData(); const b = $('#refresh-status'); if (b) b.focus(); return; }
+    if (action === 'calendar' && el) {
+      const { loan, code, due } = el.dataset;
+      const url = URL.createObjectURL(new Blob([returnEvent({ loanId: loan, code, due })], { type: 'text/calendar;charset=utf-8' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: `return-${code}.ics` });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast('Open the file to add it to your calendar');
+      return;
+    }
     if (action === 'copy-ref' && el) {
       const ref = el.dataset.ref;
       try { await navigator.clipboard.writeText(ref); toast(`Copied ${ref}`); }

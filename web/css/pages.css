@@ -514,3 +514,8 @@ html.stage-on .sent-mark .ring { animation-iteration-count: infinite; }
   .duitnow-grid { grid-template-columns: minmax(0, 1fr); }
   .duitnow-qr { max-width: 230px; margin-inline: auto; }
 }
+
+/* Search across every section, and the return-date reminder */
+.inst-search { max-width: 560px; margin-bottom: 22px; }
+.found-count { margin: 0 0 14px; font-weight: 600; }
+.cal-btn { margin-top: 14px; }

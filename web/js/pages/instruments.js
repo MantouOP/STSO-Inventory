@@ -4,6 +4,9 @@
 import { esc, ICON, sectionIcon, plural } from '../ui.js';
 import { fmtDate } from '../rules.js';
 import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
+import { redraw } from '../redraw.js';
+
+const F = { q: '' }; // what is typed in the search box
 
 const sectionHref = (name) => `#/instruments/${encodeURIComponent(name)}`;
 const pluralSection = (name) => (/s$/.test(name) || name === 'Percussion' ? name : `${name}s`);
@@ -49,7 +52,29 @@ function section(m, name) {
   return `<div class="inst-grid">${s.items.map(card).join('')}</div>`;
 }
 
+/** Every word typed must appear somewhere in the instrument's details. Free ones come first. */
+export function findInstruments(list, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return list.filter((i) => {
+    const text = [i.code, i.section, i.brand, i.condition, i.remark, i.state === 'Available' ? 'free' : ''].join(' ').toLowerCase();
+    return words.every((x) => text.includes(x));
+  }).sort((a, b) => (b.state === 'Available') - (a.state === 'Available'));
+}
+
+function searchBox() {
+  return `<label class="search inst-search">${ICON.search}<span class="sr-only">Search all instruments</span><input id="inst-q" type="search" placeholder="Search, e.g. free violin" value="${esc(F.q)}" autocomplete="off" data-role="inst-q"></label>`;
+}
+
+function found(m) {
+  const hits = findInstruments(m.active, F.q);
+  return `<p class="found-count" role="status">${hits.length ? `${plural(hits.length, 'instrument')} found` : `Nothing matches “${esc(F.q.trim())}”. Try a section or a brand.`}</p>
+    ${hits.length ? `<div class="inst-grid">${hits.map(card).join('')}</div>` : ''}`;
+}
+
 export default {
+  reset() { F.q = ''; },
+  onInput(e) { if (e.target.dataset.role === 'inst-q') { F.q = e.target.value; redraw(); } },
   title: ({ parts }) => (parts[0] ? pluralSection(parts[0]) : 'Instruments'),
   render({ store, parts }) {
     const name = parts[0];
@@ -64,6 +89,6 @@ export default {
     }
     return `${pageHead('Instruments', 'Everything the orchestra owns', m ? `<b>${m.c.free}</b> of ${m.c.active} instruments are free right now. Tap a section to see each one.` : 'Tap a section to see each instrument.')}
       ${dataNotice(store)}
-      ${loading(store) ? skeleton(4) : m ? sections(m) : ''}`;
+      ${loading(store) ? skeleton(4) : m ? searchBox() + (F.q.trim() ? found(m) : sections(m)) : ''}`;
   },
 };

@@ -70,6 +70,27 @@ describe('student website in demo mode', () => {
     assert.deepEqual(page.oracle, [], 'nothing was sent to Oracle');
   };
 
+  it('finds instruments by any words, and offers a calendar reminder for a loan', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await signInAs(page, 1);
+    await page.goto(`${base}/?demo#/instruments`);
+    await page.locator('#inst-q').pressSequentially('free violin');
+    assert.equal(await page.inputValue('#inst-q'), 'free violin', 'typing survives each redraw');
+    const codes = await page.locator('.inst-code').allTextContents();
+    assert.ok(codes.length > 0 && codes.every((c) => c.startsWith('Violin-')), codes.join());
+    assert.equal(await page.locator('.inst-card:not(.is-free)').count(), 0, 'only free ones');
+    await page.fill('#inst-q', '<b>tuba');
+    assert.match(await page.textContent('.found-count'), /Nothing matches “<b>tuba”/);
+    await page.fill('#inst-q', '');
+    assert.ok(await page.locator('.section-tile').count() > 0, 'an empty search shows the sections again');
+
+    await myRequests(page);
+    const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.cal-btn').first().click()]);
+    assert.match(file.suggestedFilename(), /^return-[\w-]+\.ics$/);
+    clean(page);
+  });
+
   it('never turns on at the real site address', async (t) => {
     const page = await open(t);
     if (!page) return;

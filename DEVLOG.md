@@ -38,6 +38,16 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-23 — Instrument search and return-date calendar reminders
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/production-upgrade`, built on PR #4 (`29638da`). Not merged, not deployed.
+- **Deployment Sync:** Git [ ] (local only) · Oracle — · ORDS — · APEX — · Vercel `web/` [ ] (goes out with PR #4)
+- **Files Changed:** `web/js/pages/instruments.js`, `web/js/pages/status.js`, `web/js/rules.js`, `web/css/pages.css`, `tests/e2e-demo.test.mjs`, `tests/find-remind.test.mjs` (new)
+- **Summary & Rationale:**
+  - **Instruments** has one search box across every section (for example `free violin`), free instruments first. The full seed has 193 instruments, too many to browse section by section.
+  - **My Request** has **Add return date to calendar** on approved and collected instruments. It downloads an `.ics` file with reminders 7 days and 1 day before. No server or email needed.
+- **Verification:** all 53 tests passed (24 student site, 10 teachers' app, 19 offline). The calendar file was not opened on a real phone.
+
 ### 2026-12-19 02:50 MYT — Demo mode, automatic tests, calmer student site, readable teachers' app, stronger passwords
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9` (PR #4, not merged): `289fa35` demo mode and browser tests · `1677fe6` student site · `d462388` teachers' app · `4aee976` passwords and two database fixes · this commit (CI, SQL rule checks, docs)
