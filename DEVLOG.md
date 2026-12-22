@@ -31,12 +31,30 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 51 tests (website in a real browser on demo data, teachers' CSS/JS on a copy of page 1, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
-| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 80 tests (both websites in a real browser, the student site on demo data, teachers' CSS/JS on a copy of page 1, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
+| **Official STSO website** | `website/` | Not published | Built and tested locally on 2026-12-23. The committee still has to confirm facts and fill in `website/js/content.js`. |
+| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-23 — New look for all three apps, committee charts, case labels, installable app, official website
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/production-upgrade`, stacked on PR #4 (`29638da`). Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle — (no SQL changed) · ORDS — · APEX `stso.css` + `stso-teachers.js` + **new** `archivo.woff2` [ ] · Vercel `web/` [ ] (after PR #4's Oracle steps) · Vercel `website/` [ ] (new project, once the committee agrees)
+- **Files Changed:** `web/**` (all pages and styles; new `committee.css`, `plan.js`, `seating.js`, `stagebox.js`, `house.js`, `chart.js`, `qr.js`, `labels.js`, `app.js`, `pages/instrument.js`, `sw.js`, `manifest.webmanifest`, `vercel.json`, font and icons), `website/**` (new), `apex/stso.css`, `apex/stso-teachers.js`, `tests/**`, `.github/workflows/tests.yml`, `README.md`, `AGENTS.md`, `docs/BRAND_TOOLKIT.md`
+- **Summary & Rationale:**
+  - **Student site:** redesigned around the seating plan, with every instrument as a seat. Same routes, same rules, same API calls. Google Fonts is gone, so no visitor address goes to Google.
+  - **Committee overview:** what needs attention now, overdue by class, how much of each section is out, requests in the last 12 months and returns due in the next 12.
+  - **Case labels and `#/i/<code>`:** printable QR stickers, and a page for each instrument. Its borrowing history shows to committee members only and uses the register they already receive. The QR maker is our own code (`web/js/qr.js`), so nothing is sent to an outside service.
+  - **Installable:** phones can add the site to the home screen and open it without a signal. `sw.js` keeps only the site's own files, never an API answer.
+  - **Security headers** in `web/vercel.json`: scripts only from the site itself, connections only to `oracleapex.com`, no framing.
+  - **Official website** in `website/`: visitors conduct the orchestra in "Ode to Joy". Past concerts are from The Star, with links. Unknown facts are left out and listed under `?draft`.
+  - **Teachers' app:** same jobs and buttons. The four tasks are now tabs with large counts, and Student logins sits beside the title.
+- **Not done:** photos and condition notes for each return need a new table and APEX screens. Loan remarks are shown until then.
+- **Verification:** 80 tests passed (32 student site, 10 teachers' app, 12 official website, 26 offline), including axe WCAG 2.2 AA in both themes. 150 QR codes of every size used were read back correctly by a separate reader (jsQR). Label size checked at 63.5 × 38.1 mm in the browser's print layout, not on paper. Not tried on a real phone, on live APEX or with a real printer. Nobody has listened to the music: only its loudness was measured.
+- **For Mantou:** after the PR #4 steps, upload `apex/stso.css`, `apex/stso-teachers.js` and `web/assets/fonts/archivo.woff2` to App 166554, then re-save `stso.css`. After deploying `web/`, check that sign-in still works (the new security headers would block a different API address).
 
 ### 2026-12-23 — Instrument search and return-date calendar reminders
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

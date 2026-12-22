@@ -35,9 +35,10 @@ export async function serve(port = 0, host = '127.0.0.1', root = WEB) {
   const HEADERS = await headersOf(root);
   const server = createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    // For the teachers' test page: in APEX the crest is a static file next to
+    // For the teachers' test page: in APEX the crest and the font are static files next to
     // stso.css, and the stock counts come from ORDS on the same site.
     if (root === REPO && path === '/apex/stso-mark.png') path = '/web/assets/stso-mark.png';
+    if (root === REPO && path === '/apex/archivo.woff2') path = '/web/assets/fonts/archivo.woff2';
     if (root === REPO && path === '/ords/stso-inventory/api/summary') path = '/tests/teachers/summary.json';
     const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
     if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }

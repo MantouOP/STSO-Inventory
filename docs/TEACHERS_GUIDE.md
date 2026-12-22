@@ -52,7 +52,7 @@ Find the student and check the request number. Each active request has one fee, 
 - A decision cannot be undone in the app. If you press the wrong button, tell the committee so they can correct the record.
 - Two teachers may open the list at the same time. If someone else has already dealt with a job, the app tells you and refreshes the list.
 - Tap the number of free instruments under **Manage instrument loans** to open the stock report. You can also choose **Stock report** below the list.
-- Open **More Settings** at the top left for all pages, including **Loan Register**. Choose **Stock Dashboard** from the side menu on those pages to come back.
+- Open **All Records** at the top left for all pages, including **Loan Register**. Choose **Stock Dashboard** from the side menu on those pages to come back.
 
 ## For the committee
 
