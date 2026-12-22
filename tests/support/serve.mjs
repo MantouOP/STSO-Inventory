@@ -14,9 +14,12 @@ import { fileURLToPath } from 'node:url';
 const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
 /** The whole repository: the teachers' test page (tests/teachers/) uses apex/ and web/. */
 export const REPO = fileURLToPath(new URL('../../', import.meta.url));
+/** The headers Vercel adds to every file (web/vercel.json), so tests run under the same rules. */
+const HEADERS = Object.fromEntries(JSON.parse(await readFile(new URL('../../web/vercel.json', import.meta.url), 'utf8'))
+  .headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key.toLowerCase(), h.value]));
 const dir = (d) => (d.endsWith(sep) ? d : d + sep);
 const TYPES = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2',
   '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.jpg': 'image/jpeg', '.pdf': 'application/pdf',
 };
 
@@ -33,7 +36,7 @@ export function serve(port = 0, host = '127.0.0.1', root = WEB) {
     if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
     try {
       const body = await readFile(file);
-      res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+      res.writeHead(200, { ...(root === WEB ? HEADERS : {}), 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(body);
     } catch {
       res.writeHead(404);

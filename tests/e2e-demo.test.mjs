@@ -8,6 +8,7 @@
 // also needs axe-core (in package.json). CI installs all three.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { serve } from './support/serve.mjs';
 
@@ -89,6 +90,75 @@ describe('student website in demo mode', () => {
     const [file] = await Promise.all([page.waitForEvent('download'), page.locator('.cal-btn').first().click()]);
     assert.match(file.suggestedFilename(), /^return-[\w-]+\.ics$/);
     clean(page);
+  });
+
+  it('the stage: tap a section to pick it out, tap again to open it', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await signInAs(page, 0);
+    const free = Number(await page.textContent('.podium-n'));
+    assert.equal(await page.locator('#stagebox .seat').count() >= free, true);
+    const cello = page.locator('#stagebox [data-sec="Cello"]');
+    const tap = (el) => el.evaluate((n) => n.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch' })));
+    await tap(cello);
+    assert.match(await page.textContent('#stage-say'), /Cello \d+ of \d+ free/);
+    assert.equal(await cello.getAttribute('class'), 'sec on');
+    await tap(cello);
+    await page.waitForFunction(() => location.hash === '#/instruments/Cello');
+    assert.equal(await page.textContent('h1'), 'Cellos');
+    clean(page);
+  });
+
+  it('a case label opens its instrument, signed in or not', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.goto(`${base}/?demo#/i/Violin-7`);
+    assert.match(await page.textContent('.scanned'), /Violin-7.*belongs to Sam Tet Symphony Orchestra.*office/s, 'a stranger is told where to take it');
+    await page.click('[data-action="demo-fill"][data-i="0"]');
+    await page.click('#l-submit');
+    await page.waitForSelector('.one-no');
+    assert.equal(await page.textContent('h1'), 'Violin-7');
+    assert.equal(await page.locator('.story').count(), 0, 'a student does not see who has had it');
+    await page.goto(`${base}/?demo#/i/Kazoo-1`);
+    await page.waitForSelector('text=We don\'t have “Kazoo-1”');
+    clean(page);
+  });
+
+  it('the committee sees who has had an instrument, and prints labels at true size', async (t) => {
+    const page = await open(t, { width: 1280 });
+    if (!page) return;
+    await signInAs(page, 1);
+    await page.goto(`${base}/?demo#/i/Violin-7`);
+    assert.match(await page.textContent('.story'), /Lim Jia Hui, 5 Bestari/);
+    await page.click('[data-action="label"]');
+    await page.waitForSelector('.sheet');
+    assert.equal(await page.locator('.sticker').count(), 1, 'just this one');
+    await page.selectOption('#lb-what', 'Violin');
+    await page.fill('#lb-skip', '3');
+    await page.locator('#lb-skip').blur();
+    const labels = await page.locator('.sticker:not(.is-used)').count();
+    assert.equal(await page.locator('.sticker.is-used').count(), 3);
+    assert.ok(labels > 21, 'more than one sheet');
+    const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+    assert.equal((pdf.match(/\/Type \/Page\b/g) || []).length, Math.ceil((labels + 3) / 21), 'one page for each sheet, nothing else');
+    await page.emulateMedia({ media: 'print' });
+    const box = await page.locator('.sticker').first().boundingBox();
+    assert.ok(Math.abs(box.width - (63.5 * 96) / 25.4) < 1 && Math.abs(box.height - (38.1 * 96) / 25.4) < 1, `63.5 x 38.1 mm: ${box.width} x ${box.height}`);
+    clean(page);
+  });
+
+  it('opens with no internet once it has been visited', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.goto(`${base}/`);
+    await page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.waitForSelector('#login-h');
+    assert.match(await page.textContent('#offline-bar'), /No internet/);
+    const kept = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).host)))).flat());
+    assert.deepEqual([...new Set(kept)], [new URL(base).host], 'only this site\'s own files are kept');
   });
 
   it('never turns on at the real site address', async (t) => {
@@ -285,7 +355,7 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
-  describe('accessibility (axe-core, WCAG 2.2 AA)', () => {
+  describe('accessibility (axe-core, WCAG 2.2 AA)', { concurrency: 4 }, () => {
     const PAGES = [
       ['sign in', null, '#/'],
       ['home', 0, '#/'],
@@ -293,6 +363,8 @@ describe('student website in demo mode', () => {
       ['borrow', 0, '#/borrow'],
       ['my request', 0, '#/my-request'],
       ['committee', 1, '#/committee'],
+      ['case labels', 1, '#/committee/labels'],
+      ['one instrument', 1, '#/i/Violin-7'],
     ];
     for (const scheme of ['light', 'dark']) {
       for (const [name, who, hash] of PAGES) {
@@ -304,7 +376,7 @@ describe('student website in demo mode', () => {
           await page.goto(`${base}/?demo${hash}`);
           await page.waitForFunction(() => !document.querySelector('#view .skeleton, #view [aria-busy="true"]'));
           await page.waitForTimeout(300);
-          await page.addScriptTag({ path: axePath });
+          await page.evaluate(readFileSync(axePath, 'utf8')); // not a <script>: the site's security policy blocks those
           const found = await page.evaluate(async () => {
             const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
             return r.violations.filter((v) => ['serious', 'critical'].includes(v.impact))

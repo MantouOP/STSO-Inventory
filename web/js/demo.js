@@ -10,14 +10,14 @@
    temporary password must be changed first, a request covers 1 or 2 free
    instruments and ends on a month-end within 12 months. */
 
-import { INSTRUMENTS, LOANS } from './demo-data.js';
+import { EXTRA, INSTRUMENTS, LOANS } from './demo-data.js';
 import { FEE, LIMIT, TZ, addMonths, daysBetween, lastDay, monthsBetween, pad, todayMYT } from './rules.js';
 import { session, loadData, signOut } from './api.js';
 import { toast } from './ui.js';
 import { passwordProblem } from './password.js';
 
 const KEY = 'stso-demo';
-const VERSION = 1;
+const VERSION = 2;
 const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
@@ -28,6 +28,7 @@ const CLASSES = {
   'Chan Hao Ran': '1 Bestari', 'Teoh Zhen Yu': '1 Cemerlang', 'Ng Shu Qi': '2 Cemerlang', 'Goh Xin Yi': '2 Bestari',
   'Muhammad Haziq bin Rahman': '4 Dedikasi', 'Ong Wei Xiang': '5 Cemerlang', 'Lee Kai Wen': '3 Bestari', 'Tan Zi Xuan': '3 Amanah',
   'Yap Jun Hao': '5 Dedikasi', 'Nur Aisyah binti Rahman': '1 Cemerlang', 'Wong Jia Le': '2 Amanah',
+  ...Object.fromEntries(EXTRA),
 };
 const POSTS = { 'Lim Jia Hui': 'President' };
 const MEMBERS = Object.keys(CLASSES);

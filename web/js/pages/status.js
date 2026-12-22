@@ -135,7 +135,7 @@ function duitNowBox(first, fee) {
             <label for="proof-ref-${lid}">Reference you typed in the bank app</label>
             <input id="proof-ref-${lid}" data-loan="${lid}" maxlength="120" value="${esc(S.ref[lid] ?? ref)}" autocomplete="off" spellcheck="false">
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy || (S.pic[lid] && S.pic[lid].busy) ? ' disabled aria-busy="true"' : ''}>
-              ${busy ? '<span class="spinner" aria-hidden="true"></span>Sending…' : `Send receipt to the teacher ${ICON.arrow}`}
+              ${busy ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Send receipt to the teacher'}
             </button>
           </div>
         </div>
@@ -151,7 +151,7 @@ function loanCard(items) {
   return `<article class="req-card">
     <header class="req-head">
       <p class="req-id">Request ${esc(first.loan_id)}</p>
-      <p class="req-when">Sent ${fmtDate(first.request_date)} · return by ${fmtDate(first.due_date)}</p>
+      <p class="req-when">Sent ${fmtDate(first.request_date)}, return by ${fmtDate(first.due_date)}</p>
     </header>
     ${items.map((it) => {
       const e = explain(it, fee);
@@ -174,10 +174,10 @@ function results() {
   const busy = store.busy || S.uploading;
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
-      <h2 class="section-title" id="res-h">${open.length || past.length ? 'Your requests' : 'No requests yet'}</h2>
+      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : past.length ? 'Nothing open' : 'No requests yet'}</h2>
       <button class="link-btn" type="button" id="refresh-status" data-action="refresh-status"${busy ? ' disabled' : ''}>${store.busy ? 'Checking…' : 'Refresh status'}</button>
     </div>
-    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument ${ICON.arrow}</a></div>` : ''}
+    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
   </section>`;
@@ -213,8 +213,8 @@ export default {
     if (e.target.id && e.target.id.startsWith('proof-ref-')) S.ref[e.target.dataset.loan] = e.target.value;
   },
   render() {
-    const head = pageHead('My Request', 'Check my request', 'Everything you have asked to borrow, newest first.');
-    if (loading(store)) return head + skeleton(2, 'tall');
+    const head = pageHead('My Request', 'Everything you have asked to borrow, newest first.');
+    if (loading(store)) return head + skeleton(1, 'tall');
     return `${head}${dataNotice(store)}${store.m ? results() : ''}`;
   },
   async onAction(action, el) {

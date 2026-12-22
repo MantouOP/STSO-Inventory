@@ -36,6 +36,7 @@ export const ICON = {
   eye: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
   eyeOff: svg('<path d="M4 4l16 16M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.9 3.5M6.5 7.6C4 9.4 2.5 12 2.5 12S6 18 12 18c1.6 0 3-.4 4.2-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
   mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>'),
+  tag: svg('<path d="M4 11.500V5a1 1 0 0 1 1-1h6.500L20 12.500 12.500 20z"/><circle cx="8" cy="8" r="1.300"/>'),
   text: svg('<path d="M4 18 9 6l5 12M5.6 14h6.8M15 18l3-7 3 7m-5-2h4"/>'),
 };
 
@@ -51,7 +52,15 @@ export const SECTION_ICON = {
   Percussion: svg('<ellipse cx="12" cy="9" rx="8" ry="3.5"/><path d="M4 9v6c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V9M8 12v5.5M16 12v5.5M6 4l4 4m8-4-4 4"/>'),
   default: svg('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>'),
 };
-export const sectionIcon = (name) => SECTION_ICON[name] || SECTION_ICON.default;
+SECTION_ICON.Saxophone = svg('<path d="M15 3.5h3.5M16.5 3.5v11c0 4-2.2 6-5 6s-5-2-5-4.7c0-1.6-.8-2.8-2.5-3.3 2.6-1 5 .4 5 3.2 0 1.6.8 2.5 2.2 2.5 1.6 0 2.3-1.2 2.3-3.2v-9.5"/><path d="M13.5 8h3m-3 3h3"/>');
+SECTION_ICON.Horn = svg('<circle cx="11" cy="11" r="5"/><path d="M11 6h9M6.2 12.5C5 16 6.500 18.500 10 19l8 1.500-2.500-7.500c-.6-1.800-2-2.500-4.500-2.500"/><circle cx="11" cy="11" r="1.800"/>');
+SECTION_ICON.Trombone = svg('<path d="M3 9h15a2 2 0 0 1 0 4H8M3 9v4h5M18 6.500 21 5v12l-3-1.500"/><path d="M12 9v4"/>');
+SECTION_ICON.Tuba = svg('<path d="M8 3h9l-2 5v7a4 4 0 0 1-8 0v-3a2 2 0 0 1 4 0v3M15 10h3v4a7 7 0 0 1-7 7"/><path d="M4 12h3"/>');
+const LOOKS_LIKE = {
+  Piccolo: 'Flute', Oboe: 'Clarinet', 'Bass Clarinet': 'Clarinet', Bassoon: 'Clarinet', 'French Horn': 'Horn', 'Double French Horn': 'Horn',
+  'Bass Trombone': 'Trombone', Euphonium: 'Tuba', 'Alto Saxophone': 'Saxophone', 'Tenor Saxophone': 'Saxophone', 'Baritone Saxophone': 'Saxophone',
+};
+export const sectionIcon = (name) => SECTION_ICON[name] || SECTION_ICON[LOOKS_LIKE[name]] || SECTION_ICON.default;
 
 let toastTimer = null;
 export function toast(msg) {

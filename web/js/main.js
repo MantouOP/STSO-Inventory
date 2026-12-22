@@ -15,9 +15,11 @@ import borrow from './pages/borrow.js';
 import status from './pages/status.js';
 import committee from './pages/committee.js';
 import { login, password } from './pages/login.js';
+import instrument from './pages/instrument.js';
 import { DEMO } from './demo-flag.js';
+import { startApp } from './app.js';
 
-const PAGES = { home, instruments, borrow, 'my-request': status, committee, password };
+const PAGES = { home, instruments, i: instrument, borrow, 'my-request': status, committee, password };
 // Old addresses from the previous site keep working (and still ask for sign-in first).
 const ALIAS = {
   '': 'home', overview: 'home', login: 'home', 'sign-in': 'home', stock: 'instruments', form: 'borrow', request: 'borrow',
@@ -62,8 +64,8 @@ export function render({ scroll = false } = {}) {
   view().dataset.page = r.name;
   document.body.classList.toggle('gate', !!r.gate);
   if (page.mount) page.mount(view(), ctx);
-  markCurrent(r.name);
-  document.title = `${page.title(ctx)} · STSO Instruments`;
+  markCurrent(r.name === 'i' ? 'instruments' : r.name);
+  document.title = `${page.title(ctx)} | STSO Instruments`;
 
   if (keep) {
     const el = document.getElementById(keep.id);
@@ -131,3 +133,4 @@ const first = pick().page;
 if (first.enter) first.enter();
 render();
 startStage();
+startApp();

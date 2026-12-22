@@ -34,7 +34,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Check JavaScript syntax
-        run: for f in web/js/*.js web/js/pages/*.js web/stso-theme.js apex/stso-teachers.js; do node --check "$f"; done
+        run: for f in web/js/*.js web/js/pages/*.js web/sw.js web/stso-theme.js apex/stso-teachers.js; do node --check "$f"; done
 
       - name: Run the tests
         run: npm test

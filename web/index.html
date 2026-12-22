@@ -3,21 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>STSO Instruments · Sam Tet Symphony Orchestra</title>
+  <title>STSO Instruments, Sam Tet Symphony Orchestra</title>
   <meta name="description" content="Borrow a school instrument from Sam Tet Symphony Orchestra, SMJK Sam Tet, Ipoh. Sign in with your MOE email, see what's free, send a request and check whether a teacher has approved it.">
   <meta name="color-scheme" content="dark light">
-  <meta name="theme-color" content="#0b0908" data-light="#fbf6ea" data-dark="#0b0908">
+  <meta name="theme-color" content="#000000" data-light="#ffffff" data-dark="#000000">
   <script src="stso-theme.js"></script>
   <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="apple-touch-icon" href="assets/stso-mark.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="STSO">
+  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preconnect" href="https://oracleapex.com" crossorigin>
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/committee.css">
   <link rel="stylesheet" href="css/print.css" media="print">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -25,10 +27,11 @@
   <a class="skip-link" href="#view">Skip to main content</a>
 
   <!-- Stage atmosphere (decorative): spotlight, gold dust, curtain -->
-  <div class="stage" aria-hidden="true"><div class="spot"></div><div class="spot spot-2"></div><div class="floor"></div></div>
+  <div class="stage" aria-hidden="true"><div class="spot"></div></div>
   <canvas id="dust" aria-hidden="true"></canvas>
   <div id="curtain" class="curtain" aria-hidden="true" hidden><div class="drape left"></div><div class="drape right"></div><div class="valance"></div></div>
 
+  <p id="offline-bar" class="offline-bar" role="status" hidden></p>
   <header id="site-header" class="site-header"></header>
 
   <main id="view" class="view" tabindex="-1">

@@ -1,11 +1,13 @@
-/* Home: a greeting, the member's own open requests, then three big choices.
-   Nothing else competes for attention. With open requests, the greeting is
-   short so "Your instruments and requests" is on the first screen. */
+/* Home: a greeting, the member's own open requests, the stage with every
+   instrument on it, and where to go next. With open requests, "Your
+   instruments and requests" is on the first screen of a phone. */
 
-import { esc, ICON, plural, sectionIcon } from '../ui.js';
+import { esc, ICON, sectionIcon } from '../ui.js';
 import { fmtDate } from '../rules.js';
 import { groupRequests } from '../model.js';
-import { dataNotice } from '../pieces.js';
+import { dataNotice, loading } from '../pieces.js';
+import { stageBox, stageWaiting, stageMount, stageAction } from '../stagebox.js';
+import { store as data } from '../api.js';
 
 /* Chinese surnames come first ("Lim Jia Hui" -> "Jia Hui"); Malay and Indian
    names stop before bin / binti / a/l / a/p ("Muhammad Haziq bin Ahmad" -> "Muhammad Haziq"). */
@@ -21,17 +23,7 @@ export function firstName(full) {
   return words[0];
 }
 
-function liveLine(store) {
-  const m = store.m;
-  if (!m) {
-    return store.status === 'error' ? ''
-      : '<p class="live-line"><span class="pulse" aria-hidden="true"></span>Checking the instrument store…</p>';
-  }
-  return `<p class="live-line"><span class="pulse" aria-hidden="true"></span>
-    <span><b class="big-num">${m.c.free}</b> ${m.c.free === 1 ? 'instrument is' : 'instruments are'} free to borrow right now</span></p>`;
-}
-
-/** One line per open loan item: instrument, plain status, return date. */
+/** One slip per open loan item: instrument, plain status, return date. */
 const PLAIN = {
   Pending: ['wait', 'Waiting for a teacher'],
   Approved: ['go', 'Approved. Go and collect it'],
@@ -43,23 +35,19 @@ function mine(store) {
   const items = open.flat().filter((it) => PLAIN[it.item_state]);
   if (!items.length) return '';
   return `<section class="mine" aria-labelledby="mine-h">
-    <h2 class="mine-title" id="mine-h">Your instruments and requests</h2>
+    <h2 class="sr-only" id="mine-h">Your instruments and requests</h2>
     <ul class="mine-list">${items.map((it) => {
       const [tone, text] = PLAIN[it.item_state];
       return `<li><a class="mine-item tone-${tone}" href="#/my-request">
         <span class="tile-icon">${sectionIcon(it.section_name)}</span>
         <span class="mine-words"><b>${esc(it.instrument_code)}</b><span class="mine-state">${text}</span></span>
-        <span class="mine-due">${it.due_date ? `Return by<b>${fmtDate(it.due_date)}</b>` : ''}</span>
+        ${it.due_date ? `<span class="mine-due">Return by<b>${fmtDate(it.due_date)}</b></span>` : ''}
       </a></li>`;
     }).join('')}</ul>
   </section>`;
 }
 
-const choice = (href, cls, icon, title, text) => `<a class="choice ${cls}" href="${href}">
-  <span class="choice-icon">${icon}</span>
-  <span class="choice-words"><span class="choice-title">${title}</span><span class="choice-text">${text}</span></span>
-  <span class="choice-go" aria-hidden="true">${ICON.arrow}</span>
-</a>`;
+const next = (href, icon, title, text) => `<a class="next-link" href="${href}">${icon}<span><b>${title}</b><span>${text}</span></span></a>`;
 
 export default {
   title: () => 'Home',
@@ -67,42 +55,33 @@ export default {
     const m = store.m;
     const name = firstName(store.me && store.me.name);
     const own = mine(store);
-    // A student who already has something on the go sees it first, above
-    // the big choices; the crest and the "free right now" line step aside.
-    const hello = `<p class="eyebrow">Sam Tet Symphony Orchestra</p>
-      <h1 class="display hero-title" id="hero-h"><span class="foil">${name ? `Hi ${esc(name)}` : 'Welcome'}</span>${own ? '' : '<span class="hero-title-2">Borrow an instrument for the orchestra</span>'}</h1>`;
-    const hero = own
-      ? `<section class="hero compact" aria-labelledby="hero-h">${hello}</section>`
-      : `<section class="hero" aria-labelledby="hero-h">
-      <div class="crest-stage" aria-hidden="true">
-        <div class="rays"></div>
-        <div class="halo"></div>
-        <img class="crest" src="assets/stso-mark.png" width="192" height="192" alt="">
-      </div>
-      ${hello}
-      <p class="lead hero-lead">Choose a free instrument, send a request, and a teacher will approve it.</p>
-      ${liveLine(store)}
-    </section>`;
-    const borrowText = own && m ? `${plural(m.c.free, 'instrument')} free right now` : 'Send a request in 3 easy steps';
-    return `${hero}
-
-    ${dataNotice(store)}
-    ${own}
-
-    <nav class="choices" aria-label="What would you like to do?">
-      ${choice('#/borrow', 'primary', ICON.borrow, 'Borrow an instrument', borrowText)}
-      ${choice('#/my-request', '', ICON.ticket, 'Check my request', 'See if a teacher has approved it')}
-      ${choice('#/instruments', '', ICON.grid, 'See all instruments', m ? `${plural(m.c.active, 'instrument')} in ${plural(m.sections.length, 'section')}` : 'Browse every section')}
-    </nav>
+    return `<div class="home${own ? ' has-own' : ''}">
+      <section class="home-hello" aria-labelledby="hero-h">
+        <h1 class="display" id="hero-h">${name ? `Hi ${esc(name)}` : 'Welcome'}</h1>
+        ${own ? '' : '<p class="lead">Pick a free instrument, send a request, and a teacher will approve it.</p>'}
+        ${dataNotice(store)}
+        ${own}
+      </section>
+      <section class="home-stage" aria-label="What is free on the stage">
+        ${m ? stageBox(m) : loading(store) ? stageWaiting() : ''}
+      </section>
+      <nav class="home-next" aria-label="What would you like to do?">
+        <a class="btn primary lg" href="#/borrow">Borrow an instrument</a>
+        ${next('#/my-request', ICON.ticket, 'Check my request', 'See if a teacher has approved it')}
+        ${next('#/instruments', ICON.grid, 'See all instruments', 'Browse every section, or search')}
+      </nav>
+    </div>
 
     <section class="journey" aria-labelledby="journey-h">
       <h2 class="section-title" id="journey-h">How borrowing works</h2>
       <ol class="journey-steps">
-        <li><span class="step-n">1</span><b>Send a request</b><span>Takes about a minute on this site.</span></li>
-        <li><span class="step-n">2</span><b>A teacher approves</b><span>Check <a href="#/my-request">My Request</a> to see.</span></li>
-        <li><span class="step-n">3</span><b>Collect and pay once</b><span>RM10 for up to 2 months, RM20 for longer.</span></li>
-        <li><span class="step-n">4</span><b>Return it on time</b><span>By the last day of the month you chose.</span></li>
+        <li><b>Send a request</b><span>It takes about a minute on this site.</span></li>
+        <li><b>A teacher approves it</b><span>Look in <a href="#/my-request">My Request</a> for the answer.</span></li>
+        <li><b>Collect it and pay once</b><span>RM10 for up to 2 months, RM20 for longer.</span></li>
+        <li><b>Bring it back on time</b><span>By the last day of the month you chose.</span></li>
       </ol>
     </section>`;
   },
+  mount(view, { store }) { stageMount(view, store.m); },
+  onAction(action, el, e) { if (action === 'seat' && data.m) stageAction(data.m, el, e); },
 };

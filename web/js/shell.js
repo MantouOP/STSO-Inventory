@@ -38,6 +38,7 @@ function header() {
         <p class="panel-label">Effects</p>
         <button class="switch" type="button" id="stage-btn" aria-pressed="false" aria-describedby="stage-hint"><span class="switch-track"><span class="switch-dot"></span></span>Stage effects</button>
         <p class="panel-hint" id="stage-hint">Moving lights, gold dust and a curtain. Off keeps pages calm and quick.</p>
+        <div id="install-slot"></div>
       </div>
     </div>
   </div>`;
@@ -46,13 +47,11 @@ function header() {
 function footer() {
   return `<div class="foot-inner">
     <div class="foot-brand">
-      <img src="assets/stso-mark.png" width="52" height="52" alt="">
-      <div><p class="foot-name">Sam Tet Symphony Orchestra</p><p class="foot-sub">SMJK Sam Tet, Ipoh, Perak</p></div>
+      <img src="assets/stso-mark.png" width="72" height="72" alt="">
+      <div><p class="foot-name">Sam Tet<br>Symphony Orchestra</p><p class="foot-sub">SMJK Sam Tet, Ipoh, Perak</p></div>
     </div>
-    <div class="foot-links">
-      <a class="foot-card" href="${TEACHER_APP}" target="_blank" rel="noopener">${ICON.user}<span><b>Teachers</b>Open the Teachers' App</span>${ICON.out}</a>
-    </div>
-    <p class="foot-note">${ICON.lock} You only ever see your own requests. Passwords are stored scrambled, and IC numbers, phone numbers and addresses never leave the school's database.</p>
+    <p class="foot-note">You only ever see your own requests. Passwords are stored scrambled, and IC numbers, phone numbers and addresses never leave the school's database.</p>
+    <div class="foot-links"><a href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' App ${ICON.out}</a></div>
   </div>`;
 }
 
@@ -61,7 +60,7 @@ function account(me) {
   return `<div class="account">
       <p class="panel-label">Signed in as</p>
       <p class="account-name">${esc(me.name)}</p>
-      <p class="account-sub">${esc([me.class_name, me.post].filter(Boolean).join(' · '))}</p>
+      <p class="account-sub">${esc([me.class_name, me.post].filter(Boolean).join(', '))}</p>
     </div>
     <div class="account-actions">
       <a class="btn wide" href="#/password" id="change-pw">${ICON.key}Change password</a>
@@ -77,7 +76,7 @@ export function updateShell(me) {
   drawnFor = key;
   $('#top-nav').innerHTML = shown(me).filter((n) => !n.tabOnly).map((n) => `<a href="${n.href}" data-route="${n.route}">${esc(n.label)}</a>`).join('');
   const tabs = shown(me);
-  $('#tab-bar').innerHTML = tabs.map((n) => `<a class="tab" href="${n.href}" data-route="${n.route}">${n.icon}<span>${esc(n.label)}</span></a>`).join('');
+  $('#tab-bar').innerHTML = tabs.map((n) => `<a class="tab" href="${n.href}" data-route="${n.route}"><span class="tab-ico">${n.icon}</span><span class="tab-word">${esc(n.label)}</span></a>`).join('');
   $('#tab-bar').style.setProperty('--tabs', tabs.length);
   $('#account-slot').innerHTML = account(me);
   $('#display-btn').setAttribute('aria-label', me ? 'Display, account and sign out' : 'Display settings');

@@ -5,10 +5,9 @@ import { TZ } from './rules.js';
 
 const stampFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 
-/** Page heading: small gold label, big title, one plain sentence. */
-export function pageHead(eyebrow, title, lead = '') {
+/** Page heading: a big title and one plain sentence (trusted HTML). */
+export function pageHead(title, lead = '') {
   return `<header class="page-head">
-    ${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}
     <h1 class="display">${esc(title)}</h1>
     ${lead ? `<p class="lead">${lead}</p>` : ''}
   </header>`;

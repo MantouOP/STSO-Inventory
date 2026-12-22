@@ -1,5 +1,38 @@
 /* Made-up sample data for demo mode (web/js/demo.js). Every name is invented.
-   Dates are as of 14 Dec 2026; demo.js moves them so they stay relative to today. */
+   Dates are as of 14 Dec 2026; demo.js moves them so they stay relative to today.
+
+   The first 30 instruments and the loans written out by hand are the ones the
+   tests use. The rest fill the store up to the size of the real one (about
+   190 instruments, sql/11_prod_seed_data.sql), so the demo looks like the
+   real thing: same sections and makes, invented people. */
+
+// [code before the number, section, first, last, makes, price_rm]
+const MORE = [
+  ['Violin', 'Violin', 9, 39, ['Yamaha V5', 'Suzuki 220', 'Cremona SV-175', 'Hofner AS-060'], 700],
+  ['Viola', 'Viola', 5, 17, ['Eastman VA100', 'Cremona SVA-175', 'Yamaha VA5S'], 2500],
+  ['Cello', 'Cello', 5, 18, ['Eastman VC100', 'Gewa Pure', 'Yamaha VC5S'], 3500],
+  ['DoubleBass', 'Double Bass', 3, 6, ['Yamaha SLB200', 'Gewa Student'], 10000],
+  ['Piccolo', 'Piccolo', 1, 1, ['Yamaha YPC-32'], 6000],
+  ['Flute', 'Flute', 4, 11, ['Yamaha YFL-222', 'Pearl PF-505'], 3450],
+  ['Oboe', 'Oboe', 1, 5, ['Yamaha YOB-241', 'Buffet Prodige'], 8500],
+  ['Clarinet', 'Clarinet', 4, 10, ['Buffet B12', 'Yamaha YCL-255'], 3200],
+  ['BassClarinet', 'Bass Clarinet', 1, 1, ['Yamaha YCL-221II'], 5000],
+  ['Bassoon', 'Bassoon', 1, 4, ['Schreiber D12', 'Fox Renard 222'], 17000],
+  ['AltoSax', 'Alto Saxophone', 1, 4, ['Yamaha YAS-280', 'Yamaha YAS-480'], 4000],
+  ['TenorSax', 'Tenor Saxophone', 1, 2, ['Yamaha YTS-280', 'Jupiter JTS700'], 4500],
+  ['BariSax', 'Baritone Saxophone', 1, 1, ['Yamaha YBS-32'], 6000],
+  ['FrenchHorn', 'Double French Horn', 1, 7, ['Yamaha YHR-567', 'Holton H378', 'Conn 6D'], 5000],
+  ['Trumpet', 'Trumpet', 4, 10, ['Yamaha YTR-2330', 'Bach TR300'], 2000],
+  ['Trombone', 'Trombone', 1, 6, ['Yamaha YSL-354', 'Bach TB301', 'King 606'], 2500],
+  ['BassTrombone', 'Bass Trombone', 1, 1, ['Yamaha YBL-421G'], 5550],
+  ['Euphonium', 'Euphonium', 1, 4, ['Yamaha YEP-321', 'Besson BE165'], 5700],
+  ['Tuba', 'Tuba', 1, 4, ['Yamaha YBB-321', 'Besson BE187'], 20000],
+  ['Percussion', 'Percussion', 4, 42, ['Adams', 'Yamaha', 'Pearl', 'Zildjian'], 2800],
+];
+const BROKEN = {
+  'Violin-37': 'Bridge cracked, waiting for a new one', 'Flute-11': 'Sticky G key, sent for servicing', 'Oboe-5': 'Upper joint cork loose',
+  'FrenchHorn-7': 'Second valve is slow', 'Trombone-6': 'Slide dented near the crook', 'AltoSax-4': 'Neck cork worn',
+};
 
 // [code, section, brand, condition, price_rm, remark, fixed state]
 export const INSTRUMENTS = [
@@ -33,6 +66,19 @@ export const INSTRUMENTS = [
   ["Violin-6", "Violin", "Eastman", "Good", 1200, "", null],
   ["Violin-7", "Violin", "Eastman", "Good", 1200, "", null],
   ["Violin-8", "Violin", "Yamaha", "Written Off", 700, "Neck broken in 2025", "Written off"],
+  ...MORE.flatMap(([pre, section, from, to, makes, price]) => Array.from({ length: to - from + 1 }, (_, k) => {
+    const code = `${pre}-${from + k}`;
+    return [code, section, makes[k % makes.length], BROKEN[code] ? 'Damaged' : k % 6 === 4 ? 'Fair' : 'Good', price, BROKEN[code] || '', BROKEN[code] ? 'Damaged' : null];
+  })),
+];
+
+/** More invented members, with their classes. */
+export const EXTRA = [
+  ['Chin Yi Xuan', '1 Amanah'], ['Aiman Hakim bin Zulkifli', '1 Bestari'], ['Lau Jing Wen', '1 Cemerlang'], ['Kavin a/l Suresh', '2 Amanah'], ['Foo Mei Yee', '2 Bestari'],
+  ['Tee Jun Kai', '2 Dedikasi'], ['Nadia binti Hashim', '3 Amanah'], ['Khoo Ee Lin', '3 Bestari'], ['Loh Zhi Hao', '3 Cemerlang'], ['Priya a/p Mohan', '3 Dedikasi'],
+  ['Yeoh Sze Ying', '4 Amanah'], ['Danish bin Roslan', '4 Bestari'], ['Gan Hui Min', '4 Cemerlang'], ['Mah Wai Lun', '4 Dedikasi'], ['Chua Li Ting', '5 Amanah'],
+  ['Irfan bin Azman', '5 Bestari'], ['Soh Kai Xin', '5 Cemerlang'], ['Liew Jia Wei', '5 Dedikasi'], ['Hana binti Yusof', '1 Dedikasi'], ['Ho Yong Sheng', '2 Cemerlang'],
+  ['Teh Xin Rou', '3 Amanah'], ['Arjun a/l Kumar', '4 Bestari'], ['Quek Jia En', '5 Bestari'], ['Low Zi Han', '2 Amanah'],
 ];
 
 // [loan_id, member, instrument, status, requested, decided, decided_by, borrowed, due, returned, remark, fee paid]
@@ -55,4 +101,22 @@ export const LOANS = [
   [3, "Yap Jun Hao", "DoubleBass-1", "Closed", "2026-01-10", "2026-01-12", "Tan Mei Ling", "2026-01-13", "2026-12-31", "2026-10-30", "Returned early before SPM", true],
   [1, "Lim Jia Hui", "Violin-6", "Closed", "2026-01-05", "2026-01-07", "Tan Mei Ling", "2026-01-08", "2026-06-30", "2026-06-26", null, true],
   [15, "Muhammad Haziq bin Rahman", "Clarinet-1", "Closed", "2026-02-10", "2026-02-11", "Tan Mei Ling", "2026-02-12", "2026-04-30", "2026-04-28", null, true],
+  // Loans that fill the year: [instrument, who (index in EXTRA), asked, due, returned]
+  ...[
+    ['Violin-9', 0, '2026-01-12', '2026-12-31', null], ['Violin-10', 1, '2026-01-15', '2026-06-30', '2026-06-29'], ['Viola-5', 2, '2026-01-19', '2026-12-31', null],
+    ['Cello-5', 3, '2026-01-20', '2027-01-31', null], ['FrenchHorn-1', 4, '2026-01-26', '2026-11-30', '2026-11-27'], ['Tuba-1', 5, '2026-02-03', '2027-01-31', null],
+    ['Violin-11', 6, '2026-02-09', '2026-10-31', null], ['Bassoon-1', 7, '2026-02-16', '2027-02-28', null], ['Violin-12', 8, '2026-03-04', '2026-08-31', '2026-08-28'],
+    ['Flute-4', 9, '2026-03-05', '2027-02-28', null], ['Trombone-1', 10, '2026-03-11', '2026-12-31', null], ['Oboe-1', 11, '2026-03-18', '2027-03-31', null],
+    ['Violin-13', 12, '2026-04-02', '2026-12-31', null], ['Clarinet-4', 13, '2026-04-14', '2026-10-31', '2026-10-30'], ['Viola-6', 14, '2026-05-06', '2027-04-30', null],
+    ['Cello-6', 15, '2026-05-12', '2026-10-31', null], ['Violin-14', 16, '2026-06-08', '2026-12-31', null], ['AltoSax-1', 17, '2026-06-15', '2027-05-31', null],
+    ['Violin-15', 18, '2026-07-01', '2027-06-30', null], ['Violin-16', 19, '2026-07-03', '2027-06-30', null], ['Viola-7', 20, '2026-07-06', '2027-01-31', null],
+    ['Trumpet-4', 21, '2026-07-08', '2026-12-31', null], ['FrenchHorn-2', 22, '2026-07-13', '2027-06-30', null], ['Cello-7', 23, '2026-07-20', '2027-03-31', null],
+    ['Euphonium-1', 0, '2026-08-04', '2026-12-31', null], ['Violin-17', 1, '2026-08-11', '2027-07-31', null], ['Clarinet-5', 4, '2026-08-19', '2027-02-28', null],
+    ['Violin-18', 8, '2026-09-07', '2027-02-28', null], ['Flute-5', 12, '2026-09-15', '2026-10-31', null], ['Violin-19', 13, '2026-10-01', '2027-03-31', null],
+    ['TenorSax-1', 15, '2026-10-12', '2027-01-31', null], ['Viola-8', 16, '2026-10-19', '2027-04-30', null], ['Violin-20', 21, '2026-11-04', '2027-01-31', null],
+    ['Trombone-2', 23, '2026-11-09', '2027-05-31', null], ['Bassoon-2', 9, '2026-11-23', '2027-02-28', null], ['Violin-21', 11, '2026-12-02', '2027-06-30', null],
+  ].map(([code, who, asked, due, back], k) => {
+    const next = (n) => new Date(Date.parse(`${asked}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+    return [101 + k, EXTRA[who][0], code, back ? 'Closed' : 'Approved', asked, next(1), k % 2 ? 'Wong Kah Hoe' : 'Tan Mei Ling', next(2), due, back, null, k % 5 !== 0];
+  }),
 ];
