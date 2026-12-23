@@ -15,9 +15,11 @@ import { FEE, LIMIT, TZ, addMonths, daysBetween, lastDay, monthsBetween, pad, to
 import { session, loadData, signOut } from './api.js';
 import { toast } from './ui.js';
 import { passwordProblem } from './password.js';
+import { PROMISE } from './promise.js';
+import { isSigned } from './sign.js';
 
 const KEY = 'stso-demo';
-const VERSION = 2;
+const VERSION = 3;
 const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
@@ -71,6 +73,7 @@ function fresh() {
     })),
     accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, fails: 0, lockedUntil: 0 }])),
     sessions: {},
+    signed: {}, // loan id: what was signed for it
   };
 }
 
@@ -248,10 +251,30 @@ function handle(st, path, f) {
     }
     const due = /^\d{4}-\d{2}$/.test(f.due_month || '') ? monthEnd(`${f.due_month}-01`) : null;
     if (!due || due <= today || due > addMonths(today, 12)) return fail('Choose a return month within the next 12 months.');
+    // The promise and the signature (stso_sign.sign_request in sql/15).
+    if (f.terms !== PROMISE.version) return fail('This page is out of date. Refresh it, then sign and send your request again.');
+    if (f.agree !== '1') return fail('Tick the box to agree to the promise first.');
+    const plain = (x) => String(x || '').trim().replace(/\s+/g, ' ').toUpperCase();
+    if (f.signature ? !isSigned(f.signature) : plain(f.typed_name) !== plain(s.name)) {
+      return fail(f.signature || !f.typed_name ? 'Sign in the box first.' : 'Type your full name exactly as it is on the slip.');
+    }
     const id = Math.max(...st.loans.map((l) => l.id)) + 1;
     const remark = String(f.remark || '').trim().slice(0, 200) || null;
+    st.signed[id] = {
+      loan_id: id, signed_name: s.name, signed_at: stamp(), how: f.signature ? 'Drawn' : 'Typed', signature: f.signature || null, erased_on: null,
+      due_date: due, fee_rm: FEE(Math.floor(monthsBetween(due, today))),
+      terms: { version: PROMISE.version, en: PROMISE.en.join('\n'), ms: PROMISE.ms.join('\n') },
+      items: codes.map((c) => ({ instrument_code: c, price_rm: byCode[c].price })),
+    };
     for (const c of codes) st.loans.push({ id, member: s.name, code: c, status: 'Pending', request: today, decided: null, by: null, borrow: null, due, ret: null, remark, paid: false, proof: null });
-    return ok({ ok: true, loan_id: id, due_date: due, message: null }, 201);
+    return ok({ ok: true, loan_id: id, due_date: due, signed: true, message: null }, 201);
+  }
+
+  if (path === 'me/signature') {
+    const id = Number(f.loan_id);
+    const own = st.loans.some((l) => l.id === id && l.member === s.name);
+    if (!own || !st.signed[id]) return ok({ ok: false, message: 'You did not sign this request on the website.' }, 404);
+    return ok({ ok: true, ...st.signed[id], message: null });
   }
 
   if (path === 'me/payment-proof') {

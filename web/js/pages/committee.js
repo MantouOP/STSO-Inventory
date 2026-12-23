@@ -40,7 +40,7 @@ function overview(m) {
   const idle = m.sections.length - used.length;
   const month = m.today.slice(0, 7);
   return `<div class="dash">
-    <div class="now" role="group" aria-label="Right now">
+    <div class="right-now" role="group" aria-label="Right now">
       ${jump('onloan', '', m.c.overdue, m.c.overdue === 1 ? 'is overdue' : 'are overdue', m.c.overdue ? 'late' : '')}
       ${jump('requests', 'Waiting', m.waiting.length, 'waiting for a teacher', m.waiting.length ? 'wait' : '')}
       ${jump('onloan', '', m.toCollect.length, 'approved, not collected', '')}

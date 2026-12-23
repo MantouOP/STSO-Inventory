@@ -71,6 +71,35 @@ When `me.committee` is true, the response also has:
 ### `POST me/request`
 Fields: `token`, `codes`, `due_month`, `remark`. Same rules, messages and answer shape as `POST request` today, but the member comes from the session.
 
+With `15_loan_signature.sql` installed the student also signs, so four more fields are needed:
+
+| Field | Value |
+|---|---|
+| `terms` | The version of the promise on screen (`PROMISE.version` in `web/js/promise.js`, `c_terms` in `sql/15`) |
+| `agree` | `1` when the box is ticked |
+| `signature` | The drawing: `M12 80L14 78L18 70M40 60L…`, whole numbers in a box of 600 by 240, up to 4000 characters. `M` starts a stroke, `L` carries on. Only the shape is sent, never the speed or the pressure |
+| `typed_name` | Instead of a drawing: the student's full name, compared without caring about case or extra spaces |
+
+201 → `{"ok":true,"loan_id":137,"due_date":"2027-03-31","signed":true,"message":null}`. The website says "signed" only when the answer has `signed: true`. Without `15` the four fields are ignored and `signed` is missing.
+400 → `{"ok":false,"loan_id":null,"due_date":null,"message":"…"}` for a broken borrowing rule, a missing tick, a drawing that is not a signature, a name that does not match, or an old copy of the page. Then nothing is saved.
+
+### `POST me/signature` (`15_loan_signature.sql`)
+Fields: `token`, `loan_id`. What this student signed for one of their own requests.
+
+200 →
+```json
+{
+  "ok": true, "loan_id": 137, "signed_name": "…", "signed_at": "2026-12-23T10:11:12+08:00",
+  "how": "Drawn", "signature": "M12 80L14 78…", "erased_on": null,
+  "due_date": "2027-03-31", "fee_rm": 20,
+  "terms": { "version": "2027-1", "en": "one promise per line", "ms": "satu janji setiap baris" },
+  "items": [ { "instrument_code": "Cello-1", "price_rm": 3500 } ],
+  "message": null
+}
+```
+`how` is `Drawn` or `Typed`. `signature` is null when the name was typed, or once the drawing is deleted (then `erased_on` has the date). `due_date`, `fee_rm` and `items` are what was on the slip at the moment of signing, whatever changed later.
+404 → `{"ok":false,"message":"You did not sign this request on the website."}`, also for somebody else's request.
+
 ### `POST me/payment-proof`
 Fields: `token`, `loan_id`, `amount_rm`, `reference_note`, `receipt_data`. Same as `POST payment-proof` today, but the member comes from the session. It calls `stso_receipts.submit_receipt` dynamically, so `13` still compiles without `12`. If `12` is not installed, it returns 400.
 
@@ -92,6 +121,11 @@ Call it as `apex.server.process('TODO_ACTION', { x01: job, x02: …, x03: … })
 | `login_unlock` | `x02` member_id | none |
 | `login_off` | `x02` member_id | none (turns the login off and ends sessions) |
 
+| `sign_list` | none | `items`: `loan_id`, `how`, `signed_name`, `signed_at` (`YYYY-MM-DD HH24:MI`), `signature` for every waiting or open request that was signed on the website |
+| `sign_view` | `x02` loan_id | the same fields as `POST me/signature`, plus `class_name` and `changed` (true when the request no longer has the instruments or the return date that were signed for) |
+
+`sign_*` jobs go to `stso_sign.teacher_ajax` (`15_loan_signature.sql`). The jobs of the label scanner, `store_*`, are in [SCANNER.md](SCANNER.md).
+
 `slip` = `{"name":"…","class_name":"…","email":"…","temp_password":"KM7Q-4RTP","expires":"2026-12-28"}`. The temporary password is only ever returned here; only its hash is stored.
 
 Teacher messages are plain English, for example "Lim Jia Hui already has a login. Use Reset password instead." or "That email is already used by Tan Wei Ming."
@@ -104,3 +138,5 @@ Teacher messages are plain English, for example "Lim Jia Hui already has a login
 - One small change to `stso_todo.ajax` in `10_teacher_todo.sql` (the `login_` dispatch).
 
 Tests go in `sql/14_login_tests.sql`, in the same style as `10_committee_tests.sql`, with no ORDS calls.
+
+In `sql/15_loan_signature.sql`: `loan_terms` (every version of the promise), `loan_agreement` (one signed slip per request), `loan_agreement_item` (its instruments, with the price on the day), and the package `stso_sign`. The drawing is emptied 90 days after everything on the request is back, or after it was turned down (`c_keep_days`). Who signed, when and what they promised is kept with the loan.

@@ -200,12 +200,48 @@
 }
 @media (max-width: 520px) { .slip-row { grid-template-columns: 1fr auto; row-gap: 2px; } .slip-row dt { grid-column: 1 / -1; } }
 
+/* the promise and the signature, in the order of the paper form */
+.promise { max-width: 620px; margin-top: 34px; }
+.promise-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; margin-bottom: 14px; }
+.promise h3, .sign h3 { font-stretch: var(--wide); font-weight: 800; font-size: var(--fs-lg); letter-spacing: -0.02em; line-height: 1.2; }
+.promise ol { margin: 0; padding: 0; list-style: none; }
+.promise li { padding: 12px 0; border-top: 1px solid var(--line); line-height: 1.5; }
+.promise li:last-child { border-bottom: 1px solid var(--line); }
+.seg { display: inline-flex; padding: 4px; border-radius: var(--r); background: var(--surface-2); }
+.seg button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px; background: none; font-weight: 600; font-size: var(--fs-sm); color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+
+.sign { max-width: 620px; margin-top: 30px; }
+.sign-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.ink { display: block; width: 100%; height: auto; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.sign-pad { position: relative; margin-top: 6px; border-radius: var(--r); background: var(--surface-2); border: 1.5px solid var(--line-strong); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.sign-pad::before { content: ""; position: absolute; left: 7%; right: 7%; bottom: 24%; border-top: 2px solid var(--line-strong); pointer-events: none; }
+.sign-pad .ink { position: relative; }
+.sign-hint { position: absolute; left: 7%; bottom: 27%; color: var(--muted); font-size: var(--fs-lg); pointer-events: none; }
+.sign-pad.has-ink .sign-hint { visibility: hidden; }
+.sign.bad .sign-pad { border-color: var(--late); border-width: 2px; }
+.sign-name { margin-top: 8px; color: var(--muted); font-size: var(--fs-sm); }
+.sign .field { margin-top: 0; }
+.sign .field-err { margin-top: 8px; }
+.agree { max-width: 620px; margin-top: 22px; align-items: flex-start; }
+.agree .check-text { padding-top: 3px; }
+.agree .check-text small { margin-top: 4px; }
+.agree input[aria-invalid="true"] + .check-box { border-color: var(--late); }
+.wizard-body > .privacy { max-width: 620px; }
+
 /* sent */
 .sent { max-width: 760px; }
 .sent .display { font-size: clamp(2.75rem, 1.6rem + 5.6vw, 5.5rem); }
 .sent-mark { width: 96px; height: 96px; display: grid; place-items: center; margin-bottom: 26px; border-radius: 50%; background: var(--gold); color: #000; animation: seat-in 0.6s var(--ease) both; }
 .sent-mark svg { width: 52px; height: 52px; stroke-width: 2.6; stroke-dasharray: 30; stroke-dashoffset: 30; animation: draw 0.5s var(--ease) 0.35s forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
+/* the one moment on this page: the signature writes itself on the line */
+.sent-sign { width: min(100%, 440px); margin-bottom: 30px; color: var(--ink); }
+.sent-sign p { padding-top: 10px; border-top: 2px solid var(--ink); font-size: var(--fs-sm); color: var(--muted); }
+.sent-sign .sent-typed { border: 0; padding: 0 0 8px; color: var(--ink); font-weight: 700; font-size: 1.75rem; line-height: 1.2; }
+.ink.is-writing path { stroke-dasharray: 1 2; stroke-dashoffset: 1.02; animation: write calc(var(--for) * 1.5s) linear calc(0.3s + var(--at) * 1.5s) forwards; }
+@keyframes write { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .ink.is-writing path { animation: none; stroke-dashoffset: 0; } }
 .sent-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
 .sent .journey-steps { margin-top: 36px; grid-template-columns: 1fr; }
 .sent .journey-steps li { padding: 6px 0 26px 60px; }
@@ -228,6 +264,12 @@
 .req-state { font-stretch: var(--wide); font-weight: 850; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem); line-height: 1.05; letter-spacing: -0.035em; color: var(--t); margin-top: 6px; text-wrap: balance; }
 .req-text { max-width: 56ch; }
 .req-paid { display: flex; gap: 8px; align-items: center; padding: 16px 24px; color: var(--free); font-weight: 700; }
+.req-signed { padding: 6px 24px 12px; }
+.req-item + .req-signed { border-top: 1px solid var(--line); }
+.signed-box { padding: 4px 0 14px; }
+.signed-box .promise { margin-top: 22px; }
+.signed-box .sent-sign { margin: 26px 0 0; }
+.signed-items { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 
 .tracker { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
 .tracker li { position: relative; display: grid; align-content: start; gap: 2px; padding-top: 34px; font-size: var(--fs-sm); color: var(--muted); line-height: 1.3; }

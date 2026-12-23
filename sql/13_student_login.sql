@@ -19,6 +19,7 @@
 -- (12_payment_proofs.sql, optional), then this file, then 14_login_tests.sql.
 -- Safe to re-run: the tables are created only when missing (logins are
 -- kept), the package is replaced, and the ORDS module is never redefined.
+-- After 15_loan_signature.sql is installed, a re-run leaves its me/request alone.
 --
 -- Dates are Malaysia time: CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24.
 -- IC numbers, phone numbers and addresses are never selected here.
@@ -1609,12 +1610,18 @@ BEGIN
 END;]');
 
     -- The borrowing form for the signed-in member (same rules as POST request).
-    post_handler('me/request', q'[
+    -- 15_loan_signature.sql replaces this handler with one that needs the
+    -- student's signature, so re-running 13 must not put the old one back.
+    SELECT COUNT(*) INTO v_exists FROM user_objects
+     WHERE object_name = 'STSO_SIGN' AND object_type = 'PACKAGE BODY';
+    IF v_exists = 0 THEN
+        post_handler('me/request', q'[
 BEGIN
     :status_code := stso_auth.api_request(:token, :codes, :due_month, :remark);
     OWA_UTIL.MIME_HEADER('application/json', TRUE);
     stso_auth.write_result;
 END;]');
+    END IF;
 
     -- DuitNow receipt for the signed-in member (same as POST payment-proof).
     post_handler('me/payment-proof', q'[

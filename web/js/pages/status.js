@@ -10,8 +10,10 @@ import { store, call, loadData } from '../api.js';
 import { groupRequests } from '../model.js';
 import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
 import { redraw } from '../redraw.js';
+import { promiseBlock } from '../promise.js';
+import { signatureSvg } from '../sign.js';
 
-const S = { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {} };
+const S = { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {}, signed: {}, lang: 'en' };
 
 const STAGES = ['Sent', 'Approved', 'Collected', 'Returned'];
 const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
@@ -25,7 +27,7 @@ function explain(it, fee) {
   const due = fmtDate(it.due_date);
   switch (it.item_state) {
     case 'Pending': return { stage: 1, tone: 'wait', title: 'Waiting for a teacher', text: "A teacher will look at your request soon. You don't need to do anything yet." };
-    case 'Approved': return { stage: 2, tone: 'go', title: 'Approved! Go and collect it', text: `Collect it from the instrument store and sign for it. The fee is ${money(fee)} per request.` };
+    case 'Approved': return { stage: 2, tone: 'go', title: 'Approved! Go and collect it', text: `Collect it from the instrument store. The fee is ${money(fee)} per request.` };
     case 'Out': return { stage: 3, tone: 'have', title: 'You have this instrument', text: `Please bring it back by <b>${due}</b>.` };
     case 'Overdue': {
       const late = Math.max(1, daysBetween(it.due_date, todayMYT()));
@@ -144,6 +146,28 @@ function duitNowBox(first, fee) {
   </details>`;
 }
 
+/** What the student signed for this request. Fetched from me/signature only when they ask to see it. */
+function signedBox(lid) {
+  const s = S.signed[lid];
+  const open = !!(s && s.open);
+  const button = `<button class="link-btn" type="button" data-action="signed" data-loan="${esc(lid)}" aria-expanded="${open}" aria-controls="signed-${esc(lid)}">${open ? 'Hide what you signed' : 'What you signed'}</button>`;
+  if (!open) return button;
+  let body = '<p class="quiet" role="status"><span class="spinner" aria-hidden="true"></span> Getting it…</p>';
+  if (s.error) body = `<p class="req-text">${esc(s.error)}</p>`;
+  if (s.data) {
+    const a = s.data;
+    const lines = { en: a.terms.en.split('\n'), ms: a.terms.ms.split('\n') };
+    const drawn = a.signature ? signatureSvg(a.signature, { label: 'Your signature' })
+      : a.how === 'Typed' ? `<p class="sent-typed">${esc(a.signed_name)}</p>`
+        : `<p class="req-text">Your drawing was deleted on ${fmtDate(a.erased_on)}, as promised. The rest is kept with the loan.</p>`;
+    body = `<ul class="signed-items">${a.items.map((i) => `<li><b>${esc(i.instrument_code)}</b> ${money(i.price_rm)} if lost or damaged</li>`).join('')}
+        <li>Return by <b>${fmtDate(a.due_date)}</b>. Rental fee <b>${money(a.fee_rm)}</b>.</li></ul>
+      ${promiseBlock(S.lang, { lines, id: `promise-${lid}`, title: ['What you promised', 'Janji anda'], data: ` data-loan="${esc(lid)}"` })}
+      <div class="sent-sign">${drawn}<p>Signed by ${esc(a.signed_name)}, ${fmtDate(a.signed_at.slice(0, 10))}</p></div>`;
+  }
+  return `${button}<div class="signed-box" id="signed-${esc(lid)}">${body}</div>`;
+}
+
 function loanCard(items) {
   const first = items[0];
   const months = Math.floor(monthsBetween(first.due_date, first.decision_date || first.request_date));
@@ -164,6 +188,7 @@ function loanCard(items) {
       </div>`;
     }).join('')}
     ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : duitNowBox(first, fee)}
+    <div class="req-signed">${signedBox(first.loan_id)}</div>
   </article>`;
 }
 
@@ -188,7 +213,7 @@ export default {
   enter() {
     if (store.m) loadData(); // show the latest status each visit
   },
-  reset() { Object.assign(S, { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {} }); },
+  reset() { Object.assign(S, { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {}, signed: {}, lang: 'en' }); },
   /* Choosing a picture: shrink it now and keep it, so redraws can't lose it. */
   async onChange(e) {
     const input = e.target;
@@ -229,6 +254,33 @@ export default {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
       toast('Open the file to add it to your calendar');
+      return;
+    }
+    if (action === 'signed' && el) {
+      const lid = el.dataset.loan;
+      const s = S.signed[lid] || (S.signed[lid] = {});
+      s.open = !s.open;
+      const load = s.open && !s.data;
+      if (load) s.error = null;
+      const show = () => { redraw(); const b = $(`[data-action="signed"][data-loan="${lid}"]`); if (b) b.focus({ preventScroll: true }); };
+      show();
+      if (!load) return;
+      try {
+        const j = await call('me/signature', { loan_id: lid });
+        if (j.ok) s.data = j;
+        else s.error = j.httpStatus === 404 ? 'You did not sign this one on the website. Ask a teacher if you signed a paper form.' : j.message;
+      } catch (err) {
+        if (err.auth) return; // main.js shows Sign in
+        s.error = 'Could not get it. Check your internet, then try again.';
+      }
+      show();
+      return;
+    }
+    if (action === 'lang' && el) {
+      S.lang = el.dataset.lang;
+      redraw();
+      const b = $(`.promise [data-lang="${S.lang}"][data-loan="${el.dataset.loan}"]`);
+      if (b) b.focus({ preventScroll: true });
       return;
     }
     if (action === 'copy-ref' && el) {
