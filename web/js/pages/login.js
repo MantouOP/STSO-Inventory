@@ -4,7 +4,7 @@
    password; the Display menu's Change password opens the same screen. */
 
 import { esc, ICON, $, sectionIcon } from '../ui.js';
-import { pad } from '../rules.js';
+import { pad, OFFICE } from '../rules.js';
 import { store, session, signIn, signOut, changePassword, takeNotice } from '../api.js';
 import { redraw } from '../redraw.js';
 import { DEMO, DEMO_ACCOUNTS } from '../demo-flag.js';
@@ -139,7 +139,7 @@ function scanned() {
   if (!code) return '';
   const section = code.replace(/-\d+$/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
   return `<div class="scanned"><span class="tile-icon" aria-hidden="true">${sectionIcon(section)}</span>
-    <div><b>${esc(code)}</b><p>This instrument belongs to Sam Tet Symphony Orchestra. <strong>Found it?</strong> Please hand it to the office at SMJK Sam Tet, Ipoh. Members, sign in to see it.</p></div></div>`;
+    <div><b>${esc(code)}</b><p>This instrument belongs to Sam Tet Symphony Orchestra. <strong>Found it?</strong> Please call the school office on <a class="nowrap" href="tel:+60${OFFICE.replace(/\D/g, '').slice(1)}">${OFFICE}</a>, or bring it to SMJK Sam Tet, Ipoh. Members, sign in to see it.</p></div></div>`;
 }
 
 /* Demo mode only (demo-flag.js): one-tap sample accounts. */

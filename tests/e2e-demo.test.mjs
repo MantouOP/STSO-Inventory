@@ -131,6 +131,9 @@ describe('student website in demo mode', () => {
     await page.goto(`${base}/?demo#/i/Violin-7`);
     assert.match(await page.textContent('.story'), /Lim Jia Hui, 5 Bestari/);
     await page.click('[data-action="label"]');
+    await page.waitForSelector('.roll-label');
+    assert.equal(await page.locator('.roll-label').count(), 1, 'the label printer comes first');
+    await page.selectOption('#lb-way', 'sheet');
     await page.waitForSelector('.sheet');
     assert.equal(await page.locator('.sticker').count(), 1, 'just this one');
     await page.selectOption('#lb-what', 'Violin');

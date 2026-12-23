@@ -2,6 +2,7 @@
    All dates are ISO 'YYYY-MM-DD' strings in Malaysia time (see AGENTS.md). */
 
 export const TZ = 'Asia/Kuala_Lumpur';
+export const OFFICE = '05-254 5457'; // SMJK Sam Tet's office, as on the school's own website; it is printed on the case labels
 export const LIMIT = 2; // BR6: a member holds at most two instruments
 // BR11, rental_rate in 04_sample_data.sql: paid once per loan, by whole months
 export const FEE = (months) => (months <= 2 ? 10 : 20);

@@ -9,7 +9,7 @@ import { store, loadData } from '../api.js';
 import { dataNotice, skeleton } from '../pieces.js';
 import { redraw } from '../redraw.js';
 import { perMonth, columns, bars } from '../chart.js';
-import { labels, labelInput } from '../labels.js';
+import { labels, labelInput, labelAction } from '../labels.js';
 
 const TABS = [['overview', 'Overview'], ['requests', 'Requests'], ['onloan', 'On loan'], ['register', 'Loan register'], ['instruments', 'Instruments'], ['labels', 'Case labels']];
 const C = { tab: 'overview', q: '', filter: 'all', from: '' };
@@ -217,5 +217,6 @@ export default {
     if (action === 'refresh') loadData();
     if (action === 'csv') csv(el.dataset.csv);
     if (action === 'print') window.print();
+    labelAction(action, el);
   },
 };

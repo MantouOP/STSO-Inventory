@@ -83,21 +83,48 @@
    there is; print.css sets it to a real millimetre. */
 
 .labels-ask { display: grid; gap: 4px; }
+.labels-ask .section-title + .quiet { margin-top: 8px; }
 .labels-ask .field { margin-top: 18px; }
 .labels-ask .field select, .labels-ask .field input { min-height: 56px; padding: 0 16px; width: 100%; border-radius: var(--r); border: 1.5px solid var(--line-strong); background: var(--surface-solid); font-weight: 600; font-size: 1.125rem; }
 .labels-ask .field .help { margin-top: 0; }
-.labels-ask .btn { margin: 24px 0 12px; }
+.labels-ask .btn.lg { margin: 24px 0 12px; }
+.labels-ask h3 { font-size: 1.125rem; margin: 18px 0 4px; }
+.labels-ask .two { grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+.labels-ask .two > div { display: grid; gap: 8px; }
+.labels-ask .two .help { grid-column: 1 / -1; }
+.labels-ask .steps { padding-left: 1.3em; display: grid; gap: 8px; margin-bottom: 10px; }
+.labels-ask .steps li::marker { font-weight: 800; }
+.label-files { display: flex; gap: 8px; margin-top: 10px; }
+/* Labels for the label printer, shown at their own shape. Tap one to save it. */
+.rolls { --px: 5.4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--w) * var(--px))), 1fr)); gap: 18px; align-content: start; justify-items: start; }
+.rolls > p { grid-column: 1 / -1; }
+@media (max-width: 899px) { .rolls { --px: 4.1px; margin-top: 34px; gap: 18px 14px; } }
+.rolls.is-one { --px: 8.6px; }
+.roll-label { display: block; width: calc(var(--w) * var(--px)); max-width: 100%; aspect-ratio: var(--w) / var(--h); padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #fff; outline: 1px solid var(--line-strong); cursor: pointer; }
+.roll-label:hover { outline: 3px solid var(--gold); }
+.roll-label:focus-visible { outline: 4px solid var(--ink); outline-offset: 3px; }
+.roll-label img { display: block; width: 100%; height: auto; }
 .sheets { container-type: inline-size; display: grid; gap: 20px; }
 .sheet { --mm: calc(100cqw / 210); width: calc(210 * var(--mm)); height: calc(297 * var(--mm)); background: #fff; color: #000; outline: 1px solid var(--line-strong); display: grid; align-content: start; justify-content: start; }
 .sheet.is-small { grid-template-columns: repeat(3, calc(63.5 * var(--mm))); grid-auto-rows: calc(38.1 * var(--mm)); column-gap: calc(2.5 * var(--mm)); padding: calc(15.15 * var(--mm)) calc(7.25 * var(--mm)); }
 .sheet.is-big { grid-template-columns: repeat(2, calc(99.1 * var(--mm))); grid-auto-rows: calc(67.7 * var(--mm)); column-gap: calc(2.5 * var(--mm)); padding: calc(13.1 * var(--mm)) calc(4.65 * var(--mm)); }
-.sticker { --u: var(--mm); display: grid; grid-template-columns: calc(28 * var(--u)) 1fr; align-items: center; gap: calc(1.5 * var(--u)); padding: calc(2.5 * var(--u)); overflow: hidden; }
-.is-big .sticker { --u: calc(var(--mm) * 1.6); }
-.sticker .qr { width: calc(28 * var(--u)); height: calc(28 * var(--u)); max-width: none; }
+.sticker { --u: var(--mm); --qr: calc(19 * var(--u)); display: grid; grid-template-columns: var(--qr) 1fr; align-content: center; align-items: center; column-gap: calc(0.6 * var(--u)); padding: 0 calc(2.5 * var(--u)); overflow: hidden; }
+.is-big .sticker { --u: calc(var(--mm) * 1.6); --qr: calc(24.5 * var(--u)); }
+.sticker .qr { width: var(--qr); height: var(--qr); max-width: none; margin-left: calc(-1.2 * var(--u)); }
+.st-plate { grid-column: 1 / -1; display: block; width: 100%; height: auto; margin-bottom: calc(0.9 * var(--u)); }
+.st-only { display: block; width: 100%; height: auto; grid-column: 1 / -1; }
+.st-plate, .st-only { stroke: none; }
+.sticker rect { fill: #000; }
+.sticker text { fill: #fff; font-family: "Archivo", Arial, sans-serif; font-weight: 700; font-stretch: 87.5%; }
+.sticker .st-big { font-weight: 900; font-stretch: 100%; }
+.sticker .st-wide { font-weight: 900; font-stretch: 125%; }
+.sticker .st-under text { fill: #000; }
+.st-crest { fill: #ffc629; } /* gold on a colour printer, light grey on a black one */
 .sticker p { line-height: 1.15; }
 .st-words { min-width: 0; }
-.st-sec { font-weight: 700; font-size: calc(3.1 * var(--u)); }
-.st-no { font-stretch: var(--wide); font-weight: 900; font-size: calc(13 * var(--u)); letter-spacing: -0.05em; line-height: 0.92 !important; }
-.st-own { font-size: calc(2.05 * var(--u)); margin-top: calc(1 * var(--u)); }
+.st-sec { font-weight: 800; font-size: calc(3.3 * var(--u)); }
+.st-no { font-stretch: var(--wide); font-weight: 900; font-size: calc(9.6 * var(--u)); letter-spacing: -0.05em; line-height: 0.92 !important; }
+.st-own { font-size: calc(2.4 * var(--u)); margin-top: calc(0.4 * var(--u)); }
+.is-big .st-no { font-size: calc(14 * var(--u)); }
 @media screen { .sticker { border-radius: calc(2 * var(--mm)); outline: 1px dashed #aaa; } .sticker.is-used { background: repeating-linear-gradient(45deg, #eee 0 6px, #fff 6px 12px); } }
-@media (min-width: 900px) { .print-area:has(.sheets) { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 64px; } .labels-ask { position: sticky; top: 100px; align-self: start; } }
+@media (min-width: 900px) { .print-area:has(.sheets, .rolls) { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 64px; } .labels-ask { position: sticky; top: 100px; align-self: start; } }

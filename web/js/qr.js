@@ -1,10 +1,13 @@
 /* A small QR code maker (ISO/IEC 18004), so labels need no outside service.
-   Byte mode, versions 1 to 10, error correction Q: a code still scans with
-   about a quarter of it scratched or dirty, which suits an instrument case.
+   Byte mode, versions 1 to 10. Level Q still scans with about a quarter of the
+   code scratched or dirty, which suits an instrument case. Level M (about a
+   seventh) needs fewer squares, so they can be bigger on a small sticker.
    qrMatrix(text) returns rows of true/false; qrSvg(text) draws it. */
 
-const ECC = [0, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24]; // correction bytes per block, level Q
-const BLOCKS = [0, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8];
+const LEVELS = { // bits: the level's number in the code; ecc: correction bytes per block, by version
+  Q: { bits: 3, ecc: [0, 13, 22, 18, 26, 18, 24, 18, 22, 20, 24], blocks: [0, 1, 1, 2, 2, 4, 4, 6, 6, 8, 8] },
+  M: { bits: 0, ecc: [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26], blocks: [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5] },
+};
 
 const alignAt = (v) => {
   if (v === 1) return [];
@@ -45,7 +48,7 @@ function remainder(data, div) {
   return out;
 }
 
-function codewords(bytes, v) {
+function codewords(bytes, v, { ecc: ECC, blocks: BLOCKS }) {
   const room = rawBytes(v) - ECC[v] * BLOCKS[v];
   const bits = [];
   const put = (val, n) => { for (let i = n - 1; i >= 0; i -= 1) bits.push((val >>> i) & 1); };
@@ -109,10 +112,11 @@ function penalty(m) {
   return p + Math.floor(Math.abs((dark * 20) / (n * n) - 10)) * 10;
 }
 
-export function qrMatrix(text) {
+export function qrMatrix(text, level = 'Q') {
+  const L = LEVELS[level];
   const bytes = [...new TextEncoder().encode(text)];
   let v = 1;
-  while (v <= 10 && (rawBytes(v) - ECC[v] * BLOCKS[v]) * 8 < 4 + (v < 10 ? 8 : 16) + bytes.length * 8) v += 1;
+  while (v <= 10 && (rawBytes(v) - L.ecc[v] * L.blocks[v]) * 8 < 4 + (v < 10 ? 8 : 16) + bytes.length * 8) v += 1;
   if (v > 10) throw new Error('This text is too long for a label.');
   const n = v * 4 + 17;
   const m = Array.from({ length: n }, () => new Array(n).fill(false));
@@ -129,7 +133,7 @@ export function qrMatrix(text) {
     for (let y = -2; y <= 2; y += 1) for (let x = -2; x <= 2; x += 1) set(cx + x, cy + y, Math.max(Math.abs(x), Math.abs(y)) !== 1);
   }));
   const format = (mask) => {
-    const d = (3 << 3) | mask; // 3 = level Q
+    const d = (L.bits << 3) | mask;
     let r = d;
     for (let i = 0; i < 10; i += 1) r = (r << 1) ^ ((r >>> 9) * 0x537);
     const bits = ((d << 10) | r) ^ 0x5412;
@@ -149,7 +153,7 @@ export function qrMatrix(text) {
     for (let i = 0; i < 18; i += 1) { const on = ((bits >>> i) & 1) === 1; const a = n - 11 + (i % 3); const b = Math.floor(i / 3); set(a, b, on); set(b, a, on); }
   }
 
-  const data = codewords(bytes, v);
+  const data = codewords(bytes, v, L);
   let i = 0;
   for (let right = n - 1; right >= 1; right -= 2) {
     if (right === 6) right = 5;
