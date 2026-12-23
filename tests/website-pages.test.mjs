@@ -320,6 +320,7 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     await third.blur();
     assert.equal(await page.locator('.pin.is-on').count(), 0);
     assert.equal(await page.getAttribute('[data-w="visit.map"]', 'href'), 'https://www.openstreetmap.org/copyright', 'OpenStreetMap must be credited');
+    assert.ok(await page.isVisible('[data-w="visit.go"]'), 'the address, for people who are dropped off');
     assert.equal(await page.textContent('#doors'), 'Doors open 30 minutes before the concert.');
     clean();
     const next = { title: 'Test', date: '2099-07-17', start: '19:30', end: '21:00', venue: 'School hall, Ipoh', tickets: '', link: '' };
@@ -331,7 +332,7 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     for (const [width, height] of [[390, 844], [1280, 800]]) {
       const there = await open(t, { width, height, path: '/concerts.html', content: { nextConcert: away } });
       assert.equal(await there.page.textContent('#visit-p'), 'Test isn’t at the school this time. It’s at Town Hall, Ipoh.');
-      assert.deepEqual([await there.page.isVisible('#map'), await there.page.isVisible('#parks'), await there.page.textContent('#doors'), await there.page.textContent('#tickets')], [false, false, 'For Test, doors open at 6:45 pm.', 'Free entry']);
+      assert.deepEqual([await there.page.isVisible('#map'), await there.page.isVisible('#parks'), await there.page.isVisible('[data-w="visit.go"]'), await there.page.textContent('#doors'), await there.page.textContent('#tickets')], [false, false, false, 'For Test, doors open at 6:45 pm.', 'Free entry']);
       assert.deepEqual(await problems(there.page), []);
       there.clean();
     }
