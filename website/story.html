@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-w="story.title">Our story | Sam Tet Symphony Orchestra</title>
+  <meta name="description" content="From a few strings in 2004 to a full symphony orchestra: how the Sam Tet Symphony Orchestra grew, and every award it has won, played as music.">
+  <meta name="theme-color" content="#ffb01f">
+  <meta property="og:title" content="Our story | Sam Tet Symphony Orchestra">
+  <meta property="og:description" content="From a few strings in 2004 to a full symphony orchestra: how the Sam Tet Symphony Orchestra grew, and every award it has won, played as music.">
+  <meta property="og:image" content="assets/share.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/stso-mark.png">
+  <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/story.css">
+</head>
+<body data-page="story" class="lights-up">
+  <a class="skip" href="#awards" data-w="skip">Skip to the main part</a>
+  <header class="top">
+    <a class="top-name" href="index.html"><img src="assets/stso-mark.png" alt="" width="40" height="40"><span>STSO</span></a>
+    <nav class="top-links" id="links" aria-label="Main"><a href="story.html" data-w="nav.story">Our story</a><a href="concerts.html" data-w="nav.concerts">Concerts</a><a href="join.html" data-w="nav.join">Join</a></nav>
+    <div class="langs" id="langs" role="group" aria-label="Language"><a href="?lang=en" lang="en" hreflang="en">English</a><a href="?lang=zh" lang="zh-Hans" hreflang="zh">中文</a><a href="?lang=ms" lang="ms" hreflang="ms">Melayu</a></div>
+    <button class="menu-btn" type="button" id="menu-btn" aria-haspopup="dialog" data-w="menu">Menu</button>
+  </header>
+  <main id="main">
+    <div class="grow" id="grow">
+      <div class="grow-view"><canvas id="stage" aria-hidden="true"></canvas>
+        <button class="btn" type="button" id="grow-sound" aria-pressed="false"></button></div>
+      <div class="grow-scenes">
+        <section class="chapter first" data-year="0"><h1 data-w="story.h1">It took ten years to fill this stage</h1><p data-w="story.lead">Scroll to seat the orchestra, one family at a time.</p></section>
+        <section class="chapter" data-year="2004"><p class="year">2004</p><h2 data-w="story.2004.h">Only strings</h2><p data-w="story.2004.p">It begins as the Sam Tet Sixth Form Symphonic Band. The budget covers string instruments and nothing else. Mr Yong teaches, and the group keeps growing.</p></section>
+        <section class="chapter" data-year="2005"><p class="year">2005</p><h2 data-w="story.2005.h">Two groups become one</h2><p data-w="story.2005.p">Late in the year the band joins up with the Sam Tet Violin Club, led by Mr Foo. From now on any student in the school can play, not only the sixth form.</p></section>
+        <section class="chapter" data-year="2009"><p class="year">2009</p><h2 data-w="story.2009.h">A new name</h2><p data-w="story.2009.p">Mr Alfred Wong takes over in the group’s sixth year. It is reorganised and renamed, and becomes a real force in the school’s music.</p></section>
+        <section class="chapter" data-year="2010"><p class="year" data-w="story.next.year">Then</p><h2 data-w="story.next.h">New colours</h2><p data-w="story.next.p">With Mr Lim Soon Oo, the first woodwind and percussion players sit down behind the strings. Music from the 20th century joins the classics.</p></section>
+        <section class="chapter" data-year="2014"><p class="year">2014</p><h2 data-w="story.2014.h">The stage is full</h2><p data-w="story.2014.p">In August the brass arrive and the woodwind section fills out. After ten years it is a complete symphony orchestra.</p><p class="small" data-w="story.note">The drawing shows which families had joined, not exactly how many players there were.</p></section>
+      </div>
+    </div>
+
+    <section class="awards" id="awards" aria-labelledby="awards-h">
+      <div class="awards-head"><h2 id="awards-h" data-w="awards.h">Play the awards</h2>
+        <div><p id="awards-p"></p><p class="awards-acts"><button class="btn gold" type="button" id="awards-play"></button></p></div></div>
+      <div class="score" id="score"></div>
+      <p class="score-now" id="score-now"></p>
+      <ul class="score-key" id="score-key"></ul>
+      <details class="score-all"><summary data-w="awards.all">Read the full list</summary><div id="score-list"></div></details>
+    </section>
+
+    <section class="since" aria-labelledby="since-h">
+      <img src="assets/photos/conductor.webp" width="720" height="476" loading="lazy" alt="A conductor raises the baton in deep blue light, seen from behind the tuba players" data-w-alt="photo.conductor">
+      <div><h2 id="since-h" data-w="story.now.h">The baton keeps moving</h2>
+        <p data-w="story.now.p">Three times, competition judges have named the orchestra’s conductor the best of the day. Every year the oldest players say goodbye, and the next ones move up a row.</p>
+        <p class="acts"><a class="btn gold" href="concerts.html" data-w="story.now.go">Hear the concerts</a><a class="btn line" href="join.html" data-w="home.join.new.go">Find your chair</a></p></div>
+    </section>
+
+    <section class="photos" id="photos" aria-labelledby="photos-h" hidden>
+      <h2 id="photos-h" data-w="photos.h">Photos</h2>
+      <ul id="photo-list" tabindex="0" aria-label="Photos, scroll sideways" data-w-aria-label="photos.label"></ul>
+    </section>
+  </main>
+  <footer>
+    <p><b data-w="name">Sam Tet Symphony Orchestra</b><br><span data-w="place">SMJK Sam Tet, Ipoh, Perak, Malaysia</span></p>
+    <ul id="contact"></ul>
+  </footer>
+  <script type="module" src="js/story.js"></script>
+</body>
+</html>

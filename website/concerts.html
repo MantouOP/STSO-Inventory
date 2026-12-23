@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-w="concerts.title">Concerts | Sam Tet Symphony Orchestra</title>
+  <meta name="description" content="Concerts of the Sam Tet Symphony Orchestra in Ipoh since 2012, from Sound of Music to Céleste, with recordings to watch.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:title" content="Concerts | Sam Tet Symphony Orchestra">
+  <meta property="og:description" content="Concerts of the Sam Tet Symphony Orchestra in Ipoh since 2012, from Sound of Music to Céleste, with recordings to watch.">
+  <meta property="og:image" content="assets/share.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/stso-mark.png">
+  <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/concerts.css">
+</head>
+<body data-page="concerts">
+  <a class="skip" href="#listen" data-w="skip">Skip to the main part</a>
+  <header class="top">
+    <a class="top-name" href="index.html"><img src="assets/stso-mark.png" alt="" width="40" height="40"><span>STSO</span></a>
+    <nav class="top-links" id="links" aria-label="Main"><a href="story.html" data-w="nav.story">Our story</a><a href="concerts.html" data-w="nav.concerts">Concerts</a><a href="join.html" data-w="nav.join">Join</a></nav>
+    <div class="langs" id="langs" role="group" aria-label="Language"><a href="?lang=en" lang="en" hreflang="en">English</a><a href="?lang=zh" lang="zh-Hans" hreflang="zh">中文</a><a href="?lang=ms" lang="ms" hreflang="ms">Melayu</a></div>
+    <button class="menu-btn" type="button" id="menu-btn" aria-haspopup="dialog" data-w="menu">Menu</button>
+  </header>
+  <main id="main">
+    <section class="concerts-open" id="open">
+      <canvas id="lights" aria-hidden="true"></canvas>
+      <h1 data-w="concerts.h1">Every concert changes the lights</h1>
+      <div class="open-row"><p data-w="concerts.lead">Newest first. Scroll to walk back to 2012, or go straight to the recordings.</p><a class="btn gold" href="#listen" data-w="concerts.listen">Hear the recordings</a></div>
+      <nav aria-label="All concerts" data-w-aria-label="concerts.all"><ul class="rig" id="rig"></ul></nav>
+    </section>
+    <div id="shows"></div>
+    <section class="listen" id="listen" aria-labelledby="listen-h">
+      <div class="listen-head"><h2 id="listen-h" data-w="listen.h">Take a seat and listen</h2><p data-w="listen.p">Real recordings from the orchestra’s YouTube channel. Pick a piece and it plays on this screen.</p></div>
+      <div class="screen" id="screen"><img src="assets/photos/winds.webp" width="960" height="637" loading="lazy" alt="The wind players on stage with their conductor, seen from the audience" data-w-alt="photo.winds"><p id="screen-p" data-w="listen.pick">Pick a piece from the programme</p></div>
+      <div class="programme" id="programme"></div>
+      <p class="small" data-w="listen.note">The videos come from YouTube. Nothing is loaded from there until you press play.</p>
+    </section>
+  </main>
+  <footer>
+    <p><b data-w="name">Sam Tet Symphony Orchestra</b><br><span data-w="place">SMJK Sam Tet, Ipoh, Perak, Malaysia</span></p>
+    <ul id="contact"></ul>
+  </footer>
+  <script type="module" src="js/concerts.js"></script>
+</body>
+</html>

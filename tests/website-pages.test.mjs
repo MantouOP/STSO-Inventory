@@ -1,0 +1,301 @@
+// The official website (website/) in a real browser: four pages, three languages,
+// from a small phone to a desktop. It has no database, and the tests also check
+// that it asks no other site for anything before a visitor presses play.
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { serve, WEBSITE } from './support/serve.mjs';
+
+const require = createRequire(import.meta.url);
+let chromium;
+let axe;
+try { ({ chromium } = require('playwright')); axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { /* reported below */ }
+
+const PAGES = ['index', 'story', 'concerts', 'join'];
+
+describe('the official website', { skip: !chromium && 'playwright is not installed (npm install)', concurrency: 3 }, () => {
+  let browser;
+  let server;
+  let base;
+  before(async () => { server = await serve(0, '127.0.0.1', WEBSITE); base = `http://127.0.0.1:${server.address().port}`; browser = await chromium.launch(); });
+  after(async () => { await browser?.close(); server?.close(); });
+
+  async function open(t, { width = 390, height = 844, motion = 'reduce', path = '/index.html', content = null } = {}) {
+    const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 700, locale: 'en-GB' });
+    t.after(() => ctx.close());
+    const page = await ctx.newPage();
+    const wrong = [];
+    const outside = [];
+    await page.route((u) => !u.href.startsWith(base) && u.protocol.startsWith('http'), (r) => { outside.push(r.request().url()); return r.abort(); });
+    page.on('pageerror', (e) => wrong.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error' && !outside.length) wrong.push(m.text()); });
+    if (content) {
+      await page.route('**/js/content.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `${readFileSync(new URL('../website/js/content.js', import.meta.url), 'utf8')}\nObject.assign(CONTENT, ${JSON.stringify(content)});` }));
+    }
+    await page.goto(base + path);
+    await page.waitForSelector('html.ready');
+    return { page, outside, clean: () => { assert.deepEqual(wrong, [], 'no errors'); assert.deepEqual(outside, [], 'nothing asked from other sites'); } };
+  }
+  const go = (page, sel, k = 0) => page.evaluate(([q, n]) => { const e = document.querySelector(q); window.scrollTo({ top: e.getBoundingClientRect().top + window.scrollY + n * window.innerHeight, behavior: 'instant' }); }, [sel, k]);
+
+  /** Words that stick out of the screen, and buttons that are hard to tap. Rows made to be scrolled sideways don't count. */
+  const problems = (page) => page.evaluate(() => {
+    const wide = window.innerWidth;
+    const scrolls = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };
+    const out = [];
+    if (document.documentElement.scrollWidth > wide) out.push(`the page is ${document.documentElement.scrollWidth - wide} px too wide`);
+    for (const e of document.querySelectorAll('h1, h2, h3, p, a, button, summary, b, span, li')) {
+      if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('.skip, svg') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || scrolls(e)) continue;
+      const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect();
+      if (b.width && (b.left < -1 || b.right > wide + 1)) out.push(`cut off: "${e.textContent.trim().slice(0, 40)}" ${Math.round(b.left)} to ${Math.round(b.right)}`);
+    }
+    for (const e of document.querySelectorAll('a:not(p a), a.btn, button, summary')) {
+      const b = e.getBoundingClientRect();
+      if (e.checkVisibility({ visibilityProperty: true }) && !e.closest('.skip') && (b.height < 44 || b.width < 40)) out.push(`hard to tap: "${e.textContent.trim().slice(0, 40)}" ${Math.round(b.width)} by ${Math.round(b.height)}`);
+    }
+    return out;
+  });
+
+  for (const [name, width, height] of [['small phone', 320, 640], ['phone', 390, 844], ['tablet', 820, 1100], ['laptop', 1280, 680], ['desktop', 1600, 1000]]) {
+    for (const p of PAGES) {
+      it(`${p} on a ${name}: nothing is cut off, in any language`, async (t) => {
+        for (const lang of name === 'tablet' ? ['en'] : ['en', 'zh', 'ms']) {
+          const { page, clean } = await open(t, { width, height, path: `/${p}.html?lang=${lang}` });
+          assert.deepEqual(await problems(page), [], lang);
+          if (p === 'join') {
+            await page.click('[data-chair="Baritone Saxophone"]');
+            await page.waitForTimeout(60);
+            assert.deepEqual(await problems(page), [], `${lang}, in a chair`);
+          }
+          clean();
+          await page.close();
+        }
+      });
+    }
+  }
+
+  const PLACES = {
+    index: [['#hall', 0], ['#podium', 0.2], ['.real', 2.2], ['#news-list', 0], ['#next', 0], ['.grew', 0], ['#join', 0]],
+    story: [['#grow', 0], ['[data-year="2009"]', -0.2], ['#awards', 0], ['.since', 0]],
+    concerts: [['#open', 0], ['#reverie', 0], ['#memoire', 0], ['#istanbul', 0], ['#listen', 0], ['#programme', 0]],
+    join: [['#chairs', 0], ['#how', 0], ['.borrow', 0], ['#help', 0]],
+  };
+  for (const [name, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]]) {
+    for (const p of PAGES) {
+      it(`${p} on a ${name}: no serious accessibility problems`, async (t) => {
+        const { page } = await open(t, { width, height, path: `/${p}.html` });
+        await page.evaluate(axe);
+        if (p === 'story') await page.evaluate(() => { document.querySelector('.score-all').open = true; });
+        for (const [sel, k] of PLACES[p]) {
+          await go(page, sel, k);
+          await page.waitForTimeout(350);
+          const found = await page.evaluate(async () => (await window.axe.run({ exclude: ['.art svg', '.stave svg'] }, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`));
+          assert.deepEqual(found, [], `at ${sel}`);
+        }
+      });
+    }
+  }
+
+  it('conducting: the piece starts, follows the pointer and stops', async (t) => {
+    const { page, clean } = await open(t, { width: 1280, height: 800, motion: 'no-preference' });
+    await page.click('#take');
+    await page.waitForFunction(() => document.body.dataset.scene === 'podium');
+    await page.waitForTimeout(700);
+    await page.click('#music');
+    assert.equal(await page.textContent('#music'), 'Stop');
+    await page.mouse.move(420, 470, { steps: 4 });
+    await page.waitForFunction(() => document.querySelector('#who').textContent.length > 2);
+    const first = await page.textContent('#who');
+    await page.mouse.move(860, 480, { steps: 8 });
+    await page.waitForFunction((n) => { const now = document.querySelector('#who').textContent; return now && now !== n; }, first);
+    await page.click('[data-family="Brass"]');
+    assert.equal(await page.getAttribute('[data-family="Brass"]', 'aria-pressed'), 'true');
+    await page.click('#music');
+    assert.equal(await page.textContent('#music'), 'Start the music');
+    // Scrolling away stops it too.
+    await page.click('#music');
+    await go(page, '#concerts');
+    await page.waitForFunction(() => document.querySelector('#music').textContent === 'Start the music');
+    clean();
+  });
+
+  it('the lights on the stage become the photo of the orchestra, with or without motion', async (t) => {
+    for (const motion of ['no-preference', 'reduce']) {
+      const { page, clean } = await open(t, { width: 1280, height: 800, motion });
+      const seen = () => page.evaluate(() => [Number(document.querySelector('#real').style.opacity || 0), document.querySelector('#hall').classList.contains('is-real')]);
+      assert.deepEqual(await seen(), [0, false], 'the photo is hidden at first');
+      for (const k of [0.3, 0.9, 1.6]) { await go(page, '.real', k); await page.waitForTimeout(150); }
+      await page.evaluate(() => { const r = document.querySelector('.real'); window.scrollTo({ top: r.offsetTop + r.offsetHeight - window.innerHeight, behavior: 'instant' }); });
+      await page.waitForFunction(() => document.querySelector('#hall').classList.contains('is-real'));
+      await page.waitForFunction(() => Number(document.querySelector('#real').style.opacity) === 1);
+      clean();
+    }
+  });
+
+  it('the orchestra grows with the story, and plays while it does', async (t) => {
+    const { page, clean } = await open(t, { width: 1280, height: 800, path: '/story.html' });
+    const black = () => page.evaluate(() => { const c = document.querySelector('#stage'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 30 && d[i + 1] < 30) n += 1; return n; });
+    const seen = [await black()];
+    for (const year of [2004, 2005, 2009, 2010, 2014]) { await go(page, `[data-year="${year}"]`, 0.1); await page.waitForTimeout(300); seen.push(await black()); }
+    assert.equal(seen[0], 0, 'the stage starts empty');
+    for (let i = 1; i < 5; i += 1) assert.ok(seen[i] > seen[i - 1] * 1.1, `more players each time: ${seen}`);
+    await page.click('#grow-sound');
+    assert.deepEqual([await page.textContent('#grow-sound'), await page.getAttribute('#grow-sound', 'aria-pressed')], ['Turn the sound off', 'true']);
+    await go(page, '#awards');
+    await page.waitForFunction(() => document.querySelector('#grow-sound').getAttribute('aria-pressed') === 'false');
+    clean();
+  });
+
+  it('the awards can be played, read and reached with the keyboard', async (t) => {
+    const { page, clean } = await open(t, { path: '/story.html' });
+    await go(page, '#awards');
+    assert.equal(await page.textContent('#score-now'), 'Choose a year to hear it.');
+    assert.equal(await page.locator('.chord').count(), 22);
+    assert.match(await page.textContent('#awards-p'), /107 results .* 41 of them are gold/);
+    assert.ok(await page.evaluate(() => document.querySelector('#score').scrollLeft > 100), 'on a phone the newest results show first');
+    await page.click('.chord:last-child');
+    assert.match(await page.textContent('#score-now'), /^2026 .*Senior string orchestra: Gold with Honour/);
+    await page.click('#awards-play');
+    assert.equal(await page.textContent('#awards-play'), 'Stop');
+    await page.waitForFunction(() => document.querySelector('#score-now').textContent.startsWith('2011'));
+    await page.click('#awards-play');
+    assert.equal(await page.textContent('#awards-play'), 'Play 2011 to 2026');
+    await page.focus('.chord:nth-child(12)');
+    assert.match(await page.textContent('#score-now'), /Osaka/);
+    clean();
+  });
+
+  it('each concert changes the lights, and its colours are easy to read', async (t) => {
+    const { page, clean } = await open(t, { width: 1280, height: 800, path: '/concerts.html' });
+    const lit = () => page.evaluate(() => { const a = document.querySelector('.is-lit'); return a && [a.textContent, getComputedStyle(a).backgroundColor]; });
+    const first = await lit();
+    assert.match(first[0], /2026 Céleste/);
+    await page.hover('#rig li:nth-child(3) a');
+    const third = await lit();
+    assert.match(third[0], /2023 Bella Vista/);
+    assert.notEqual(third[1], first[1]);
+    await page.focus('#rig li:nth-child(5) a');
+    assert.match((await lit())[0], /2017 Le Voyage/);
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => Math.abs(document.querySelector('#le-voyage').getBoundingClientRect().top) < 3);
+    const colours = await page.evaluate(async () => {
+      const { SHOWS } = await import('/js/shows.js');
+      const lum = (h) => { const [r, g, b] = [1, 3, 5].map((i) => { const x = parseInt(h.slice(i, i + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+      return SHOWS.map((s, i) => ({ name: s.name, words: ratio(s.ink, s.bg), date: ratio(s.hi, s.bg), lit: ratio('#000000', s.lights[1]), order: !i || SHOWS[i - 1].year >= s.year }));
+    });
+    for (const c of colours) assert.ok(c.words >= 4.5 && c.date >= 4.5 && c.lit >= 4.5 && c.order, JSON.stringify(c));
+    clean();
+  });
+
+  it('YouTube is asked for a video only when someone presses play', async (t) => {
+    const { page, outside } = await open(t, { path: '/concerts.html' });
+    await go(page, '#programme');
+    await page.waitForTimeout(300);
+    assert.deepEqual(outside, []);
+    assert.equal(await page.locator('iframe').count(), 0);
+    await page.click('#programme button >> nth=4');
+    assert.match(await page.getAttribute('#screen iframe', 'src'), /^https:\/\/www\.youtube-nocookie\.com\/embed\/y8fHJXcXF5M\?/);
+    assert.equal(await page.getAttribute('#screen iframe', 'title'), 'Now playing: Egmont Overture');
+    assert.equal(await page.locator('#programme [aria-current]').textContent(), 'Egmont Overture Group A');
+    await page.waitForTimeout(200);
+    assert.ok(outside.every((u) => u.startsWith('https://www.youtube-nocookie.com/')), outside.join());
+  });
+
+  it('a visitor sits in a chair, hears it and comes back', async (t) => {
+    const { page, clean } = await open(t, { path: '/join.html' });
+    await page.click('[data-chair="Cello"]');
+    assert.equal(await page.textContent('#chair-name'), 'Cello');
+    assert.equal(await page.textContent('#chair-play'), 'Stop');
+    await page.waitForFunction(() => document.querySelector('#chair-line').textContent === 'On its own first');
+    assert.equal(await page.getAttribute('[data-chair="Cello"]', 'aria-pressed'), 'true');
+    await page.click('#chair-play');
+    assert.deepEqual([await page.textContent('#chair-play'), await page.textContent('#chair-line')], ['Hear it', '']);
+    await page.click('#chair-back');
+    assert.equal(await page.locator('#chairs-h').isVisible(), true);
+    assert.equal(await page.locator('#chair-now').isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.chair), 'Cello', 'the keyboard is back where it was');
+    clean();
+    // An address can name a chair. It waits quietly until someone presses play.
+    const named = await open(t, { path: '/join.html#Tuba' });
+    assert.deepEqual([await named.page.textContent('#chair-name'), await named.page.textContent('#chair-play')], ['Tuba', 'Hear it']);
+  });
+
+  it('the music never distorts: conducting, the awards, and every instrument alone', async (t) => {
+    const { page } = await open(t);
+    const peak = await page.evaluate(async () => {
+      const { makeBand, PARTS, BPM } = await import('/js/music.js');
+      const { AWARDS, chordOf } = await import('/js/awards.js');
+      const spb = 60 / BPM;
+      /** The loudest moment of each stretch of `every` seconds. */
+      const render = async (seconds, every, write) => {
+        const ctx = new OfflineAudioContext(2, 22050 * seconds, 22050);
+        write(makeBand(ctx));
+        const d = (await ctx.startRendering()).getChannelData(0);
+        const n = Math.round(22050 * every);
+        return Array.from({ length: Math.floor(d.length / n) }, (_, i) => { let m = 0; for (let k = i * n; k < (i + 1) * n; k += 1) m = Math.max(m, Math.abs(d[k])); return m; });
+      };
+      const names = Object.keys(PARTS);
+      const [all] = await render(5, 5, (b) => { names.forEach((n) => b.lead(n, 1)); b.schedule(56, 64, -56 * spb + 0.1); });
+      const [soft] = await render(5, 5, (b) => { names.forEach((n) => b.lead(n, 0)); b.schedule(0, 8, 0.1); });
+      const awards = await render(AWARDS.length * 2, 2, (b) => AWARDS.forEach((_, k) => chordOf(k).forEach(([v, p, l], i) => b.play(v, k * 2 + i * 0.045, 1, p, l))));
+      const alone = await render(names.length * 3, 3, (b) => names.forEach((n, i) => { b.lead(n, 0.85); b.solo(n, i * 3, 4); }));
+      return { all, soft, awards, alone: Object.fromEntries(names.map((n, i) => [n, alone[i]])) };
+    });
+    assert.ok(peak.all < 0.99, `loudest moment ${peak.all}`);
+    assert.ok(peak.soft > 0.03, `softest playing can be heard: ${peak.soft}`);
+    assert.ok(peak.awards.every((x) => x > 0.03 && x < 0.99), `awards: ${peak.awards.map((x) => x.toFixed(2))}`);
+    for (const [n, x] of Object.entries(peak.alone)) assert.ok(x > 0.02 && x < 0.99, `${n} alone: ${x}`);
+  });
+
+  it('remembers the language, and the menu works on a phone', async (t) => {
+    const { page, clean } = await open(t, { path: '/index.html?lang=zh' });
+    assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.title]), ['zh-Hans', '三德交响乐团']);
+    await page.click('#menu-btn');
+    assert.equal(await page.locator('.menu a').count(), 6);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'menu-btn');
+    await page.click('#menu-btn');
+    await page.click('.menu a[href="story.html"]');
+    await page.waitForFunction(() => document.title.startsWith('我们的故事'));
+    await page.click('#menu-btn');
+    await page.click('.menu a[lang="ms"]');
+    await page.waitForFunction(() => document.documentElement.lang === 'ms' && document.title.startsWith('Kisah kami'));
+    clean();
+  });
+
+  it('says honestly when no concert is planned, and lists what is missing only in a draft', async (t) => {
+    const { page } = await open(t, { content: { nextConcert: null } });
+    assert.match(await page.textContent('#next-body'), /isn’t set yet/);
+    assert.equal(await page.locator('.draft').count(), 0);
+    assert.equal(await page.getAttribute('#contact li:last-child a', 'href'), 'tel:+6052545457', 'the school office can be called');
+    const draft = await open(t, { path: '/index.html?draft' });
+    assert.match(await draft.page.textContent('.draft'), /The next concert/);
+  });
+
+  it('shows a concert as a ticket in Malaysia time, and drops it once it is over', async (t) => {
+    const next = { title: 'Test <Concert>', date: '2099-07-17', start: '19:30', end: '21:00', venue: 'School hall, Ipoh', tickets: 'Free entry', link: 'javascript:alert(1)' };
+    const { page, clean } = await open(t, { content: { nextConcert: next } });
+    const text = await page.textContent('.ticket');
+    assert.match(text, /17July2099.*Test <Concert>.*Friday, 7:30 pm to 9 pm.*School hall, Ipoh.*Free entry/s);
+    assert.doesNotMatch(text, /Get tickets/, 'only https links are used');
+    const ics = decodeURIComponent(await page.getAttribute('#ics', 'href'));
+    assert.match(ics, /DTSTART:20990717T113000Z\r\nDTEND:20990717T130000Z/);
+    assert.match(ics, /LOCATION:School hall\\, Ipoh/);
+    assert.deepEqual(await problems(page), []);
+    clean();
+    const old = await open(t, { content: { nextConcert: { ...next, date: '2020-01-01' } } });
+    assert.equal(await old.page.locator('.ticket').count(), 0);
+  });
+
+  it('shows the approved photos and how to join, once they are filled in', async (t) => {
+    const story = await open(t, { path: '/story.html', content: { photos: [{ src: 'assets/share.png', alt: 'Test', width: 1200, height: 630, caption: 'Test' }] } });
+    await story.page.locator('#photos').scrollIntoViewIfNeeded();
+    assert.equal(await story.page.locator('#photos img').isVisible(), true);
+    assert.deepEqual(await problems(story.page), []);
+    const join = await open(t, { path: '/join.html', content: { howToJoin: ['Come <early>', 'Bring a friend'], practice: 'Fridays, 2.30 pm' } });
+    assert.match(await join.page.textContent('#join-how'), /Come <early>.*Bring a friend.*Practice: Fridays, 2.30 pm/s);
+    assert.deepEqual(await problems(join.page), []);
+  });
+});

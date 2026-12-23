@@ -60,6 +60,9 @@ export function noteAt(name, beat) {
   return { k: lo, t: Math.min(1, t), on: t <= 1 ? 1 : 0, pitch: notes[0] };
 }
 
+/** Semitones from the tune as the violins play it to where each instrument would play it. */
+const RANGE = { Viola: -12, Cello: -24, 'Double Bass': -36, Piccolo: 12, Clarinet: -12, 'Bass Clarinet': -24, Bassoon: -24, 'Alto Saxophone': -12, 'Tenor Saxophone': -12, 'Baritone Saxophone': -24, 'Double French Horn': -12, 'French Horn': -12, Trombone: -24, 'Bass Trombone': -24, Euphonium: -24, Tuba: -36 };
+
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 
 function noiseBuffer(ctx, seconds, shape) {
@@ -104,8 +107,9 @@ export function makeBand(ctx) {
   for (const [name, [, , level]] of Object.entries(PARTS)) {
     const g = ctx.createGain();
     g.gain.value = level * 0.3;
-    g.connect(master);
-    seats[name] = { g, level };
+    const side = ctx.createStereoPanner();
+    g.connect(side); side.connect(master);
+    seats[name] = { g, level, side };
   }
   const hiss = noiseBuffer(ctx, 1.2, () => 1);
 
@@ -152,6 +156,11 @@ export function makeBand(ctx) {
       lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.linearRampToValueAtTime(Math.min(4200, f * 5), t + 0.09); lp.frequency.setTargetAtTime(Math.min(3000, f * 3.2), t + 0.12, 0.2);
       osc('sawtooth', f, -4, t, end, lp); osc('sawtooth', f, 5, t, end, lp);
       lp.connect(g); g.connect(to);
+    } else if (kind === 'bell') { // a glockenspiel, for the gold awards
+      [[1, 1, 1.6], [2.76, 0.4, 0.7], [5.4, 0.16, 0.3]].forEach(([k, loud, long]) => {
+        const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0008, t + long);
+        osc('sine', f * k, 0, t, t + long + 0.05, g); g.connect(to);
+      });
     } else { // timpani
       const g = ctx.createGain(); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
       const o = osc('sine', f * 1.5, 0, t, t + 1.2, g); o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
@@ -179,8 +188,20 @@ export function makeBand(ctx) {
       }
       CRASHES.filter((b) => b >= from && b < to).forEach((b) => crash(zero + b * spb, seats.Percussion.g));
     },
+    /** One note on its own: the awards score, and an instrument introducing itself. */
+    play(kind, t, dur, midi, loud) { const g = ctx.createGain(); g.gain.value = loud; g.connect(master); note(kind, t, dur, midi, g); },
+    /** The tune played by one instrument, in its own range. */
+    solo(name, zero, beats = 16) {
+      const spb = 60 / BPM; const [kind] = PARTS[name];
+      if (name === 'Percussion') { [0, 1, 2, 3, 3.5, 4, 5, 6, 7, 7.5, 8, 9, 10, 11, 11.5, 12, 13, 14, 14.25, 14.5, 14.75, 15].filter((b) => b < beats).forEach((b, i) => note(kind, zero + b * spb, 1, i % 4 === 3 ? 45 : 38, seats[name].g)); return; }
+      tune.filter(([b]) => b < beats).forEach(([b, len, [m]]) => note(kind, zero + b * spb, len * spb, m + (RANGE[name] || 0), seats[name].g));
+    },
+    /** Which side a section is on, -1 (left) to 1 (right). */
+    side(name, x) { const s = seats[name]; if (s) s.side.pan.setTargetAtTime(Math.max(-1, Math.min(1, x)), ctx.currentTime, 0.1); },
     /** How loud a section is, 0 (barely there) to 1 (leading). */
     lead(name, x) { const s = seats[name]; if (s) s.g.gain.setTargetAtTime(s.level * (0.16 + 0.84 * x), ctx.currentTime, 0.1); },
+    /** A section that hasn't joined yet is silent. */
+    mute(name, off) { const s = seats[name]; if (s) s.g.gain.setTargetAtTime(off ? 0 : s.level * 0.62, ctx.currentTime, 0.25); },
     hush(seconds = 0.4) { master.gain.setTargetAtTime(0, ctx.currentTime, seconds / 3); },
     applaud() {
       const s = ctx.createBufferSource(); s.buffer = applauseBuffer(ctx, 5); const bp = filter('bandpass', 1500, 0.5); const g = ctx.createGain();

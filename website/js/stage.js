@@ -1,6 +1,6 @@
 /* The stage, drawn in perspective on a canvas: one player for each instrument.
    It knows two things: where the camera is (a "view"), and how strongly each
-   section is playing. main.js decides both.
+   section is playing. The page's own script decides both.
 
    lights = 1: house lights up, a gold floor with black players.
    lights = 0: house lights down, a dark floor with glowing players. */
@@ -31,6 +31,7 @@ export function makeStage(canvas, counts) {
   const sections = plan.wedges.map((w) => ({
     name: w.section.name, family: w.family, tier: families.indexOf(w.family), n: w.seats.length, w,
     level: 0, stroke: 0, note: { k: -1, t: 0, on: 0, pitch: 60 },
+    show: 1, // how much of the section has joined the orchestra (the story page fills the stage with it)
     mid: [-Math.cos((w.from + w.to) / 2) * (w.r0 + w.r1) / 2 / R, 0, Math.sin((w.from + w.to) / 2) * (w.r0 + w.r1) / 2 / R],
   }));
   sections.forEach((s) => { s.mid[1] = tiers[s.tier].y; });
@@ -40,6 +41,7 @@ export function makeStage(canvas, counts) {
     const r = Math.hypot(x, z);
     return { s, x, z, y: tiers[s.tier].y, r, fx: -x / r, fz: -z / r, i, late: ((i * 7919) % 13) / 13, how: GESTURE[s.name] || 'reed' };
   })).sort((a, b) => b.z - a.z);
+  let facing = 0; // the direction the players are sorted for: far away first
   const unit = plan.size / R; // the space one player has
 
   let W = 0;
@@ -104,9 +106,9 @@ export function makeStage(canvas, counts) {
   }
 
   function pool(s, L) { // light falling on a section that is playing
-    if (s.level < 0.02) return;
+    if (s.level < 0.02 || s.show < 0.02) return;
     const y = tiers[s.tier].y;
-    ctx.globalAlpha = clamp(s.level) * mix(0.2, 0.5, L);
+    ctx.globalAlpha = clamp(s.level) * mix(0.2, 0.5, L) * clamp(s.show);
     shape(() => { arc(s.w.r0 / R, y, s.w.from, s.w.to); arc(s.w.r1 / R, y, s.w.from, s.w.to, true); }, L > 0.5 ? '#fff2b8' : '#ff9e14');
     ctx.globalAlpha = 1;
   }
@@ -174,11 +176,25 @@ export function makeStage(canvas, counts) {
     }
   }
 
+  /** The audience in the dark hall beyond the podium: a few phones light up in time. */
+  const audience = Array.from({ length: 520 }, (_, i) => { const row = Math.floor(i / 40); const a = ((i % 40) / 39 - 0.5) * 2.3 + (row % 2) * 0.03; const r = 0.75 + row * 0.13; return { x: Math.sin(a) * r * 1.25, z: -Math.cos(a) * r, y: 0.02 + row * 0.016, lit: ((i * 7919) % 97) / 97 }; });
+
   return {
     sections, families, resize,
     /** Fewer pixels, more frames. Returns false when it can't go lower. */
     ease() { if (sharp < 0.6) return false; sharp *= 0.8; resize(); return true; },
     get size() { return [W, H]; },
+    /** Where the players' heads are on the screen now: the starting points of the lights on the home page. */
+    heads() { return players.map((p) => at(p.x, p.y + unit * 1.05, p.z).slice(0, 2)); },
+    /** One chair: the middle of a section's front row, and where it is on the floor. */
+    chair(name) {
+      const s = sections.find((x) => x.name === name);
+      const mine = players.filter((p) => p.s === s);
+      const front = Math.min(...mine.map((p) => p.r));
+      const row = mine.filter((p) => p.r < front + unit * 0.4);
+      const [cx, cz] = [s.mid[0], s.mid[2]];
+      return row.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
+    },
     /** Which section is nearest to a point on the screen, and how near every section is. */
     point(x, y) {
       let best = null;
@@ -193,17 +209,69 @@ export function makeStage(canvas, counts) {
       return least < spread * 1.6 ? best : null;
     },
     where(s) { return at(...s.mid); },
-    draw(v, { intro = 1, still = false, baton = null } = {}) {
+    /* crowd: how far the audience beyond the podium has come up, 0 to 1. you: the
+       chair the camera sits behind; whoever would block that view makes way. */
+    draw(v, { intro = 1, still = false, baton = null, leader = null, crowd = 0, you = null } = {}) {
       if (!W) return;
       view = v;
       aim(view);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       floor(v.lights);
+      if (crowd) house(crowd, leader ? leader.beat : 0);
       sections.forEach((s) => pool(s, v.lights));
-      for (const p of players) player(p, v.lights, clamp((intro * 1.5 - (p.r - 0.35) * 0.72) * 3.2), still);
+      if (Math.abs((v.turn || 0) - facing) > 3) { facing = v.turn || 0; const { sa, ca } = q; players.sort((a, b) => (b.x * sa + b.z * ca) - (a.x * sa + a.z * ca)); }
+      const behind = leader && q.ca < 0; // seen from the orchestra, the conductor is further away than the players
+      if (behind) conductor(leader);
+      const away = (p) => p.x * q.sa + p.z * q.ca; // how far from the camera
+      const last = you ? Math.min(...players.filter((p) => p.s === you.s).map(away)) : 0;
+      for (const p of players) {
+        const { s } = p;
+        // A section fills up from its front row.
+        const here = (s.show >= 1 ? 1 : clamp(s.show * (s.n + 3) - p.i, 0, 3) / 3) * (you && s !== you.s ? 1 - crowd * clamp((last + 0.09 - away(p)) / 0.06) : 1);
+        if (here > 0) player(p, v.lights, clamp((intro * 1.5 - (p.r - 0.35) * 0.72) * 3.2) * here, still);
+      }
+      if (you) mark(you);
+      if (leader && !behind) conductor(leader);
       if (baton) drawBaton(baton, v.lights);
     },
   };
+
+  /** The conductor on the podium, beating time. */
+  function conductor({ beat, still }) {
+    const u = unit * 1.5;
+    const P = (r, y) => at(r * u * q.ca, y * u, -r * u * q.sa); // always turned to the viewer
+    const px = q.zoom * P(0, 1)[2];
+    const b = still ? 0.25 : beat;
+    const down = Math.abs(Math.cos(b * Math.PI)); const side = Math.sin(b * Math.PI) * 0.35;
+    ctx.fillStyle = '#ffc629'; ctx.strokeStyle = '#ffc629'; ctx.lineCap = 'round';
+    shape(() => { for (let i = 0; i < 24; i += 1) { const p = at(Math.cos(i / 24 * 2 * Math.PI) * u * 1.05, 0, Math.sin(i / 24 * 2 * Math.PI) * u * 1.05); ctx.lineTo(p[0], p[1]); } }, '#5d430a');
+    ctx.fillStyle = '#ffc629';
+    const w = u * px;
+    line(P(0, 0.2), P(0, 1.35), w * 0.42);
+    line(P(-0.2, 1.4), P(-0.75, 1.3 + 0.45 * down), w * 0.14);
+    line(P(0.2, 1.4), P(0.7 + side, 1.35 + 0.5 * down), w * 0.14);
+    ctx.strokeStyle = '#fff'; line(P(0.7 + side, 1.35 + 0.5 * down), P(1.05 + side * 1.8, 2 + 0.6 * down), Math.max(1.2, w * 0.05));
+    const h = P(0, 1.95); ctx.beginPath(); ctx.arc(h[0], h[1], w * 0.27, 0, 7); ctx.fill();
+  }
+
+  function house(show, beat) {
+    for (const p of audience) {
+      const [x, y, k] = at(p.x, p.y, p.z);
+      if (k > 6 || x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+      const on = p.lit > 0.86;
+      ctx.globalAlpha = show * (on ? 0.55 + 0.45 * Math.sin(beat * Math.PI + p.lit * 90) : 1);
+      ctx.fillStyle = on ? '#ffe9b0' : '#33280f';
+      ctx.beginPath(); ctx.arc(x, y, Math.max(0.8, unit * 0.24 * q.zoom * k * (on ? 0.5 : 1)), 0, 7); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /** A ring around your chair. */
+  function mark(p) {
+    ctx.beginPath();
+    for (let i = 0; i <= 32; i += 1) { const a = (i / 32) * 2 * Math.PI; const c = at(p.x + Math.cos(a) * unit * 0.62, p.y, p.z + Math.sin(a) * unit * 0.62); ctx.lineTo(c[0], c[1]); }
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, unit * 0.09 * q.zoom * at(p.x, p.y, p.z)[2]); ctx.stroke();
+  }
 
   function drawBaton({ tip, trail, show }, L) {
     if (show < 0.01 || !tip) return;

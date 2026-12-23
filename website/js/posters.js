@@ -1,6 +1,5 @@
-/* Three drawings for three real concerts, all made from the orchestra's
-   seating plan. They are illustrations for this website, not the original
-   posters. */
+/* Drawings for real concerts, all made from the orchestra's seating plan. They
+   are illustrations for this website, not the original posters. */
 
 const f = (n) => Math.round(n * 10) / 10;
 const svg = (label, inner) => `<svg viewBox="0 0 600 800" role="img" aria-label="${label}" preserveAspectRatio="xMidYMid slice">${inner}</svg>`;
@@ -48,4 +47,32 @@ const voyage = () => {
     <g transform="translate(398 452)"><path fill="#fff" d="M4 34V-70l58 98zM-4 34V-48l-38 76z"/><path fill="#000" d="M-52 40H76l-20 26h-86z"/></g>`);
 };
 
-export const POSTERS = { sound, istanbul, voyage };
+/** Dream Chimes: orchestra bells under a sky of 1,200 stars, one for each listener. */
+const chimes = () => {
+  let stars = '';
+  let seed = 25062016; // the same sky every time: the date of the concert
+  const next = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 1200; i += 1) {
+    const x = next() * 600;
+    const y = 8 + next() * 784;
+    stars += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(0.7 + ((i * 7919) % 17) / 11)}"/>`;
+  }
+  const tubes = Array.from({ length: 9 }, (_, i) => {
+    const x = 92 + i * 52; const len = 470 - i * 34;
+    return `<path d="M${x + 13} 150v22" stroke="#ffc629" stroke-width="4"/><rect x="${x}" y="172" width="26" height="${len}" rx="13" fill="${i === 5 ? '#fff' : '#ffc629'}"/><path d="M${x + 7} 190v${len - 40}" stroke="#fff3c4" stroke-width="3" stroke-linecap="round" opacity=".8"/>`;
+  }).join('');
+  return svg('Drawing: nine golden orchestra bells hanging under a sky of 1,200 stars', `<path fill="#10204f" d="M0 0h600v800H0z"/><g fill="#9fb4ff">${stars}</g><path fill="#ffc629" d="M60 128h480v24H60z"/>${tubes}
+    <g fill="none" stroke="#fff" stroke-width="3">${[34, 58, 82].map((r, i) => `<path d="M${365 + r * 0.9} ${430 - r * 0.62}a${r} ${r} 0 0 1 0 ${f(r * 1.24)}" opacity="${1 - i * 0.28}"/>`).join('')}</g>`);
+};
+
+/** Mémoire, a night of film music: the seating plan wound onto a film reel. */
+const memoire = () => {
+  const holes = Array.from({ length: 6 }, (_, i) => { const a = (i / 6) * 2 * Math.PI - 0.5; return `<circle cx="${f(300 + 118 * Math.cos(a))}" cy="${f(300 + 118 * Math.sin(a))}" r="46"/>`; }).join('');
+  const ring = (r, n, s) => Array.from({ length: n }, (_, i) => { const a = (i / n) * 2 * Math.PI; return `<circle cx="${f(300 + r * Math.cos(a))}" cy="${f(300 + r * Math.sin(a))}" r="${s}"/>`; }).join('');
+  const perf = Array.from({ length: 15 }, (_, i) => `<path d="M${22 + i * 40} 640h18v18h-18zM${22 + i * 40} 752h18v18h-18z"/>`).join('');
+  const frames = Array.from({ length: 5 }, (_, i) => `<g transform="translate(${10 + i * 120} 670)"><path fill="#ffe9c2" d="M0 0h106v70H0z"/><svg x="0" y="0" width="106" height="70" viewBox="0 0 106 70">${rows(53, 70, 14 + i * 3, 10, 5, 3.6, '#c3141b')}</svg></g>`).join('');
+  return svg('Drawing: a film reel made of rows of seats, with a strip of film running below it', `<path fill="#c3141b" d="M0 0h600v800H0z"/><g fill="#ffc629">${ring(262, 62, 8.4)}${ring(238, 56, 7.4)}</g><circle cx="300" cy="300" r="216" fill="#000"/><g fill="#c3141b">${holes}</g><g fill="#ffe9c2">${ring(196, 50, 5)}<circle cx="300" cy="300" r="26"/></g>
+    <path fill="#000" d="M0 626h600v158H0z"/><g fill="#c3141b">${perf}</g>${frames}`);
+};
+
+export const POSTERS = { sound, istanbul, voyage, chimes, memoire };

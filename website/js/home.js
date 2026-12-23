@@ -1,42 +1,33 @@
-/* The official STSO website. One page: the hall (a stage you scroll into and
-   can conduct), past concerts, the next one, and how to play with us.
-   Changing words and dates live in content.js. */
+/* The home page: a hall you scroll into. You conduct the drawn orchestra, then
+   its lights fly off the stage and become a photo of the real one. Below that:
+   news, the next concert, past concerts and joining. Words and dates that change
+   live in content.js. */
 
-import { CONTENT, WANTED } from './content.js';
+import { $, $$, esc, clamp, mix, smooth, calm, say, own, when, safe, MYT, ready } from './site.js';
+import { CONTENT } from './content.js';
 import { makeStage } from './stage.js';
 import { makeBand, noteAt, BPM, BEATS } from './music.js';
-import { FAMILIES } from './plan.js';
-import { POSTERS } from './posters.js';
-
-const $ = (s, el = document) => el.querySelector(s);
-const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (t) => t * t * (3 - 2 * t);
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
+import { makeDots } from './dots.js';
+import { makePlayer } from './player.js';
+import { AWARDS, chordOf } from './awards.js';
+import { SHOWS, art } from './shows.js';
 
 /* ------------------------------------------------------------- the stage */
 
 const hall = $('#hall');
 const stage = makeStage($('#stage'), CONTENT.instruments);
 const scenes = $$('.scene', hall);
-const plural = (n) => (n === 'Percussion' ? n : n === 'Double Bass' ? 'Double Basses' : `${n}s`);
 
 /** Where the camera stands for each scene, for this size of screen. */
 function views() {
   const [W, H] = stage.size;
   const tall = W < 760;
-  const at = tall ? { ax: W * 0.5, ay: H * 0.3 } : { ax: W * 0.7, ay: H * 0.52 };
-  const near = tall ? W * 0.95 : Math.min(W * 0.46, H * 0.86);
   const open = tall ? { zoom: Math.min(W * 0.66, H * 0.42), ay: H * 0.475 } : { zoom: Math.min(W * 0.43, H * 0.53), ay: H * 0.62 };
+  const podium = { tilt: tall ? 46 : 35, turn: 0, x: 0, z: 0.42, far: 1.25, zoom: tall ? Math.max(W * 0.5, H * 0.25) : Math.min(W * 0.4, H * 0.72), ax: W / 2, ay: tall ? H * (H < 720 ? 0.56 : 0.47) : H * 0.6, lights: 0 };
   return {
     open: { tilt: 90, turn: 0, x: 0, z: 0, far: 6, ax: W / 2, lights: 1, ...open },
-    podium: { tilt: tall ? 46 : 35, turn: 0, x: 0, z: 0.42, far: 1.25, zoom: tall ? Math.max(W * 0.5, H * 0.25) : Math.min(W * 0.4, H * 0.72), ax: W / 2, ay: tall ? H * (H < 720 ? 0.56 : 0.47) : H * 0.6, lights: 0 },
-    Strings: { tilt: 34, turn: -30, x: -0.12, z: 0.4, far: 1.15, zoom: near * 1.02, ...at, lights: 0 },
-    Woodwind: { tilt: 40, turn: 14, x: 0.05, z: 0.62, far: 1.05, zoom: near * 1.12, ...at, lights: 0 },
-    Brass: { tilt: 38, turn: -16, x: -0.05, z: 0.78, far: 0.95, zoom: near * 1.2, ...at, lights: 0 },
-    Percussion: { tilt: 34, turn: 20, x: 0.05, z: 0.86, far: 0.9, zoom: near * 1.15, ...at, lights: 0 },
+    podium,
+    real: podium,
   };
 }
 
@@ -67,6 +58,7 @@ let introAt = 0;
 let scene = 'open';
 let naming = '';
 let running = false;
+let busy = false; // is any player still changing?
 let last = 0;
 let slow = 0;
 
@@ -104,16 +96,11 @@ function finish() {
   words();
 }
 
-const SAY = {
-  before: ['You’re the conductor', 'Point at a section and it plays louder. The piece is Beethoven’s “Ode to Joy”, played by your browser.', 'Start the music'],
-  during: ['', '', 'Stop'],
-  after: ['Bravo!', 'Sixteen bars of Beethoven, and the orchestra followed you all the way.', 'Play it again'],
-};
 function words() {
-  const [h, p, b] = SAY[play.on ? 'during' : play.done ? 'after' : 'before'];
-  $('#podium').dataset.state = play.on ? 'during' : play.done ? 'after' : 'before';
-  if (h) { $('#podium-h').textContent = h; $('#podium-p').textContent = p; }
-  $('#music').textContent = b;
+  const state = play.on ? 'during' : play.done ? 'after' : 'before';
+  $('#podium').dataset.state = state;
+  if (!play.on) { $('#podium-h').textContent = say(`podium.${state}.h`); $('#podium-p').textContent = say(`podium.${state}.p`); }
+  $('#music').textContent = play.on ? say('stop') : say(`podium.${state}.go`);
   if (!play.on) name('');
 }
 function name(n) {
@@ -127,6 +114,7 @@ function conduct(now, dt) {
   const beat = play.on ? beatNow(now) : 0;
   const idle = now - hand.seen > 2600;
   const live = scene === 'podium' || scene === 'open';
+  busy = false;
   let lead = null;
   if (play.on && idle && !hand.hold) {
     lead = LEADERS.filter(([b]) => b <= Math.max(0, beat)).pop()[1];
@@ -151,17 +139,54 @@ function conduct(now, dt) {
       s.note = { k: 0, t: (play.bow / Math.PI) % 1, on: 1, pitch: 60 };
       s.stroke = Math.sin(play.bow);
       if (live) want = focus > 0.25 && !idle ? focus : 0;
-      else if (s.family === scene) want = calm.matches ? 0.8 : 0.72 + 0.28 * Math.sin(now / 900 + s.mid[0] * 5) ** 2;
+      else want = 0.85; // every lamp is lit when the lights leave the stage
     }
-    s.away = live || s.family === scene ? 1 : 0.35;
+    s.away = 1;
     const speed = want > s.level ? 16 : 5;
     s.level += (want - s.level) * Math.min(1, dt * speed);
-    if (s.level < 0.003) s.level = 0;
+    if (Math.abs(want - s.level) < 0.003) s.level = want; else busy = true;
+    if (live && s.level) busy = true; // its bows are moving
   }
-  if (scene === 'podium' && play.on) name(hand.hold || (near ? plural(near.name) : ''));
+  if (scene === 'podium' && play.on) name(hand.hold ? say(hand.hold) : near ? say(near.name) : '');
   if (play.on && beat > BEATS + 1.6) finish();
   if (play.band && beat + 1 > play.sent) { play.band.schedule(play.sent, play.sent + 1, play.zero); play.sent += 1; }
   return near;
+}
+
+/* ------------------------------------------- the lights become the photo */
+
+const photo = { img: $('#real'), dots: null, tried: false, t: 0 };
+const PHOTO_COLS = 250;
+
+/** Where the photo sits: filling a wide screen, a wide band across a tall one. */
+function photoBox() {
+  const [W, H] = stage.size;
+  const shape = photo.img.width / photo.img.height || 1.7;
+  const w = W < 760 ? Math.max(W * 1.75, H * 0.62) : Math.max(W, H * shape * 0.92);
+  const h = w / shape;
+  return [(W - w) / 2, W < 760 ? H * 0.4 - h / 2 : H * 0.84 - h, w, h]; // the players end where the words begin
+}
+function reveal(cam) {
+  const box = $('.scene.real');
+  const H = window.innerHeight;
+  const y = window.scrollY - hall.offsetTop - box.offsetTop + H; // 0 when the scene starts to come in
+  const t = clamp((y - H * 0.25) / Math.max(1, box.offsetHeight - H * 0.55));
+  photo.t = t;
+  hall.classList.toggle('is-real', t > 0.86);
+  const b = photoBox();
+  Object.assign(photo.img.style, { left: `${b[0]}px`, top: `${b[1]}px`, width: `${b[2]}px`, height: `${b[3]}px` });
+  if (!photo.dots && !photo.tried && y > -H && photo.img.complete && photo.img.naturalWidth && !calm.matches) {
+    photo.tried = true;
+    try { photo.dots = makeDots($('#dots'), photo.img, window.innerWidth < 760 ? 200 : PHOTO_COLS); } catch { photo.dots = null; }
+    if (photo.dots) photo.dots.resize();
+  }
+  const fly = clamp(t / 0.86);
+  photo.img.style.opacity = photo.dots ? clamp((fly - 0.93) / 0.07) : clamp((t - 0.25) / 0.3);
+  $('#stage').style.opacity = 1 - clamp(t / 0.3);
+  if (!photo.dots) return;
+  if (t < 0.02) photo.set = false;
+  else if (!photo.set) { photo.set = true; stage.draw(cam.v, {}); photo.dots.leave(stage.heads()); }
+  photo.dots.draw(photo.img.style.opacity >= 1 ? 0 : fly, b);
 }
 
 /* The page only draws while something is moving. */
@@ -189,10 +214,10 @@ function frame(now) {
   const show = scene === 'podium' && (play.on || (hand.inside && now - hand.seen < 2600)) ? 1 : 0;
   hand.show += (show - hand.show) * Math.min(1, dt * 7);
   hand.trail.push([hand.x, hand.y]); if (hand.trail.length > 16) hand.trail.shift();
-  stage.draw(cam.v, { intro: intro < 1 ? 1 - (1 - intro) ** 3 : 1, still: calm.matches, baton: calm.matches ? null : { tip: [hand.x, hand.y], trail: hand.trail, show: hand.show } });
+  reveal(cam);
+  if (photo.t < 0.35) stage.draw(cam.v, { intro: intro < 1 ? 1 - (1 - intro) ** 3 : 1, still: calm.matches, baton: calm.matches ? null : { tip: [hand.x, hand.y], trail: hand.trail, show: hand.show } });
 
-  const moving = play.on || intro < 1 || hand.show > 0.01 || stage.sections.some((s) => s.level > 0) || now - stir < 400;
-  // A family's scene keeps breathing for a few seconds, then rests.
+  const moving = play.on || intro < 1 || hand.show > 0.01 || busy || now - stir < 400;
   const resting = !play.on && now - stir > 6000;
   if (moving && !resting) requestAnimationFrame(frame); else running = false;
 }
@@ -238,20 +263,13 @@ $('#take').addEventListener('click', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.on) { stopMusic(); words(); } });
 window.addEventListener('scroll', wake, { passive: true });
-window.addEventListener('resize', () => { stage.resize(); wake(); });
+window.addEventListener('resize', () => { stage.resize(); if (photo.dots) { photo.dots.resize(); photo.set = false; } wake(); });
+photo.img.addEventListener('load', wake);
 calm.addEventListener('change', wake);
 
 /* ------------------------------------------------------------ the words */
 
-$$('[data-list]').forEach((el) => {
-  const names = FAMILIES.find(([f]) => f === el.dataset.list)[1].filter((n) => CONTENT.instruments[n]);
-  el.innerHTML = names.map((n) => `<li><b>${CONTENT.instruments[n]}</b> ${esc(n === 'Percussion' ? 'Percussion instruments' : CONTENT.instruments[n] === 1 ? n : plural(n))}</li>`).join('');
-});
-$$('[data-poster]').forEach((el) => { el.innerHTML = POSTERS[el.dataset.poster](); });
-
-const MYT = (date, time) => new Date(`${date}T${time || '00:00'}:00+08:00`);
-const say = (d, o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', ...o }).format(d);
-const clock = (d) => say(d, { hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '');
+const clock = (d) => when(d, { hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '');
 
 function calendarFile(c) {
   const z = (d) => d.toISOString().replace(/[-:]|\.\d+/g, '');
@@ -259,44 +277,55 @@ function calendarFile(c) {
   const to = c.end ? MYT(c.date, c.end) : new Date(from.getTime() + 2 * 3600e3);
   const clean = (s) => String(s || '').replace(/([\\;,])/g, '\\$1').replace(/\n/g, ' ');
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//STSO//Website//EN', 'BEGIN:VEVENT', `UID:${c.date}@stso`, `DTSTAMP:${z(new Date())}`, `DTSTART:${z(from)}`, `DTEND:${z(to)}`,
-    `SUMMARY:${clean(`${c.title}, Sam Tet Symphony Orchestra`)}`, `LOCATION:${clean(c.venue)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    `SUMMARY:${clean(`${own(c.title)}, Sam Tet Symphony Orchestra`)}`, `LOCATION:${clean(own(c.venue))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 function nextConcert() {
   const c = CONTENT.nextConcert;
   const el = $('#next-body');
   // Shown until the end of the day of the concert, Malaysia time.
   if (!c || MYT(c.date, '23:59') < new Date()) {
-    el.innerHTML = '<p class="big">The date isn’t set yet. When it is, you’ll find it here.</p>';
+    el.innerHTML = `<p class="big">${esc(say('next.none'))}</p>${safe(CONTENT.instagram) ? `<p class="acts"><a class="btn" href="${esc(CONTENT.instagram)}">${esc(say('next.follow'))}</a></p>` : ''}`;
     return;
   }
   const d = MYT(c.date, c.start);
-  el.innerHTML = `<article class="ticket"><div class="ticket-date"><b>${say(d, { day: 'numeric' })}</b><span>${say(d, { month: 'long' })}<br>${say(d, { year: 'numeric' })}</span></div>
-    <div class="ticket-main"><h3>${esc(c.title)}</h3><p>${say(d, { weekday: 'long' })}, ${clock(d)}${c.end ? ` to ${clock(MYT(c.date, c.end))}` : ''}</p><p>${esc(c.venue)}</p>${c.tickets ? `<p>${esc(c.tickets)}</p>` : ''}
-    <p class="acts"><a class="btn" id="ics" download="stso-concert.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(calendarFile(c))}">Add to my calendar</a>${/^https:\/\//.test(c.link || '') ? `<a class="btn line" href="${esc(c.link)}">Get tickets</a>` : ''}</p></div></article>`;
+  const hours = c.end ? say('next.to', { a: clock(d), b: clock(MYT(c.date, c.end)) }) : clock(d);
+  el.innerHTML = `<article class="ticket"><div class="ticket-date"><b>${esc(when(d, { day: 'numeric' }).replace(/\D/g, ''))}</b><span>${esc(when(d, { month: 'long' }))}<br>${esc(when(d, { year: 'numeric' }))}</span></div>
+    <div class="ticket-main"><h3>${esc(own(c.title))}</h3><p>${esc(when(d, { weekday: 'long' }))}, ${esc(hours)}</p><p>${esc(own(c.venue))}</p>${c.tickets ? `<p>${esc(own(c.tickets))}</p>` : ''}
+    <p class="acts"><a class="btn" id="ics" download="stso-concert.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(calendarFile(c))}">${esc(say('next.ics'))}</a>${safe(c.link) ? `<a class="btn line" href="${esc(c.link)}">${esc(say('next.tickets'))}</a>` : ''}</p></div></article>`;
 }
 nextConcert();
 
-$('#join-how').innerHTML = CONTENT.howToJoin
-  ? `<ol>${CONTENT.howToJoin.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : '<p>Ask a member or one of the orchestra’s teachers at SMJK Sam Tet.</p>';
-if (CONTENT.practice) $('#join-how').insertAdjacentHTML('beforeend', `<p>Practice: ${esc(CONTENT.practice)}.</p>`);
-
-const links = [['email', 'Email'], ['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube']]
-  .filter(([k]) => CONTENT[k] && (k === 'email' || /^https:\/\//.test(CONTENT[k])))
-  .map(([k, w]) => `<li><a href="${esc(k === 'email' ? `mailto:${CONTENT[k]}` : CONTENT[k])}">${w}</a></li>`);
-$('#contact').innerHTML = links.join('');
-$('#contact').hidden = !links.length;
-
-if (CONTENT.photos.length) {
-  $('#photos').hidden = false;
-  $('#photo-list').innerHTML = CONTENT.photos.map((p) => `<li><figure><img src="${esc(p.src)}" alt="${esc(p.alt)}" width="${Number(p.width)}" height="${Number(p.height)}" loading="lazy">${p.caption ? `<figcaption>${esc(p.caption)}</figcaption>` : ''}</figure></li>`).join('');
+/** The newest results of a year as three notes and more on a stave, lowest first. Press it to hear them. */
+const awardOf = (year) => AWARDS.reduce((found, a, k) => (a.year === year ? k : found), -1);
+function chord(k) {
+  const { notes } = AWARDS[k];
+  const y = (i) => 218 - i * 40;
+  const lines = [0, 1, 2, 3, 4].map((i) => `<line x1="0" x2="100%" y1="${238 - i * 40}" y2="${238 - i * 40}"/>`).join('');
+  const heads = notes.map((n, i) => `<g transform="translate(0 ${y(i)}) rotate(-20)"><ellipse rx="25" ry="18"/>${n === 'H' ? '<ellipse class="ring" rx="35" ry="27"/>' : ''}</g>`).join('');
+  return `<button type="button" class="item-chord" data-award="${k}"><svg width="100%" height="280" aria-hidden="true">${lines}<svg x="19%" y="0" overflow="visible"><g class="notes"><path d="M23 ${y(0) - 8}V${y(notes.length - 1) - 96}"/>${heads}</g></svg></svg><span class="btn">${esc(say('news.chord'))}</span></button>`;
 }
+const player = makePlayer();
+$('#news-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-award]');
+  if (!b) return;
+  const k = Number(b.dataset.award);
+  player.start((band, from, to, zero) => { if (from === 0) chordOf(k).forEach(([voice, pitch, loud], i) => band.play(voice, zero + i * 0.09, 2.6, pitch, loud * 1.3)); }, 4);
+  b.classList.remove('is-on'); void b.offsetWidth; b.classList.add('is-on'); // starts the notes' jump again
+});
 
-if (new URLSearchParams(location.search).has('draft')) {
-  const missing = WANTED.filter(([k]) => !CONTENT[k] || CONTENT[k].length === 0);
-  document.body.insertAdjacentHTML('beforeend', `<aside class="draft" aria-label="Still missing"><details open><summary>${missing.length} things still missing</summary><ul>${missing.map(([, w]) => `<li>${w}</li>`).join('')}</ul><p>Add them in website/js/content.js. Visitors don’t see this list.</p></details></aside>`);
-}
+const news = CONTENT.news.slice(0, 2);
+$('#news-list').innerHTML = news.map((n) => {
+  const d = MYT(n.date);
+  const p = n.photo;
+  const k = p || !n.award ? -1 : awardOf(n.award);
+  return `<article class="item${p ? ' has-photo' : ''}">${k >= 0 ? chord(k) : ''}${p ? `<img src="${esc(p.src)}" alt="${esc(own(p.alt))}" width="${Number(p.width)}" height="${Number(p.height)}" loading="lazy">` : ''}
+    <div class="item-words"><p class="item-date"><time datetime="${esc(n.date)}">${esc(when(d, { day: 'numeric', month: 'long', year: 'numeric' }))}</time></p><h3>${esc(own(n.title))}</h3><p>${esc(own(n.text))}</p>${safe(n.link) ? `<p><a href="${esc(n.link)}">${esc(say('news.link'))}</a></p>` : ''}</div></article>`;
+}).join('');
+$('#news').hidden = !news.length;
+
+$('#wall-list').innerHTML = SHOWS.slice(0, 6).map((s) => `<li style="--bg:${s.bg}"><a href="concerts.html#${s.id}">${art(s, true)}<span class="wall-name"><b>${esc(s.name)}</b> ${s.year}</span></a></li>`).join('');
 
 stage.resize();
 words();
-document.documentElement.classList.add('ready');
+ready();
 wake();
