@@ -43,7 +43,12 @@ Members with a `committee_post` see **Committee** in the menu after signing in, 
 
 ### Case labels
 
-**Case labels** prints stickers for the instrument cases on ordinary A4 sticker sheets (21 or 8 on a sheet). Each has the case number and a QR code that opens the instrument, for example `#/i/Violin-7`. Members see whether it is free and can borrow it. Committee members also see who has had it. Someone who is not signed in sees that it belongs to the orchestra and where to hand it in. **Decide the final web address first** (`LABEL_SITE` in [web/js/labels.js](web/js/labels.js)): printed stickers cannot be changed.
+**Case labels** makes stickers for the instrument cases. Each has the STSO crest on a black plate, the case number, the school office's phone number and a QR code that opens the instrument, for example `#/i/Violin-7`. At a competition, anyone can see whose case it is. Members who scan it see whether the instrument is free and can borrow it. Committee members also see who has had it. Someone who is not signed in sees that it belongs to the orchestra and where to hand it in. **Only STSO** makes a label without an instrument, for stands and boxes.
+
+- **On the small label printer:** choose the size printed on the roll, save the labels as pictures, and print them from the printer's own phone app. The pictures are pure black and white, at 203 dots per inch and up to 48 mm wide. A PDF and an Excel list are there for apps that prefer them.
+- **On A4 sticker sheets:** 21 or 8 on a sheet, from the browser's print window.
+
+**Decide the final web address first** (`LABEL_SITE` in [web/js/labels.js](web/js/labels.js)): printed stickers cannot be changed. The phone number is `OFFICE` in [web/js/rules.js](web/js/rules.js). Print one label and scan it with a phone before printing the rest.
 
 The old committee PIN sign-in (`stso_portal.set_committee_pin`, `committee/*` routes) stays installed until the [cutover](#deploying-the-student-login) and is then retired.
 
@@ -183,14 +188,14 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/12_payment_proofs.sql` | Receipt storage, fee checks, teacher review, student submission and status handlers | SQL / PL/SQL / ORDS |
 | `sql/13_student_login.sql` | Student sign-in: `member_account`, `member_session`, package `stso_auth` (PBKDF2 passwords, lockouts, teacher actions) and the `auth/*` and `me/*` routes | SQL / PL/SQL / ORDS |
 | `sql/14_login_tests.sql` | 39 tests for the student sign-in (`L01`–`L39`). Optional, run after `13` on sample data | Testing |
-| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `website.test.mjs` (the official website), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a copy of APEX page 1) | Testing |
+| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a copy of APEX page 1) | Testing |
 | `.github/workflows/tests.yml` | Runs every test on GitHub for each push and pull request (free) | Testing |
 | `run_all.sql` | Runs 00 to 07 in one go | |
 | `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts, receipts, the **Student logins** panel and Larger Text control | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
 | `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. Every page needs a signed-in student | |
-| `website/` | The official STSO website: a stage the visitor can conduct, past concerts, the next concert and how to join. No database and no build step. The committee edits only `website/js/content.js` | |
+| `website/` | The official STSO website in English, Chinese and Malay: a stage the visitor can conduct, the orchestra's story, its awards as music, past concerts and how to join. No database and no build step. The committee edits `content.js`, `shows.js` and `awards.js` in `website/js/` | |
 | `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `password.js` (the student password rules, same as `sql/13`), `stage.js` (curtain, spotlight, gold dust; off unless turned on under Display), `plan.js`, `seating.js` and `stagebox.js` (the seating plan), `chart.js` (committee charts), `labels.js` and `qr.js` (case labels), `app.js` (installing and the no-internet notice), `demo.js` and `demo-data.js` (demo mode, see below), `pages/*.js` (one file per page, including `login.js`) | |
 | `web/css/` | `tokens.css` (colours, fonts, sizes for both themes), `base.css`, `components.css`, `pages.css`, `committee.css`, `print.css` | |
 | `web/sw.js`, `web/manifest.webmanifest`, `web/vercel.json` | Let phones install the site and open it without a signal (only the site's own files are kept, never data), and the security headers Vercel sends | |
@@ -217,11 +222,21 @@ To publish the student site, run `vercel deploy --prod` from `web/` with the STS
 
 ### The official STSO website
 
-`website/` is its own site with its own address. Run `npm run demo` and open <http://localhost:8082/>, or add `?draft` to see a list of what is still missing.
+`website/` is its own site with its own address: Home, Our story, Concerts and Join, in English, Chinese and Malay. Run `npm run demo` and open <http://localhost:8082/>, or add `?draft` to see what is still missing and which facts need checking.
 
-- **To change it,** edit [website/js/content.js](website/js/content.js): the next concert, how to join, practice times, contact details and approved photos. Anything left as `null` is hidden or described honestly ("The date isn't set yet").
-- **What is real:** the three past concerts come from articles in The Star, linked on the page. The posters are drawings made for the site. The number of players comes from the instrument list. The music is Beethoven's "Ode to Joy", played by the browser, so there is no recording to license.
-- **Before publishing:** the committee confirms the facts, fills in the missing parts and agrees that the instrument counts may be public. Then create a second Vercel project with `website/` as its folder. For link previews on WhatsApp and Facebook, change `og:image` in `website/index.html` to the full address.
+| To change | Edit |
+|---|---|
+| The next concert, news, how to join, practice times, contact details, recordings, photos | [website/js/content.js](website/js/content.js) |
+| Past concerts and the colours of their stage lights | [website/js/shows.js](website/js/shows.js) |
+| Competition results | [website/js/awards.js](website/js/awards.js) |
+| Chinese and Malay words (the English is in the pages) | [website/js/words.js](website/js/words.js) |
+
+Anything left as `null` is hidden or described honestly ("The date isn't set yet"). After a change, run `npm test`: it finds missing translations, missing photos and text that no longer fits.
+
+- **Where the facts come from:** the orchestra's 2024 draft website, its public Instagram posts and articles in The Star, linked on the page. Some of them disagree, such as the founding year (2004 or 2006). `?draft` lists those.
+- **Photos:** they come from the draft website and the orchestra's Instagram. This repository is public, so the players' faces are blurred. Clear faces need the school's and the parents' permission first.
+- **Music:** Beethoven's "Ode to Joy", played by the browser, so there is no recording to license. The concert recordings are the orchestra's own YouTube videos, which load only after a visitor presses play.
+- **Before publishing:** the committee checks the `?draft` list, the school agrees to the photos, and someone who speaks each language reads the Chinese and Malay. Then create a second Vercel project with `website/` as its folder. For link previews on WhatsApp and Facebook, change `og:image` in the four pages to the full address.
 
 ### Try it without Oracle (demo mode)
 

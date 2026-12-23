@@ -2,7 +2,7 @@
 
 The look shared by the student website (`web/`), the committee area and the teachers' APEX app (`apex/stso.css`). The official website (`website/`) uses it too.
 
-> The Google Sites page at `sites.google.com/view/stso-official-website` is an **unpublished draft**. Do not link to it or quote its facts (founding year, award counts, concert numbers, hashtags, social handles) until the committee confirms them.
+> The Google Sites page at `sites.google.com/view/stso-official-website` is an **unpublished draft from 2024**. Do not link to it. The official website uses its facts, and lists the ones that disagree under `?draft`. Do not quote them elsewhere until the committee confirms them.
 
 ---
 
@@ -11,6 +11,7 @@ The look shared by the student website (`web/`), the committee area and the teac
 - **Name:** Sam Tet Symphony Orchestra (STSO)
 - **School:** SMJK Sam Tet, Ipoh
 - **Mark:** the gold S-clef crest (`web/assets/stso-mark.png`)
+- **Mark in one colour:** a black plate with the crest and STSO cut out of it in white (`web/js/crest.js`, drawn as a shape, so it stays sharp at any size). It is on every case label. Other orchestras have black cases too, so keep the plate large.
 
 ---
 
@@ -41,6 +42,10 @@ The orchestra's seating plan is the signature of both websites. Every instrument
 
 Gold is too pale for text on white, so links are black with a gold underline. Status colours (`--free`, `--wait`, `--go`, `--late`, `--fix`, `--done`) are always paired with words, never colour alone. Charts use one colour (`--seat`); red is only for overdue.
 
+### Official website (`website/`)
+
+The same look, with the stage as the whole page. Each past concert lights the Concerts page in its own two colours (`lights` in `website/js/shows.js`), and those pages may use the concert's own background. Everywhere else, keep to black, white and the crest's yellow to orange. Chinese uses the phone's or computer's own font.
+
 ### Teachers' app (`apex/stso.css`)
 
 Royal blue (`#2563eb`) is the floor behind the title and the four task tabs, and the colour of main actions. The open tab takes the colour of the page, so it runs into its list. Dark mode uses navy. Same font as the websites. Its variables are prefixed `--stso-` and feed the Universal Theme `--ut-*` / `--a-*` variables.
@@ -56,4 +61,4 @@ Royal blue (`#2563eb`) is the floor behind the title and the four task tabs, and
 - `fonts/archivo.woff2` (90 KB) and its licence. `website/assets/` and the APEX static files hold copies.
 - `web/sam-tet.webp` (`819×244`): SMJK Sam Tet building, used behind the teachers' dashboard banner.
 
-Real orchestra and concert photos would lift both sites the most. Add them to `web/assets/` once the committee approves them.
+`website/assets/photos/` holds the photos of the official website. The players' faces are blurred, because this repository is public. Real photos lift both sites the most: add more once the school and the parents agree.
