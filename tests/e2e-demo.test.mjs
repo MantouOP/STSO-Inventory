@@ -475,9 +475,24 @@ describe('student website in demo mode', () => {
       ['committee', 1, '#/committee'],
       ['case labels', 1, '#/committee/labels'],
       ['one instrument', 1, '#/i/Violin-7'],
+      ['signing for a loan', 0, '#/borrow', async (page) => {
+        await toSign(page);
+        await page.click('.wizard-nav button[type="submit"]'); // with both problems shown
+        await page.waitForSelector('.field-err');
+      }],
+      ['what was signed', 0, '#/borrow', async (page) => {
+        await toSign(page);
+        await sign(page);
+        await page.check('#b-agree');
+        await page.click('.wizard-nav button[type="submit"]');
+        await page.waitForSelector('.sent-sign .ink');
+        await myRequests(page);
+        await page.click('.req-card [data-action="signed"]');
+        await page.waitForSelector('.signed-box .ink path');
+      }],
     ];
     for (const scheme of ['light', 'dark']) {
-      for (const [name, who, hash] of PAGES) {
+      for (const [name, who, hash, then] of PAGES) {
         it(`${name}, ${scheme} theme: no serious or critical problems`, async (t) => {
           if (!axePath) { if (process.env.CI) throw new Error('axe-core is not installed'); t.skip('axe-core is not installed'); return; }
           const page = await open(t, { scheme });
@@ -485,6 +500,7 @@ describe('student website in demo mode', () => {
           if (who !== null) await signInAs(page, who);
           await page.goto(`${base}/?demo${hash}`);
           await page.waitForFunction(() => !document.querySelector('#view .skeleton, #view [aria-busy="true"]'));
+          if (then) await then(page);
           await page.waitForTimeout(300);
           await page.evaluate(readFileSync(axePath, 'utf8')); // not a <script>: the site's security policy blocks those
           const found = await page.evaluate(async () => {

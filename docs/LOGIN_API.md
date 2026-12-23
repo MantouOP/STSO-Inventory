@@ -64,6 +64,8 @@ When `me.committee` is true, the response also has:
 - `instruments` rows with `holder`, `holder_class`, `loan_id`, `borrow_date` added
 - `loans`: the same rows as `committee/data` returns today
 
+Dates are `YYYY-MM-DD` (the old `GET` routes add `T00:00:00Z`; the pages read only the first 10 letters). In a list, a value that is empty can be missing instead of null, so the pages must accept both.
+
 `proof_status` and `proof_reject_reason` are null when `payment_proof` does not exist. Use dynamic SQL or a check on `user_tables`, so `13` works with or without `12`.
 
 401 → `{"ok":false,"message":"Please sign in again."}`. 403 → must change password.

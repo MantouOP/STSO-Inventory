@@ -398,6 +398,7 @@ BEGIN
             zt.code || ' is repaired and can be lent again. 45.5 free');
     zt.yes('the note about the damage is gone from its remark', zt.val('$.item.remark') IS NULL);
     zt.ajax('store_repairs');
+    zt.show('store_repairs after');
     zt.same('the year adds up', zt.val('$.years[0].repairs') || ', RM' || zt.val('$.years[0].cost_rm'), '1, RM45.5');
 
     -- an account that is not on the Teachers list has to say who it is
@@ -438,7 +439,7 @@ BEGIN
     zt.field('token', zt.tok);
     zt.post('committee/data', 200);
     zt.field('token', zt.tok);
-    stub_http.post('committee/logout');
+    zt.post('committee/logout', 200);
     zt.field('token', zt.tok);
     zt.post('committee/data', 401);
 

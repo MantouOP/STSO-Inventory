@@ -418,6 +418,7 @@ CREATE OR REPLACE PACKAGE BODY stub_http AS
         v_n       INTEGER;
         v_number  NUMBER;          -- empty, like a field that was not sent
         v_text    VARCHAR2(1);
+        v_answers BOOLEAN := FALSE;
     BEGIN
         DBMS_SQL.PARSE(v_cur, v_src, DBMS_SQL.NATIVE);
         FOR i IN 1 .. REGEXP_COUNT(v_src, c_name, 1, 'i') LOOP
@@ -425,6 +426,7 @@ CREATE OR REPLACE PACKAGE BODY stub_http AS
             BEGIN
                 IF v_name = 'status_code' THEN
                     DBMS_SQL.BIND_VARIABLE(v_cur, v_name, v_number);
+                    v_answers := TRUE;
                 ELSIF g_form.EXISTS(v_name) THEN
                     DBMS_SQL.BIND_VARIABLE(v_cur, v_name, g_form(v_name), 32767);
                 ELSE
@@ -438,7 +440,10 @@ CREATE OR REPLACE PACKAGE BODY stub_http AS
         g_status := NULL;
         apex_json.initialize_clob_output;
         v_n := DBMS_SQL.EXECUTE(v_cur);
-        DBMS_SQL.VARIABLE_VALUE(v_cur, 'status_code', g_status);
+        IF v_answers THEN
+            DBMS_SQL.VARIABLE_VALUE(v_cur, 'status_code', g_status);
+        END IF;
+        g_status := NVL(g_status, 200);   -- as ORDS does
         DBMS_SQL.CLOSE_CURSOR(v_cur);
         g_body := apex_json.get_clob_output;
         apex_json.free_output;

@@ -29,7 +29,12 @@ function collect(value, into, at = '') {
 
 const real = new Map();
 const pretend = new Map();
-const note = (all, job, answer) => collect(answer, all.get(job) || all.set(job, new Map()).get(job));
+// These three answer with the same instrument card (stso_store.write_item).
+const SAME = { store_damage: 'store_find', store_fixed: 'store_find' };
+const note = (all, name, answer) => {
+  const job = SAME[name] || name;
+  collect(answer, all.get(job) || all.set(job, new Map()).get(job));
+};
 
 for (const [, job, , json] of readFileSync(process.argv[2], 'utf8').matchAll(/^JSON (\S+)( [a-z ]+)? (\{.*\})\s*$/gm)) note(real, job, JSON.parse(json));
 
