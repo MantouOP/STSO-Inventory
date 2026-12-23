@@ -16,6 +16,7 @@
     return node;
   }
 
+  const here = document.currentScript?.src; // the scanner's file sits next to this one
   const sizeKey = 'stso-teachers-large';
   const teacherKey = 'stso-teachers-name';
   const root = document.documentElement;
@@ -45,6 +46,7 @@
     arrow: 'M5 12h14m-6-6 6 6-6 6',
     menu: 'M4 6h16M4 12h16M4 18h16',
     display: 'M2 18 8 4l6 14M4 13h8M16 10h6m-3 0v8',
+    scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M13.5 9v6M16 9v6',
     key: 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4'
   };
   function icon(name) {
@@ -173,6 +175,27 @@
       const main = card.querySelector('.todo-main') || card;
       main.append(copyBtn);
     }
+  }
+
+  /** Asks TODO_ACTION for one job. An error carries words that can be shown as they are. */
+  async function ask(job, fields = {}, missing = 'This is not installed on the database yet.') {
+    let result;
+    try {
+      result = await apex.server.process('TODO_ACTION', { x01: job, ...fields }, { dataType: 'json' });
+    } catch {
+      result = null;
+    }
+    if (!result || typeof result !== 'object') {
+      const error = new Error('Could not reach the database. Check the connection and try again.');
+      error.network = true;
+      throw error;
+    }
+    if (!result.ok) {
+      const error = new Error(result.message === 'Unknown job.' ? missing : result.message || 'That did not work. Try again.');
+      error.missing = result.message === 'Unknown job.';
+      throw error;
+    }
+    return result;
   }
 
   async function receiptRequest(job, proof = {}, reason = '') {
@@ -394,6 +417,159 @@
     }
   }
 
+  // ---------- What the student signed on the website (docs/LOGIN_API.md) ----------
+  /** The signature as a drawing. It is kept as "M12 80L14 78": whole numbers in a 600 by 240 box. */
+  function signature(d, name) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'stso-ink');
+    svg.setAttribute('viewBox', '0 0 600 240');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Signature of ' + name);
+    if (!/^M[ML0-9 ]+$/.test(d || '')) return svg;
+    const path = document.createElementNS(ns, 'path');
+    // Corners rounded off, as on the website (smooth in web/js/sign.js)
+    path.setAttribute('d', d.slice(1).split('M').map(stroke => {
+      const p = stroke.split('L').map(point => point.split(' ').map(Number));
+      const end = p[p.length - 1];
+      if (p.length < 3) return 'M' + p[0] + 'L' + end;
+      return 'M' + p[0] + p.slice(1, -1).map((q, i) => {
+        const next = p[i + 2];
+        return 'Q' + q + ' ' + (next === end ? end : [(q[0] + next[0]) / 2, (q[1] + next[1]) / 2]);
+      }).join('');
+    }).join(''));
+    svg.append(path);
+    return svg;
+  }
+
+  /** "12 Dec 2026, 15:05" from the database's own text. */
+  function dateTime(text) {
+    const s = stamp(text);
+    return s ? dayName(s, true) + (s.time ? ', ' + s.time : '') : '';
+  }
+
+  /** One line on a card: the signature, who and when, and the whole slip behind a button. */
+  function signedLine(item) {
+    const line = element('div', 'stso-signed');
+    if (item.signature) line.append(signature(item.signature, item.signed_name));
+    const words = element('p', '');
+    words.append(element('b', '', item.how === 'Typed' ? 'Signed by typing their name' : 'Signed on the website'),
+      ' ' + dateTime(item.signed_at));
+    line.append(words, button('t-Button stso-view-proof', 'See what they signed', () => showAgreement(item.loan_id)));
+    return line;
+  }
+
+  async function attachSignatures(todo) {
+    let items;
+    try {
+      ({ items } = await ask('sign_list'));
+    } catch {
+      return; // Not installed, or no connection. The cards work without it.
+    }
+    if (!todo.isConnected || !Array.isArray(items)) return;
+    const signed = new Map(items.map(item => [String(item.loan_id), item]));
+    for (const card of todo.querySelectorAll(':is(#todo-decide, #todo-handover) .todo-card')) {
+      const main = card.querySelector('.todo-main');
+      const item = signed.get(card.querySelector('[data-loan]')?.dataset.loan);
+      main?.append(item ? signedLine(item) : element('p', 'stso-unsigned', card.closest('#todo-handover')
+        ? 'Not signed on the website. Have them sign the paper form before they take it.'
+        : 'Not signed on the website.'));
+    }
+  }
+
+  /** The slip as it was signed. Prints on its own, for the paper file. */
+  async function showAgreement(loanId) {
+    const dlg = element('dialog', 'stso-receipt-modal stso-agreement');
+    const title = element('h3', '', 'Signed slip for request ' + loanId);
+    title.id = 'stso-agreement-title';
+    dlg.setAttribute('aria-labelledby', title.id);
+    const status = element('p', 'todo-hint', 'Loading…');
+    status.setAttribute('role', 'status');
+    const body = element('div', 'stso-agreement-body');
+    const acts = element('div', 'todo-acts');
+    acts.append(button('t-Button', 'Close', () => dlg.close()));
+    dlg.append(title, status, body, acts);
+    dlg.addEventListener('close', () => dlg.remove(), { once: true });
+    document.body.append(dlg);
+    dlg.showModal();
+    let slip;
+    try {
+      slip = await ask('sign_view', { x02: String(loanId) });
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    }
+    status.remove();
+    if (slip.changed) {
+      body.append(element('p', 'stso-slip-warn',
+        'This request was changed after they signed. Check the instruments and the return date below.'));
+    }
+    const facts = element('dl', 'stso-facts');
+    const fact = (label, value) => {
+      const row = element('div', '');
+      row.append(element('dt', '', label), element('dd', '', value));
+      facts.append(row);
+    };
+    fact('Student', slip.signed_name + (slip.class_name ? ' (' + slip.class_name + ')' : ''));
+    for (const item of slip.items) fact(item.instrument_code, 'RM' + Number(item.price_rm).toLocaleString('en-MY') + ' if lost or damaged');
+    fact('Return by', dateTime(slip.due_date));
+    if (slip.fee_rm != null) fact('Fee', 'RM' + slip.fee_rm);
+    const promise = element('div', 'stso-promise');
+    const show = lang => {
+      const list = element('ol', '');
+      list.lang = lang;
+      for (const text of slip.terms[lang].split('\n').filter(Boolean)) list.append(element('li', '', text));
+      other.textContent = lang === 'en' ? 'Bahasa Malaysia' : 'English';
+      other.onclick = () => show(lang === 'en' ? 'ms' : 'en');
+      promise.replaceChildren(element('h4', '', 'What they promised'), list, other);
+    };
+    const other = element('button', 'stso-lbtn');
+    other.type = 'button';
+    show('en');
+    const by = element('div', 'stso-signed is-large');
+    if (slip.signature) by.append(signature(slip.signature, slip.signed_name));
+    by.append(element('p', '', (slip.how === 'Typed' ? 'Signed by typing their name, ' : 'Signed on the website, ') + dateTime(slip.signed_at)
+      + (slip.erased_on ? '. The drawing was deleted on ' + dateTime(slip.erased_on) + '.' : '')));
+    body.append(facts, promise, by);
+    acts.append(button('t-Button t-Button--hot', 'Print slip', () => {
+      const paper = element('article', 'stso-paper');
+      paper.append(element('h1', '', 'Sam Tet Symphony Orchestra: instrument loan ' + loanId), ...[...body.children].map(node => node.cloneNode(true)));
+      printSheet([paper]);
+    }));
+  }
+
+  // ---------- The label scanner (docs/SCANNER.md) ----------
+  const SCAN_HASH = '#scan';
+  let scanner = null;
+
+  async function openScan(opener) {
+    if (scanner) return;
+    scanner = 'loading';
+    try {
+      const { openScanner } = await import(new URL('stso-scan.js', here).href);
+      // The phone's Back button closes the scanner, as it does Student logins.
+      const onBack = () => { if (location.hash !== SCAN_HASH) scanner?.close?.(); };
+      scanner = openScanner({ element, button, ask, dateTime, signedLine, printSheet, choose: (...task) => openTask(...task) }, () => {
+        scanner = null;
+        window.removeEventListener('popstate', onBack);
+        root.classList.remove('stso-modal-open');
+        if (location.hash === SCAN_HASH) {
+          if (history.state?.stsoScan) history.back();
+          else history.replaceState(history.state, '', location.pathname + location.search);
+        }
+        if (opener?.isConnected) opener.focus();
+      });
+      window.addEventListener('popstate', onBack);
+      root.classList.add('stso-modal-open');
+      if (location.hash !== SCAN_HASH) history.pushState({ stsoScan: true }, '', SCAN_HASH);
+    } catch {
+      scanner = null;
+      apex.message.clearErrors();
+      apex.message.showErrors([{ type: 'error', location: 'page', unsafe: false,
+        message: 'Could not open the scanner. Check the connection and try again.' }]);
+    }
+  }
+
   // ---------- Student logins (docs/LOGIN_API.md, "Teachers' app actions") ----------
   // Temporary passwords live only in the open panel's memory. Nothing is saved in the browser,
   // and everything is dropped when the panel closes.
@@ -488,43 +664,26 @@
   }
 
   // Only this sheet prints (see @media print in stso.css). It is removed after printing.
-  function clearSlipSheet() {
-    slipSheet?.remove();
-    slipSheet = null;
-    document.body.classList.remove('stso-printing-slips');
-  }
-  function printSlips(list) {
+  function printSheet(nodes) {
     clearSlipSheet();
     slipSheet = element('div', 'stso-slip-sheet');
     slipSheet.setAttribute('aria-hidden', 'true');
-    slipSheet.append(...list.map(slipCard));
+    slipSheet.append(...nodes);
     document.body.append(slipSheet);
     document.body.classList.add('stso-printing-slips');
     window.addEventListener('afterprint', clearSlipSheet, { once: true });
     window.print();
   }
-
-  async function loginRequest(job, memberId, email) {
-    let result;
-    try {
-      result = await apex.server.process('TODO_ACTION', {
-        x01: job, x02: memberId == null ? '' : String(memberId), x03: email || ''
-      }, { dataType: 'json' });
-    } catch {
-      result = null;
-    }
-    if (!result || typeof result !== 'object') {
-      const error = new Error('Could not reach the database. Check the connection and try again.');
-      error.network = true;
-      throw error;
-    }
-    if (!result.ok) {
-      throw new Error(result.message === 'Unknown job.'
-        ? 'Student logins are not installed on the database yet.'
-        : result.message || 'That did not work. Press Refresh list and try again.');
-    }
-    return result;
+  function clearSlipSheet() {
+    slipSheet?.remove();
+    slipSheet = null;
+    document.body.classList.remove('stso-printing-slips');
   }
+  const printSlips = list => printSheet(list.map(slipCard));
+
+  const loginRequest = (job, memberId, email) => ask(job, {
+    x02: memberId == null ? '' : String(memberId), x03: email || ''
+  }, 'Student logins are not installed on the database yet.');
 
   // Student logins fills the screen like a page of its own. It has its own address
   // (#student-logins), so the browser's Back button closes it and the address can
@@ -1269,15 +1428,17 @@
       'Rental Rates': 'SHORT / LONG fee bands'
     };
     const menu = panel('All Records', 'menu');
-    const loginsLink = button('stso-page-link', null, () => {
-      const details = menu.parentElement;
-      details.open = false;
-      openStudentLogins(details.querySelector('summary'));
-    });
-    loginsLink.setAttribute('aria-haspopup', 'dialog');
-    loginsLink.append(element('span', 'stso-link-title', 'Student logins'),
-      element('span', 'stso-link-sub', 'Website passwords for members'));
-    menu.append(loginsLink);
+    for (const [title, note, open] of [['Scan a label', 'Hand over, take back, count the store', openScan],
+      ['Student logins', 'Website passwords for members', openStudentLogins]]) {
+      const link = button('stso-page-link', null, () => {
+        const details = menu.parentElement;
+        details.open = false;
+        open(details.querySelector('summary'));
+      });
+      link.setAttribute('aria-haspopup', 'dialog');
+      link.append(element('span', 'stso-link-title', title), element('span', 'stso-link-sub', note));
+      menu.append(link);
+    }
     for (const link of links) {
       const name = link.textContent.trim();
       const itemBtn = button('stso-page-link', null, () => link.click());
@@ -1330,26 +1491,31 @@
     const grid = element('div', 'stso-tasks');
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Choose a task');
-    // Student logins sit beside the title: a separate job, opened in its own panel.
+    // The scanner and Student logins sit beside the title: each fills the screen when it is open.
     const more = element('div', 'stso-more');
-    const logins = button('stso-open-logins', null, () => openStudentLogins(logins));
-    logins.setAttribute('aria-haspopup', 'dialog');
-    const keyBadge = element('span', 'stso-task-icon');
-    keyBadge.append(icon('key'));
-    const loginWords = element('span', 'stso-task-words');
-    loginWords.append(element('span', 'stso-task-title', 'Student logins'),
-      element('span', 'stso-task-count', 'Create, reset or unlock website passwords'));
-    const loginArrow = element('span', 'stso-arrow');
-    loginArrow.append(icon('arrow'));
-    logins.append(keyBadge, loginWords, loginArrow);
-    more.append(logins);
+    const [scan, logins] = [
+      ['stso-open-scan', 'scan', 'Scan a label', 'Hand over, take back or count with your phone', openScan],
+      ['stso-open-logins', 'key', 'Student logins', 'Create, reset or unlock website passwords', openStudentLogins]
+    ].map(([name, symbol, title, note, open]) => {
+      const opener = button('stso-open ' + name, null, () => open(opener));
+      opener.setAttribute('aria-haspopup', 'dialog');
+      const badge = element('span', 'stso-task-icon');
+      badge.append(icon(symbol));
+      const words = element('span', 'stso-task-words');
+      words.append(element('span', 'stso-task-title', title), element('span', 'stso-task-count', note));
+      opener.append(badge, words);
+      return opener;
+    });
+    more.append(scan, logins);
     header.append(more, grid);
     region.before(header);
-    if (location.hash === LOGINS_HASH) openStudentLogins(logins);
-    // A bookmark or the Forward button can bring the address back while Home is open.
-    window.addEventListener('hashchange', () => {
+    // A bookmark or the Forward button can bring an address back while Home is open.
+    const byAddress = () => {
       if (location.hash === LOGINS_HASH && !loginPanel) openStudentLogins(logins);
-    });
+      if (location.hash === SCAN_HASH) openScan(scan);
+    };
+    byAddress();
+    window.addEventListener('hashchange', byAddress);
     const report = main.querySelector('.t-IRR-region');
     if (report) {
       const stock = element('div', 'stso-stock');
@@ -1371,6 +1537,8 @@
     return grid;
   }
 
+  let openTask = () => {}; // set by mount: shows one of the four lists, filtered
+
   function mount() {
     addTextControl();
     const main = document.querySelector('.t-Body-contentInner');
@@ -1384,6 +1552,7 @@
       simplifyForms(todo);
       payments(todo);
       attachPaymentProofs(todo);
+      attachSignatures(todo);
       if (!grid) grid = addDashboard(main, region);
       const views = tasks.map(([key, title, symbol, unit]) => {
         const section = todo.querySelector('#todo-' + key);
@@ -1420,6 +1589,14 @@
       }
       grid.replaceChildren(...views.map(view => view.tile));
       choose(selected || views.find(view => Number(view.count) > 0)?.key || 'decide');
+      openTask = (key, search) => {
+        choose(key);
+        const box = todo.querySelector('#todo-' + key + ' .stso-search');
+        if (!box) return;
+        box.value = search;
+        box.dispatchEvent(new Event('input'));
+        box.focus();
+      };
     }
     // Dynamic Content replaces the whole list after a save. Keep the chosen job open.
     new MutationObserver(render).observe(region, { childList: true, subtree: true });

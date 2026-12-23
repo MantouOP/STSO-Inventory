@@ -5,7 +5,8 @@
 -- The home page of the teachers' app lists every job waiting for a
 -- teacher, each with its own button, so nobody has to edit records:
 --   requests to decide        -> Approve / Reject (with a reason)
---   instruments to hand over  -> Handed over (the member signs the slip)
+--   instruments to hand over  -> Handed over (the member signed on the website,
+--                                or signs the paper slip now)
 --   fees not paid yet         -> Paid
 --   instruments out on loan   -> Returned (the teacher signs it in,
 --                                notes its condition; the loan closes
@@ -370,7 +371,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         -- 2. instruments to hand over
         add('<section class="todo-sec" id="todo-handover"><h2 class="todo-h">Instruments to hand over '
             || '<span class="todo-n' || CASE WHEN v_handover > 0 THEN ' is-due' END || '">' || v_handover || '</span></h2>'
-            || '<p class="todo-hint">Approved and waiting to be collected. Press Handed over when the member signs the slip and takes the instrument.</p>');
+            || '<p class="todo-hint">Approved and waiting to be collected. Press Handed over when the member takes the instrument. If they did not sign on the website, have them sign the paper slip first.</p>');
         IF v_handover = 0 THEN
             add('<p class="todo-empty">Nothing to hand over.</p>');
         END IF;
@@ -443,7 +444,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                     || '<label class="todo-label" for="todo-c' || r.loan_id || v_n || '">Condition now</label>'
                     || '<select class="todo-select todo-cond" id="todo-c' || r.loan_id || v_n || '">'
                     || '<option value="">As before</option><option>Good</option><option>Fair</option><option>Damaged</option></select>'
-                    || '<label class="todo-label" for="todo-n' || r.loan_id || v_n || '">Note (optional)</label>'
+                    || '<label class="todo-label" for="todo-n' || r.loan_id || v_n || '">Note (optional). Students can see it, so leave names out.</label>'
                     || '<input type="text" class="todo-input" id="todo-n' || r.loan_id || v_n || '" maxlength="150" '
                     || 'placeholder="e.g. one string missing">'
                     || '<div class="todo-panel-acts"><button type="button" class="t-Button t-Button--hot" data-todo="return" data-loan="'
@@ -540,21 +541,30 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         v_cond     VARCHAR2(12)  := SUBSTR(apex_application.g_x06, 1, 12);
         v_msg      VARCHAR2(400);
         v_closed   PLS_INTEGER;
+        v_other    VARCHAR2(60);
     BEGIN
         v_loan := TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR);
         IF v_teacher IS NULL THEN
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
         END IF;
 
-        -- Optional migration 13 (student logins) is installed after this package.
-        IF v_job LIKE 'login\_%' ESCAPE '\' THEN
-            EXECUTE IMMEDIATE 'BEGIN stso_auth.teacher_ajax; END;';
-            RETURN;
-        END IF;
-        -- Optional migration 12 is installed after this package.
-        IF v_job IN ('proof_list','proof_image','proof_verify','proof_reject') THEN
-            EXECUTE IMMEDIATE 'BEGIN stso_receipts.ajax; END;';
-            RETURN;
+        -- Jobs of the optional migrations (12, 13, 15 and 16), which are installed after
+        -- this package. Each one answers for itself. When its package is not there the
+        -- job falls through to "Unknown job.", which the page shows as "not installed".
+        v_other := CASE
+                       WHEN v_job LIKE 'proof\_%' ESCAPE '\' THEN 'STSO_RECEIPTS.AJAX'
+                       WHEN v_job LIKE 'login\_%' ESCAPE '\' THEN 'STSO_AUTH.TEACHER_AJAX'
+                       WHEN v_job LIKE 'sign\_%'  ESCAPE '\' THEN 'STSO_SIGN.TEACHER_AJAX'
+                       WHEN v_job LIKE 'store\_%' ESCAPE '\' THEN 'STSO_STORE.TEACHER_AJAX'
+                   END;
+        IF v_other IS NOT NULL THEN
+            SELECT COUNT(*) INTO v_closed FROM user_objects
+             WHERE object_type = 'PACKAGE BODY'
+               AND object_name = SUBSTR(v_other, 1, INSTR(v_other, '.') - 1);
+            IF v_closed > 0 THEN
+                EXECUTE IMMEDIATE 'BEGIN ' || v_other || '; END;';
+                RETURN;
+            END IF;
         END IF;
         CASE v_job
             WHEN 'approve' THEN

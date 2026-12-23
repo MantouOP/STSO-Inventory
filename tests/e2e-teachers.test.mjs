@@ -1,6 +1,7 @@
-// Browser tests of the teachers' app styling and script (apex/stso.css,
-// apex/stso-teachers.js) on a test copy of APEX page 1 (tests/teachers/),
-// with a fake apex.server.process. No Oracle, no APEX, made-up names.
+// Browser tests of the teachers' app styling and scripts (apex/stso.css,
+// apex/stso-teachers.js, apex/stso-scan.js) on a test copy of APEX page 1
+// (tests/teachers/), with a fake apex.server.process and, for the label
+// scanner, a fake camera. No Oracle, no APEX, made-up names.
 //
 //   node --test tests/*.mjs
 //
@@ -11,7 +12,12 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { serve, REPO } from './support/serve.mjs';
+import { photo, cameraFile } from './support/photo.mjs';
+import { labelUrl } from '../web/js/labels.js';
 
 const require = createRequire(import.meta.url);
 let chromium = null;
@@ -39,20 +45,45 @@ describe("teachers' app (test page)", () => {
     if (server) server.close();
   });
 
-  async function open(t, { width = 1280, height = 900, scheme = 'light', large = false } = {}) {
+  /** sees: the text of a QR code to hold in front of the camera. Without it there is no camera. */
+  async function open(t, { width = 1280, height = 900, scheme = 'light', large = false, sees = '', at = '' } = {}) {
     if (!browser) { if (process.env.CI) throw new Error(why); t.skip(why); return null; }
-    const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
+    let from = browser;
+    if (sees) {
+      const dir = mkdtempSync(join(tmpdir(), 'stso-camera-'));
+      cameraFile(join(dir, 'label.y4m'), photo(sees, { spin: 14, tiltX: 18, tiltY: -14, size: 0.5, blur: 0.7, noise: 3 }));
+      from = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${join(dir, 'label.y4m')}`] });
+      t.after(async () => { await from.close(); rmSync(dir, { recursive: true, force: true }); });
+    }
+    const ctx = await from.newContext({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => {
+      window.print = () => { window.printed = document.querySelector('.stso-paper')?.innerText || 'nothing'; };
+      window.streams = []; // every camera stream that was opened, to see that it is closed again
+      const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async (want) => { const got = await ask(want); window.streams.push(got); return got; };
+    });
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
     page.problems = [];
     page.on('pageerror', (e) => page.problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') page.problems.push(m.text()); });
     if (large) await page.addInitScript(() => localStorage.setItem('stso-teachers-large', 'true'));
     t.after(() => ctx.close());
-    await page.goto(url);
+    await page.goto(url + at);
     await page.waitForSelector('.stso-open-logins');
     return page;
   }
+
+  /** Types a code in the scanner and picks it from the list. */
+  async function type(page, words, code) {
+    await page.fill('.stso-type input', words);
+    await page.click(`.stso-type-list button:text-is("${code}")`);
+  }
+  const card = (page, code) => page.waitForSelector(`.stso-found h3:text-is("${code}")`);
+  /** Waits until the line at the top of the card says this. */
+  const said = (page, words) => page.waitForSelector(`.stso-found-say:has-text("${words}")`);
+  const hot = (page) => page.locator('.stso-scan .is-hot:visible').allInnerTexts();
 
   /** Visible elements with their own text under 16px, and controls under 44px tall. */
   const measure = (page) => page.evaluate((ours) => {
@@ -131,7 +162,7 @@ describe("teachers' app (test page)", () => {
     // The address clears through history.back(), a moment after the panel closes.
     await page.waitForFunction(() => location.hash === '', null, { timeout: 3000 }).catch(() => {});
     assert.equal(new URL(page.url()).hash, '', 'Back to Home also clears the address');
-    assert.equal(await page.evaluate(() => document.activeElement.className), 'stso-open-logins', 'focus goes back to where it was');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'stso-open stso-open-logins', 'focus goes back to where it was');
 
     await page.goForward(); // the address comes back while Home is open
     await page.waitForSelector('.stso-login-card');
@@ -168,6 +199,233 @@ describe("teachers' app (test page)", () => {
     assert.match(await msg.textContent(), /^Error: /, 'screen readers hear "Error:" first');
   });
 
+  it('a card shows the signature, with the whole slip behind it', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    await page.waitForSelector('.stso-signed');
+    const [drawn, typed] = [41, 42].map((id) => page.locator('#todo-decide .todo-card', { has: page.locator(`[data-loan="${id}"]`) }).locator('.stso-signed'));
+    assert.equal(await drawn.locator('svg.stso-ink path').count(), 1);
+    assert.match(await drawn.textContent(), /Signed on the website 12 Dec 2026, 16:20/);
+    assert.equal(await typed.locator('svg').count(), 0);
+    assert.match(await typed.textContent(), /Signed by typing their name/);
+
+    await drawn.locator('button').click();
+    const slip = page.locator('dialog.stso-agreement');
+    await slip.locator('.stso-ink').waitFor();
+    assert.match(await slip.textContent(), /Lim Jia Hui \(5 Bestari\).*Violin-7RM[\d,]+ if lost or damaged.*Return by28 Feb 2027/s);
+    const [box, close] = [await slip.boundingBox(), await slip.locator('button:text-is("Close")').boundingBox()];
+    assert.ok(box.x >= 0 && box.x + box.width <= 390 && close.y + close.height <= 900, 'the slip fits the phone, and Close is in view');
+    await slip.locator('button:text-is("Bahasa Malaysia")').click();
+    assert.match(await slip.locator('ol[lang="ms"]').textContent(), /MESTI membayar ganti rugi/);
+    await slip.locator('button:text-is("Print slip")').click();
+    assert.match(await page.evaluate(() => window.printed), /instrument loan 41[\s\S]*Lim Jia Hui[\s\S]*Signed on the website/);
+    await slip.locator('button:text-is("Close")').click();
+    assert.equal(await slip.count(), 0);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('scanning a label opens its instrument, and hands it over', async (t) => {
+    const page = await open(t, { width: 390, height: 844, sees: labelUrl('Flute-2') });
+    if (!page) return;
+    await page.click('.stso-open-scan');
+    await card(page, 'Flute-2');
+    assert.equal(await page.textContent('.stso-found .stso-login-badge'), 'To collect');
+    assert.equal(new URL(page.url()).hash, '#scan');
+    await page.waitForSelector('.stso-found .stso-ink');
+    assert.deepEqual(await hot(page), ['Hand over to Wong Jia Le']);
+    await page.click('text=Hand over to Wong Jia Le');
+    await said(page, 'Flute-2 handed over.');
+    assert.equal(await page.textContent('.stso-found .stso-login-badge'), 'On loan');
+    assert.deepEqual(await hot(page), ['Scan the next label'], 'a second tap cannot take it back');
+    const { x01, x02, x03 } = await page.evaluate(() => window.mockLog.find((d) => d.x01 === 'handover'));
+    assert.deepEqual([x01, x02, x03], ['handover', '39', 'Flute-2'], 'the same job as on the To do list');
+
+    await page.goBack(); // the phone's Back button
+    await page.waitForSelector('dialog.stso-scan', { state: 'detached' });
+    assert.equal(await page.evaluate(() => window.streams.length > 0 && window.streams.every((s) => s.getTracks().every((k) => k.readyState === 'ended'))), true, 'the camera is off');
+    await page.waitForFunction(() => document.querySelector('#todo-handover .todo-n').textContent === '0'); // the list behind it is up to date
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('says so when the label is not ours', async (t) => {
+    const page = await open(t, { width: 390, sees: 'WIFI:S:canteen;T:WPA;P:nasi-lemak;;' });
+    if (!page) return;
+    await page.click('.stso-open-scan');
+    await page.waitForSelector('.stso-cam-say:has-text("This is not an STSO label. It says: WIFI:S:canteen")');
+    assert.equal(await page.locator('.stso-found').count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.mockLog.map((d) => d.x01).filter((x) => x === 'store_find')), [], 'nothing is asked of the database');
+  });
+
+  it('works without a camera: take back, report damage, repair', async (t) => {
+    const page = await open(t, { width: 390, at: '#scan' }); // a bookmark opens it
+    if (!page) return;
+    await page.waitForSelector('.stso-cam.is-off');
+    assert.match(await page.textContent('.stso-cam-say'), /type the code below/i);
+    await type(page, 'trumpet1', 'Trumpet-1');
+    await card(page, 'Trumpet-1');
+    assert.match(await page.textContent('.stso-found'), /With Muhammad Haziq bin Rahman, 4 Dedikasi.*days late/s);
+
+    await page.check('.stso-choice input[value="Damaged"]');
+    await page.click('text=Take back Trumpet-1');
+    assert.equal(await page.textContent('.stso-found .is-error'), 'Write what is wrong with it.');
+    assert.equal(await page.evaluate(() => window.mockLog.some((d) => d.x01 === 'return')), false);
+    await page.fill('.stso-found-job .stso-logins-field input', 'Second valve sticks');
+    await page.click('text=Take back Trumpet-1');
+    await said(page, 'Trumpet-1 returned.');
+    assert.equal(await page.textContent('.stso-found .stso-login-badge'), 'Damaged');
+    assert.match(await page.textContent('.stso-found'), /Second valve sticks.*Reported .* by Tan Mei Ling/s);
+    assert.deepEqual(await hot(page), ['Scan the next label']);
+
+    await page.click('summary:text-is("It is repaired")');
+    const cost = page.locator('.stso-logins-field:has-text("Cost in RM") input');
+    await cost.fill('about 40');
+    await page.click('text=Mark as repaired');
+    assert.match(await page.textContent('.stso-found .is-error'), /Type the cost as a number/);
+    await cost.fill('RM 45.50');
+    await page.click('text=Mark as repaired');
+    await said(page, 'Trumpet-1 is repaired and can be lent again.');
+    assert.equal(await page.evaluate(() => window.mockLog.find((d) => d.x01 === 'store_fixed').x07), '45.50');
+
+    await page.click('.stso-scan-tab:text-is("Repairs")');
+    await page.waitForSelector('.stso-year');
+    await page.click('.stso-row >> nth=0');
+    await page.waitForSelector('.stso-found .stso-login-badge:text-is("Damaged")');
+    assert.deepEqual(await hot(page), ['Mark as repaired'], 'opened from the list, its job is right there');
+
+    await page.click('text=Scan the next label');
+    await type(page, 'violin 4', 'Violin-4');
+    await card(page, 'Violin-4');
+    await page.click('summary:text-is("Report damage")');
+    await page.click('.stso-found button:text-is("A string is missing")');
+    await page.click('text=Report the damage');
+    await said(page, 'Damage reported for Violin-4.');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('counts the store: ticks, a surprise, a lost signal, and the report', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    page.on('dialog', (d) => { page.asked = d.message(); d.accept(); });
+    await page.click('.stso-open-scan');
+    await page.click('.stso-scan-tab:text-is("Stock check")');
+    await page.click('text=Start a stock check');
+    await page.waitForSelector('.stso-count');
+    const sum = () => page.textContent('.stso-logins-count');
+    const list = (name) => page.locator('.stso-count details', { has: page.locator(`summary:has-text("${name}")`) });
+    const [, inStore] = (await sum()).match(/^0 of (\d+)/).map(Number);
+
+    await list('Still to find').locator('.stso-chip >> nth=0').click();
+    assert.match(await page.textContent('.stso-saw'), /counted\.$/);
+    assert.match(await sum(), new RegExp(`^1 of ${inStore}`));
+    await type(page, 'viola 2', 'Viola-2');
+    assert.match(await page.textContent('.stso-saw'), /Viola-2 is here, but the record says Lim Jia Hui has it/);
+    await page.waitForFunction(() => window.mockLog.some((d) => d.x01 === 'store_check_tick' && d.x03.includes('Viola-2')));
+
+    // It really is back: take it back from here, then go on counting.
+    await page.click('text=Open Viola-2');
+    await card(page, 'Viola-2');
+    await page.click('text=Take back Viola-2');
+    await said(page, 'Viola-2 returned.');
+    await page.click('text=Back to the stock check');
+    await page.waitForSelector('.stso-count');
+    assert.match(await sum(), new RegExp(`^2 of ${inStore + 1}`));
+    assert.equal(await list('Here, but recorded as lent').count(), 0);
+
+    // No signal in the store room: the tick waits on the phone.
+    await page.evaluate(() => { window.mockNext = 'network'; });
+    await list('Still to find').locator('.stso-chip >> nth=0').click();
+    await page.waitForSelector('text=1 is waiting to be saved. Keep this page open.');
+    assert.equal(JSON.parse(await page.evaluate(() => localStorage.getItem('stso-check'))).codes.length, 1);
+    await page.click('text=Finish the stock check');
+    await said(page, 'still waiting to be saved');
+    await page.waitForFunction(() => localStorage.getItem('stso-check') === null, null, { timeout: 9000 });
+
+    await page.click('text=Finish the stock check');
+    await page.waitForSelector('.stso-report');
+    assert.match(page.asked, new RegExp(`^${inStore + 1 - 3} instruments are not counted yet`));
+    const report = await page.innerText('.stso-report');
+    assert.match(report, new RegExp(`3 of ${inStore + 1} found in the store, 1 with students`));
+    assert.match(report, /By condition/);
+    await page.click('text=Print the report');
+    assert.match(await page.evaluate(() => window.printed), /Sam Tet Symphony Orchestra[\s\S]*Not found/);
+    await page.click('text=Back to stock checks');
+    await page.waitForSelector('.stso-past-row');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('an account that is not on the Teachers list says who it is first', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    await page.evaluate(() => {
+      document.querySelector('#todo').insertAdjacentHTML('afterbegin', '<select id="todo-teacher"><option value="">Choose your name</option><option value="3">Wong Kah Hoe</option></select>');
+    });
+    await page.click('.stso-open-scan');
+    await page.click('.stso-scan-tab:text-is("Stock check")');
+    await page.click('text=Start a stock check');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'stso-scan-who');
+    assert.equal(await page.evaluate(() => window.mockLog.some((d) => d.x01 === 'store_check_start')), false);
+    await page.selectOption('#stso-scan-who', '3');
+    assert.equal(await page.inputValue('#todo-teacher'), '3', 'the To do list knows too');
+    await page.click('text=Start a stock check');
+    await page.waitForSelector('.stso-count');
+    assert.equal(await page.evaluate(() => window.mockLog.find((d) => d.x01 === 'store_check_start').x05), '3');
+  });
+
+  it('says what is missing when the database does not have the scanner\'s part yet', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.click('.stso-open-scan');
+    await page.fill('.stso-type input', 'violin'); // before the list of codes has arrived
+    await page.waitForSelector('.stso-type-list button');
+    await page.evaluate(() => { window.mockNext = { ok: false, message: 'Unknown job.' }; });
+    await page.click('.stso-scan-tab:text-is("Repairs")');
+    await page.waitForSelector('.stso-scan .is-error:has-text("16_store_checks.sql")');
+  });
+
+  /** Every screen of the scanner, one after another. look runs on each. */
+  async function tour(page, look) {
+    await page.click('.stso-open-scan');
+    await page.waitForSelector('.stso-cam.is-off');
+    await look('no camera');
+    await type(page, 'flute 2', 'Flute-2');
+    await page.waitForSelector('.stso-found .stso-signed');
+    await look('to collect');
+    await page.click('text=Scan the next label');
+    await type(page, 'trumpet 1', 'Trumpet-1');
+    await card(page, 'Trumpet-1');
+    await look('late');
+    await page.click('.stso-scan-tab:text-is("Repairs")');
+    await page.waitForSelector('.stso-row');
+    await look('repairs');
+    await page.click('.stso-row >> nth=0');
+    await page.waitForSelector('text=Mark as repaired');
+    await look('damaged');
+    await page.click('.stso-scan-tab:text-is("Stock check")');
+    await page.waitForSelector('text=Start a stock check');
+    await look('before a stock check');
+    await page.click('text=Start a stock check');
+    await page.waitForSelector('.stso-count');
+    await look('stock check');
+    page.once('dialog', (d) => d.accept());
+    await page.click('text=Finish the stock check');
+    await page.waitForSelector('.stso-report');
+    await look('report');
+  }
+
+  for (const [width, large] of [[390, false], [360, true], [1280, false]]) {
+    it(`the scanner is easy to read and to press (${width}px${large ? ', Bigger Text' : ''})`, async (t) => {
+      const page = await open(t, { width, large });
+      if (!page) return;
+      await tour(page, async (where) => {
+        const { small, tiny } = await measure(page);
+        assert.deepEqual(small, [], `text under 16px: ${where}`);
+        assert.deepEqual(tiny, [], `controls under 44px tall: ${where}`);
+        assert.ok(await page.evaluate(() => { const d = document.querySelector('.stso-scan'); return d.scrollWidth <= d.clientWidth; }), `nothing sticks out sideways: ${where}`);
+      });
+      assert.deepEqual(page.problems, []);
+    });
+  }
+
   for (const scheme of ['light', 'dark']) {
     it(`passes an axe WCAG 2.2 AA scan (${scheme})`, async (t) => {
       if (!axePath) { if (process.env.CI) throw new Error('axe-core is not installed'); t.skip('axe-core is not installed'); return; }
@@ -184,6 +442,9 @@ describe("teachers' app (test page)", () => {
       await page.click('.stso-open-logins');
       await page.waitForSelector('.stso-login-card');
       assert.deepEqual(await scan(), [], 'Student logins');
+      await page.click('.stso-logins-back');
+      await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-logins'));
+      await tour(page, async (where) => assert.deepEqual(await scan(), [], `scanner: ${where}`));
     });
   }
 });

@@ -1,6 +1,7 @@
 /* A fake of the few APEX pieces page 1 uses, for tests/teachers/index.html.
    apex.server.process('TODO_ACTION') answers the Student logins jobs the way
-   docs/LOGIN_API.md says, and "Saved." for to-do jobs. Made-up names only.
+   docs/LOGIN_API.md says, asks mock-store.js about signatures and the scanner, and
+   says "Saved." for the other to-do jobs. Made-up names only.
    The click handler at the end copies the to-do script in sql/10_teacher_todo.sql. */
 (() => {
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
@@ -29,6 +30,8 @@
   const ok = (extra, message) => Object.assign({ ok: true, message: message || 'Done.' }, extra);
   const no = message => ({ ok: false, message });
   const RE = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
+  const store = import('./mock-store.js');
+  const original = document.querySelector('#todo .todo').cloneNode(true); // the list before the page's script changes it
   window.mockLog = [];
   window.mockNext = null; // 'network' | {ok:false,...}
   function handle(d) {
@@ -37,7 +40,7 @@
     if (job === 'login_list') return ok({ items: db.map(r => ({ ...r })) });
     if (!job.startsWith('login_')) return ok({}, 'Saved.');
     if (!m) return no('That member no longer exists. Refresh the list.');
-    const slip = () => ({ name: m.name, class_name: m.class_name, email: m.email, temp_password: pw(), expires: addDays(today, 14) });
+    const slip = () => ({ name: m.name, class_name: m.class_name, email: m.email, temp_password: pw(), expires: addDays(today, 7) });
     const email = String(d.x03 || '').trim().toLowerCase();
     const dupe = () => db.find(r => r.email === email && r !== m);
     switch (job) {
@@ -67,18 +70,24 @@
   window.apex = {
     server: { process(name, data) {
       window.mockLog.push({ name, ...data });
-      const p = new Promise((resolve, reject) => setTimeout(() => {
+      const p = new Promise((resolve, reject) => setTimeout(async () => {
         const next = window.mockNext; window.mockNext = null;
         if (next === 'network') return reject(new Error('net'));
         if (next) return resolve(next);
-        resolve(JSON.parse(JSON.stringify(handle(data))));
+        const answer = (await store).store(data) || handle(data);
+        resolve(JSON.parse(JSON.stringify(answer)));
       }, 120));
       // APEX returns a jQuery promise: .done() and .fail() as well as .then()
       p.done = (f) => { p.then(f, () => {}); return p; };
       p.fail = (f) => { p.catch(f); return p; };
       return p;
     } },
-    region() { return { refresh() {} }; },
+    region() {
+      return { async refresh() {
+        const { prune } = await store;
+        document.querySelector('#todo .todo').replaceWith(prune(original));
+      } };
+    },
     message: {
       showPageSuccess(m) { window.mockLog.push({ success: m }); },
       showErrors(e) { window.mockLog.push({ errors: e }); },
