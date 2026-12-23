@@ -21,10 +21,11 @@ describe('the official website', { skip: !chromium && 'playwright is not install
   before(async () => { server = await serve(0, '127.0.0.1', WEBSITE); base = `http://127.0.0.1:${server.address().port}`; browser = await chromium.launch(); });
   after(async () => { await browser?.close(); server?.close(); });
 
-  async function open(t, { width = 390, height = 844, motion = 'reduce', path = '/index.html', content = null } = {}) {
+  async function open(t, { width = 390, height = 844, motion = 'reduce', path = '/index.html', content = null, before = '' } = {}) {
     const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: motion, hasTouch: width < 700, locale: 'en-GB' });
     t.after(() => ctx.close());
     const page = await ctx.newPage();
+    if (before) await page.addInitScript(before);
     const wrong = [];
     const outside = [];
     await page.route((u) => !u.href.startsWith(base) && u.protocol.startsWith('http'), (r) => { outside.push(r.request().url()); return r.abort(); });
@@ -199,6 +200,38 @@ describe('the official website', { skip: !chromium && 'playwright is not install
         return found;
       }, [view, end]);
       assert.deepEqual(short, [], `${path}: the floor reaches from the top to the bottom of the screen`);
+    }
+  });
+
+  it('the stage is drawn with fewer pixels only on a phone where that helps, and never while it rests', async (t) => {
+    // The browser's clock is replaced: `pace` says how long a frame takes, in milliseconds, for a stage of so many pixels.
+    const clock = (pace) => `{
+      let now = performance.now(); let n = 0; const jobs = new Map(); window.wide = [];
+      performance.now = () => now; window.isResting = () => !jobs.size;
+      window.requestAnimationFrame = (f) => { n += 1; jobs.set(n, f); return n; }; window.cancelAnimationFrame = (i) => jobs.delete(i);
+      const next = () => { const c = document.querySelector('#stage'); now += (${pace})(c ? c.width * c.height : 0); const all = [...jobs.values()]; jobs.clear(); all.forEach((f) => f(now)); if (c && all.length) window.wide.push(c.width); setTimeout(next, 1); };
+      next();
+    }`;
+    const width = (page) => page.evaluate(() => document.querySelector('#stage').width);
+    for (const [who, pace, right] of [
+      ['a good phone', '() => 16', (w) => w.every((n) => n === 390)],
+      ['an iPhone that saves its battery', '() => 33', (w) => w.slice(-60).every((n) => n === 390)],
+      ['a slow phone', '(px) => 10 + px / 8000', (w) => w.slice(-60).every((n) => n < 260)],
+      ['a phone that is slow whatever is drawn', '() => 60', (w) => w.slice(-60).every((n) => n === 390)],
+    ]) {
+      const { page, clean } = await open(t, { motion: 'no-preference', before: clock(pace) });
+      await page.waitForFunction(() => window.wide.length > 20 && window.isResting());
+      assert.equal(await width(page), 390, `${who}: the first picture is sharp`);
+      await go(page, '#podium');
+      await page.click('#music');
+      await page.waitForFunction((n) => window.wide.length > n, await page.evaluate(() => window.wide.length + 170));
+      const wide = await page.evaluate(() => window.wide);
+      assert.ok(right(wide), `${who}: ${[...new Set(wide)]} and at the end ${wide.at(-1)}`);
+      await page.click('#music');
+      await page.waitForFunction(() => window.isResting());
+      assert.equal(await width(page), 390, `${who}: sharp again when the music stops`);
+      clean();
+      await page.close();
     }
   });
 

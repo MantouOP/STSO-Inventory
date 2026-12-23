@@ -182,8 +182,8 @@ export function makeStage(canvas, counts) {
 
   return {
     sections, families, resize,
-    /** Fewer pixels, more frames. Returns false when it can't go lower. */
-    ease() { if (sharp < 0.6) return false; sharp *= 0.8; resize(); return true; },
+    /** How sharply to draw: 1 is every pixel of the screen, 0.5 is half as many each way. Fewer pixels, more frames. */
+    sharpness(n) { if (n !== sharp) { sharp = n; resize(); } },
     get size() { return [W, H]; },
     /** Where the players' heads are on the screen now: the starting points of the lights on the home page. */
     heads() { return players.map((p) => at(p.x, p.y + unit * 1.05, p.z).slice(0, 2)); },

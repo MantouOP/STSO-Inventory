@@ -64,7 +64,10 @@ let naming = '';
 let running = false;
 let busy = false; // is any player still changing?
 let last = 0;
-let slow = 0;
+let slow = 0; // slow frames, more or less in a row
+let pace = 16; // how long a frame takes, in milliseconds
+const paces = []; // the same, just before each time the stage was made less sharp
+let sharp = 1; // how sharply to draw the stage while something moves on it
 
 const beatNow = (now) => (play.ctx ? ((play.ctx.currentTime - play.zero) * BPM) / 60 : ((now - play.t0) / 60000) * BPM);
 
@@ -210,15 +213,25 @@ function reveal(cam) {
   photo.dots.draw(photo.img.style.opacity >= 1 ? 0 : fly, b);
 }
 
-/* The page only draws while something is moving. */
+/** Fewer pixels, up to three times. If the first two don't make it faster, the browser itself
+    is holding back (an iPhone that saves its battery draws 30 frames a second), so the stage
+    goes back to sharp and stays there. */
+function ease() {
+  if (paces.length > 2) return;
+  paces.push(pace);
+  sharp = paces.length === 3 && pace > paces[0] * 0.85 ? 1 : 0.8 ** paces.length;
+}
+
+/* The page only draws while something is moving, and the last picture is always sharp. */
 function frame(now) {
   if (!running) return;
   const took = now - last;
   const dt = Math.min(0.05, took / 1000 || 0.016);
   last = now;
   // Too slow for a while (under about 38 frames a second)? Draw fewer pixels.
+  if (took < 200) pace += (took - pace) * 0.1;
   slow = took > 26 && took < 200 ? slow + 1 : Math.max(0, slow - 0.5);
-  if (slow > 24) { slow = 0; stage.ease(); }
+  if (slow > 24) { slow = 0; ease(); }
   const cam = camera();
   scene = cam.scene;
   document.body.dataset.scene = cam.leaving ? '' : scene; // without a scene, the bar at the top is black
@@ -237,11 +250,12 @@ function frame(now) {
   hand.show += (show - hand.show) * Math.min(1, dt * 7);
   hand.trail.push([hand.x, hand.y]); if (hand.trail.length > 16) hand.trail.shift();
   reveal(cam);
-  if (photo.t < 0.35) stage.draw(cam.v, { intro: intro < 1 ? 1 - (1 - intro) ** 3 : 1, still: calm.matches, baton: calm.matches ? null : { tip: [hand.x, hand.y], trail: hand.trail, show: hand.show } });
-
   const moving = play.on || intro < 1 || hand.show > 0.01 || busy || now - stir < 400;
   const resting = !play.on && now - stir > 6000;
-  if (moving && !resting) requestAnimationFrame(frame); else running = false;
+  running = moving && !resting;
+  stage.sharpness(running ? sharp : 1);
+  if (photo.t < 0.35) stage.draw(cam.v, { intro: intro < 1 ? 1 - (1 - intro) ** 3 : 1, still: calm.matches, baton: calm.matches ? null : { tip: [hand.x, hand.y], trail: hand.trail, show: hand.show } });
+  if (running) requestAnimationFrame(frame);
 }
 let stir = 0;
 function wake() {
