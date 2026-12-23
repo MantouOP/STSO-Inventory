@@ -12,6 +12,10 @@
    and the parents' permission (PDPA). */
 
 export const CONTENT = {
+  /* The year the orchestra was founded, as Sin Chew Daily wrote on 25 May 2023. Search engines
+     read it from here. If it changes, npm test shows which words on the pages have to follow. */
+  founded: 2006,
+
   /* The next concert. Example:
      { title: 'Our Concert', date: '2027-07-17', doors: '19:00', start: '19:30', end: '21:30',
        venue: 'Brother John Moh Hall, SMJK Sam Tet, Ipoh', tickets: 'Free entry', link: 'https://…' }
@@ -179,7 +183,9 @@ export const WANTED = [
 ];
 /** ...and things that are shown but that someone from the orchestra should check. */
 export const TO_CHECK = [
-  'The start: the 2024 draft says both 2004 (Our Story) and 2006 (home page). The site uses 2004.',
+  'The start: founded in 2006, as in Sin Chew Daily (25 May 2023) and on the draft’s home page. The sixth-form band before it dates from July 2003 in the school’s 2004 magazine, but from 2004 in the draft.',
+  'The first players: the draft says there were only strings. The school’s 2004 and 2005 magazines also list leaders for trumpets, woodwind, percussion and bass, so the page doesn’t say what the sixth-form band played.',
+  'The goal of a full symphony orchestra by 2020. It comes from a committee meeting in March 2011, in slides the orchestra put on SlideShare.',
   'The award totals: the draft says 61 gold, 50 silver and 44 bronze in one place, and 62, 48 and 44 in another. The results it lists add up to fewer, so the site counts only the listed ones.',
   'The 2024 and 2025 competition results, and Speranza. They come from the orchestra’s own Instagram posts.',
   'Before you come: the doors, dress, parking and RM50 come from the orchestra’s guides for its 2025 and 2026 concerts. It would help to know which gate the audience uses.',

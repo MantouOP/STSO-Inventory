@@ -13,8 +13,8 @@ import { AWARDS, TOTAL, chordOf } from './awards.js';
 const FULL = { Strings: 1, Woodwind: 1, Brass: 1, Percussion: 1 };
 /** How much of each family had joined. The history says who and when, not how many. */
 const JOINED = {
-  0: {}, 2004: { Strings: 0.3 }, 2005: { Strings: 0.66 }, 2009: { Strings: 1 },
-  2010: { Strings: 1, Woodwind: 0.45, Percussion: 0.5 }, 2014: FULL,
+  0: {}, 2003: { Strings: 0.3 }, 2006: { Strings: 0.66 }, 2009: { Strings: 1 },
+  2011: { Strings: 1, Woodwind: 0.45, Percussion: 0.5 }, 2014: FULL,
 };
 const grow = $('#grow');
 const stage = makeStage($('#stage'), CONTENT.instruments);

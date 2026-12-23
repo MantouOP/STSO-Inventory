@@ -29,7 +29,7 @@
 /* ------------------------------------------------------ the awards, played */
 .awards { background: #000; padding: var(--gap) 0; }
 .awards > *, .awards-head { margin-inline: var(--pad); }
-.awards-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 64px; align-items: end; }
+.awards-head { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, 1fr); gap: 24px clamp(24px, 5vw, 64px); align-items: end; }
 .awards-head p { max-width: 34em; }
 .awards-acts { margin-top: 22px; }
 .score { margin: clamp(36px, 5vw, 72px) 0 0; padding: 12px var(--pad) 0; overflow-x: auto; scrollbar-color: #6b675a #000; }

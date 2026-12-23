@@ -40,7 +40,7 @@ describe('the official website', { skip: !chromium && 'playwright is not install
   }
   const go = (page, sel, k = 0) => page.evaluate(([q, n]) => { const e = document.querySelector(q); window.scrollTo({ top: e.getBoundingClientRect().top + window.scrollY + n * window.innerHeight, behavior: 'instant' }); }, [sel, k]);
 
-  /** Words that stick out of the screen, and buttons that are hard to tap. Rows made to be scrolled sideways don't count. */
+  /** Words that stick out of the screen or their column, or are broken in the middle, and buttons that are hard to tap. Rows made to be scrolled sideways don't count. */
   const problems = (page) => page.evaluate(() => {
     const wide = window.innerWidth;
     const scrolls = (e) => { for (let x = e; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return true; return false; };
@@ -50,6 +50,12 @@ describe('the official website', { skip: !chromium && 'playwright is not install
       if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('.skip, svg') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || scrolls(e)) continue;
       const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect();
       if (b.width && (b.left < -1 || b.right > wide + 1)) out.push(`cut off: "${e.textContent.trim().slice(0, 40)}" ${Math.round(b.left)} to ${Math.round(b.right)}`);
+      const own = e.getBoundingClientRect(); // on a wide screen, the big years and instrument names have room beside their column
+      if (own.width > 1 && !(wide >= 900 && e.matches('.year, .chair-now h2')) && b.right > own.right + 1.5) out.push(`wider than its column: "${e.textContent.trim().slice(0, 40)}" by ${Math.round(b.right - own.right)} px`);
+      for (const n of e.childNodes) for (const m of n.nodeType === 3 ? n.data.matchAll(/[\p{Script=Latin}\d]{2,}/gu) : []) {
+        r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+        if (new Set([...r.getClientRects()].filter((q) => q.width).map((q) => Math.round(q.top))).size > 1) out.push(`broken in two: "${m[0]}"`);
+      }
     }
     for (const e of document.querySelectorAll('a:not(p a), a.btn, button, summary')) {
       const b = e.getBoundingClientRect();
@@ -58,7 +64,7 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     return out;
   });
 
-  for (const [name, width, height] of [['small phone', 320, 640], ['phone', 390, 844], ['tablet', 820, 1100], ['phone on its side', 844, 390], ['laptop', 1280, 680], ['desktop', 1600, 1000]]) {
+  for (const [name, width, height] of [['small phone', 320, 640], ['phone', 390, 844], ['tablet', 820, 1100], ['phone on its side', 844, 390], ['small laptop', 920, 700], ['laptop', 1280, 680], ['desktop', 1600, 1000]]) {
     for (const p of PAGES) {
       it(`${p} on a ${name}: nothing is cut off, in any language`, async (t) => {
         for (const lang of ['en', 'zh', 'ms']) {
@@ -238,7 +244,7 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     const { page, clean } = await open(t, { width: 1280, height: 800, path: '/story.html' });
     const black = () => page.evaluate(() => { const c = document.querySelector('#stage'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 30 && d[i + 1] < 30) n += 1; return n; });
     const seen = [await black()];
-    for (const year of [2004, 2005, 2009, 2010, 2014]) { await go(page, `[data-year="${year}"]`, 0.1); await page.waitForTimeout(300); seen.push(await black()); }
+    for (const year of [2003, 2006, 2009, 2011, 2014]) { await go(page, `[data-year="${year}"]`, 0.1); await page.waitForTimeout(300); seen.push(await black()); }
     assert.equal(seen[0], 0, 'the stage starts empty');
     for (let i = 1; i < 5; i += 1) assert.ok(seen[i] > seen[i - 1] * 1.1, `more players each time: ${seen}`);
     await page.click('#grow-sound');

@@ -54,6 +54,15 @@ it('every word is there in English, Chinese and Malay', () => {
   walk({ news: CONTENT.news, photos: CONTENT.photos, nextConcert: CONTENT.nextConcert, parking: CONTENT.parking }, '');
 });
 
+it('the founding year is the same everywhere, and the headings count from it', () => {
+  const years = [...html['story.html'].matchAll(/data-year="(\d{4})"/g)].map((m) => Number(m[1]));
+  const said = (page, key) => [html[page].match(new RegExp(`data-w="${key}"[^>]*>([^<]+)`))[1], ...PAGE[key]];
+  assert.ok(years.includes(CONTENT.founded), 'the story has a chapter for it');
+  for (const text of [...said('index.html', 'home.grew.p'), html['story.html'].match(/name="description" content="([^"]+)/)[1]]) assert.ok(text.includes(CONTENT.founded), text);
+  assert.equal(years.at(-1) - CONTENT.founded, 8, 'from then to the last chapter, when the stage is full');
+  for (const [page, key] of [['index.html', 'home.grew'], ['story.html', 'story.h1']]) said(page, key).forEach((text, i) => assert.match(text, [/eight years/, /八年/, /Lapan tahun/][i]));
+});
+
 it('the awards add up, and each one can be played', () => {
   const all = AWARDS.flatMap((a) => a.notes);
   assert.deepEqual([AWARDS.length, all.length, TOTAL.H + TOTAL.G, TOTAL.S, TOTAL.B], [25, 115, 45, 37, 33]);

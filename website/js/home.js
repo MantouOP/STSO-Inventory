@@ -335,7 +335,7 @@ function forSearch() {
   const file = (path) => new URL(path, window.location.href).href;
   const school = { '@type': 'PostalAddress', streetAddress: '5, Jalan Gereja', postalCode: '30300', addressLocality: 'Ipoh', addressRegion: 'Perak', addressCountry: 'MY' };
   const us = {
-    '@type': 'MusicGroup', name: 'Sam Tet Symphony Orchestra', alternateName: ['STSO', '三德交响乐团', 'Orkestra Simfoni Sam Tet'], url: file('./'), logo: file('assets/stso-mark.png'),
+    '@type': 'MusicGroup', name: 'Sam Tet Symphony Orchestra', alternateName: ['STSO', '三德交响乐团', 'Orkestra Simfoni Sam Tet'], url: file('./'), logo: file('assets/stso-mark.png'), foundingDate: String(CONTENT.founded),
     location: { '@type': 'Place', name: 'SMJK Sam Tet', address: school }, sameAs: [CONTENT.instagram, CONTENT.facebook, CONTENT.youtube].filter(safe),
   };
   const concert = c && {

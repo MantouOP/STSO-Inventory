@@ -4,7 +4,7 @@
 .chairs-words, .chair-now { position: relative; grid-area: 1 / 1; align-self: start; width: min(30rem, 100%); }
 .chairs-words h1 { font-size: clamp(2.75rem, 1rem + 5.4vw, 6.25rem); margin-bottom: 22px; }
 .chairs.is-seated .chairs-words { visibility: hidden; }
-.chair-now h2 { font-size: clamp(2.75rem, 1rem + 5vw, 6rem); color: var(--gold); margin-bottom: 18px; }
+.chair-now h2 { font-size: min(13vw, clamp(2.75rem, 1rem + 5vw, 6rem)); color: var(--gold); margin-bottom: 18px; }
 .chair-now p { max-width: 25em; }
 .chair-line { min-height: 1.6em; margin-top: 14px; font-weight: 800; color: var(--gold); }
 .chair-now .acts { margin-top: 14px; }
@@ -20,18 +20,19 @@
   .chairs.is-seated::before { opacity: 1; }
   .chairs-words, .chair-now, .chair-list { z-index: 2; }
 }
+@media (min-width: 900px) { .chair-now h2 { overflow-wrap: normal; } } /* a long name may reach past its column: the stage leaves room */
 @media (max-width: 899px) and (orientation: portrait) {
   .chairs { grid-template-rows: minmax(34vh, 1fr) auto auto; grid-template-rows: minmax(34svh, 1fr) auto auto; gap: 14px; padding-top: var(--top); }
   .chairs-words, .chair-now { grid-area: 2 / 1; align-self: end; }
   .chair-list { grid-row: 3; }
 }
-@media (max-width: 899px) and (orientation: landscape) { .chairs { padding-top: calc(var(--top) + 14px); gap: 14px; } .chairs-words, .chair-now { width: 46%; } .chairs-words h1, .chair-now h2 { font-size: 2.5rem; } }
+@media (max-width: 899px) and (orientation: landscape) { .chairs { padding-top: calc(var(--top) + 14px); gap: 14px; } .chairs-words, .chair-now { width: 46%; } .chairs-words h1, .chair-now h2 { font-size: min(2.5rem, 6vw); } }
 @media (max-width: 899px) {
   .chairs-words h1, .chair-now h2 { margin-bottom: 12px; }
   .chair-line { margin-top: 6px; }
   .chair-now .acts { gap: 10px; margin-top: 8px; flex-wrap: nowrap; } .chair-now .btn { min-height: 56px; padding: 0 22px; }
   .chair-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .chair-row h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .chair-row h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .chair-row > div { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--pad) * -1); padding: 4px var(--pad); scrollbar-width: none; }
   .chair-row button { flex: none; }
 }
@@ -49,4 +50,5 @@
 .ways { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px clamp(28px, 4vw, 72px); margin-top: clamp(40px, 6vw, 88px); }
 .ways h3 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.125rem); margin-bottom: 14px; }
 @media (prefers-reduced-motion: reduce) { .chairs::before { transition: none; } }
-@media (max-width: 899px) { .how-two, .ways { grid-template-columns: minmax(0, 1fr); } .borrow-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 20px; align-items: start; } .price b { font-size: min(12vw, 6rem); } .borrow-row > div { grid-column: 1 / -1; } }
+@media (max-width: 1059px) { .borrow-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 20px; align-items: start; } .price b { font-size: min(11.5vw, 6rem); } .borrow-row > div { grid-column: 1 / -1; } }
+@media (max-width: 899px) { .how-two, .ways { grid-template-columns: minmax(0, 1fr); } }
