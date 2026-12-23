@@ -31,6 +31,12 @@ export const own = (w) => (w && typeof w === 'object' ? w[lang] || w.en : w || '
 export const MYT = (date, time) => new Date(`${date}T${time || '00:00'}:00+08:00`);
 const LOCALE = { en: 'en-GB', zh: 'zh-Hans-MY', ms: 'ms-MY' }[lang];
 export const when = (d, o) => new Intl.DateTimeFormat(LOCALE, { timeZone: 'Asia/Kuala_Lumpur', ...o }).format(d);
+/** The next concert, until the end of its day in Malaysia. Then, or if there is none, null. */
+export const planned = (c) => (c && MYT(c.date, '23:59') > new Date() ? c : null);
+/** Is it at the school? Then the map, the parking and the link to them are right. */
+export const atSchool = (c) => !c || /sam tet|三德|john moh/i.test(own(c.venue));
+/** A time such as 7 pm or 7:30 pm. */
+export const clock = (d) => when(d, { hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '');
 export const safe = (url) => (/^https:\/\//.test(url || '') ? url : '');
 
 /* ---- put the words in */

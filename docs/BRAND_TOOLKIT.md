@@ -44,7 +44,7 @@ Gold is too pale for text on white, so links are black with a gold underline. St
 
 ### Official website (`website/`)
 
-The same look, with the stage as the whole page. Each past concert lights the Concerts page in its own two colours (`lights` in `website/js/shows.js`), and those pages may use the concert's own background. Everywhere else, keep to black, white and the crest's yellow to orange. Chinese uses the phone's or computer's own font.
+The same look, with the stage as the whole page. Each past concert lights the Concerts page in its own two colours (`lights` in `website/js/shows.js`), and those pages may use the concert's own background. The map to the hall is a night view in the same yellow and orange, with the school lit like a stage. Everywhere else, keep to black, white and the crest's yellow to orange. Chinese uses the phone's or computer's own font.
 
 ### Teachers' app (`apex/stso.css`)
 
@@ -61,4 +61,4 @@ Royal blue (`#2563eb`) is the floor behind the title and the four task tabs, and
 - `fonts/archivo.woff2` (90 KB) and its licence. `website/assets/` and the APEX static files hold copies.
 - `web/sam-tet.webp` (`819×244`): SMJK Sam Tet building, used behind the teachers' dashboard banner.
 
-`website/assets/photos/` holds the photos of the official website. The players' faces are blurred, because this repository is public. Real photos lift both sites the most: add more once the school and the parents agree.
+`website/assets/photos/` holds the photos and posters of the official website. The players' faces are blurred, because this repository is public. Real photos lift both sites the most: add more once the school and the parents agree.

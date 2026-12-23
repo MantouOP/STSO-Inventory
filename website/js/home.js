@@ -3,7 +3,7 @@
    news, the next concert, past concerts and joining. Words and dates that change
    live in content.js. */
 
-import { $, $$, esc, clamp, mix, smooth, calm, say, own, when, safe, MYT, ready } from './site.js';
+import { $, $$, esc, clamp, mix, smooth, calm, say, own, when, clock, safe, planned, atSchool, MYT, ready } from './site.js';
 import { CONTENT } from './content.js';
 import { makeStage } from './stage.js';
 import { makeBand, noteAt, BPM, BEATS } from './music.js';
@@ -291,8 +291,6 @@ calm.addEventListener('change', wake);
 
 /* ------------------------------------------------------------ the words */
 
-const clock = (d) => when(d, { hour: 'numeric', minute: '2-digit', hour12: true }).replace(':00', '');
-
 function calendarFile(c) {
   const z = (d) => d.toISOString().replace(/[-:]|\.\d+/g, '');
   const from = MYT(c.date, c.start);
@@ -302,20 +300,41 @@ function calendarFile(c) {
     `SUMMARY:${clean(`${own(c.title)}, Sam Tet Symphony Orchestra`)}`, `LOCATION:${clean(own(c.venue))}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
 }
 function nextConcert() {
-  const c = CONTENT.nextConcert;
+  const c = planned(CONTENT.nextConcert);
   const el = $('#next-body');
-  // Shown until the end of the day of the concert, Malaysia time.
-  if (!c || MYT(c.date, '23:59') < new Date()) {
-    el.innerHTML = `<p class="big">${esc(say('next.none'))}</p>${safe(CONTENT.instagram) ? `<p class="acts"><a class="btn" href="${esc(CONTENT.instagram)}">${esc(say('next.follow'))}</a></p>` : ''}`;
+  const visit = atSchool(c) ? `<a href="concerts.html#visit">${esc(say('next.visit'))}</a>` : '';
+  if (!c) {
+    el.innerHTML = `<p class="big">${esc(say('next.none'))}</p><p class="acts">${safe(CONTENT.instagram) ? `<a class="btn" href="${esc(CONTENT.instagram)}">${esc(say('next.follow'))}</a>` : ''}${visit}</p>`;
     return;
   }
   const d = MYT(c.date, c.start);
   const hours = c.end ? say('next.to', { a: clock(d), b: clock(MYT(c.date, c.end)) }) : clock(d);
   el.innerHTML = `<article class="ticket"><div class="ticket-date"><b>${esc(when(d, { day: 'numeric' }).replace(/\D/g, ''))}</b><span>${esc(when(d, { month: 'long' }))}<br>${esc(when(d, { year: 'numeric' }))}</span></div>
     <div class="ticket-main"><h3>${esc(own(c.title))}</h3><p>${esc(when(d, { weekday: 'long' }))}, ${esc(hours)}</p><p>${esc(own(c.venue))}</p>${c.tickets ? `<p>${esc(own(c.tickets))}</p>` : ''}
-    <p class="acts"><a class="btn" id="ics" download="stso-concert.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(calendarFile(c))}">${esc(say('next.ics'))}</a>${safe(c.link) ? `<a class="btn line" href="${esc(c.link)}">${esc(say('next.tickets'))}</a>` : ''}</p></div></article>`;
+    <p class="acts"><a class="btn" id="ics" download="stso-concert.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(calendarFile(c))}">${esc(say('next.ics'))}</a>${safe(c.link) ? `<a class="btn line" href="${esc(c.link)}">${esc(say('next.tickets'))}</a>` : ''}</p></div></article><p class="acts">${visit}</p>`;
 }
 nextConcert();
+
+/** Tells search engines who this is and when the next concert is, so that its date and place can show in their results. */
+function forSearch() {
+  const c = planned(CONTENT.nextConcert);
+  const file = (path) => new URL(path, window.location.href).href;
+  const school = { '@type': 'PostalAddress', streetAddress: '5, Jalan Gereja', postalCode: '30300', addressLocality: 'Ipoh', addressRegion: 'Perak', addressCountry: 'MY' };
+  const us = {
+    '@type': 'MusicGroup', name: 'Sam Tet Symphony Orchestra', alternateName: ['STSO', '三德交响乐团', 'Orkestra Simfoni Sam Tet'], url: file('./'), logo: file('assets/stso-mark.png'),
+    location: { '@type': 'Place', name: 'SMJK Sam Tet', address: school }, sameAs: [CONTENT.instagram, CONTENT.facebook, CONTENT.youtube].filter(safe),
+  };
+  const concert = c && {
+    '@type': 'MusicEvent', name: own(c.title), startDate: `${c.date}T${c.start}:00+08:00`, ...(c.end && { endDate: `${c.date}T${c.end}:00+08:00` }),
+    eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+    location: { '@type': 'Place', name: own(c.venue), address: atSchool(c) ? school : own(c.venue) }, image: file('assets/share.png'), performer: us, organizer: us,
+  };
+  const tag = document.createElement('script');
+  tag.type = 'application/ld+json';
+  tag.textContent = JSON.stringify({ '@context': 'https://schema.org', '@graph': concert ? [us, concert] : [us] });
+  document.head.append(tag);
+}
+forSearch();
 
 /** The newest results of a year as three notes and more on a stave, lowest first. Press it to hear them. */
 const awardOf = (year) => AWARDS.reduce((found, a, k) => (a.year === year ? k : found), -1);
@@ -335,15 +354,23 @@ $('#news-list').addEventListener('click', (e) => {
   b.classList.remove('is-on'); void b.offsetWidth; b.classList.add('is-on'); // starts the notes' jump again
 });
 
-const news = CONTENT.news.slice(0, 2);
+const day = (n) => `<time datetime="${esc(n.date)}">${esc(when(MYT(n.date), { day: 'numeric', month: 'long', year: 'numeric' }))}</time>`;
+const photoOf = ({ photo: p }) => (p ? `<img src="${esc(p.src)}" alt="${esc(own(p.alt))}" width="${Number(p.width)}" height="${Number(p.height)}" loading="lazy">` : '');
+const post = (n) => (safe(n.link) ? `<p><a href="${esc(n.link)}">${esc(say('news.link'))}</a></p>` : '');
+const news = CONTENT.news.filter((n) => n.award || n.photo).slice(0, 2);
 $('#news-list').innerHTML = news.map((n) => {
-  const d = MYT(n.date);
   const p = n.photo;
   const k = p || !n.award ? -1 : awardOf(n.award);
-  return `<article class="item${p ? ' has-photo' : ''}">${k >= 0 ? chord(k) : ''}${p ? `<img src="${esc(p.src)}" alt="${esc(own(p.alt))}" width="${Number(p.width)}" height="${Number(p.height)}" loading="lazy">` : ''}
-    <div class="item-words"><p class="item-date"><time datetime="${esc(n.date)}">${esc(when(d, { day: 'numeric', month: 'long', year: 'numeric' }))}</time></p><h3>${esc(own(n.title))}</h3><p>${esc(own(n.text))}</p>${safe(n.link) ? `<p><a href="${esc(n.link)}">${esc(say('news.link'))}</a></p>` : ''}</div></article>`;
+  return `<article class="item${p ? ' has-photo' : ''}">${k >= 0 ? chord(k) : ''}${photoOf(n)}
+    <div class="item-words"><p class="item-date">${day(n)}</p><h3>${esc(own(n.title))}</h3><p>${esc(own(n.text))}</p>${post(n)}</div></article>`;
 }).join('');
-$('#news').hidden = !news.length;
+// The rest: those without a photo share the first column, then one column for each photo.
+const rest = CONTENT.news.filter((n) => !news.includes(n));
+const small = (n) => `<article>${photoOf(n)}<p class="item-date">${day(n)}</p><h3>${esc(own(n.title))}</h3><p>${esc(own(n.text))}</p>${post(n)}</article>`;
+const told = rest.filter((n) => !n.photo).slice(0, 3);
+$('#news-more').innerHTML = (told.length ? `<div>${told.map(small).join('')}</div>` : '') + rest.filter((n) => n.photo).slice(0, 2).map(small).join('');
+$('#news-more').hidden = !rest.length;
+$('#news').hidden = !CONTENT.news.length;
 
 $('#wall-list').innerHTML = SHOWS.slice(0, 6).map((s) => `<li style="--bg:${s.bg}"><a href="concerts.html#${s.id}">${art(s, true)}<span class="wall-name"><b>${esc(s.name)}</b> ${s.year}</span></a></li>`).join('');
 

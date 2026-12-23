@@ -4,9 +4,9 @@
 .concerts-open h1 { font-size: clamp(3rem, min(1rem + 8.4vw, 17vh), 10rem); max-width: 9em; }
 .open-row { display: flex; align-items: center; justify-content: space-between; gap: 22px 40px; margin-top: clamp(20px, 3.4vh, 36px); }
 .open-row p { font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.625rem); font-weight: 600; line-height: 1.35; max-width: 30em; text-wrap: balance; }
-.open-row .btn { flex: none; }
-.rig { list-style: none; padding: 0; margin: clamp(24px, 5vh, 56px) 0 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px 24px; }
-.rig a { display: block; min-height: 86px; padding: 10px 0 12px; font-stretch: 125%; font-weight: 900; font-size: 1.1875rem; letter-spacing: -0.03em; line-height: 1.1; text-decoration: none; }
+.open-row .acts { margin: 0; flex: none; font-size: inherit; }
+.rig { list-style: none; padding: 0; margin: clamp(24px, 5vh, 56px) 0 0; display: grid; grid-template-columns: repeat(var(--n, 9), minmax(0, 1fr)); gap: 4px 22px; }
+.rig a { display: block; min-height: 86px; padding: 10px 0 12px; font-stretch: 125%; font-weight: 900; font-size: 1.125rem; letter-spacing: -0.03em; line-height: 1.1; text-decoration: none; }
 .rig span { display: block; margin-bottom: 4px; font-size: 1rem; font-stretch: 100%; font-weight: 600; letter-spacing: 0; }
 .rig a { margin-inline: -10px; padding-inline: 10px; border-radius: 10px; }
 .rig a.is-lit { background: var(--lit); color: #000; }
@@ -35,6 +35,8 @@
 .show-date { font-weight: 700; color: var(--hi); font-size: 1.25rem; }
 .show-words { container-type: inline-size; }
 .show h2 { font-size: clamp(2.75rem, 18cqw, 9rem); margin: 14px 0 26px; }
+/* The names are never in Chinese, so they keep the spacing of Latin letters. */
+:lang(zh) .show h2 { letter-spacing: -0.045em; line-height: 0.92; }
 .show-words > p:not(.show-date, .acts) { max-width: 29em; }
 .show .btn { background: var(--ink); color: var(--bg); }
 .show a { text-decoration-color: currentColor; }
@@ -59,4 +61,56 @@
 .programme button:hover b { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 3px; text-underline-offset: 5px; }
 .programme button[aria-current] { background: var(--gold); }
 .programme button[aria-current] span { color: #000; }
+
+/* ------------------------------------------------------- before you come */
+/* The streets around the school at night (js/map.js). On a wide screen the words
+   stand on the dark side of the map; on a phone they come first. */
+.visit { position: relative; background: #000; padding: var(--gap) var(--pad) clamp(56px, 7vw, 110px); overflow: hidden; }
+.visit-map { position: relative; margin: 28px calc(var(--pad) * -1) 0; height: min(104vw, 78vh); }
+.visit-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.visit { display: flex; flex-direction: column; }
+.visit-head { order: -1; }
+.visit-head .big { margin-top: 24px; max-width: 24em; }
+.visit-head .acts { margin-top: 14px; }
+.pin { position: absolute; left: 0; top: 0; height: 0; display: flex; align-items: center; gap: 9px; white-space: nowrap; font-weight: 800; pointer-events: none; }
+.visit-map:not(.is-drawn) .pin { visibility: hidden; }
+.pin b { flex: none; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #000; font-size: 1.125rem; font-weight: 900; line-height: 1; transition: scale 0.25s var(--ease), background-color 0.2s; }
+.pin i { display: none; font-style: normal; text-shadow: 0 0 10px #000, 0 0 4px #000, 0 1px 2px #000; }
+.pin.is-left { flex-direction: row-reverse; justify-content: end; width: 0; }
+.pin.is-left b { margin: 0 -17px 0 0; }
+.pin.is-on b { background: var(--gold); scale: 1.35; }
+.pin.home { font-stretch: 125%; font-weight: 900; font-size: 1rem; letter-spacing: -0.03em; justify-content: center; width: 0; text-shadow: 0 0 12px #000, 0 0 5px #000, 0 1px 2px #000; }
+.visit-how { display: grid; gap: 44px clamp(28px, 4vw, 64px); margin-top: 44px; }
+.visit-how h3 { font-size: clamp(1.5rem, 1.15rem + 1.1vw, 2.125rem); margin-bottom: 14px; }
+.visit-how p + p { margin-top: 12px; }
+#parks { list-style: none; counter-reset: park; padding: 0; margin-top: 16px; }
+#parks li { counter-increment: park; }
+#parks a { display: grid; grid-template-columns: 34px 1fr; column-gap: 14px; align-items: center; min-height: 60px; padding: 8px 0; text-decoration: none; line-height: 1.3; }
+#parks a::before { content: counter(park); grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: #000; font-size: 1.125rem; font-weight: 900; line-height: 1; }
+#parks b { align-self: end; }
+#parks span { align-self: start; font-size: 1rem; color: #d6d2c6; }
+#parks a:is(:hover, :focus-visible) b { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+#parks a:is(:hover, :focus-visible)::before { background: var(--gold); }
+.is-away :is(.visit-map, .park, [data-w="visit.go"], [data-w="visit.map"]) { display: none !important; }
+.visit-from { margin-top: 48px; }
+.visit-from a { display: inline-block; padding: 12px 0; margin-right: 18px; }
+@media (min-width: 640px) { .visit-how { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 900px) {
+  .visit { display: block; padding-top: 0; }
+  .visit-map { margin-top: 0; height: clamp(560px, 84vh, 860px); }
+  .visit-head { position: absolute; top: 0; left: var(--pad); height: clamp(560px, 84vh, 860px); width: 36%; display: flex; flex-direction: column; justify-content: center; padding-top: var(--top); }
+  .visit-head h2 { font-size: clamp(2.5rem, 1.1rem + 4vw, 5.25rem); }
+  .pin i { display: block; }
+  .pin { font-size: 1rem; }
+  .pin.home { font-size: 1.125rem; }
+  .visit-how { grid-template-columns: 1.35fr 1fr 1fr 1fr; margin-top: 40px; }
+}
+@media (min-width: 900px) {
+  .visit.is-away { padding-top: var(--gap); }
+  .is-away .visit-head { position: static; width: auto; height: auto; padding: 0; }
+  .is-away .visit-how { grid-template-columns: repeat(3, 1fr); }
+}
+@media (min-width: 1200px) { .pin { font-size: 1.1875rem; } .pin.home { font-size: 1.375rem; } }
+@media (prefers-reduced-motion: reduce) { .pin b { transition: none; } }
+
 @media (max-width: 759px) { .listen-head { grid-template-columns: minmax(0, 1fr); } .screen { margin-inline: calc(var(--pad) * -1); width: auto; } }

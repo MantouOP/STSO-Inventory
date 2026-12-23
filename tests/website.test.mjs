@@ -51,12 +51,12 @@ it('every word is there in English, Chinese and Malay', () => {
   assert.deepEqual(Object.keys(SAY).filter((k) => !asked.includes(k) && !built.includes(k)), [], 'no words are left over');
 
   const walk = (x, at) => { if (!x || typeof x !== 'object') return; if ('en' in x) assert.ok(x.en && x.zh && x.ms, `CONTENT.${at} has all three languages`); else Object.entries(x).forEach(([k, v]) => walk(v, `${at}.${k}`)); };
-  walk({ news: CONTENT.news, photos: CONTENT.photos, nextConcert: CONTENT.nextConcert }, '');
+  walk({ news: CONTENT.news, photos: CONTENT.photos, nextConcert: CONTENT.nextConcert, parking: CONTENT.parking }, '');
 });
 
 it('the awards add up, and each one can be played', () => {
   const all = AWARDS.flatMap((a) => a.notes);
-  assert.deepEqual([AWARDS.length, all.length, TOTAL.H + TOTAL.G, TOTAL.S, TOTAL.B], [22, 107, 41, 33, 33]);
+  assert.deepEqual([AWARDS.length, all.length, TOTAL.H + TOTAL.G, TOTAL.S, TOTAL.B], [25, 115, 45, 37, 33]);
   assert.ok(all.every((n) => 'HGSB'.includes(n)));
   AWARDS.forEach((a, k) => {
     if (k) assert.ok(a.year >= AWARDS[k - 1].year, 'oldest first');

@@ -76,9 +76,9 @@ describe('the official website', { skip: !chromium && 'playwright is not install
   }
 
   const PLACES = {
-    index: [['#hall', 0], ['#podium', 0.2], ['.real', 2.2], ['#news-list', 0], ['#next', 0], ['.grew', 0], ['#join', 0]],
+    index: [['#hall', 0], ['#podium', 0.2], ['.real', 2.2], ['#news-list', 0], ['#news-more', 0], ['#next', 0], ['.grew', 0], ['#join', 0]],
     story: [['#grow', 0], ['[data-year="2009"]', -0.2], ['#awards', 0], ['.since', 0]],
-    concerts: [['#open', 0], ['#reverie', 0], ['#memoire', 0], ['#istanbul', 0], ['#listen', 0], ['#programme', 0]],
+    concerts: [['#open', 0], ['#speranza', 0], ['#reverie', 0], ['#memoire', 0], ['#istanbul', 0], ['#listen', 0], ['#programme', 0], ['#visit', 0], ['.visit-how', 0]],
     join: [['#chairs', 0], ['#how', 0], ['.borrow', 0], ['#help', 0]],
     404: [['.lost', 0]],
   };
@@ -220,8 +220,8 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     const { page, clean } = await open(t, { path: '/story.html' });
     await go(page, '#awards');
     assert.equal(await page.textContent('#score-now'), 'Choose a year to hear it.');
-    assert.equal(await page.locator('.chord').count(), 22);
-    assert.match(await page.textContent('#awards-p'), /107 results .* 41 of them are gold/);
+    assert.equal(await page.locator('.chord').count(), 25);
+    assert.match(await page.textContent('#awards-p'), /115 results .* 45 of them are gold/);
     assert.ok(await page.evaluate(() => document.querySelector('#score').scrollLeft > 100), 'on a phone the newest results show first');
     await page.click('.chord:last-child');
     assert.match(await page.textContent('#score-now'), /^2026 .*Senior string orchestra: Gold with Honour/);
@@ -240,11 +240,11 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     const lit = () => page.evaluate(() => { const a = document.querySelector('.is-lit'); return a && [a.textContent, getComputedStyle(a).backgroundColor]; });
     const first = await lit();
     assert.match(first[0], /2026 Céleste/);
-    await page.hover('#rig li:nth-child(3) a');
+    await page.hover('#rig li:nth-child(4) a');
     const third = await lit();
     assert.match(third[0], /2023 Bella Vista/);
     assert.notEqual(third[1], first[1]);
-    await page.focus('#rig li:nth-child(5) a');
+    await page.focus('#rig li:nth-child(6) a');
     assert.match((await lit())[0], /2017 Le Voyage/);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => Math.abs(document.querySelector('#le-voyage').getBoundingClientRect().top) < 3);
@@ -270,6 +270,85 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     assert.equal(await page.locator('#programme [aria-current]').textContent(), 'Egmont Overture Group A');
     await page.waitForTimeout(200);
     assert.ok(outside.every((u) => u.startsWith('https://www.youtube-nocookie.com/')), outside.join());
+  });
+
+  it('the map to the hall: its labels never cover each other or the words, in any language', async (t) => {
+    await Promise.all([[320, 640], [390, 844], [844, 390], [1024, 768], [1280, 680], [1920, 1080]].map(async ([width, height]) => {
+      for (const lang of ['en', 'zh', 'ms']) {
+        const { page } = await open(t, { width, height, path: `/concerts.html?lang=${lang}` });
+        await go(page, '#visit');
+        await page.waitForSelector('#map.is-drawn');
+        const bad = await page.evaluate(() => {
+          const inside = document.querySelector('#map').getBoundingClientRect();
+          const words = [...document.querySelectorAll('.visit-head h2, .visit-head p')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return [e.tagName, r.getBoundingClientRect()]; });
+          const pins = [...document.querySelectorAll('.pin')].map((e) => { // a pin's number and its name together
+            const b = [e.firstChild.nodeType === 3 ? (() => { const r = document.createRange(); r.selectNodeContents(e); return r; })() : e.children[0], ...(e.children[1]?.offsetWidth ? [e.children[1]] : [])].map((x) => x.getBoundingClientRect());
+            return [e.textContent, { left: Math.min(...b.map((r) => r.left)), right: Math.max(...b.map((r) => r.right)), top: Math.min(...b.map((r) => r.top)), bottom: Math.max(...b.map((r) => r.bottom)) }];
+          });
+          const found = pins.filter(([, r]) => r.left < 0 || r.right > window.innerWidth || r.top < inside.top || r.bottom > inside.bottom).map(([n]) => `${n} is outside the map`);
+          pins.forEach(([n, a], i) => [...pins.slice(i + 1), ...words].forEach(([m, b]) => { if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) found.push(`${n} covers ${m}`); }));
+          return found;
+        });
+        assert.deepEqual(bad, [], `${lang}, ${width} × ${height}`);
+        await page.close();
+      }
+    }));
+  });
+
+  it('before you come: the map lights up the car park you point at, and says when the doors open', async (t) => {
+    const { page, clean } = await open(t, { width: 1280, height: 800, path: '/concerts.html' });
+    /** How much of the map is lit, and how bright the car park beside SJK(C) Yuk Choy is. */
+    const look = () => page.evaluate(() => {
+      const c = document.querySelector('#map canvas'); const g = c.getContext('2d');
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 180) lit += 1;
+      const [x = 0, y = 0] = document.querySelectorAll('.pin')[3].style.translate.split(' ').map((n) => parseFloat(n) || 0);
+      const k = c.width / c.clientWidth;
+      return [lit / (d.length / 4), g.getImageData(Math.round((x + 14) * k), Math.round((y + 30) * k), 1, 1).data[0]];
+    });
+    assert.equal((await look())[0], 0, 'the map is not drawn before it is needed');
+    await go(page, '#visit');
+    await page.waitForSelector('#map.is-drawn');
+    const [lit, dark] = await look();
+    assert.ok(lit > 0.02 && lit < 0.4, `streets and the school are lit, the rest is dark: ${lit}`);
+    const third = page.locator('#parks a').nth(2);
+    await third.focus();
+    const [, bright] = await look();
+    assert.ok(bright > dark + 60, `the car park lights up: ${dark}, ${bright}`);
+    assert.equal(await page.locator('.pin.is-on').textContent(), '3Yuk Choy car park');
+    assert.equal(await third.getAttribute('href'), 'https://www.google.com/maps/dir/?api=1&destination=4.59265%2C101.08703');
+    await third.blur();
+    assert.equal(await page.locator('.pin.is-on').count(), 0);
+    assert.equal(await page.getAttribute('[data-w="visit.map"]', 'href'), 'https://www.openstreetmap.org/copyright', 'OpenStreetMap must be credited');
+    assert.equal(await page.textContent('#doors'), 'Doors open 30 minutes before the concert.');
+    clean();
+    const next = { title: 'Test', date: '2099-07-17', start: '19:30', end: '21:00', venue: 'School hall, Ipoh', tickets: '', link: '' };
+    const soon = await open(t, { path: '/concerts.html', content: { nextConcert: next } });
+    assert.equal(await soon.page.textContent('#doors'), 'For Test, doors open at 7 pm.');
+    assert.equal(await soon.page.isVisible('#tickets'), false, 'the price of an old concert is not shown for a new one');
+    // A concert somewhere else must not send people to the school.
+    const away = { ...next, doors: '18:45', tickets: 'Free entry', venue: 'Town Hall, Ipoh' };
+    for (const [width, height] of [[390, 844], [1280, 800]]) {
+      const there = await open(t, { width, height, path: '/concerts.html', content: { nextConcert: away } });
+      assert.equal(await there.page.textContent('#visit-p'), 'Test isn’t at the school this time. It’s at Town Hall, Ipoh.');
+      assert.deepEqual([await there.page.isVisible('#map'), await there.page.isVisible('#parks'), await there.page.textContent('#doors'), await there.page.textContent('#tickets')], [false, false, 'For Test, doors open at 6:45 pm.', 'Free entry']);
+      assert.deepEqual(await problems(there.page), []);
+      there.clean();
+    }
+    const home = await open(t, { content: { nextConcert: away } });
+    assert.equal(await home.page.locator('#next-body a[href*="visit"]').count(), 0);
+  });
+
+  it('shows two big pieces of news, then the rest, and where to park for the next concert', async (t) => {
+    const { page, clean } = await open(t, { width: 1280, height: 800 });
+    assert.deepEqual(await page.locator('#news-list h3').allTextContents(), await page.evaluate(async () => (await import('/js/content.js')).CONTENT.news.filter((n) => n.award || n.photo).slice(0, 2).map((n) => n.title.en)));
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#news-more > *')].map((e) => [e.tagName, e.querySelectorAll('h3').length, e.querySelectorAll('img').length])), [['DIV', 2, 0], ['ARTICLE', 1, 1], ['ARTICLE', 1, 1]]);
+    await page.click('#next-body a[href="concerts.html#visit"]');
+    await page.waitForFunction(() => document.querySelector('#visit') && Math.abs(document.querySelector('#visit').getBoundingClientRect().top) < 90);
+    clean();
+    const plain = await open(t, { content: { news: [{ date: '2026-01-02', title: 'Only words', text: 'No photo', link: '' }] } });
+    assert.equal(await plain.page.isVisible('#news-more h3'), true, 'news without a photo is still shown');
+    assert.deepEqual(await problems(plain.page), []);
   });
 
   it('a visitor sits in a chair, hears it and comes back', async (t) => {
@@ -359,10 +438,13 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     const ics = decodeURIComponent(await page.getAttribute('#ics', 'href'));
     assert.match(ics, /DTSTART:20990717T113000Z\r\nDTEND:20990717T130000Z/);
     assert.match(ics, /LOCATION:School hall\\, Ipoh/);
+    const [who, when] = JSON.parse(await page.textContent('script[type="application/ld+json"]'))['@graph'];
+    assert.deepEqual([who.name, who.sameAs.length, when.name, when.startDate, when.endDate, when.location.name, when.location.address], ['Sam Tet Symphony Orchestra', 3, 'Test <Concert>', '2099-07-17T19:30:00+08:00', '2099-07-17T21:00:00+08:00', 'School hall, Ipoh', 'School hall, Ipoh'], 'search engines can read it, and it is not at the school');
     assert.deepEqual(await problems(page), []);
     clean();
     const old = await open(t, { content: { nextConcert: { ...next, date: '2020-01-01' } } });
     assert.equal(await old.page.locator('.ticket').count(), 0);
+    assert.equal(JSON.parse(await old.page.textContent('script[type="application/ld+json"]'))['@graph'].length, 1);
   });
 
   it('shows the approved photos and how to join, once they are filled in', async (t) => {

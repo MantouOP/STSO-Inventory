@@ -132,7 +132,7 @@ new IntersectionObserver(([e]) => { if (!e.isIntersecting && music.on) { music.s
 /* ------------------------------------------------------------- the words */
 
 $('#join-how').innerHTML = CONTENT.howToJoin
-  ? `<ol>${CONTENT.howToJoin.map((s) => `<li>${esc(own(s))}</li>`).join('')}</ol>` : `<p class="big">${esc(say('join.unknown'))}</p>`;
+  ? `<ol>${CONTENT.howToJoin.map((s) => `<li>${esc(own(s))}</li>`).join('')}</ol>` : `<p class="big">${esc(say('join.form1'))}</p><p>${esc(say('join.unknown'))}</p>`;
 if (CONTENT.practice) $('#join-how').insertAdjacentHTML('beforeend', `<p>${esc(say('join.practice', { when: own(CONTENT.practice) }))}</p>`);
 $('#ask').innerHTML = contact.filter((c) => !['youtube', 'phone'].includes(c.k)).map((c) => `<a class="btn" href="${esc(c.href)}">${c.w}</a>`).join('');
 

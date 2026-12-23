@@ -46,7 +46,9 @@ body[data-scene]:not([data-scene=""]) .top { background: none; }
 .real-words h2 { font-size: clamp(2.5rem, 1.2rem + 4.8vw, 5.5rem); }
 .real-words p { max-width: 27em; }
 .hall-view::after { content: ""; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, #000 46%); opacity: 0; transition: opacity 0.6s; pointer-events: none; }
-.hall.is-real .hall-view::after { opacity: 1; }
+/* and dark behind the menu, where the photo has a row of lamps */
+.hall-view::before { content: ""; position: absolute; z-index: 1; inset: 0 0 auto; height: calc(var(--top) * 1.8); background: linear-gradient(#000 45%, transparent); opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+.hall.is-real .hall-view::after, .hall.is-real .hall-view::before { opacity: 1; }
 @media (max-width: 759px) { .real-words { grid-template-columns: minmax(0, 1fr); } }
 
 /* a phone on its side */
@@ -85,6 +87,16 @@ body[data-scene]:not([data-scene=""]) .top { background: none; }
 .item.has-photo img { width: 100%; flex: 1; min-height: 0; aspect-ratio: 1080 / 750; object-fit: cover; }
 .item.has-photo .item-words { padding-inline: clamp(28px, 4vw, 64px); }
 @media (max-width: 899px) { #news-list { grid-template-columns: 1fr; } .item.has-photo .item-words { padding-inline: var(--pad); } }
+
+/* Smaller news under the two big ones: words in the first column, a photo in the others. */
+.more { padding: clamp(56px, 7vw, 120px) var(--pad) 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px clamp(28px, 4vw, 72px); align-items: start; }
+.more > div { display: grid; gap: clamp(40px, 4.4vw, 64px); }
+.more h3 { font-size: clamp(1.5rem, 1.1rem + 1.3vw, 2.125rem); margin-bottom: 12px; }
+.more .item-date { margin-bottom: 10px; }
+.more img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; margin-bottom: 22px; }
+.more p:last-child:not(.item-date) { margin-top: 12px; font-weight: 700; }
+.more a { display: inline-block; padding: 8px 0; }
+@media (max-width: 899px) { .more { grid-template-columns: minmax(0, 1fr); } }
 
 /* ------------------------------------------------------ the next concert */
 .next, .join { position: relative; padding: var(--gap) var(--pad); }

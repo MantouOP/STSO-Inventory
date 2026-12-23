@@ -11,6 +11,8 @@ export const SHOWS = [
   { id: 'celeste', name: 'Céleste', year: 2026, date: '2026-04-11', bg: '#17143d', ink: '#ffffff', hi: '#ffd57a', lights: ['#5b4dff', '#ffd57a'], words: 'show.celeste',
     photo: { src: 'assets/photos/celeste-tickets.webp', width: 1080, height: 750, alt: { en: 'A hand holding three Céleste tickets in front of the school', zh: '在学校前手持三张《Céleste》门票', ms: 'Tangan memegang tiga tiket Céleste di hadapan sekolah' } },
     link: ['https://www.instagram.com/samtetvoices/p/DUdCvgsEjEI/', 'show.post'] },
+  { id: 'speranza', name: 'Speranza', year: 2025, date: '2025-06-14', bg: '#8f2f1d', ink: '#ffffff', hi: '#f0d49a', lights: ['#ff5a2a', '#f0d49a'], words: 'show.speranza',
+    photo: { src: 'assets/photos/speranza-poster.webp', width: 1000, height: 985, poster: true, say: 'art.speranza' }, link: ['https://www.instagram.com/samtet_symphony/reel/DKQm71qTU9J/', 'show.post'] },
   { id: 'reverie', name: 'Rêverie', year: 2024, date: '2024-05-25', bg: '#cfe5d3', ink: '#10301d', hi: '#1d5a35', lights: ['#7be39c', '#e6f7c2'], words: 'show.reverie',
     photo: { src: 'assets/photos/reverie-poster.webp', width: 1000, height: 907, poster: true, say: 'art.reverie' }, videos: [['oc2dHji9VKA', 'Rêverie']] },
   { id: 'bella-vista', name: 'Bella Vista', year: 2023, date: '2023-06-03', bg: '#2416a8', ink: '#ffffff', hi: '#ff8fc4', lights: ['#4038ff', '#ff4d6a'], words: 'show.bella',

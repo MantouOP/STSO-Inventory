@@ -195,7 +195,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
 | `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. Every page needs a signed-in student | |
-| `website/` | The official STSO website in English, Chinese and Malay: a stage the visitor can conduct, the orchestra's story, its awards as music, past concerts and how to join. No database and no build step. The committee edits `content.js`, `shows.js` and `awards.js` in `website/js/` | |
+| `website/` | The official STSO website in English, Chinese and Malay: a stage the visitor can conduct, the orchestra's story, its awards as music, past concerts, a map for concert visitors and how to join. No database and no build step. The committee edits `content.js`, `shows.js` and `awards.js` in `website/js/` | |
 | `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `password.js` (the student password rules, same as `sql/13`), `stage.js` (curtain, spotlight, gold dust; off unless turned on under Display), `plan.js`, `seating.js` and `stagebox.js` (the seating plan), `chart.js` (committee charts), `labels.js` and `qr.js` (case labels), `app.js` (installing and the no-internet notice), `demo.js` and `demo-data.js` (demo mode, see below), `pages/*.js` (one file per page, including `login.js`) | |
 | `web/css/` | `tokens.css` (colours, fonts, sizes for both themes), `base.css`, `components.css`, `pages.css`, `committee.css`, `print.css` | |
 | `web/sw.js`, `web/manifest.webmanifest`, `web/vercel.json` | Let phones install the site and open it without a signal (only the site's own files are kept, never data), and the security headers Vercel sends | |
@@ -226,7 +226,7 @@ To publish the student site, run `vercel deploy --prod` from `web/` with the STS
 
 | To change | Edit |
 |---|---|
-| The next concert, news, how to join, practice times, contact details, recordings, photos | [website/js/content.js](website/js/content.js) |
+| The next concert, news, where to park, how to join, practice times, contact details, recordings, photos | [website/js/content.js](website/js/content.js) |
 | Past concerts and the colours of their stage lights | [website/js/shows.js](website/js/shows.js) |
 | Competition results | [website/js/awards.js](website/js/awards.js) |
 | Chinese and Malay words (the English is in the pages) | [website/js/words.js](website/js/words.js) |
@@ -234,6 +234,8 @@ To publish the student site, run `vercel deploy --prod` from `web/` with the STS
 Anything left as `null` is hidden or described honestly ("The date isn't set yet"). After a change, run `npm test`: it finds missing translations, missing photos and text that no longer fits.
 
 - **Where the facts come from:** the orchestra's 2024 draft website, its public Instagram posts and articles in The Star, linked on the page. Some of them disagree, such as the founding year (2004 or 2006). `?draft` lists those.
+- **Before you come:** the advice on parking, doors, dress and tickets on the Concerts page comes from the orchestra's own guides for its 2025 and 2026 concerts. When the next concert is filled in, the page gives the time its doors open, and leaves the map out if the concert isn't at the school.
+- **The map** is drawn by the page itself from [OpenStreetMap](https://www.openstreetmap.org/copyright) data saved in `website/js/streets.js`, so no map company sees who visits. The hall's place in the school comes from the [school's own plan](https://sites.google.com/moe-dl.edu.my/smjk-sam-tet/profil-sekolah/pelan-sekolah). The data's licence (ODbL) asks for the credit under the map: keep it.
 - **Photos:** they come from the draft website and the orchestra's Instagram. This repository is public, so the players' faces are blurred. Clear faces need the school's and the parents' permission first.
 - **Music:** Beethoven's "Ode to Joy", played by the browser, so there is no recording to license. The concert recordings are the orchestra's own YouTube videos, which load only after a visitor presses play.
 - **Before publishing:** the committee checks the `?draft` list, the school agrees to the photos, and someone who speaks each language reads the Chinese and Malay. Then create a second Vercel project with `website/` as its folder. For link previews on WhatsApp and Facebook, change `og:image` in the four pages to the full address.

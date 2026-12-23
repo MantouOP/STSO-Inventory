@@ -1,5 +1,7 @@
 /* Competition results since 2011, oldest first, from the orchestra's own list
-   (the 2024 draft website) and its Instagram post of 7 June 2026.
+   (the 2024 draft website) and its Instagram posts of 25 August 2024, 7 June and
+   21 July 2025, and 7 June 2026. The orchestra calls the 2024 competition and the
+   one in Penang in 2025 "Chun Lei"; the certificate of 2025 says Festival Kesenian Muzik.
 
    H = Gold with Honour, G = gold, S = silver, B = bronze.
    Add a new competition at the end. The score on the story page draws, counts
@@ -36,6 +38,9 @@ export const AWARDS = [
   [2019, MIMAF, { saxophones: 'H', stringsA: 'G', cellos: 'G', winds: 'G', clarinets: 'G', flutes: 'G', brass: 'G', stringsB: 'S', stringsC: 'S' }],
   [2022, 'Malaysia International Virtual Band Championship', { percussion: 'G', strings: 'S', mixed: 'S', windEnsemble: 'S', quartet: 'B', solos: 'SSSSSBBBBBBBB' }],
   [2023, 'He Yue International Arts Festival', { strings: 'S', winds: 'S' }],
+  [2024, 'Chun Lei competition', { stringsA: 'G', stringsB: 'S', winds: 'S' }],
+  [2025, 'He Yue International Arts Festival', { strings: 'G', winds: 'S' }],
+  [2025, 'Festival Kesenian Muzik, Penang', { stringsA: 'H', stringsB: 'G', winds: 'S' }],
   [2026, 'Festival Kesenian Muzik Sekolah-Sekolah Malaysia', { seniorStrings: 'H', winds: 'G', juniorStrings: 'S' }],
 ].map(([year, name, results, extra]) => ({
   year, name, extra,

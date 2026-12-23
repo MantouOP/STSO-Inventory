@@ -28,7 +28,7 @@
     <section class="concerts-open" id="open">
       <canvas id="lights" aria-hidden="true"></canvas>
       <h1 data-w="concerts.h1">Every concert changes the lights</h1>
-      <div class="open-row"><p data-w="concerts.lead">Newest first. Scroll to walk back to 2012, or go straight to the recordings.</p><a class="btn gold" href="#listen" data-w="concerts.listen">Hear the recordings</a></div>
+      <div class="open-row"><p data-w="concerts.lead">Newest first. Scroll to walk back to 2012, or go straight to the recordings.</p><p class="acts"><a class="btn gold" href="#listen" data-w="concerts.listen">Hear the recordings</a><a class="btn line" href="#visit" data-w="visit.h">Before you come</a></p></div>
       <nav aria-label="All concerts" data-w-aria-label="concerts.all"><ul class="rig" id="rig"></ul></nav>
     </section>
     <div id="shows"></div>
@@ -37,6 +37,17 @@
       <div class="screen" id="screen"><img src="assets/photos/winds.webp" width="960" height="637" loading="lazy" alt="The wind players on stage with their conductor, seen from the audience" data-w-alt="photo.winds"><p id="screen-p" data-w="listen.pick">Pick a piece from the programme</p></div>
       <div class="programme" id="programme"></div>
       <p class="small" data-w="listen.note">The videos come from YouTube. Nothing is loaded from there until you press play.</p>
+    </section>
+    <section class="visit" id="visit" aria-labelledby="visit-h">
+      <div class="visit-map" id="map" aria-hidden="true"><canvas></canvas></div>
+      <div class="visit-head"><h2 id="visit-h" data-w="visit.h">Before you come</h2><p class="big" id="visit-p" data-w="visit.p">Concerts are at home, in Brother John Moh Hall at SMJK Sam Tet. On this map, that’s where the lights are.</p><p class="acts"><a href="https://www.google.com/maps/dir/?api=1&amp;destination=SMJK%20Sam%20Tet%2C%20Ipoh" data-w="visit.go">Directions to 5, Jalan Gereja, 30300 Ipoh</a></p></div>
+      <div class="visit-how">
+        <div class="park"><h3 data-w="park.h">Park close by</h3><p data-w="park.p">The orchestra suggests these four, all a short walk away. Pick one for directions.</p><ol id="parks"></ol></div>
+        <div><h3 data-w="early.h">Come half an hour early</h3><p id="doors" data-w="early.p">Doors open 30 minutes before the concert.</p><p id="tickets" data-w="early.ticket">No ticket yet? At the last two concerts, people could buy one at the school on the day, from RM50.</p></div>
+        <div><h3 data-w="wear.h">Dress smart casual</h3><p data-w="wear.p">Wear a top with sleeves, and trousers or a skirt that covers your thighs. Shoes or sandals with straps are fine. Leave the slippers at home.</p></div>
+        <div><h3 data-w="seat.h">Then sit back</h3><p data-w="seat.p">Be in your seat before the first note. No food, drinks or flash, and no talking while the orchestra plays. When a piece ends, clap.</p></div>
+      </div>
+      <p class="small visit-from"><span data-w="visit.from">From the orchestra’s own guides for its 2025 and 2026 concerts.</span> <a href="https://www.instagram.com/samtet_symphony/p/DW-ULjMk3Qi/" data-w="visit.guide">See the latest guide</a> <a href="https://www.openstreetmap.org/copyright" data-w="visit.map">Map data © OpenStreetMap contributors</a></p>
     </section>
   </main>
   <footer>
