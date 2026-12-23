@@ -27,13 +27,14 @@ done
 echo "Oracle is up after ${SECONDS}s."
 docker exec "$BOX" sqlplus -S -L "/ as sysdba" @/repo/tests/oracle/setup.sql "$PASS"
 
-# run <script> <what for>: one script in a new session, then a look at what is broken.
-# The script has to commit its own work, as it must in SQL Workshop.
+# run <script> <what for> [tests]: one script in a new session, then a look at what is
+# broken. The script has to commit its own work. When a script that builds something
+# fails, the rest makes no sense and is left out.
 run() {
   local log start=$SECONDS verdict
   n=$((n + 1))
   log="$LOGS/$(printf '%02d' "$n")-$(basename "$1" .sql).log"
-  docker exec -i -e NLS_LANG=.AL32UTF8 "$BOX" sqlplus -S -L /nolog >"$log" 2>&1 <<SQL || true
+  docker exec -i -w /repo -e NLS_LANG=.AL32UTF8 "$BOX" sqlplus -S -L /nolog >"$log" 2>&1 <<SQL || true
 WHENEVER OSERROR EXIT FAILURE ROLLBACK
 WHENEVER SQLERROR EXIT FAILURE ROLLBACK
 SET DEFINE OFF
@@ -45,8 +46,8 @@ SET PAGESIZE 50000
 SET LONG 100000
 SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 CONNECT stso/"$PASS"@//localhost/FREEPDB1
-@/repo/$1
-@/repo/tests/oracle/check.sql
+@$1
+@tests/oracle/check.sql
 PROMPT Reached the end.
 EXIT
 SQL
@@ -58,10 +59,23 @@ SQL
     grep -nE -A6 '^(FAIL|ORA-|PLS-|SP2-|Warning: |ERROR at)' "$log" | cut -c1-1800 | head -120 || true
     echo "... and the end of it:"
     tail -15 "$log" | cut -c1-600
+    [ "${3:-}" = tests ] || finish
   else
     printf 'ok   %-38s %4ss  %s %s\n' "$1" "$((SECONDS - start))" "$2" "${verdict:+($verdict)}"
   fi
   last=$log
+}
+
+# The complete output, folded away on GitHub, and the verdict
+finish() {
+  if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    for log in "$LOGS"/*.log; do echo "::group::$(basename "$log")"; cut -c1-2000 "$log"; echo '::endgroup::'; done
+  else
+    echo "The complete output is in $LOGS"
+  fi
+  if [ "$bad" -gt 0 ]; then echo "$bad of the steps above went wrong."; exit 1; fi
+  echo "All of it works, in ${SECONDS}s."
+  exit 0
 }
 
 run tests/oracle/stubs.sql           "Stand-ins for APEX and ORDS"
@@ -101,12 +115,4 @@ run tests/oracle/leftover_tests.sql  "Nothing is left" tests
 if command -v node >/dev/null; then
   node tests/oracle/shapes.mjs "$answers" || bad=$((bad + 1))
 fi
-
-# The complete output, folded away on GitHub
-if [ -n "${GITHUB_ACTIONS:-}" ]; then
-  for log in "$LOGS"/*.log; do echo "::group::$(basename "$log")"; cut -c1-2000 "$log"; echo '::endgroup::'; done
-else
-  echo "The complete output is in $LOGS"
-fi
-if [ "$bad" -gt 0 ]; then echo "$bad of the steps above went wrong."; exit 1; fi
-echo "All of it works, in ${SECONDS}s."
+finish

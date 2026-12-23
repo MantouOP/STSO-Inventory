@@ -59,6 +59,7 @@ describe("teachers' app (test page)", () => {
     await ctx.addInitScript(() => {
       window.print = () => { window.printed = document.querySelector('.stso-paper')?.innerText || 'nothing'; };
       window.streams = []; // every camera stream that was opened, to see that it is closed again
+      if (!navigator.mediaDevices) return; // about:blank has no camera
       const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = async (want) => { const got = await ask(want); window.streams.push(got); return got; };
     });
