@@ -172,6 +172,7 @@ END stso_store;
 /
 
 CREATE OR REPLACE PACKAGE BODY stso_store AS
+    -- Only this package knows it, so SQL statements get it through a variable.
     FUNCTION now_myt RETURN DATE IS
     BEGIN
         RETURN CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24;
@@ -220,6 +221,7 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
         v_i     instrument%ROWTYPE := locked(p_code);
         v_what  VARCHAR2(200) := SUBSTRB(TRIM(p_what), 1, 200);
         v_loan  loan_item.loan_id%TYPE;
+        v_today DATE := TRUNC(now_myt);
     BEGIN
         IF v_what IS NULL THEN
             RAISE_APPLICATION_ERROR(-20502, 'Write what is wrong with ' || v_i.instrument_code || ' first.');
@@ -236,7 +238,7 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
          WHERE instrument_code = v_i.instrument_code
            AND return_date IS NOT NULL;
         INSERT INTO damage_report (instrument_code, loan_id, what, reported_on, reported_by)
-        VALUES (v_i.instrument_code, v_loan, v_what, TRUNC(now_myt), p_by);
+        VALUES (v_i.instrument_code, v_loan, v_what, v_today, p_by);
         -- What is wrong stays in the report, for teachers only: the instrument's own
         -- remark is shown to students.
         UPDATE instrument
@@ -249,6 +251,7 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
         v_i     instrument%ROWTYPE := locked(p_code);
         v_note  VARCHAR2(200) := SUBSTRB(TRIM(p_note), 1, 200);
         v_what  damage_report.what%TYPE;
+        v_today DATE := TRUNC(now_myt);
     BEGIN
         IF v_i.condition_grade <> 'Damaged' THEN
             RAISE_APPLICATION_ERROR(-20505, v_i.instrument_code || ' is not marked as damaged.');
@@ -262,7 +265,7 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
          WHERE instrument_code = v_i.instrument_code
            AND closed_on IS NULL;
         UPDATE damage_report
-           SET closed_on = TRUNC(now_myt), closed_by = p_by, outcome = 'Repaired',
+           SET closed_on = v_today, closed_by = p_by, outcome = 'Repaired',
                cost_rm = ROUND(p_cost, 2), repair_note = v_note
          WHERE instrument_code = v_i.instrument_code
            AND closed_on IS NULL;
@@ -278,13 +281,14 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
     -- Stock checks
     -- =================================================================
     PROCEDURE start_check (p_by IN VARCHAR2, o_check_id OUT NUMBER) IS
+        v_now DATE := now_myt;
     BEGIN
         SELECT MAX(check_id) INTO o_check_id FROM stock_check WHERE finished_at IS NULL;
         IF o_check_id IS NOT NULL THEN
             RETURN;
         END IF;
         INSERT INTO stock_check (started_at, started_by)
-        VALUES (now_myt, p_by)
+        VALUES (v_now, p_by)
         RETURNING check_id INTO o_check_id;
         INSERT INTO stock_check_item (check_id, instrument_code, expected, condition_grade)
         SELECT o_check_id, i.instrument_code,
@@ -362,11 +366,12 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
     END catch_up;
 
     PROCEDURE finish_check (p_check_id IN NUMBER, p_by IN VARCHAR2) IS
+        v_now DATE := now_myt;
     BEGIN
         need_open(p_check_id);
         catch_up(p_check_id);
         UPDATE stock_check
-           SET finished_at = now_myt, finished_by = p_by
+           SET finished_at = v_now, finished_by = p_by
          WHERE check_id = p_check_id;
     END finish_check;
 
