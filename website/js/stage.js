@@ -210,8 +210,9 @@ export function makeStage(canvas, counts) {
     },
     where(s) { return at(...s.mid); },
     /* crowd: how far the audience beyond the podium has come up, 0 to 1. you: the
-       chair the camera sits behind; whoever would block that view makes way. */
-    draw(v, { intro = 1, still = false, baton = null, leader = null, crowd = 0, you = null } = {}) {
+       chair the camera sits behind; whoever would block that view makes way. empty:
+       nobody sits in that chair. */
+    draw(v, { intro = 1, still = false, baton = null, leader = null, crowd = 0, you = null, empty = false } = {}) {
       if (!W) return;
       view = v;
       aim(view);
@@ -225,6 +226,7 @@ export function makeStage(canvas, counts) {
       const away = (p) => p.x * q.sa + p.z * q.ca; // how far from the camera
       const last = you ? Math.min(...players.filter((p) => p.s === you.s).map(away)) : 0;
       for (const p of players) {
+        if (empty && p === you) continue;
         const { s } = p;
         // A section fills up from its front row.
         const here = (s.show >= 1 ? 1 : clamp(s.show * (s.n + 3) - p.i, 0, 3) / 3) * (you && s !== you.s ? 1 - crowd * clamp((last + 0.09 - away(p)) / 0.06) : 1);
@@ -270,7 +272,7 @@ export function makeStage(canvas, counts) {
   function mark(p) {
     ctx.beginPath();
     for (let i = 0; i <= 32; i += 1) { const a = (i / 32) * 2 * Math.PI; const c = at(p.x + Math.cos(a) * unit * 0.62, p.y, p.z + Math.sin(a) * unit * 0.62); ctx.lineTo(c[0], c[1]); }
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, unit * 0.09 * q.zoom * at(p.x, p.y, p.z)[2]); ctx.stroke();
+    ctx.strokeStyle = view.lights > 0.5 ? '#000' : '#fff'; ctx.lineWidth = Math.max(2, unit * 0.09 * q.zoom * at(p.x, p.y, p.z)[2]); ctx.stroke();
   }
 
   function drawBaton({ tip, trail, show }, L) {

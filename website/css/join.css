@@ -15,18 +15,22 @@
 .chair-row button:hover { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 3px; text-underline-offset: 5px; }
 .chair-row button[aria-pressed="true"] { background: var(--gold); color: #000; }
 .chairs .btn.line { background: #000; }
-@media (min-width: 900px) { /* a shade behind the words, so players never cross them */
+@media (min-width: 900px), (orientation: landscape) { /* a shade behind the words, so players never cross them */
   .chairs::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(90deg, #000 6%, rgb(0 0 0 / 0.72) 30%, transparent 52%), linear-gradient(transparent 60%, #000 88%); opacity: 0; transition: opacity 0.6s; pointer-events: none; }
   .chairs.is-seated::before { opacity: 1; }
   .chairs-words, .chair-now, .chair-list { z-index: 2; }
 }
-@media (max-width: 899px) {
+@media (max-width: 899px) and (orientation: portrait) {
   .chairs { grid-template-rows: minmax(34vh, 1fr) auto auto; grid-template-rows: minmax(34svh, 1fr) auto auto; gap: 14px; padding-top: var(--top); }
   .chairs-words, .chair-now { grid-area: 2 / 1; align-self: end; }
+  .chair-list { grid-row: 3; }
+}
+@media (max-width: 899px) and (orientation: landscape) { .chairs { padding-top: calc(var(--top) + 14px); gap: 14px; } .chairs-words, .chair-now { width: 46%; } .chairs-words h1, .chair-now h2 { font-size: 2.5rem; } }
+@media (max-width: 899px) {
   .chairs-words h1, .chair-now h2 { margin-bottom: 12px; }
   .chair-line { margin-top: 6px; }
   .chair-now .acts { gap: 10px; margin-top: 8px; flex-wrap: nowrap; } .chair-now .btn { min-height: 56px; padding: 0 22px; }
-  .chair-list { grid-row: 3; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .chair-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .chair-row h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .chair-row > div { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(var(--pad) * -1); padding: 4px var(--pad); scrollbar-width: none; }
   .chair-row button { flex: none; }

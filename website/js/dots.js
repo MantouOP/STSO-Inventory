@@ -32,7 +32,7 @@ void main() {
   gl_FragColor = vec4(v_tint.rgb * v_tint.a * a, v_tint.a * a);
 }`;
 
-/** The photo as points: [x, y in 0..1, r, g, b]. Dark parts are left out. */
+/** The photo as points: where each one is (x, y in 0..1) and its colour. Dark parts are left out. */
 function sample(img, cols) {
   const rows = Math.round((cols * img.naturalHeight) / img.naturalWidth);
   const c = document.createElement('canvas');
@@ -41,16 +41,19 @@ function sample(img, cols) {
   g.imageSmoothingQuality = 'high';
   g.drawImage(img, 0, 0, cols, rows);
   const { data } = g.getImageData(0, 0, cols, rows);
-  const out = [];
+  const to = [];
+  const tint = [];
   for (let i = 0; i < cols * rows; i += 1) {
     const [r, gr, b] = [data[i * 4], data[i * 4 + 1], data[i * 4 + 2]];
     if (r * 0.3 + gr * 0.59 + b * 0.11 < 9) continue;
-    out.push([((i % cols) + 0.5) / cols, (Math.floor(i / cols) + 0.5) / rows, r / 255, gr / 255, b / 255]);
+    to.push(((i % cols) + 0.5) / cols, (Math.floor(i / cols) + 0.5) / rows);
+    tint.push(r / 255, gr / 255, b / 255);
   }
-  return out;
+  return { to: new Float32Array(to), tint: new Float32Array(tint) };
 }
 
-export function makeDots(canvas, img, cols = 250) {
+/** Getting ready takes a moment, so it is done in steps. `pause` lets the page keep moving between them. */
+export async function makeDots(canvas, img, cols, pause) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return null;
   const make = (type, code) => { const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); return s; };
@@ -58,11 +61,13 @@ export function makeDots(canvas, img, cols = 250) {
   gl.attachShader(program, make(gl.VERTEX_SHADER, VERTEX));
   gl.attachShader(program, make(gl.FRAGMENT_SHADER, FRAGMENT));
   gl.linkProgram(program);
+  await pause();
+  const { to, tint } = sample(img, cols);
+  const n = to.length / 2;
+  await pause();
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
 
-  const points = sample(img, cols);
-  const n = points.length;
   const from = new Float32Array(n * 2);
   const luck = new Float32Array(n * 2).map(() => Math.random());
   const buffer = (name, size, data) => {
@@ -71,8 +76,8 @@ export function makeDots(canvas, img, cols = 250) {
     gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0);
     return b;
   };
-  buffer('a_to', 2, new Float32Array(points.flatMap((p) => [p[0], p[1]])));
-  buffer('a_tint', 3, new Float32Array(points.flatMap((p) => p.slice(2))));
+  buffer('a_to', 2, to);
+  buffer('a_tint', 3, tint);
   buffer('a_luck', 2, luck);
   const start = buffer('a_from', 2, from);
   const u = Object.fromEntries(['u_t', 'u_size', 'u_cell', 'u_dpr', 'u_box'].map((k) => [k, gl.getUniformLocation(program, k)]));
@@ -94,10 +99,10 @@ export function makeDots(canvas, img, cols = 250) {
     /** heads: where the players are on the screen. Each point belongs to the player it is nearest to in order, so sections stay together. */
     leave(heads) {
       const sorted = [...heads].sort((a, b) => a[0] - b[0]);
-      points.forEach((p, i) => {
-        const h = sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((p[0] + (luck[i * 2] - 0.5) * 0.3) * sorted.length)))];
-        from[i * 2] = h[0] + (luck[i * 2] - 0.5) * 9; from[i * 2 + 1] = h[1] + (luck[i * 2 + 1] - 0.5) * 9;
-      });
+      for (let i = 0; i < n * 2; i += 2) {
+        const h = sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((to[i] + (luck[i] - 0.5) * 0.3) * sorted.length)))];
+        from[i] = h[0] + (luck[i] - 0.5) * 9; from[i + 1] = h[1] + (luck[i + 1] - 0.5) * 9;
+      }
       gl.bindBuffer(gl.ARRAY_BUFFER, start); gl.bufferData(gl.ARRAY_BUFFER, from, gl.DYNAMIC_DRAW);
     },
     /** t: 0 on the stage, 1 in the photo. box: [left, top, width, height] of the photo on the screen. */

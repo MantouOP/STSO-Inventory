@@ -47,8 +47,9 @@ export async function serve(port = 0, host = '127.0.0.1', root = WEB) {
       res.writeHead(200, { ...HEADERS, 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(body);
     } catch {
-      res.writeHead(404);
-      res.end('not found');
+      const lost = await readFile(join(ROOT, '404.html')).catch(() => null); // Vercel shows this page too
+      res.writeHead(404, lost ? { ...HEADERS, 'content-type': TYPES['.html'] } : {});
+      res.end(lost || 'not found');
     }
   });
   return new Promise((resolve) => { server.listen(port, host, () => resolve(server)); });

@@ -13,7 +13,7 @@ import { OFFICE } from '../web/js/rules.js';
 
 const SITE = new URL('../website/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, SITE), 'utf8');
-const PAGES = ['index.html', 'story.html', 'concerts.html', 'join.html'];
+const PAGES = ['index.html', 'story.html', 'concerts.html', 'join.html', '404.html'];
 const html = Object.fromEntries(PAGES.map((p) => [p, read(p)]));
 const scripts = readdirSync(new URL('js/', SITE)).map((f) => [f, read(`js/${f}`)]);
 

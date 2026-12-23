@@ -1,4 +1,4 @@
-// The official website (website/) in a real browser: four pages, three languages,
+// The official website (website/) in a real browser: every page, three languages,
 // from a small phone to a desktop. It has no database, and the tests also check
 // that it asks no other site for anything before a visitor presses play.
 import { describe, it, before, after } from 'node:test';
@@ -12,7 +12,7 @@ let chromium;
 let axe;
 try { ({ chromium } = require('playwright')); axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { /* reported below */ }
 
-const PAGES = ['index', 'story', 'concerts', 'join'];
+const PAGES = ['index', 'story', 'concerts', 'join', '404'];
 
 describe('the official website', { skip: !chromium && 'playwright is not installed (npm install)', concurrency: 3 }, () => {
   let browser;
@@ -57,10 +57,10 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     return out;
   });
 
-  for (const [name, width, height] of [['small phone', 320, 640], ['phone', 390, 844], ['tablet', 820, 1100], ['laptop', 1280, 680], ['desktop', 1600, 1000]]) {
+  for (const [name, width, height] of [['small phone', 320, 640], ['phone', 390, 844], ['tablet', 820, 1100], ['phone on its side', 844, 390], ['laptop', 1280, 680], ['desktop', 1600, 1000]]) {
     for (const p of PAGES) {
       it(`${p} on a ${name}: nothing is cut off, in any language`, async (t) => {
-        for (const lang of name === 'tablet' ? ['en'] : ['en', 'zh', 'ms']) {
+        for (const lang of ['en', 'zh', 'ms']) {
           const { page, clean } = await open(t, { width, height, path: `/${p}.html?lang=${lang}` });
           assert.deepEqual(await problems(page), [], lang);
           if (p === 'join') {
@@ -80,6 +80,7 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     story: [['#grow', 0], ['[data-year="2009"]', -0.2], ['#awards', 0], ['.since', 0]],
     concerts: [['#open', 0], ['#reverie', 0], ['#memoire', 0], ['#istanbul', 0], ['#listen', 0], ['#programme', 0]],
     join: [['#chairs', 0], ['#how', 0], ['.borrow', 0], ['#help', 0]],
+    404: [['.lost', 0]],
   };
   for (const [name, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]]) {
     for (const p of PAGES) {
@@ -125,11 +126,52 @@ describe('the official website', { skip: !chromium && 'playwright is not install
       const { page, clean } = await open(t, { width: 1280, height: 800, motion });
       const seen = () => page.evaluate(() => [Number(document.querySelector('#real').style.opacity || 0), document.querySelector('#hall').classList.contains('is-real')]);
       assert.deepEqual(await seen(), [0, false], 'the photo is hidden at first');
+      // The points of light get ready while the visitor is still at the top.
+      if (motion === 'no-preference') await page.waitForFunction(() => document.querySelector('#dots').width === window.innerWidth);
       for (const k of [0.3, 0.9, 1.6]) { await go(page, '.real', k); await page.waitForTimeout(150); }
+      const [lights, photo] = await page.evaluate(() => new Promise((done) => {
+        const r = document.querySelector('.real');
+        const H = window.innerHeight;
+        window.scrollTo({ top: r.offsetTop - H * 0.75 + 0.45 * (r.offsetHeight - H * 0.55), behavior: 'instant' }); // halfway through the flight
+        setTimeout(() => {
+          window.dispatchEvent(new Event('scroll')); // the page draws the next frame...
+          requestAnimationFrame(() => { // ...and this looks at it before it is shown
+            const c = document.createElement('canvas'); c.width = 160; c.height = 100;
+            const g = c.getContext('2d'); g.drawImage(document.querySelector('#dots'), 0, 0, 160, 100);
+            done([g.getImageData(0, 0, 160, 100).data.filter((v, i) => i % 4 === 3 && v > 30).length, Number(document.querySelector('#real').style.opacity)]);
+          });
+        }, 200);
+      }));
+      if (motion === 'reduce') assert.ok(lights === 0 && photo > 0, `without motion the photo fades in: ${lights}, ${photo}`);
+      else assert.ok(lights > 800 && photo === 0, `the lights are in the air and the photo isn't there yet: ${lights}, ${photo}`);
       await page.evaluate(() => { const r = document.querySelector('.real'); window.scrollTo({ top: r.offsetTop + r.offsetHeight - window.innerHeight, behavior: 'instant' }); });
       await page.waitForFunction(() => document.querySelector('#hall').classList.contains('is-real'));
       await page.waitForFunction(() => Number(document.querySelector('#real').style.opacity) === 1);
       clean();
+    }
+  });
+
+  it('no words slide under the bar at the top of the home page', async (t) => {
+    for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
+      const { page } = await open(t, { width, height });
+      const bad = await page.evaluate(async () => {
+        const words = [...document.querySelectorAll('.open h1, .open-row > *, .podium-words > *, #music, #families, .real-words > *')];
+        const bar = [...document.querySelectorAll('.top-name, .top-links, .top .langs, .top #menu-btn')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
+        const strength = (e) => { let o = 1; for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o; };
+        const found = [];
+        for (let y = 0; y < document.querySelector('#hall').offsetHeight - window.innerHeight; y += window.innerHeight * 0.06) {
+          window.scrollTo({ top: y, behavior: 'instant' });
+          await new Promise((go) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); });
+          for (const e of words) {
+            const r = e.getBoundingClientRect();
+            const o = strength(e);
+            if (o > 0.35 && bar.some((b) => r.left < b.right && r.right > b.left && r.top < b.bottom - 8 && r.bottom > b.top + 8)) found.push(`${(y / window.innerHeight).toFixed(2)} ${e.id || e.className || e.tagName} ${o.toFixed(2)}`);
+          }
+        }
+        return found;
+      });
+      assert.deepEqual(bad, [], `${width} × ${height}`);
+      await page.close();
     }
   });
 
@@ -263,6 +305,13 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     await page.click('.menu a[lang="ms"]');
     await page.waitForFunction(() => document.documentElement.lang === 'ms' && document.title.startsWith('Kisah kami'));
     clean();
+  });
+
+  it('a wrong address still leads somewhere, however deep it is', async (t) => {
+    const { page } = await open(t, { path: '/old/concerts/2019' });
+    assert.equal(await page.textContent('h1'), 'This seat is empty');
+    await page.click('.lost .btn');
+    await page.waitForFunction(() => document.querySelector('#hall'));
   });
 
   it('says honestly when no concert is planned, and lists what is missing only in a draft', async (t) => {

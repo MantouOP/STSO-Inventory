@@ -47,8 +47,8 @@ const LENGTH = ALONE + BEATS - 32;
 
 function views() {
   const { width: W, height: H, top: y } = box.getBoundingClientRect();
-  const tall = W < 900;
-  // On a phone the stage is above the words, so it gets the room between them and the bar at the top.
+  const tall = W < 900 && H > W; // on a phone held upright the stage is above the words
+  // There it gets the room between the words and the bar at the top.
   const bar = 76;
   const room = tall ? $(you ? '#chair-now' : '.chairs-words').getBoundingClientRect().top - y - bar : 0;
   if (!you) {

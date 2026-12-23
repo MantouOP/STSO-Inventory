@@ -47,6 +47,16 @@ body[data-scene]:not([data-scene=""]) .top { background: none; }
 .hall.is-real .hall-view::after { opacity: 1; }
 @media (max-width: 759px) { .real-words { grid-template-columns: minmax(0, 1fr); } }
 
+/* a phone on its side */
+@media (max-height: 499px) and (min-width: 560px) {
+  .open h1, :lang(ms) .open h1 { font-size: 13vh; } .open h1 span { display: block; } :lang(zh) .open h1 { font-size: 21vh; }
+  .podium-words h2 { font-size: 2.25rem; } .podium-words p { font-size: 1rem; line-height: 1.4; }
+  .podium-acts { flex-flow: row nowrap; align-items: center; } .podium-acts .btn { min-height: 52px; padding: 0 20px; font-size: 1rem; }
+  #families { flex-wrap: nowrap; } #families button { padding: 0 11px; font-size: 1rem; }
+  .who { font-size: 3.25rem; }
+  .real-words { grid-template-columns: auto minmax(0, 1fr); padding-bottom: 20px; } .real-words h2 { font-size: 2.125rem; max-width: 9.5em; } .real-words p { font-size: 1rem; line-height: 1.4; }
+}
+
 /* ------------------------------------------------------------------ news */
 .news { background: #fff; color: #000; padding-top: var(--gap); }
 .news > h2 { padding: 0 var(--pad); max-width: 10em; margin-bottom: clamp(40px, 6vw, 88px); }

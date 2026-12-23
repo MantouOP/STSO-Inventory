@@ -80,6 +80,11 @@ export const PAGE = {
   'listen.pick': ['从节目单中选一首', 'Pilih lagu daripada atur cara'],
   'listen.note': ['视频来自 YouTube。在你按下播放之前，不会从那里加载任何内容。', 'Video ini datang daripada YouTube. Tiada apa-apa dimuatkan dari sana sehingga anda menekan main.'],
 
+  'lost.title': ['找不到页面 | 三德交响乐团', 'Halaman tidak dijumpai | Orkestra Simfoni Sam Tet'],
+  'lost.h1': ['这个座位是空的', 'Kerusi ini kosong'],
+  'lost.p': ['这个网址没有页面。页面可能已经移走，或网址打错了。', 'Tiada halaman di alamat ini. Halaman mungkin telah dipindahkan, atau alamatnya tersilap taip.'],
+  'lost.home': ['回到首页', 'Ke halaman utama'],
+
   'join.title': ['加入我们 | 三德交响乐团', 'Sertai kami | Orkestra Simfoni Sam Tet'],
   'join.h1': ['哪一个座位属于你？', 'Kerusi mana milik anda?'],
   'join.lead': ['选一件乐器，坐上它的座位。先听它独奏，再听身边所有人一起演奏。', 'Pilih alat muzik. Anda akan duduk di kerusinya dan mendengarnya, mula-mula sendirian, kemudian bersama semua orang di sekeliling anda.'],

@@ -22,8 +22,9 @@ const scenes = $$('.scene', hall);
 function views() {
   const [W, H] = stage.size;
   const tall = W < 760;
-  const open = tall ? { zoom: Math.min(W * 0.66, H * 0.42), ay: H * 0.475 } : { zoom: Math.min(W * 0.43, H * 0.53), ay: H * 0.62 };
-  const podium = { tilt: tall ? 46 : 35, turn: 0, x: 0, z: 0.42, far: 1.25, zoom: tall ? Math.max(W * 0.5, H * 0.25) : Math.min(W * 0.4, H * 0.72), ax: W / 2, ay: tall ? H * (H < 720 ? 0.56 : 0.47) : H * 0.6, lights: 0 };
+  const flat = !tall && H < 500; // a phone on its side: the stage goes beside the words
+  const open = flat ? { zoom: Math.min(W * 0.25, H * 0.58), ay: H * 0.76, ax: W * 0.72 } : tall ? { zoom: Math.min(W * 0.66, H * 0.42), ay: H * 0.475 } : { zoom: Math.min(W * 0.43, H * 0.53), ay: H * 0.62 };
+  const podium = { tilt: tall ? 46 : flat ? 27 : 35, turn: 0, x: 0, z: 0.42, far: 1.25, zoom: tall ? Math.max(W * 0.5, H * 0.25) : Math.min(W * 0.4, H * (flat ? 0.6 : 0.72)), ax: W / 2, ay: tall ? H * (H < 720 ? 0.56 : 0.47) : H * (flat ? 0.7 : 0.6), lights: 0 };
   return {
     open: { tilt: 90, turn: 0, x: 0, z: 0, far: 6, ax: W / 2, lights: 1, ...open },
     podium,
@@ -155,7 +156,7 @@ function conduct(now, dt) {
 
 /* ------------------------------------------- the lights become the photo */
 
-const photo = { img: $('#real'), dots: null, tried: false, t: 0 };
+const photo = { img: $('#real'), dots: null, ready: null, asked: false, t: 0 };
 const PHOTO_COLS = 250;
 
 /** Where the photo sits: filling a wide screen, a wide band across a tall one. */
@@ -164,7 +165,23 @@ function photoBox() {
   const shape = photo.img.width / photo.img.height || 1.7;
   const w = W < 760 ? Math.max(W * 1.75, H * 0.62) : Math.max(W, H * shape * 0.92);
   const h = w / shape;
-  return [(W - w) / 2, W < 760 ? H * 0.4 - h / 2 : H * 0.84 - h, w, h]; // the players end where the words begin
+  return [(W - w) / 2, W < 760 ? H * 0.4 - h / 2 : H * (H < 500 ? 0.77 : 0.84) - h, w, h]; // the players end where the words begin
+}
+/** Turning the photo into points of light takes a moment, so it happens while the visitor is still at the top. */
+async function prepare() {
+  if (photo.asked || calm.matches) return;
+  photo.asked = true;
+  const pause = () => new Promise((go) => { if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 600 }); else setTimeout(go, 40); });
+  try {
+    await photo.img.decode();
+    await pause();
+    const dots = await makeDots($('#dots'), photo.img, window.innerWidth < 760 ? 200 : PHOTO_COLS, pause);
+    if (!dots) return;
+    dots.resize();
+    dots.draw(1e-6, photoBox()); // the first drawing is the slowest: this one can't be seen
+    photo.ready = dots;
+    wake();
+  } catch { photo.ready = null; } // the page then simply shows the photo
 }
 function reveal(cam) {
   const box = $('.scene.real');
@@ -172,14 +189,15 @@ function reveal(cam) {
   const y = window.scrollY - hall.offsetTop - box.offsetTop + H; // 0 when the scene starts to come in
   const t = clamp((y - H * 0.25) / Math.max(1, box.offsetHeight - H * 0.55));
   photo.t = t;
+  // Each scene's words go out as it leaves, so they never slide under the bar at the top.
+  $('.open').style.opacity = 1 - clamp((window.scrollY / H - (H < 500 ? 0.04 : 0.15)) / (H < 500 ? 0.22 : 0.3));
+  $('.podium-words').style.opacity = y > 0 ? 1 - clamp((y / H) / 0.08) : '';
+  $('#who').style.opacity = $('.podium-words').style.opacity;
+  $('.podium-acts').style.opacity = 1 - clamp((y / H - 0.15) / 0.35);
   hall.classList.toggle('is-real', t > 0.86);
   const b = photoBox();
   Object.assign(photo.img.style, { left: `${b[0]}px`, top: `${b[1]}px`, width: `${b[2]}px`, height: `${b[3]}px` });
-  if (!photo.dots && !photo.tried && y > -H && photo.img.complete && photo.img.naturalWidth && !calm.matches) {
-    photo.tried = true;
-    try { photo.dots = makeDots($('#dots'), photo.img, window.innerWidth < 760 ? 200 : PHOTO_COLS); } catch { photo.dots = null; }
-    if (photo.dots) photo.dots.resize();
-  }
+  if (t < 0.02) photo.dots = photo.ready; // never halfway through the flight
   const fly = clamp(t / 0.86);
   photo.img.style.opacity = photo.dots ? clamp((fly - 0.93) / 0.07) : clamp((t - 0.25) / 0.3);
   $('#stage').style.opacity = 1 - clamp(t / 0.3);
@@ -209,6 +227,7 @@ function frame(now) {
   if (play.on && scene !== 'podium') { stopMusic(); words(); }
 
   if (intro < 1) { introAt ||= now; intro = clamp((now - introAt) / 1500); }
+  if (intro >= 1) prepare();
   conduct(now, dt);
   hand.x += (hand.tx - hand.x) * Math.min(1, dt * 18); hand.y += (hand.ty - hand.y) * Math.min(1, dt * 18);
   const show = scene === 'podium' && (play.on || (hand.inside && now - hand.seen < 2600)) ? 1 : 0;
@@ -263,7 +282,7 @@ $('#take').addEventListener('click', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.on) { stopMusic(); words(); } });
 window.addEventListener('scroll', wake, { passive: true });
-window.addEventListener('resize', () => { stage.resize(); if (photo.dots) { photo.dots.resize(); photo.set = false; } wake(); });
+window.addEventListener('resize', () => { stage.resize(); if (photo.ready) { photo.ready.resize(); photo.set = false; } wake(); });
 photo.img.addEventListener('load', wake);
 calm.addEventListener('change', wake);
 
