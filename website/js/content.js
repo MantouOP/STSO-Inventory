@@ -92,7 +92,9 @@ export const CONTENT = {
   ],
 
   /* Where the orchestra tells people to park, nearest first. These come from its guides
-     for the 2025 and 2026 concerts, like the other advice in "Before you come".
+     for the 2025 and 2026 concerts, like the other advice in "Before you come". Those guides
+     say SMJK Yuk Choy by mistake: the car park is the one beside SJK(C) Yuk Choy (confirmed
+     in December 2026).
      find is what Google Maps looks for when someone asks for directions. The last three
      place the pin on the map: at is metres east and south of the school (js/streets.js),
      high is how tall the building is, and zone is what lights up. */
@@ -180,7 +182,7 @@ export const TO_CHECK = [
   'The start: the 2024 draft says both 2004 (Our Story) and 2006 (home page). The site uses 2004.',
   'The award totals: the draft says 61 gold, 50 silver and 44 bronze in one place, and 62, 48 and 44 in another. The results it lists add up to fewer, so the site counts only the listed ones.',
   'The 2024 and 2025 competition results, and Speranza. They come from the orchestra’s own Instagram posts.',
-  'Before you come: the doors, dress, parking and RM50 come from the orchestra’s guides for its 2025 and 2026 concerts. The guide says the car park is beside SMJK Yuk Choy, but that school is 2.5 km away, so the map shows the one beside SJK(C) Yuk Choy. It would help to know which gate the audience uses.',
+  'Before you come: the doors, dress, parking and RM50 come from the orchestra’s guides for its 2025 and 2026 concerts. It would help to know which gate the audience uses.',
   'The names of the four teachers and coaches in Our Story.',
   'Showing how many instruments the orchestra owns.',
   'The Chinese and Malay text, by someone who speaks each well.',
