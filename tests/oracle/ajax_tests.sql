@@ -72,7 +72,8 @@ CREATE OR REPLACE PACKAGE BODY zt AS
     FUNCTION val (p_path IN VARCHAR2) RETURN VARCHAR2 IS
         v VARCHAR2(4000);
     BEGIN
-        EXECUTE IMMEDIATE 'SELECT JSON_VALUE(:j, ''' || p_path || ''' RETURNING VARCHAR2(4000)) FROM dual' INTO v USING j;
+        EXECUTE IMMEDIATE 'SELECT JSON_VALUE(:j, ''' || p_path || ''' RETURNING '
+                          || CASE WHEN p_path LIKE '%.size()' THEN 'NUMBER' ELSE 'VARCHAR2(4000)' END || ') FROM dual' INTO v USING j;
         RETURN v;
     END val;
 

@@ -188,20 +188,27 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/12_payment_proofs.sql` | Receipt storage, fee checks, teacher review, student submission and status handlers | SQL / PL/SQL / ORDS |
 | `sql/13_student_login.sql` | Student sign-in: `member_account`, `member_session`, package `stso_auth` (PBKDF2 passwords, lockouts, teacher actions) and the `auth/*` and `me/*` routes | SQL / PL/SQL / ORDS |
 | `sql/14_login_tests.sql` | 39 tests for the student sign-in (`L01`–`L39`). Optional, run after `13` on sample data | Testing |
-| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a copy of APEX page 1) | Testing |
+| `sql/15_loan_signature.sql` | Students sign for the loan on the website: `loan_terms` (the promise), `loan_agreement`, `loan_agreement_item`, package `stso_sign`, and the `me/signature` route. Optional, outside the 8-table design | SQL / PL/SQL / ORDS |
+| `sql/16_store_checks.sql` | Damage reports, repairs and stock checks for the label scanner: `damage_report`, `stock_check`, `stock_check_item`, trigger `trg_damage_log`, package `stso_store`. Optional, outside the 8-table design | SQL / PL/SQL |
+| `sql/17_sign_and_store_tests.sql` | 28 tests for `15` and `16`. Optional, run after both on sample data | Testing |
+| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `sign.test.mjs` (the signature pad), `scan.test.mjs` (the scanner's QR reader, on simulated photos), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a copy of APEX page 1) | Testing |
+| `tests/oracle/` | `run.sh` builds the whole database on a real, throw-away Oracle and runs every SQL test, then presses every button and sends every form. APEX and ORDS are stand-ins (`stubs.sql`) | Testing |
 | `.github/workflows/tests.yml` | Runs every test on GitHub for each push and pull request (free) | Testing |
+| `.github/workflows/oracle.yml` | Runs `tests/oracle/run.sh` on GitHub whenever the SQL changes (free, no password needed, cannot reach the live database) | Testing |
 | `run_all.sql` | Runs 00 to 07 in one go | |
-| `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts, receipts, the **Student logins** panel and Larger Text control | |
+| `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts, receipts, signatures on the request cards, the **Student logins** panel and Larger Text control | |
+| `apex/stso-scan.js` | The label scanner for teachers: reads the QR with the camera, then hands over, takes back, reports damage, records repairs and counts the store. Loaded only when somebody presses **Scan a label**. See [docs/SCANNER.md](docs/SCANNER.md) | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
 | `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. Every page needs a signed-in student | |
 | `website/` | The official STSO website in English, Chinese and Malay: a stage the visitor can conduct, the orchestra's story, its awards as music, past concerts, a map for concert visitors and how to join. No database and no build step. The committee edits `content.js`, `shows.js` and `awards.js` in `website/js/` | |
-| `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `password.js` (the student password rules, same as `sql/13`), `stage.js` (curtain, spotlight, gold dust; off unless turned on under Display), `plan.js`, `seating.js` and `stagebox.js` (the seating plan), `chart.js` (committee charts), `labels.js` and `qr.js` (case labels), `app.js` (installing and the no-internet notice), `demo.js` and `demo-data.js` (demo mode, see below), `pages/*.js` (one file per page, including `login.js`) | |
+| `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `password.js` (the student password rules, same as `sql/13`), `promise.js` and `sign.js` (the promise students sign, same words as `sql/15`, and the signature pad), `stage.js` (curtain, spotlight, gold dust; off unless turned on under Display), `plan.js`, `seating.js` and `stagebox.js` (the seating plan), `chart.js` (committee charts), `labels.js` and `qr.js` (case labels), `app.js` (installing and the no-internet notice), `demo.js` and `demo-data.js` (demo mode, see below), `pages/*.js` (one file per page, including `login.js`) | |
 | `web/css/` | `tokens.css` (colours, fonts, sizes for both themes), `base.css`, `components.css`, `pages.css`, `committee.css`, `print.css` | |
 | `web/sw.js`, `web/manifest.webmanifest`, `web/vercel.json` | Let phones install the site and open it without a signal (only the site's own files are kept, never data), and the security headers Vercel sends | |
 | `DEVLOG.md` | Progress log, deployment sync status across Git / Oracle APEX / Vercel, and detailed changelogs | Docs |
 | `AGENTS.md` | Shared invariants, Oracle/ORDS gotchas, and handoff checklist for teammates and AI agents (also referenced by `CLAUDE.md`) | Docs |
-| `docs/TEACHERS_GUIDE.md` | One-page guide for teachers: signing in and each button on the To do list | Docs |
+| `docs/TEACHERS_GUIDE.md` | Guide for teachers: signing in, each button on the To do list, and the label scanner | Docs |
+| `docs/SCANNER.md` | How the label scanner works, and its contract with the database | Docs |
 | `docs/research/` | Research on production loan systems (CutTime, Cheqroom, Shelf, Snipe-IT, Koha and others) and a prioritised roadmap for STSO. Start with [`docs/research/README.md`](docs/research/README.md) | Docs |
 
 ## How to run
@@ -248,7 +255,7 @@ Add `?demo` to the address, for example `http://127.0.0.1:8000/?demo`. The whole
 - The yellow bar at the top has **Teacher's next step**, which plays the teacher's part for the signed-in student's newest request, one step per press (approve, hand over, check the DuitNow receipt, take the instrument back), and **Reset demo**.
 - Demo mode never turns on at `stso-inventory.vercel.app`, so a shared link cannot confuse students.
 
-With Node installed, `npm run demo` starts three local servers: the student site at <http://127.0.0.1:8080/?demo>, the official website at <http://localhost:8082/> and a copy of the teachers' home page at <http://127.0.0.1:8081/tests/teachers/> (with the real `apex/stso.css` and `apex/stso-teachers.js`, and a few made-up To do cards).
+With Node installed, `npm run demo` starts three local servers: the student site at <http://127.0.0.1:8080/?demo>, the official website at <http://localhost:8082/> and a copy of the teachers' home page at <http://127.0.0.1:8081/tests/teachers/> (with the real `apex/stso.css` and `apex/stso-teachers.js`, and a few made-up To do cards). Its **Scan a label** button works too: allow the camera, then hold up a label from **Committee → Case labels** in the student demo, on another phone or on paper. Browsers allow the camera only on `https` and on `localhost`.
 
 ### Run the tests
 
@@ -267,6 +274,12 @@ npm test
 
 This checks the loan logic, the password rules, the SQL rules in `AGENTS.md`, and both sites in a real browser (text sizes, tap sizes, colours and an accessibility scan with axe). Without Playwright, the browser tests are skipped with a note. GitHub runs the same tests on every push (the **Actions** tab).
 
+The SQL tests need a real Oracle, so GitHub starts an empty one, builds everything in it, tests it and throws it away (**Database tests** in the same tab, about 3 minutes). With Docker you can do the same on your own computer:
+
+```sh
+bash tests/oracle/run.sh
+```
+
 ### Build and test the sample database
 
 > **Warning**
@@ -282,7 +295,7 @@ This checks the loan logic, the password rules, the SQL rules in `AGENTS.md`, an
 ### Optional roles and REST API
 
 - [08_roles_dba_only.sql](sql/08_roles_dba_only.sql) creates teacher and committee roles. It requires DBA privileges on Oracle XE. Skip it in APEX and FreeSQL.
-- [09_rest_api.sql](sql/09_rest_api.sql) requires a REST-enabled schema with the tables, triggers and views from scripts `01` through `03`. Run it separately after the sample build to install the API. It adds the two committee tables only if they are missing, so rerunning it keeps PINs. [10_committee_tests.sql](sql/10_committee_tests.sql) then checks the sign-in; a successful run ends with `Result: 15 passed, 0 failed`. [13_student_login.sql](sql/13_student_login.sql) adds the student sign-in after `09`, `10_teacher_todo.sql` and (optionally) `12`. [14_login_tests.sql](sql/14_login_tests.sql) checks it on sample data and ends with `Result: 39 passed, 0 failed`. None of `08` to `14` is part of `run_all.sql`.
+- [09_rest_api.sql](sql/09_rest_api.sql) requires a REST-enabled schema with the tables, triggers and views from scripts `01` through `03`. Run it separately after the sample build to install the API. It adds the two committee tables only if they are missing, so rerunning it keeps PINs. [10_committee_tests.sql](sql/10_committee_tests.sql) then checks the sign-in; a successful run ends with `Result: 15 passed, 0 failed`. [13_student_login.sql](sql/13_student_login.sql) adds the student sign-in after `09`, `10_teacher_todo.sql` and (optionally) `12`. [14_login_tests.sql](sql/14_login_tests.sql) checks it on sample data and ends with `Result: 39 passed, 0 failed`. [15_loan_signature.sql](sql/15_loan_signature.sql) (after `13`) and [16_store_checks.sql](sql/16_store_checks.sql) (after `10_teacher_todo.sql`) add the signature and the scanner's damage reports and stock checks; [17_sign_and_store_tests.sql](sql/17_sign_and_store_tests.sql) checks both and ends with `Result: 28 passed, 0 failed`. None of `08` to `17` is part of `run_all.sql`.
 
 The live Oracle REST Data Services (ORDS) base URL is `https://oracleapex.com/ords/stso-inventory/api/`.
 
@@ -294,7 +307,8 @@ The website uses these routes. Every POST is a URL-encoded form, so browsers sen
 | `POST auth/change-password` | `token`, `old`, `new` → a new token; other sessions end |
 | `POST auth/logout` | `token` → ends the session |
 | `POST me/data` | `token` → the member, summary, stock, instruments and their own requests; holders and the loan register for committee members |
-| `POST me/request` | `token`, `codes` (one or two comma-separated codes), `due_month` (YYYY-MM), `remark` → a pending request |
+| `POST me/request` | `token`, `codes` (one or two comma-separated codes), `due_month` (YYYY-MM), `remark`, and with `15` installed the signed promise (`terms`, `agree`, `signature` or `typed_name`) → a pending request |
+| `POST me/signature` | `token`, `loan_id` → the student's own signed slip (`15`) |
 | `POST me/payment-proof` | `token`, `loan_id`, `amount_rm`, `reference_note`, `receipt_data` → a DuitNow receipt for review |
 | `GET summary` | Counts only. Read by the teachers' dashboard |
 
@@ -319,12 +333,14 @@ The [apex/](apex/) directory contains styling and dashboard enhancements for Ora
 5. For the To do list, run [10_teacher_todo.sql](sql/10_teacher_todo.sql) in SQL Workshop. On page 1, add a **Dynamic Content** region named `To do` above the stock report, with Static ID and HTML DOM ID `todo` and the PL/SQL Function Body `RETURN stso_todo.render;`. Then add an **Ajax Callback** process named `TODO_ACTION` with the code `stso_todo.ajax;`. A teacher's name appears automatically when their APEX username matches their email on the Teachers page. Anyone else chooses which teacher they are.
 6. After installing `09_rest_api.sql` and `10_teacher_todo.sql`, run [12_payment_proofs.sql](sql/12_payment_proofs.sql). Reapply it after reinstalling `09` to restore the receipt fields in `status`. No sample import is needed. Keep App 166554 page 1 and `TODO_ACTION` restricted to authenticated staff. Upload `stso-teachers.js` and `stso.css`, save the stylesheet to regenerate `stso.min.css`, then deploy `web/`. Run `node --test tests/*.mjs` for the offline website checks.
 7. For student logins, re-run [10_teacher_todo.sql](sql/10_teacher_todo.sql) (it now passes `login_` jobs on) and run [13_student_login.sql](sql/13_student_login.sql). The **Student logins** button appears under the four tasks and in **All Records** once the new `stso-teachers.js` and `stso.css` are uploaded. No new APEX page or process is needed.
+8. For the label scanner, re-run [10_teacher_todo.sql](sql/10_teacher_todo.sql) (it now passes `store_` and `sign_` jobs on) and run [16_store_checks.sql](sql/16_store_checks.sql). Upload [stso-scan.js](apex/stso-scan.js) next to `stso-teachers.js`, but do **not** add it to the JavaScript File URLs: the page loads it when somebody presses **Scan a label**. No new APEX page or process is needed.
+9. Check the four lists, counts, All Records, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ### Deploying the student login
 
 Do these in order. Until step 6, the current website keeps working on the old routes.
 
-1. **On a test schema** with the sample data, run `13_student_login.sql`, then `14_login_tests.sql`. Expect `Result: 39 passed, 0 failed`. Do not run `14` on live data.
+1. **On a test schema** with the sample data, run `13_student_login.sql`, then `14_login_tests.sql`. Expect `Result: 39 passed, 0 failed`. Then `15`, `16` and `17`: expect `Result: 28 passed, 0 failed`. Do not run `14` or `17` on live data.
 2. **Benchmark the password hash** in SQL Workshop and tune it to about 0.3 seconds:
 
    ```sql
@@ -336,12 +352,11 @@ Do these in order. Until step 6, the current website keeps working on the old ro
    ```
 
    `c_rounds_crypto` is 100 000. If one hash takes more than about 0.5 seconds, lower it (or `c_rounds_portable`, 5 000, when DBMS_CRYPTO is not usable) in the `stso_auth` spec, and re-run `13`.
-3. **On live**, re-run `10_teacher_todo.sql`, then run `13_student_login.sql`. Check that it finished without error `-20309`, which means the package did not compile and ORDS was left unchanged.
-4. Upload the new `stso-teachers.js`, `stso.css` and `web/assets/fonts/archivo.woff2` to App 166554 and re-save `stso.css`.
+3. **On live**, re-run `10_teacher_todo.sql`, then run `13_student_login.sql`, `15_loan_signature.sql` and `16_store_checks.sql`. Check that `13` finished without error `-20309` and `15` without `-20409`, which mean that a package did not compile and ORDS was left unchanged. If a student site without the **Sign** step is already in use, do step 6 before `15`.
+4. Upload the new `stso-teachers.js`, `stso-scan.js`, `stso.css` and `web/assets/fonts/archivo.woff2` to App 166554 and re-save `stso.css`. `stso-scan.js` is only uploaded, not added to the File URLs.
 5. Teachers open **Student logins**, type each member's MOE email, press **Create logins for all filled rows** and print the slips. Hand them out at practice.
 6. Deploy `web/` to Vercel. Students now sign in.
 7. After a week with no problems, retire the old routes (`status`, `request`, `payment-proof`, `committee/*`, `GET stock`, `GET instruments`, `GET loans`) and the committee PIN tables.
-7. Check the four lists, counts, All Records, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ## Where each business rule is enforced
 

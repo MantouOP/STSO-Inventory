@@ -221,7 +221,7 @@ describe("teachers' app (test page)", () => {
     await slip.locator('button:text-is("Print slip")').click();
     assert.match(await page.evaluate(() => window.printed), /instrument loan 41[\s\S]*Lim Jia Hui[\s\S]*Signed on the website/);
     await slip.locator('button:text-is("Close")').click();
-    assert.equal(await slip.count(), 0);
+    await slip.waitFor({ state: 'detached' });
     assert.deepEqual(page.problems, []);
   });
 

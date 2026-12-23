@@ -99,9 +99,11 @@ for f in 09_rest_api 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_
 done
 run tests/oracle/rerun_tests.sql     "Nothing was lost" tests
 
+run sql/00_drop_all.sql              "Removing everything"
+run tests/oracle/leftover_tests.sql  "Nothing is left" tests
+
 echo "From the start again, with the production-size data of 11:"
 run run_all.sql                      "The graded design, 00 to 07" tests
-run tests/oracle/leftover_tests.sql  "What 00_drop_all.sql leaves behind" tests
 for f in 09_rest_api 11_prod_seed_data 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks; do
   run "sql/$f.sql" "With more data"
 done
@@ -109,8 +111,6 @@ run sql/07_tests.sql                 "Tests" tests
 run sql/10_committee_tests.sql       "Committee tests" tests
 run sql/14_login_tests.sql           "Login tests" tests
 run sql/17_sign_and_store_tests.sql  "Signature and stock check tests" tests
-run sql/00_drop_all.sql              "Removing everything"
-run tests/oracle/leftover_tests.sql  "Nothing is left" tests
 
 if command -v node >/dev/null; then
   node tests/oracle/shapes.mjs "$answers" || bad=$((bad + 1))
