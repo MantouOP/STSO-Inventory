@@ -1,6 +1,7 @@
 # Runs the offline checks on every push and pull request, free on GitHub.
 # Nothing here talks to Oracle or Vercel: the website tests use demo mode
 # (made-up data in the browser) and the SQL tests only read the files.
+# oracle.yml runs the SQL on a real, throw-away Oracle.
 name: Tests
 
 on:
@@ -34,7 +35,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Check JavaScript syntax
-        run: for f in web/js/*.js web/js/pages/*.js web/sw.js website/js/*.js web/stso-theme.js apex/stso-teachers.js; do node --check "$f"; done
+        run: for f in web/js/*.js web/js/pages/*.js web/sw.js website/js/*.js web/stso-theme.js apex/stso-teachers.js apex/stso-scan.js; do node --check "$f"; done
 
       - name: Run the tests
         run: npm test

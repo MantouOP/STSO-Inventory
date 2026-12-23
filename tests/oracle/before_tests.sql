@@ -1,0 +1,28 @@
+-- Run by tests/oracle/run.sh when 15 and 16 are not installed yet: the teachers'
+-- page asks for their jobs anyway, and has to hear that they are not there.
+SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
+DECLARE
+    v_ok PLS_INTEGER := 0;
+    v_n  PLS_INTEGER := 0;
+    v    CLOB;
+BEGIN
+    stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');
+    apex_application.g_flow_id := 166554;
+    apex_application.g_flow_step_id := 1;
+    FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('sign_list', 'store_codes')) LOOP
+        apex_application.g_x01 := r.job;
+        apex_json.initialize_clob_output;
+        stso_todo.ajax;
+        v := apex_json.get_clob_output;
+        apex_json.free_output;
+        v_n := v_n + 1;
+        IF v = '{"ok":false,"message":"Unknown job."}' THEN
+            v_ok := v_ok + 1;
+            DBMS_OUTPUT.PUT_LINE('PASS  ' || r.job || ' says that it is not installed');
+        ELSE
+            DBMS_OUTPUT.PUT_LINE('FAIL  ' || r.job || ' answers ' || DBMS_LOB.SUBSTR(v, 1000, 1));
+        END IF;
+    END LOOP;
+    DBMS_OUTPUT.PUT_LINE(CHR(10) || 'Result: ' || v_ok || ' passed, ' || (v_n - v_ok) || ' failed');
+END;
+/

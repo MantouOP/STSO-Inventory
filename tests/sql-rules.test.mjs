@@ -1,6 +1,6 @@
 // Static checks of the SQL rules in AGENTS.md, so they hold even when nobody
 // can run the scripts on Oracle. These read the files only; they do not
-// prove the SQL compiles. sql/07, 10_committee_tests and 14 do that on Oracle.
+// prove the SQL compiles. tests/oracle/run.sh does that on a real Oracle.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const DIR = new URL('../sql/', import.meta.url);
 const FILES = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\r\n/g, '\n');
-const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql'];
+const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql'];
 const CLOSE = { '[': ']', '{': '}', '(': ')', '<': '>' };
 
 /** The SQL with comments and string contents blanked out. Line numbers stay the same. */
@@ -106,7 +106,7 @@ describe('SQL rules (AGENTS.md)', () => {
 
   it('the API and teacher packages never return IC, phone or address', () => {
     // They may compare them (the old IC-digits check) but never select them.
-    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql']) {
+    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql']) {
       const c = code(read(f));
       for (const m of c.matchAll(/\b(ic_no|phone_no|address)\b/gi)) {
         const line = c.split('\n')[where(c, m.index) - 1].trim();
@@ -114,7 +114,7 @@ describe('SQL rules (AGENTS.md)', () => {
       }
     }
     // Query text inside q'[...]' strings (ORDS handlers) is checked on the raw text.
-    for (const f of ['09_rest_api.sql', '12_payment_proofs.sql', '13_student_login.sql']) {
+    for (const f of ['09_rest_api.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql']) {
       const raw = read(f).split('\n');
       raw.forEach((l, i) => {
         if (/^\s*--/.test(l) || !/\b(ic_no|phone_no)\b|\bm\.address\b|\baddress\s+AS\b/i.test(l)) return;
