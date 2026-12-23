@@ -135,7 +135,9 @@ describe('student website in demo mode', () => {
     assert.equal(await page.locator('.sticker').count(), 1, 'just this one');
     await page.selectOption('#lb-what', 'Violin');
     await page.fill('#lb-skip', '3');
-    await page.locator('#lb-skip').blur();
+    await page.keyboard.press('Tab');
+    await page.waitForFunction(() => document.querySelectorAll('.sticker.is-used').length === 3);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'lb-print', 'Tab goes on to the next control');
     const labels = await page.locator('.sticker:not(.is-used)').count();
     assert.equal(await page.locator('.sticker.is-used').count(), 3);
     assert.ok(labels > 21, 'more than one sheet');

@@ -51,7 +51,7 @@ export function labels(m) {
         <p class="help">${SIZES[L.size].note}</p></div>
       <div class="field"><label for="lb-skip">Stickers already used on the first sheet</label>
         <input id="lb-skip" type="number" inputmode="numeric" min="0" max="${per - 1}" value="${skip}" data-role="label"></div>
-      <button class="btn primary lg" type="button" data-action="print">${ICON.print}Print ${plural(items.length, 'label')}</button>
+      <button class="btn primary lg" type="button" id="lb-print" data-action="print">${ICON.print}Print ${plural(items.length, 'label')}</button>
       <p class="quiet">In the print window choose A4, 100% size and no margins. Print one sheet on plain paper first and hold it against the stickers.</p>
     </div>
     <div class="sheets">${sheets.map((s) => `<div class="sheet is-${L.size}">${s}</div>`).join('')}</div>`;
@@ -62,7 +62,12 @@ export function labelInput(el) {
   if (el.id === 'lb-what') L.what = el.value;
   if (el.id === 'lb-size') L.size = el.value;
   if (el.id === 'lb-skip') L.skip = Math.max(0, Math.floor(Number(el.value) || 0));
-  redraw();
-  const again = $(`#${el.id}`);
-  if (again) again.focus();
+  // The browser says "changed" while it is still leaving the field, and the
+  // field can't be replaced until it has left. Then keep the focus where it went.
+  setTimeout(() => {
+    const at = document.activeElement && document.activeElement.id;
+    redraw();
+    const again = at && document.getElementById(at);
+    if (again) again.focus();
+  });
 }
