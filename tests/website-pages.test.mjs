@@ -213,15 +213,15 @@ describe('the official website', { skip: !chromium && 'playwright is not install
       next();
     }`;
     const width = (page) => page.evaluate(() => document.querySelector('#stage').width);
-    for (const [who, pace, right] of [
+    await Promise.all([
       ['a good phone', '() => 16', (w) => w.every((n) => n === 390)],
       ['an iPhone that saves its battery', '() => 33', (w) => w.slice(-60).every((n) => n === 390)],
       ['a slow phone', '(px) => 10 + px / 8000', (w) => w.slice(-60).every((n) => n < 260)],
       ['a phone that is slow whatever is drawn', '() => 60', (w) => w.slice(-60).every((n) => n === 390)],
-    ]) {
+    ].map(async ([who, pace, right]) => {
       const { page, clean } = await open(t, { motion: 'no-preference', before: clock(pace) });
       await page.waitForFunction(() => window.wide.length > 20 && window.isResting());
-      assert.equal(await width(page), 390, `${who}: the first picture is sharp`);
+      assert.deepEqual(await page.evaluate(() => [...new Set(window.wide)]), [390], `${who}: the opening is sharp`);
       await go(page, '#podium');
       await page.click('#music');
       await page.waitForFunction((n) => window.wide.length > n, await page.evaluate(() => window.wide.length + 170));
@@ -231,8 +231,7 @@ describe('the official website', { skip: !chromium && 'playwright is not install
       await page.waitForFunction(() => window.isResting());
       assert.equal(await width(page), 390, `${who}: sharp again when the music stops`);
       clean();
-      await page.close();
-    }
+    }));
   });
 
   it('the orchestra grows with the story, and plays while it does', async (t) => {

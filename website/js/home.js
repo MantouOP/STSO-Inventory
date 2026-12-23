@@ -228,9 +228,9 @@ function frame(now) {
   const took = now - last;
   const dt = Math.min(0.05, took / 1000 || 0.016);
   last = now;
-  // Too slow for a while (under about 38 frames a second)? Draw fewer pixels.
+  // Too slow for a while (under about 38 frames a second)? Draw fewer pixels. The opening is too short to gain from it.
   if (took < 200) pace += (took - pace) * 0.1;
-  slow = took > 26 && took < 200 ? slow + 1 : Math.max(0, slow - 0.5);
+  slow = intro >= 1 && took > 26 && took < 200 ? slow + 1 : Math.max(0, slow - 0.5);
   if (slow > 24) { slow = 0; ease(); }
   const cam = camera();
   scene = cam.scene;
