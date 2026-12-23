@@ -46,7 +46,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn.line { background: none; color: inherit; box-shadow: inset 0 0 0 3px currentColor; }
 
 /* the bar across the top; over the drawn stage it is see-through */
-.top { position: fixed; z-index: 10; inset: 0 0 auto; height: var(--top); padding: 0 var(--pad); display: flex; align-items: center; gap: clamp(20px, 3vw, 44px); background: #000; color: #fff; }
+.top { position: fixed; z-index: 10; inset: 0 0 auto; height: var(--top); padding: 0 var(--pad); display: flex; align-items: center; gap: clamp(20px, 3vw, 44px); background: #000; color: #fff; transition: background-color 0.2s; }
 body.lights-up .top { background: none; color: #000; }
 .top-name { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; margin-right: auto; font-stretch: 125%; font-weight: 900; font-size: 1.25rem; letter-spacing: -0.03em; text-decoration: none; }
 .top-name img { border-radius: 50%; }

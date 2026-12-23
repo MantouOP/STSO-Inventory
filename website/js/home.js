@@ -18,9 +18,12 @@ const hall = $('#hall');
 const stage = makeStage($('#stage'), CONTENT.instruments);
 const scenes = $$('.scene', hall);
 
+/** The part of the screen that can always be seen. On phones the stage is taller, for when the address bar shrinks. */
+const room = () => [stage.size[0], scenes[0].offsetHeight];
+
 /** Where the camera stands for each scene, for this size of screen. */
 function views() {
-  const [W, H] = stage.size;
+  const [W, H] = room();
   const tall = W < 760;
   const flat = !tall && H < 500; // a phone on its side: the stage goes beside the words
   const open = flat ? { zoom: Math.min(W * 0.25, H * 0.58), ay: H * 0.76, ax: W * 0.72 } : tall ? { zoom: Math.min(W * 0.66, H * 0.42), ay: H * 0.475 } : { zoom: Math.min(W * 0.43, H * 0.53), ay: H * 0.62 };
@@ -47,7 +50,7 @@ function camera() {
   const b = all[scenes[i].dataset.scene];
   const k = calm.matches ? Number(t > 0.5) : smooth(t);
   const v = Object.fromEntries(Object.keys(b).map((p) => [p, mix(a[p], b[p], k)]));
-  return { v, scene: scenes[t > 0.5 ? i : Math.max(0, i - 1)].dataset.scene, over: y > hall.offsetHeight - H * 0.02 };
+  return { v, scene: scenes[t > 0.5 ? i : Math.max(0, i - 1)].dataset.scene, over: y > hall.offsetHeight - H * 0.02, leaving: y > hall.offsetHeight - H + 4 };
 }
 
 /* ----------------------------------------------------------- conducting */
@@ -74,7 +77,7 @@ function startMusic() {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     play.ctx = new AC();
-    play.ctx.resume();
+    play.ctx.resume().catch(() => {}); // stopped before it could start
     play.band = makeBand(play.ctx);
     play.zero = play.ctx.currentTime + 0.35;
   } catch { play.ctx = null; play.band = null; } // no sound on this device: the players still play
@@ -161,7 +164,7 @@ const PHOTO_COLS = 250;
 
 /** Where the photo sits: filling a wide screen, a wide band across a tall one. */
 function photoBox() {
-  const [W, H] = stage.size;
+  const [W, H] = room();
   const shape = photo.img.width / photo.img.height || 1.7;
   const w = W < 760 ? Math.max(W * 1.75, H * 0.62) : Math.max(W, H * shape * 0.92);
   const h = w / shape;
@@ -218,7 +221,7 @@ function frame(now) {
   if (slow > 24) { slow = 0; stage.ease(); }
   const cam = camera();
   scene = cam.scene;
-  document.body.dataset.scene = cam.over ? '' : scene;
+  document.body.dataset.scene = cam.leaving ? '' : scene; // without a scene, the bar at the top is black
   document.body.classList.toggle('lights-up', !cam.over && cam.v.lights > 0.5);
   hall.style.setProperty('--hall-ink', cam.v.lights > 0.5 ? '#000' : '#fff');
   hall.classList.toggle('is-dark', cam.v.lights <= 0.5);
@@ -282,7 +285,7 @@ $('#take').addEventListener('click', (e) => {
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && play.on) { stopMusic(); words(); } });
 window.addEventListener('scroll', wake, { passive: true });
-window.addEventListener('resize', () => { stage.resize(); if (photo.ready) { photo.ready.resize(); photo.set = false; } wake(); });
+window.addEventListener('resize', () => { stage.resize(); if (photo.ready && photo.ready.resize()) photo.set = false; wake(); });
 photo.img.addEventListener('load', wake);
 calm.addEventListener('change', wake);
 

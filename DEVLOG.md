@@ -31,7 +31,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 137 tests (both websites in a real browser, the student site on demo data, teachers' CSS/JS on a copy of page 1, labels, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 138 tests (both websites in a real browser, the student site on demo data, teachers' CSS/JS on a copy of page 1, labels, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
 | **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
@@ -41,7 +41,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ### 2026-12-23 — Official website: four pages in three languages. Labels for the small label printer
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
-- **Commit / Status:** branch `feat/production-upgrade`, commits `1eaaee1` to `a85842a` and this one, in draft PR #6 (stacked on PR #4). Not merged, not deployed.
+- **Commit / Status:** branch `feat/production-upgrade`, commits from `1eaaee1` on, in draft PR #6 (stacked on PR #4). Not merged, not deployed.
 - **Deployment Sync:** Git [x] (branch only) · Oracle — (no SQL changed) · ORDS — · APEX — (nothing new since the entry below) · Vercel `web/` [ ] · Vercel `website/` [ ] (new project, once the committee and the school agree)
 - **Files Changed:** `website/**`, `web/js/labels.js`, `qr.js`, `rules.js`, `pages/committee.js`, `pages/login.js`, new `web/js/roll.js`, `crest.js` and `files.js`, `web/css/committee.css`, `web/sw.js`, `tests/**`, `README.md`, `AGENTS.md`, `docs/BRAND_TOOLKIT.md`
 - **Summary & Rationale:**
@@ -50,11 +50,12 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
   - **Small label printer:** the committee has a small thermal printer that prints from its own phone app. **Case labels** now makes pictures for it (203 dots per inch, pure black and white, up to 48 mm wide), a PDF and an Excel list. A4 sticker sheets still work.
   - **Labels say STSO first:** a black plate with the crest and STSO, so cases are not mixed up with other orchestras' at competitions. **Only STSO** makes labels for stands and boxes.
   - **School office number** (05-254 5457, from the school's own website) on the labels, on the page a stranger sees after scanning one, and at the foot of the official website.
+  - **On phones:** the stage fills the screen when the address bar shrinks (a black strip used to show), and the page asks an iPhone to play the music even when it is set to silent. Only visitors who press play hear anything.
   - **Fixed:** the failing check on PR #6. After a choice on the labels form, the keyboard's place was lost.
 - **Needs someone from the orchestra:** the `?draft` list on the official website, the school's yes to the photos, and a reader for the Chinese and Malay. The printer's model and roll size are not known, so print **one** label and scan it before printing the rest. `LABEL_SITE` must be the final address by then.
-- **Verification:** 137 tests passed (54 open every page of the official website from 320 to 1600 px wide and in each language, 6 check its facts and words, 32 student site, 10 teachers' app, 35 offline), including axe WCAG 2.2 AA. On a computer with a graphics card, the home and story pages scroll at 53 to 60 frames a second, also with the processor slowed four times to stand in for a cheap phone.
+- **Verification:** 138 tests passed (55 open every page of the official website from 320 to 1600 px wide and in each language, 6 check its facts and words, 32 student site, 10 teachers' app, 35 offline), including axe WCAG 2.2 AA. The website was also opened in Firefox 162, at desktop and phone size. On a computer with a graphics card, the home and story pages scroll at 53 to 60 frames a second, also with the processor slowed four times to stand in for a cheap phone.
   - **Label scans, 23 December 2026:** all 312 labels with a code (12 sizes, 26 instruments) were read by zbar from the picture itself, and all 936 simulated phone photos of them (tilted, blurred, on a black case). A saved PDF gave 37 of 37 codes, and so did both A4 sizes. No label has grey, or ink within 1 mm of the edge.
-  - **Not tested:** the real printer, paper, a real phone. Nobody has listened to the music: only its loudness was measured.
+  - **Not tested:** the real printer, paper, a real phone, Safari. Nobody has listened to the music: only its loudness was measured.
 - **For Mantou:** nothing new to run on Oracle or APEX. The steps in the entry below still apply.
 
 ### 2026-12-23 — New look for all three apps, committee charts, case labels, installable app, official website

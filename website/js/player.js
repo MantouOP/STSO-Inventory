@@ -24,7 +24,7 @@ export function makePlayer({ loop = false, ready = () => {}, end = () => {} } = 
     stop(0.1);
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      ctx.resume();
+      ctx.resume().catch(() => {}); // stopped before it could start
       band = makeBand(ctx);
       zero = ctx.currentTime + 0.3;
     } catch { ctx = null; band = null; }

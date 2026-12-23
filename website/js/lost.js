@@ -15,6 +15,7 @@ function draw() {
   stage.draw({ tilt: 90, turn: 0, x: 0, z: 0, far: 6, zoom, ax: W / 2, ay: Math.min(room - 6, 90 + zoom), lights: 1 }, { still: true, you: seat, empty: true });
 }
 window.addEventListener('resize', draw);
+window.addEventListener('scroll', () => document.body.classList.toggle('lights-up', window.scrollY < 8), { passive: true }); // the bar at the top turns black
 document.fonts.ready.then(draw);
 draw();
 ready();

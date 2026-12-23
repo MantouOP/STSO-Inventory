@@ -57,12 +57,22 @@ function camera(seated) {
     : { tilt: mix(74, 44, lean), turn: mix(-14, 0, lean), x: 0, z: 0.45, far: 2, zoom: Math.min(W * mix(mix(0.27, 0.225, come), 0.2, lean), H * 0.56), ax: W * mix(0.9, 0.75, come), ay: H * 0.55, lights: 1 };
 }
 
+/** Words go out before they reach the bar at the top. (On a phone they pass under the stage instead.) */
+const lines = $$('.chapter > *');
+function leave() {
+  const bar = $('.top').offsetHeight;
+  const tops = lines.map((e) => e.getBoundingClientRect().top);
+  const wide = window.innerWidth >= 760;
+  lines.forEach((e, i) => { e.style.opacity = wide ? clamp((tops[i] - bar * 0.7) / bar) : ''; });
+}
+
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
   last = now;
   const box = grow.getBoundingClientRect();
   const over = box.bottom < window.innerHeight * 0.1; // the stage has scrolled away
   if (over) { running = false; if (music.on) { music.stop(); label(); } return; }
+  leave();
   const [a, b, t] = where();
   let moving = false;
   let total = 0;
@@ -92,7 +102,8 @@ function wake() {
   running = true; last = stir;
   requestAnimationFrame(frame);
 }
-window.addEventListener('scroll', () => { wake(); document.body.classList.toggle('lights-up', grow.getBoundingClientRect().bottom > 40); }, { passive: true });
+// The bar at the top is see-through until the stage starts to slide under it.
+window.addEventListener('scroll', () => { wake(); document.body.classList.toggle('lights-up', $('.grow-view').getBoundingClientRect().top > -6); }, { passive: true });
 window.addEventListener('resize', () => { stage.resize(); wake(); });
 
 /* ------------------------------------------------------ the awards, played */

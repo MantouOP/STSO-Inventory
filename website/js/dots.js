@@ -89,12 +89,15 @@ export async function makeDots(canvas, img, cols, pause) {
   let dpr = 1;
   return {
     count: n,
+    /** Returns whether the size has changed. */
     resize() {
       const b = canvas.getBoundingClientRect();
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      W = b.width; H = b.height;
+      const sharp = Math.min(2, window.devicePixelRatio || 1);
+      if (b.width === W && b.height === H && sharp === dpr) return false;
+      W = b.width; H = b.height; dpr = sharp;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
+      return true;
     },
     /** heads: where the players are on the screen. Each point belongs to the player it is nearest to in order, so sections stay together. */
     leave(heads) {

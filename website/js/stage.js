@@ -63,7 +63,8 @@ export function makeStage(canvas, counts) {
     const b = canvas.getBoundingClientRect();
     dpr = Math.min(2, window.devicePixelRatio || 1) * sharp;
     W = b.width; H = b.height;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)];
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } // phones ask each time the address bar moves
   }
 
   /* view = { tilt, turn, x, z, zoom, far, ax, ay, lights }

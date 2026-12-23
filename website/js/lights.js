@@ -21,7 +21,8 @@ export function makeLights(canvas, bar) {
     const b = canvas.getBoundingClientRect();
     dpr = Math.min(2, window.devicePixelRatio || 1);
     W = b.width; H = b.height;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const [w, h] = [Math.round(W * dpr), Math.round(H * dpr)];
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     lamps.forEach((l) => { l.x = W * ((l.i + 0.5) / LAMPS); l.y = bar(); });
   }
 
@@ -47,7 +48,7 @@ export function makeLights(canvas, bar) {
   function lamp(l) {
     const a = Math.atan2(l.ty - l.y, l.tx - l.x);
     ctx.save(); ctx.translate(l.x, l.y); ctx.rotate(a);
-    ctx.fillStyle = '#4a4740'; ctx.beginPath(); ctx.roundRect(-20, -9, 24, 18, 5); ctx.fill();
+    ctx.fillStyle = '#4a4740'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-20, -9, 24, 18, 5); else ctx.rect(-20, -9, 24, 18); ctx.fill(); // iPhones before iOS 16 have no roundRect
     ctx.fillStyle = `rgb(${l.c.map((x) => Math.round(mix(x, 255, 0.45))).join()})`; ctx.beginPath(); ctx.ellipse(4, 0, 4, 9, 0, 0, 7); ctx.fill();
     ctx.restore();
   }

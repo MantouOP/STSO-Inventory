@@ -89,6 +89,8 @@ function applauseBuffer(ctx, seconds) {
 
 /** A player for one audio context (a real one, or an offline one in the tests). */
 export function makeBand(ctx) {
+  // On an iPhone set to silent, a web page's music is silent too, unless it says that music is what was asked for.
+  if (globalThis.navigator?.audioSession) navigator.audioSession.type = 'playback';
   const out = ctx.createDynamicsCompressor();
   out.threshold.value = -16; out.ratio.value = 5; out.attack.value = 0.004; out.release.value = 0.2;
   const master = ctx.createGain();

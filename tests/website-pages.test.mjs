@@ -151,17 +151,21 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     }
   });
 
-  it('no words slide under the bar at the top of the home page', async (t) => {
-    for (const [width, height] of [[390, 844], [844, 390], [1280, 800]]) {
-      const { page } = await open(t, { width, height });
-      const bad = await page.evaluate(async () => {
-        const words = [...document.querySelectorAll('.open h1, .open-row > *, .podium-words > *, #music, #families, .real-words > *')];
+  it('no words slide under the see-through bar at the top', async (t) => {
+    const home = ['/index.html', '#hall', '.open h1, .open-row > *, .podium-words > *, #music, #families, .real-words > *'];
+    const story = ['/story.html', '.grow', '.chapter > *'];
+    const lost = ['/404.html', 'body', '.lost > :not(canvas)'];
+    await Promise.all([[390, 844, home], [844, 390, home], [1280, 800, home], [844, 390, story], [1280, 800, story], [844, 390, lost]].map(async ([width, height, [path, all, some]]) => {
+      const { page } = await open(t, { width, height, path });
+      const bad = await page.evaluate(async ([part, sel]) => {
+        const words = [...document.querySelectorAll(sel)];
         const bar = [...document.querySelectorAll('.top-name, .top-links, .top .langs, .top #menu-btn')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect());
         const strength = (e) => { let o = 1; for (let x = e; x; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return o; };
         const found = [];
-        for (let y = 0; y < document.querySelector('#hall').offsetHeight - window.innerHeight; y += window.innerHeight * 0.06) {
+        for (let y = 0; y < document.querySelector(part).offsetHeight; y += window.innerHeight * 0.06) {
           window.scrollTo({ top: y, behavior: 'instant' });
           await new Promise((go) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(go))); });
+          if (getComputedStyle(document.querySelector('.top')).backgroundColor === 'rgb(0, 0, 0)') continue; // the black bar hides what is under it
           for (const e of words) {
             const r = e.getBoundingClientRect();
             const o = strength(e);
@@ -169,9 +173,32 @@ describe('the official website', { skip: !chromium && 'playwright is not install
           }
         }
         return found;
-      });
-      assert.deepEqual(bad, [], `${width} × ${height}`);
+      }, [all, some]);
+      assert.deepEqual(bad, [], `${path}, ${width} × ${height}`);
       await page.close();
+    }));
+  });
+
+  it('the stage still fills the screen after a phone has shrunk its address bar', async (t) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 754 }, isMobile: true, hasTouch: true });
+    t.after(() => ctx.close());
+    const page = await ctx.newPage();
+    // A browser on a computer has no such bar, so the page is told that 100svh is 90 px less than the screen.
+    await page.route('**/*.css', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(/([\d.]+)svh/g, (_, n) => `${n * 6.64}px`) }); });
+    for (const [path, view, end] of [['/index.html', '.hall-view', '#hall'], ['/story.html', '.grow', '.grow']]) {
+      await page.goto(base + path);
+      await page.waitForSelector('html.ready');
+      const short = await page.evaluate(async ([v, e]) => {
+        const found = [];
+        for (let y = 0; y < document.querySelector(e).offsetHeight - window.innerHeight - 4; y += window.innerHeight * 0.5) {
+          window.scrollTo({ top: y, behavior: 'instant' });
+          await new Promise((go2) => { requestAnimationFrame(() => requestAnimationFrame(go2)); });
+          const b = document.querySelector(v).getBoundingClientRect();
+          if (b.top > 0.5 || b.bottom < window.innerHeight - 0.5) found.push([Math.round(y), Math.round(b.top), Math.round(b.bottom)]);
+        }
+        return found;
+      }, [view, end]);
+      assert.deepEqual(short, [], `${path}: the floor reaches from the top to the bottom of the screen`);
     }
   });
 
