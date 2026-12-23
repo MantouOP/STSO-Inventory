@@ -6,7 +6,7 @@ Teachers scan the QR on a case label with the teachers' app and do the job in fr
 |---|---|
 | The screen and the QR reader | `apex/stso-scan.js`, loaded by `apex/stso-teachers.js` only when somebody presses **Scan a label** |
 | Damage reports and stock checks | `sql/16_store_checks.sql` (optional: without it the scanner says one more step is needed, and the rest of the app works as before) |
-| Tests | `tests/scan.test.mjs` (the QR reader), `tests/e2e-teachers.test.mjs` (the screen, with a pretend camera), `sql/17_sign_and_store_tests.sql` |
+| Tests | `tests/scan.test.mjs` (the QR reader), `tests/e2e-teachers.test.mjs` (the screen, with a pretend camera), `sql/17_sign_and_store_tests.sql`. `tests/oracle/run.sh` runs the SQL on a real Oracle and checks that `tests/teachers/mock-store.js` answers with the same fields |
 
 ## The label
 

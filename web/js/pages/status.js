@@ -197,12 +197,14 @@ function results() {
   if (store.at !== S.seen) { S.seen = store.at; S.uploadMsg = {}; }
   const { open, past } = groupRequests(store.requests);
   const busy = store.busy || S.uploading;
+  // Straight after sending a request the list is still the old one: never say "none" while asking.
+  const asking = store.busy && !open.length;
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
-      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : past.length ? 'Nothing open' : 'No requests yet'}</h2>
+      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : asking ? 'Checking your requests' : past.length ? 'Nothing open' : 'No requests yet'}</h2>
       <button class="link-btn" type="button" id="refresh-status" data-action="refresh-status"${busy ? ' disabled' : ''}>${store.busy ? 'Checking…' : 'Refresh status'}</button>
     </div>
-    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
+    ${asking ? skeleton(1, 'tall') : !open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
   </section>`;

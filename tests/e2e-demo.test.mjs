@@ -79,6 +79,14 @@ describe('student website in demo mode', () => {
     return code;
   }
 
+  /** Opens what was signed for the request that was just sent. My Request shows the old list until its answer is in. */
+  async function openSigned(page) {
+    await myRequests(page);
+    await page.waitForSelector('.req-card:first-of-type .req-state:has-text("Waiting for a teacher")');
+    await page.click('.req-card:first-of-type [data-action="signed"]');
+    await page.waitForSelector('.signed-box .ink path');
+  }
+
   /** Draws a signature in the box, as a finger would. */
   async function sign(page) {
     const pad = page.locator('#sign-pad');
@@ -400,10 +408,7 @@ describe('student website in demo mode', () => {
     assert.ok(ink.y >= 0 && ink.y + ink.height < 844, 'the signature is on the first screen');
     assert.match(await page.textContent('.sent-sign'), /Signed by Muhammad Haziq bin Rahman/);
 
-    await myRequests(page);
-    await page.waitForSelector('.req-card:first-of-type .req-state:has-text("Waiting for a teacher")'); // My Request reloads on entry
-    await page.click('.req-card:first-of-type [data-action="signed"]');
-    await page.waitForSelector('.signed-box .ink path');
+    await openSigned(page);
     const slip = await page.textContent('.signed-box');
     assert.match(slip, /RM[\d,]+ if lost or damaged.*Return by/s);
     assert.notEqual(slip.includes(code), false, `${code} is on the slip`);
@@ -486,9 +491,7 @@ describe('student website in demo mode', () => {
         await page.check('#b-agree');
         await page.click('.wizard-nav button[type="submit"]');
         await page.waitForSelector('.sent-sign .ink');
-        await myRequests(page);
-        await page.click('.req-card [data-action="signed"]');
-        await page.waitForSelector('.signed-box .ink path');
+        await openSigned(page);
       }],
     ];
     for (const scheme of ['light', 'dark']) {
