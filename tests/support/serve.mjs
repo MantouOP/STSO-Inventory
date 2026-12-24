@@ -4,7 +4,7 @@
 //
 // Then open http://localhost:8080/?demo to try the whole site on made-up
 // data (web/js/demo.js), with no database. Without ?demo the pages call the
-// real Oracle API. http://localhost:8081/tests/teachers/ is a test copy of the
+// real Oracle API. http://localhost:8081/tests/teachers/ is a practice copy of the
 // teachers' APEX home page. The browser tests use serve() too.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
 /** The orchestra's official website (website/), a separate site. */
 export const WEBSITE = fileURLToPath(new URL('../../website/', import.meta.url));
-/** The whole repository: the teachers' test page (tests/teachers/) uses apex/ and web/. */
+/** The whole repository: the teachers' practice page (tests/teachers/) uses apex/, sql/ and web/. */
 export const REPO = fileURLToPath(new URL('../../', import.meta.url));
 /** The headers Vercel adds to every file (vercel.json), so tests run under the same rules. */
 async function headersOf(root) {
@@ -35,11 +35,9 @@ export async function serve(port = 0, host = '127.0.0.1', root = WEB) {
   const HEADERS = await headersOf(root);
   const server = createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    // For the teachers' test page: in APEX the crest and the font are static files next to
-    // stso.css, and the stock counts come from ORDS on the same site.
+    // For the teachers' practice page: in APEX the crest and the font are static files next to stso.css.
     if (root === REPO && path === '/apex/stso-mark.png') path = '/web/assets/stso-mark.png';
     if (root === REPO && path === '/apex/archivo.woff2') path = '/web/assets/fonts/archivo.woff2';
-    if (root === REPO && path === '/ords/stso-inventory/api/summary') path = '/tests/teachers/summary.json';
     const file = normalize(join(ROOT, path.endsWith('/') ? `${path}index.html` : path));
     if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
     try {
@@ -62,7 +60,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await serve(port + 2, 'localhost', WEBSITE);
   console.log(`STSO website:  http://localhost:${port}/?demo  (demo, made-up data)`);
   console.log(`               http://localhost:${port}/       (real database)`);
-  console.log(`Teachers' app: http://localhost:${port + 1}/tests/teachers/  (test page, made-up data)`);
+  console.log(`Teachers' app: http://localhost:${port + 1}/tests/teachers/  (practice page, made-up data)`);
   console.log(`Official site: http://localhost:${port + 2}/  (add ?draft to list what is still missing)`);
   console.log('Press Ctrl+C to stop.');
 }

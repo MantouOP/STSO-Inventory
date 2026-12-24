@@ -79,24 +79,32 @@ describe('student website in demo mode', () => {
     return code;
   }
 
-  /** Opens what was signed for the request that was just sent. My Request shows the old list until its answer is in. */
-  async function openSigned(page) {
+  /** Opens the slip of the request that was just sent. My Request shows the old list until its answer is in. */
+  async function openSlip(page) {
     await myRequests(page);
     await page.waitForSelector('.req-card:first-of-type .req-state:has-text("Waiting for a teacher")');
-    await page.click('.req-card:first-of-type [data-action="signed"]');
-    await page.waitForSelector('.signed-box .ink path');
+    await page.click('.req-card:first-of-type [data-action="slip"]');
+    await page.waitForSelector('.paper-view .paper');
+    return page.textContent('.paper-view .paper-pages');
   }
 
   /** Draws a signature in the box, as a finger would. */
-  async function sign(page) {
-    const pad = page.locator('#sign-pad');
+  async function sign(page, box = '#sign-pad') {
+    const pad = page.locator(box);
     await pad.scrollIntoViewIfNeeded();
-    const box = await pad.boundingBox();
-    const at = (t) => [box.x + box.width * (0.15 + t * 0.6), box.y + box.height * (0.5 - Math.sin(t * 14) * 0.25 * (1 - t * 0.5))];
+    const place = await pad.boundingBox();
+    const at = (t) => [place.x + place.width * (0.15 + t * 0.6), place.y + place.height * (0.5 - Math.sin(t * 14) * 0.25 * (1 - t * 0.5))];
     await page.mouse.move(...at(0));
     await page.mouse.down();
     for (let i = 1; i <= 24; i += 1) await page.mouse.move(...at(i / 24));
     await page.mouse.up();
+  }
+
+  /** The last step of the form: the student signs, and says who signs with them. */
+  async function signFor(page, parent = 'later') {
+    await sign(page);
+    await page.check('#sign-agree');
+    await page.check(`#parent-when-${parent}`);
   }
 
   const clean = (page) => {
@@ -164,8 +172,11 @@ describe('student website in demo mode', () => {
     await page.goto(`${base}/?demo#/i/Violin-7`);
     assert.match(await page.textContent('.story'), /Lim Jia Hui, 5 Bestari/);
     await page.click('[data-action="label"]');
+    await page.waitForSelector('.label-view img[src]'); // tests/labels.test.mjs prints from it
+    assert.equal(await page.textContent('.label-view h2'), 'Label for Violin-7');
+    await page.click('.label-view a:text-is("All labels and A4 sticker sheets")');
     await page.waitForSelector('.roll-label');
-    assert.equal(await page.locator('.roll-label').count(), 1, 'the label printer comes first');
+    assert.equal(await page.locator('.roll-label').count(), 1, 'the page opens with the same one');
     await page.selectOption('#lb-way', 'sheet');
     await page.waitForSelector('.sheet');
     assert.equal(await page.locator('.sticker').count(), 1, 'just this one');
@@ -334,8 +345,7 @@ describe('student website in demo mode', () => {
     if (!page) return;
     await signInAs(page, 0);
     const code = await toSign(page);
-    await sign(page);
-    await page.check('#b-agree');
+    await signFor(page);
     await page.click('.wizard-nav button[type="submit"]');
     await page.waitForSelector('#sent-h');
     assert.match(await page.textContent('.sent .lead'), new RegExp(code));
@@ -367,28 +377,30 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
-  it('a request needs a signature and the promise, and the student can see both again', async (t) => {
+  it('a request needs a signature and the agreement, and the student can see both on the slip', async (t) => {
     const page = await open(t);
     if (!page) return;
     await signInAs(page, 0);
     const code = await toSign(page);
     const send = () => page.click('.wizard-nav button[type="submit"]');
 
+    const wrong = () => page.locator('.field-err').allTextContents();
     await send();
-    assert.deepEqual(await page.locator('.field-err').allTextContents(), ['Sign in the box first.', 'Tick this to agree to the promise.']);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'sign-err', 'goes to the first problem');
+    assert.deepEqual(await wrong(), ['Sign in the box first.', 'Tick this box to accept the agreement.', 'Choose one of these.']);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'sign-ink-err', 'goes to the first problem');
     await sign(page);
-    assert.deepEqual(await page.locator('.field-err').allTextContents(), ['Tick this to agree to the promise.'], 'the first one goes as soon as it is signed');
+    assert.deepEqual(await wrong(), ['Tick this box to accept the agreement.', 'Choose one of these.'], 'the first one goes as soon as it is signed');
     await page.click('#sign-clear');
-    assert.equal(await page.getAttribute('.ink-now', 'd'), '');
-    await sign(page);
-    await page.check('#b-agree');
+    assert.equal(await page.getAttribute('#sign-pad .ink-now', 'd'), '');
+    await signFor(page, 'adult');
+    assert.deepEqual(await wrong(), [], 'and the others when they are solved');
+    assert.equal(await page.locator('.parent-form').count(), 0, 'nobody else signs for somebody of 18');
 
-    // The promise in the words of the paper form, without losing the signature
-    await page.click('.promise [data-lang="ms"]');
-    assert.match(await page.textContent('.promise ol[lang="ms"]'), /MESTI membayar ganti rugi/);
-    assert.equal(await page.isChecked('#b-agree'), true);
-    const drawn = await page.getAttribute('.ink-now', 'd');
+    // The agreement in Malay, without losing the signature
+    await page.click('.agreement [data-lang="ms"]');
+    assert.match(await page.textContent('.agreement [lang="ms"] ol'), /MESTI membayar kos pembaikan/);
+    assert.equal(await page.isChecked('#sign-agree'), true);
+    const drawn = await page.getAttribute('#sign-pad .ink-now', 'd');
     assert.ok(drawn.length > 50);
 
     // Another instrument is another slip: it has to be signed again
@@ -397,21 +409,90 @@ describe('student website in demo mode', () => {
     await send();
     await send();
     await page.waitForSelector('#sign-pad');
-    assert.equal(await page.getAttribute('.ink-now', 'd'), '');
-    assert.equal(await page.isChecked('#b-agree'), false);
+    assert.equal(await page.getAttribute('#sign-pad .ink-now', 'd'), '');
+    assert.equal(await page.isChecked('#sign-agree'), false);
+    assert.equal(await page.isChecked('#parent-when-adult'), true, 'but nobody has to say twice how old they are');
 
-    await sign(page);
-    await page.check('#b-agree');
+    await signFor(page, 'adult');
     await send();
     await page.waitForSelector('.sent-sign .ink');
     const ink = await page.locator('.sent-sign').boundingBox();
     assert.ok(ink.y >= 0 && ink.y + ink.height < 844, 'the signature is on the first screen');
     assert.match(await page.textContent('.sent-sign'), /Signed by Muhammad Haziq bin Rahman/);
 
-    await openSigned(page);
-    const slip = await page.textContent('.signed-box');
-    assert.match(slip, /RM[\d,]+ if lost or damaged.*Return by/s);
-    assert.notEqual(slip.includes(code), false, `${code} is on the slip`);
+    const slip = await openSlip(page);
+    for (const words of [code, 'Muhammad Haziq bin Rahman', 'Instrument Loan Slip', 'Instrument Loan Agreement', 'the borrower says they are 18 or older', 'Laman web STSO']) {
+      assert.ok(slip.includes(words), `${words} is on the slip`);
+    }
+    assert.equal(await page.locator('.paper-view .paper-ink path').count(), 1);
+    assert.ok((await page.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g).length === 2, 'two pages of A4, however long the names are');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.paper-view, .paper-copy').count(), 0, 'and the page prints as itself again');
+    clean(page);
+  });
+
+  it('a parent or guardian signs on the same screen, and both signatures are on the slip', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await signInAs(page, 0);
+    await toSign(page);
+    await signFor(page, 'now');
+    const send = () => page.click('.wizard-nav button[type="submit"]');
+    await send();
+    assert.deepEqual(await page.locator('.field-err').allTextContents(),
+      ['Type your full name.', 'Choose mother, father or guardian.', 'Sign in the box first.', 'Tick this box to accept the agreement.']);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'parent-name');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'nothing sticks out sideways');
+    await page.fill('#parent-name', 'Muhammad haziq bin RAHMAN');
+    await page.check('#parent-relation-Mother');
+    await sign(page, '#parent-pad');
+    await page.check('#parent-agree');
+    await send();
+    assert.deepEqual(await page.locator('.field-err').allTextContents(), ['This is the name of the student. Type your own full name.']);
+    await page.fill('#parent-name', '  Aminah  binti Yusof');
+    await send();
+    await page.waitForSelector('#sent-h');
+    assert.deepEqual((await page.locator('.sent-sign p').allTextContents()).map((s) => s.split(',')[0]), ['Signed by Muhammad Haziq bin Rahman', 'Signed by Aminah  binti Yusof'].map((s) => s.replace('  ', ' ')));
+    const slip = await openSlip(page);
+    assert.match(slip, /Aminah binti Yusof.*Ibu \/ mother\. Laman web STSO/s);
+    assert.equal(await page.locator('.paper-view .paper-ink path').count(), 2);
+    clean(page);
+  });
+
+  it('a parent or guardian can sign later, from My Request', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await signInAs(page, 0);
+    await toSign(page);
+    await signFor(page, 'later');
+    await page.click('.wizard-nav button[type="submit"]');
+    await page.waitForSelector('.journey-steps li:first-child:has-text("Let a parent or guardian sign")');
+    await page.goto(`${base}/?demo#/`);
+    await page.waitForSelector('.mine-state:has-text("A parent or guardian has to sign")');
+    await myRequests(page);
+    await page.click('.req-card:first-of-type .notice a:has-text("Sign here")');
+    await page.waitForSelector('#parent-pad');
+    assert.match(await page.textContent('#view .lead'), /sign for Muhammad Haziq bin Rahman/);
+    await page.click('.wizard-nav button[type="submit"]');
+    assert.equal(await page.locator('.field-err').count(), 4);
+    await page.fill('#parent-name', 'Rahman bin Yusof');
+    await page.check('#parent-relation-Father');
+    await page.click('[data-action="sign-how"][data-who="parent"]'); // the typed name is the signature
+    await page.click('.agreement [data-lang="ms"]');
+    assert.equal(await page.inputValue('#parent-name'), 'Rahman bin Yusof', 'reading it in Malay loses nothing');
+    await page.check('#parent-agree');
+    await page.click('.wizard-nav button[type="submit"]');
+    await page.waitForSelector('.req-card:first-of-type .notice.ok:has-text("Signed")');
+    assert.equal(await page.locator('.req-card a:has-text("Sign here")').count(), 0);
+    assert.match(await openSlip(page), /Rahman bin Yusof.*Bapa \/ father/s);
+    await page.keyboard.press('Escape');
+
+    // The address of a slip that is signed already, or that belongs to somebody else
+    const id = await page.getAttribute('.req-card:first-of-type [data-action="slip"]', 'data-loan');
+    await page.goto(`${base}/?demo#/my-request/${id}/sign`);
+    await page.waitForSelector('.notice:has-text("Nothing to sign")');
+    await page.goto(`${base}/?demo#/my-request/5/sign`);
+    await page.waitForSelector('.notice:has-text("You have no request with that number.")');
     clean(page);
   });
 
@@ -421,12 +502,13 @@ describe('student website in demo mode', () => {
     await signInAs(page, 0);
     await toSign(page);
     await page.click('[data-action="sign-how"]');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'b-name');
-    await page.fill('#b-name', 'Somebody Else');
-    await page.check('#b-agree');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'sign-name');
+    await page.fill('#sign-name', 'Somebody Else');
+    await page.check('#sign-agree');
+    await page.check('#parent-when-adult');
     await page.click('.wizard-nav button[type="submit"]');
     assert.deepEqual(await page.locator('.field-err').allTextContents(), ['Type your full name exactly as it is on the slip.']);
-    await page.fill('#b-name', '  muhammad haziq  BIN rahman ');
+    await page.fill('#sign-name', '  muhammad haziq  BIN rahman ');
     await page.click('.wizard-nav button[type="submit"]');
     await page.waitForSelector('.sent-typed');
     assert.equal(await page.textContent('.sent-typed'), 'Muhammad Haziq bin Rahman');
@@ -482,16 +564,16 @@ describe('student website in demo mode', () => {
       ['one instrument', 1, '#/i/Violin-7'],
       ['signing for a loan', 0, '#/borrow', async (page) => {
         await toSign(page);
-        await page.click('.wizard-nav button[type="submit"]'); // with both problems shown
-        await page.waitForSelector('.field-err');
+        await page.check('#parent-when-now');
+        await page.click('.wizard-nav button[type="submit"]'); // with every problem shown
+        await page.waitForSelector('#parent-agree-err');
       }],
-      ['what was signed', 0, '#/borrow', async (page) => {
+      ['the printed slip', 0, '#/borrow', async (page) => {
         await toSign(page);
-        await sign(page);
-        await page.check('#b-agree');
+        await signFor(page);
         await page.click('.wizard-nav button[type="submit"]');
         await page.waitForSelector('.sent-sign .ink');
-        await openSigned(page);
+        await openSlip(page);
       }],
     ];
     for (const scheme of ['light', 'dark']) {

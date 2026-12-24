@@ -1,18 +1,29 @@
-/* The pretend database behind the label scanner and the signatures on the teachers'
-   test page (mock-apex.js asks it). It answers the sign_* jobs of docs/LOGIN_API.md
-   and the store_* jobs of docs/SCANNER.md the way sql/15 and sql/16 do. The
-   instruments are the ones of the student demo (web/js/demo-data.js), so any label
-   printed from the demo can be scanned here. Made-up names only. */
+/* The pretend database of the teachers' practice page (mock-apex.js asks it). It answers the
+   jobs of TODO_ACTION the way sql/10, 12, 15 and 16 do, with the same rules and the same
+   words, and it really changes: approve a request here and it moves on to Hand Over.
+   The instruments are the ones of the student demo
+   (web/js/demo-data.js), so any label printed from the demo can be scanned here.
+   Made-up names only. Contracts: docs/LOGIN_API.md (sign_*) and docs/SCANNER.md (store_*). */
 import { INSTRUMENTS } from '../../web/js/demo-data.js';
-import { PROMISE } from '../../web/js/promise.js';
+import { FEE, LIMIT, daysBetween, lastDay, monthsBetween, pad } from '../../web/js/rules.js';
+import { TERMS } from '../../web/js/agreement.js';
 import { pack } from '../../web/js/sign.js';
 
-const TEACHER = 'Tan Mei Ling';
+/** The teachers, by their number. The first one is signed in. */
+export const TEACHERS = { 1: 'Tan Mei Ling', 2: 'Wong Kah Hoe', 3: 'Nurul Aina binti Hassan' };
+const [TEACHER] = Object.values(TEACHERS);
 const myt = (withTime) => new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'Asia/Kuala_Lumpur', year: 'numeric', month: '2-digit', day: '2-digit', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}),
 }).format(new Date());
-const today = () => myt(false);
+export const today = () => myt(false);
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+
+/* The loans describe 14 December 2026. They move along with today, so nothing here ever goes out of date. */
+const shift = Math.max(0, daysBetween('2026-12-14', today()));
+const moved = (iso) => iso && addDays(iso, shift);
+const monthEnd = (iso) => { const [y, m] = iso.split('-').map(Number); return `${y}-${pad(m)}-${pad(lastDay(y, m))}`; };
+/** A loan always runs until the end of a month. One that was late on that day stays late. */
+const dueBy = (iso) => (iso < '2026-12-14' ? addDays(`${today().slice(0, 7)}-01`, -1) : monthEnd(moved(iso)));
 
 /** Something that looks like a signature, different for every seed. */
 function scribble(seed) {
@@ -23,22 +34,33 @@ function scribble(seed) {
   return pack([first, rest, line]);
 }
 
-/* The loans of index.html: [loan, member, class, code, state, fee paid, start, due, how it was signed] */
-const LOANS = [
-  [41, 'Lim Jia Hui', '5 Bestari', 'Violin-7', 'Pending', 0, null, '2027-02-28', 'Drawn'],
-  [42, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet-2', 'Pending', 0, null, '2027-03-31', 'Typed'],
-  [42, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet-3', 'Pending', 0, null, '2027-03-31', 'Typed'],
-  [39, 'Wong Jia Le', '2 Amanah', 'Flute-2', 'Approved', 0, null, '2027-01-31', 'Drawn'],
-  [7, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet-1', 'Approved', 0, '2026-09-05', '2026-11-30', null],
-  [30, 'Lim Jia Hui', '5 Bestari', 'Viola-2', 'Approved', 1, '2026-11-02', '2027-01-31', null],
-].map(([loan, name, cls, code, status, paid, borrow, due, how], i) => ({ loan, name, class_name: cls, code, status, paid, borrow, due, ret: null, how, seed: i * 1.7 }));
+/* One line for every instrument: [request, student, class, section, code, state, sent, decided, handed over, until, fee paid on, how it was signed, note,
+   the parent or guardian who signed on the website: [how, relation, name], or 'adult' for a student who is 18] */
+export const LOANS = [
+  [41, 'Lim Jia Hui', '5 Bestari', 'Violin', 'Violin-7', 'Pending', '2026-12-12', null, null, '2027-02-28', null, 'Drawn', 'For the year-end concert', ['Drawn', 'Mother', 'Chan Siew Ling']],
+  [42, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet', 'Trumpet-2', 'Pending', '2026-12-13', null, null, '2027-03-31', null, 'Typed', null],
+  [42, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet', 'Trumpet-3', 'Pending', '2026-12-13', null, null, '2027-03-31', null, 'Typed', null],
+  [43, 'Alicia Tan', '5 Dinamik', 'Cello', 'Cello-4', 'Pending', '2026-12-13', null, null, '2027-06-30', null, 'Drawn', null, 'adult'],
+  [38, 'Ong Kai Jie', '4 Cemerlang', 'Viola', 'Viola-1', 'Approved', '2026-12-07', '2026-12-09', null, '2027-05-31', null, null, null],
+  [39, 'Wong Jia Le', '2 Amanah', 'Flute', 'Flute-2', 'Approved', '2026-12-08', '2026-12-10', null, '2027-01-31', null, 'Drawn', null],
+  [7, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet', 'Trumpet-1', 'Approved', '2026-09-01', '2026-09-04', '2026-09-05', '2026-11-30', null, null, null],
+  [30, 'Lim Jia Hui', '5 Bestari', 'Violin', 'Viola-2', 'Approved', '2026-10-28', '2026-10-31', '2026-11-02', '2027-01-31', '2026-11-03', null, null],
+  [36, 'Vanessa Lim', '4 Cemerlang', 'Flute', 'Flute-1', 'Approved', '2026-11-12', '2026-11-14', '2026-11-16', '2027-03-31', null, 'Drawn', null, ['Typed', 'Father', 'Lim Boon Huat']],
+].map(([loan, name, cls, section, code, status, request, decided, borrow, due, paid, how, remark, parent], i) => ({ loan, name, class_name: cls, section, code, status,
+  request: moved(request), decided: moved(decided), by: decided ? TEACHER : null, borrow: moved(borrow), due: dueBy(due), paid: moved(paid), how, remark, ret: null, returned_to: null, seed: i * 1.7,
+  adult: parent === 'adult', parent: Array.isArray(parent) ? { how: parent[0], relation: parent[1], name: parent[2] } : null }));
+/* The DuitNow receipts that students sent in */
+const PROOFS = [
+  { proof_id: 3, loan_id: 36, revision: 1, status: 'Submitted', verified_at: null },
+  { proof_id: 2, loan_id: 30, revision: 1, status: 'Verified', verified_at: `${moved('2026-11-03')} 09:12` },
+];
 const PAST = [
   ['Violin-1', 'Goh Shu Fen', '5 Bestari', '2026-02-10', '2026-07-31'], ['Violin-1', 'Chong Mei Ling', '4 Cemerlang', '2025-08-04', '2025-11-28'],
   ['Violin-7', 'Koh Jun Wei', '5 Bestari', '2026-03-02', '2026-09-30'], ['Cello-1', 'Priya Nair', '5 Dinamik', '2026-01-12', '2026-10-30'],
   ['Flute-2', 'Vanessa Lim', '4 Cemerlang', '2026-02-16', '2026-08-28'], ['Violin-5', 'Ong Kai Jie', '4 Cemerlang', '2026-04-06', '2026-11-30'],
 ];
 
-const items = INSTRUMENTS.map(([code, section, brand, condition, price, remark]) => ({ code, section, brand, serial_no: null, price_rm: price, condition, remark: remark || null }));
+export const items = INSTRUMENTS.map(([code, section, brand, condition, price, remark]) => ({ code, section, brand, serial_no: null, price_rm: price, condition, remark: remark || null }));
 const damage = items.filter((i) => i.condition === 'Damaged').map((i, k) => ({
   code: i.code, what: i.remark || 'No note was written.', reported_on: addDays(today(), -20 - k * 9), reported_by: TEACHER,
   last_with: PAST.find((p) => p[0] === i.code)?.[1] || null, closed_on: null, outcome: null, cost_rm: null, repair_note: null,
@@ -47,25 +69,34 @@ damage.push({ code: 'Violin-1', what: 'The E string snapped', reported_on: '2026
   { code: 'Cello-2', what: 'Bridge cracked', reported_on: '2026-05-11', reported_by: 'Wong Kah Hoe', last_with: null, closed_on: '2026-06-02', outcome: 'Repaired', cost_rm: 180, repair_note: null });
 const checks = [];
 
+/** Everything that can change, and putting it back: mock-apex.js keeps it when the page is left. */
+const ALL = { LOANS, PROOFS, items, damage, checks };
+export const keep = () => ALL;
+export const bringBack = (old) => { for (const [name, list] of Object.entries(ALL)) list.splice(0, list.length, ...old[name]); };
+
 class Refused extends Error {}
 const no = (text) => { throw new Refused(text); };
 const find = (code) => items.find((i) => i.code.toUpperCase() === String(code || '').trim().toUpperCase()) || no(`${code || 'That'} is not in the instrument list.`);
-const openLoan = (code) => LOANS.find((l) => l.code === code && l.status === 'Approved' && !l.ret);
-const state = (i) => {
+/** The approved loan an instrument is on, until it is back (v_open_items). */
+export const openLoan = (code) => LOANS.find((l) => l.code === code && l.status === 'Approved' && !l.ret);
+/** How many instruments a student holds, or has been promised. */
+export const held = (name) => LOANS.filter((l) => l.name === name && l.status === 'Approved' && !l.ret).length;
+export const feeOf = (l) => FEE(Math.floor(monthsBetween(l.due, l.decided || l.request)));
+export const state = (i) => {
   const l = openLoan(i.code);
   if (l) return !l.borrow ? 'collect' : l.due < today() ? 'late' : 'out';
   if (i.condition === 'Written Off') return 'gone';
   if (i.condition === 'Damaged') return 'damaged';
   return LOANS.some((x) => x.code === i.code && x.status === 'Pending') ? 'waiting' : 'free';
 };
-const late = (due) => Math.max(0, Math.round((Date.parse(today()) - Date.parse(due)) / 864e5));
+export const late = (due) => Math.max(0, daysBetween(due, today()));
 
 function itemOf(i) {
   const l = openLoan(i.code);
   const seen = damage.filter((d) => d.code === i.code).sort((a, b) => b.reported_on.localeCompare(a.reported_on));
   return { ...i, state: state(i),
-    loan: l ? [{ loan_id: l.loan, name: l.name, class_name: l.class_name, borrow_date: l.borrow, due_date: l.due, days_late: late(l.due), fee_rm: 10, fee_paid: l.paid }] : [],
-    asked: LOANS.filter((x) => x.code === i.code && x.status === 'Pending').map((x) => ({ loan_id: x.loan, name: x.name, class_name: x.class_name, request_date: '2026-12-12' })),
+    loan: l ? [{ loan_id: l.loan, name: l.name, class_name: l.class_name, borrow_date: l.borrow, due_date: l.due, days_late: late(l.due), fee_rm: feeOf(l), fee_paid: l.paid ? 1 : 0 }] : [],
+    asked: LOANS.filter((x) => x.code === i.code && x.status === 'Pending').map((x) => ({ loan_id: x.loan, name: x.name, class_name: x.class_name, request_date: x.request })),
     history: [...LOANS.filter((x) => x.code === i.code && x.ret).map((x) => ({ name: x.name, class_name: x.class_name, borrow_date: x.borrow, return_date: x.ret })),
       ...PAST.filter((p) => p[0] === i.code).map(([, name, cls, a, b]) => ({ name, class_name: cls, borrow_date: a, return_date: b }))].slice(0, 5),
     damage: seen.slice(0, 5).map(({ code, ...d }) => d) };
@@ -80,48 +111,105 @@ function catchUp(c) {
   c.items = c.items.filter((x) => x.condition !== 'Written Off');
 }
 const checkOf = (c) => ({ ...c, items: c.items.map((x) => ({ ...x, holder: !c.finished_at && x.expected === 'Loan' ? openLoan(x.code)?.name || null : null })) });
-function report(i, what) {
+function report(i, what, teacher) {
   if (damage.some((d) => d.code === i.code && !d.closed_on)) return;
-  damage.push({ code: i.code, what, reported_on: today(), reported_by: TEACHER, last_with: PAST.find((p) => p[0] === i.code)?.[1] || null, closed_on: null, outcome: null, cost_rm: null, repair_note: null });
+  damage.push({ code: i.code, what, reported_on: today(), reported_by: teacher, last_with: PAST.find((p) => p[0] === i.code)?.[1] || null, closed_on: null, outcome: null, cost_rm: null, repair_note: null });
 }
+
+/** The slip of a request, signed or not: write_slip in sql/15. */
+function slipOf(id) {
+  const own = LOANS.filter((l) => l.loan === id);
+  const [l] = own;
+  if (!l) no('That request no longer exists. Refresh the list.');
+  return { loan_id: l.loan, name: l.name, class_name: l.class_name, status: own.every((x) => x.ret) ? 'Closed' : l.status,
+    request_date: l.request, decided_by: l.by, decision_date: l.decided, paid_date: l.paid,
+    signed_name: l.how && l.name, signed_at: l.how && `${l.request}T16:20:05+08:00`, how: l.how, signature: l.how === 'Drawn' ? scribble(l.seed) : null, erased_on: null,
+    parent_name: l.parent && l.parent.name, parent_signed_at: l.parent && `${l.request}T16:24:40+08:00`, parent_how: l.parent && l.parent.how,
+    parent_signature: l.parent?.how === 'Drawn' ? scribble(l.seed + 2.6) : null, parent_erased_on: null, parent_relation: l.parent && l.parent.relation, adult: l.adult,
+    due_date: l.due, fee_rm: feeOf(l), terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
+    items: own.map((x) => { const i = find(x.code); return { instrument_code: x.code, price_rm: i.price_rm, section_name: i.section, brand: i.brand, serial_no: i.serial_no, condition: i.condition, borrow_date: x.borrow, return_date: x.ret, returned_to: x.returned_to }; }) };
+}
+
+/** A picture of a receipt, plainly a sample and not a bank's. */
+function samplePicture(p) {
+  const c = Object.assign(document.createElement('canvas'), { width: 420, height: 560 });
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 420, 560);
+  g.fillStyle = '#1d4ed8'; g.fillRect(0, 0, 420, 96);
+  g.fillStyle = '#fff'; g.font = '700 30px Arial'; g.fillText('Sample receipt', 28, 60);
+  g.fillStyle = '#111'; g.font = '700 54px Arial'; g.fillText(`RM ${p.amount_rm}.00`, 28, 180);
+  g.font = '22px Arial';
+  [['To', 'SAM TET SYMPHONY'], ['Reference', p.reference_note], ['Made up for the demo', 'No money moved']].forEach(([a, b], k) => { g.fillStyle = '#555'; g.fillText(a, 28, 250 + k * 90); g.fillStyle = '#111'; g.fillText(b, 28, 282 + k * 90); });
+  return c.toDataURL('image/jpeg', 0.7);
+}
+const proofOf = (p) => { const l = LOANS.find((x) => x.loan === p.loan_id); return { ...p, amount_rm: feeOf(l), reference_note: `STSO${p.loan_id}` }; };
 
 /** One job of TODO_ACTION. Gives the answer, or undefined when the job is not one of these. */
 export function store(d) {
   const say = (message, extra) => ({ ok: true, message, ...extra });
-  const loan = LOANS.find((l) => l.loan === Number(d.x02) && (!d.x03 || l.code === d.x03));
+  const teacher = TEACHERS[d.x05] || TEACHER;
+  const id = Number(d.x02);
+  const own = LOANS.filter((l) => l.loan === id);
+  const loan = own.find((l) => !d.x03 || l.code === d.x03);
+  const undecided = () => { if (own[0]?.status !== 'Pending') no(`Request ${id} has already been decided. The list has been refreshed.`); };
   try {
     switch (d.x01) {
-      case 'sign_list':
-        return { ok: true, items: [...new Map(LOANS.filter((l) => l.how && !l.ret).map((l) => [l.loan, l])).values()].map((l) => ({ loan_id: l.loan, signed_name: l.name, how: l.how, signed_at: '2026-12-12 16:20', signature: l.how === 'Drawn' ? scribble(l.seed) : null })) };
-      case 'sign_view': {
-        const own = LOANS.filter((l) => l.loan === Number(d.x02));
-        const [l] = own;
-        if (!l?.how) return { ok: false, message: 'This request was not signed on the website.' };
-        return { ok: true, loan_id: l.loan, signed_name: l.name, signed_at: '2026-12-12T16:20:05+08:00', how: l.how, signature: l.how === 'Drawn' ? scribble(l.seed) : null, erased_on: null, due_date: l.due, fee_rm: 10,
-          terms: { version: PROMISE.version, en: PROMISE.en.join('\n'), ms: PROMISE.ms.join('\n') }, items: own.map((x) => ({ instrument_code: x.code, price_rm: find(x.code).price_rm })), class_name: l.class_name, changed: false };
-      }
+      case 'approve':
+        undecided();
+        if (own[0].due < today()) no('The return month of this request has already passed. Reject it and ask the member to send a new request.');
+        for (const l of own) {
+          if (!['Good', 'Fair'].includes(find(l.code).condition)) no(`BR8: ${l.code} is not in usable condition and cannot be lent.`);
+          if (openLoan(l.code)) no(`BR8: ${l.code} is already on another open loan.`);
+        }
+        if (held(own[0].name) + own.length > LIMIT) no(`BR6: this member would hold ${held(own[0].name) + own.length} instruments. The limit is ${LIMIT}.`);
+        own.forEach((l) => { Object.assign(l, { status: 'Approved', decided: today(), by: teacher }); });
+        return say(`Request ${id} approved. Its instruments are now under Instruments to hand over.`);
+      case 'reject':
+        undecided();
+        own.forEach((l) => { Object.assign(l, { status: 'Rejected', decided: today(), by: teacher, remark: [d.x04?.trim() && `Rejected: ${d.x04.trim()}`, l.remark].filter(Boolean).join(' | ') || null }); });
+        return say(`Request ${id} rejected.`);
       case 'handover':
-        if (!loan || loan.borrow) no(`${d.x03} on request ${d.x02} is not waiting to be handed over. The list has been refreshed.`);
+        if (loan?.status !== 'Approved' || loan.borrow) no(`${d.x03} on request ${id} is not waiting to be handed over. The list has been refreshed.`);
         loan.borrow = today();
         return say(`${d.x03} handed over.`);
       case 'paid':
-        LOANS.filter((l) => l.loan === Number(d.x02)).forEach((l) => { l.paid = 1; });
-        return say(`Fee for request ${d.x02} recorded as paid.`);
+        if (PROOFS.some((p) => p.loan_id === id && p.status === 'Submitted')) no('Review the submitted DuitNow receipt first.');
+        if (!own.length || own[0].paid) no(`The fee for request ${id} is already paid.`);
+        own.forEach((l) => { l.paid = today(); });
+        return say(`Fee for request ${id} recorded as paid.`);
       case 'return': {
-        if (!loan?.borrow || loan.ret) no(`${d.x03} on request ${d.x02} is not out on loan. The list has been refreshed.`);
-        loan.ret = today();
+        if (!loan?.borrow || loan.ret) no(`${d.x03} on request ${id} is not out on loan. The list has been refreshed.`);
+        Object.assign(loan, { ret: today(), returned_to: teacher });
         const i = find(d.x03);
-        if (d.x06 && d.x06 !== i.condition) { i.condition = d.x06; if (d.x04) i.remark = d.x04; }
-        if (d.x06 === 'Damaged') report(i, d.x04 || 'No note was written.');
-        return say(`${d.x03} returned. Everything on request ${d.x02} is back, so the loan is closed.`);
+        const note = d.x04?.trim();
+        if (note) loan.remark = [`Returned: ${note}`, loan.remark].filter(Boolean).join(' | ');
+        if (d.x06 && d.x06 !== i.condition) { i.condition = d.x06; if (note) i.remark = note; }
+        if (d.x06 === 'Damaged') report(i, note || 'No note was written.', teacher);
+        const all = own.every((l) => l.ret);
+        if (all) own.forEach((l) => { l.status = 'Closed'; });
+        return say(`${d.x03} returned.${all ? ` Everything on request ${id} is back, so the loan is closed.` : ''}`);
       }
+      case 'proof_list':
+        return { ok: true, items: PROOFS.filter((p) => p.status === 'Verified' || !LOANS.find((l) => l.loan === p.loan_id).paid).map(proofOf).sort((a, b) => b.proof_id - a.proof_id) };
+      case 'proof_image': case 'proof_verify': case 'proof_reject': {
+        const p = PROOFS.find((x) => x.loan_id === id && x.proof_id === Number(d.x03) && x.revision === Number(d.x04));
+        if (!p || (d.x01 !== 'proof_image' && p.status !== 'Submitted') || (d.x01 === 'proof_reject' && !d.x06?.trim())) return { ok: false };
+        if (d.x01 === 'proof_image') return { ok: true, image: samplePicture(proofOf(p)) };
+        Object.assign(p, { status: d.x01 === 'proof_verify' ? 'Verified' : 'Rejected', verified_at: myt(true) });
+        if (p.status === 'Verified') own.forEach((l) => { l.paid = today(); });
+        return { ok: true };
+      }
+      case 'sign_list':
+        return { ok: true, items: [...new Map(LOANS.filter((l) => l.how && ['Pending', 'Approved'].includes(l.status)).map((l) => [l.loan, l])).values()].map((l) => ({ loan_id: l.loan, signed_name: l.name, how: l.how, signed_at: `${l.request} 16:20`, signature: l.how === 'Drawn' ? scribble(l.seed) : null,
+          adult: l.adult ? 1 : 0, parent_name: l.parent && l.parent.name, parent_relation: l.parent && l.parent.relation, parent_signed_at: l.parent && `${l.request} 16:24` })) };
+      case 'sign_view': return { ok: true, ...slipOf(id), changed: false };
       case 'store_codes': return { ok: true, items: items.map(({ code, section }) => ({ code, section })) };
       case 'store_find': return { ok: true, item: itemOf(find(d.x03)) };
       case 'store_damage': {
         const i = find(d.x03);
         if (['out', 'late'].includes(state(i))) no(`${i.code} is out on loan. Take it back first, and choose Damaged there.`);
         i.condition = 'Damaged';
-        report(i, d.x04);
+        report(i, d.x04, teacher);
         return say(`Damage reported for ${i.code}. It cannot be lent until it is repaired.`, { item: itemOf(i) });
       }
       case 'store_fixed': {
@@ -150,7 +238,7 @@ export function store(d) {
       case 'store_check_start': {
         let open = checks.find((c) => !c.finished_at);
         if (!open) {
-          open = { check_id: checks.length + 1, started_at: myt(true), started_by: TEACHER, finished_at: null, finished_by: null,
+          open = { check_id: checks.length + 1, started_at: myt(true), started_by: teacher, finished_at: null, finished_by: null,
             items: items.filter((i) => i.condition !== 'Written Off').sort((a, b) => a.section.localeCompare(b.section) || a.code.length - b.code.length || (a.code < b.code ? -1 : 1)).map((i) => ({ code: i.code, section: i.section, brand: i.brand, condition: i.condition, expected: openLoan(i.code)?.borrow ? 'Loan' : 'Store', seen_at: null })) };
           checks.push(open);
         }
@@ -164,7 +252,7 @@ export function store(d) {
       case 'store_check_finish': {
         const c = checks.find((x) => x.check_id === Number(d.x02) && !x.finished_at) || no('This stock check is already finished.');
         catchUp(c);
-        Object.assign(c, { finished_at: myt(true), finished_by: TEACHER });
+        Object.assign(c, { finished_at: myt(true), finished_by: teacher });
         return say('Stock check saved.', { check: checkOf(c) });
       }
       case 'store_check_cancel': checks.splice(checks.findIndex((x) => x.check_id === Number(d.x02)), 1); return say('Stock check cancelled. Nothing was saved.');
@@ -177,35 +265,11 @@ export function store(d) {
   }
 }
 
-/** Takes what was done off the To do list on the page, as a refreshed region would. */
-export function prune(todo) {
-  const next = todo.cloneNode(true);
-  for (const button of next.querySelectorAll('[data-todo="handover"], [data-todo="return"]')) {
-    const l = LOANS.find((x) => x.loan === Number(button.dataset.loan) && x.code === button.dataset.code);
-    if (button.dataset.todo === 'handover' ? l?.borrow : l?.ret) button.closest('.todo-rows > li').remove();
-  }
-  for (const rows of next.querySelectorAll('.todo-rows')) if (!rows.children.length) rows.closest('.todo-card').remove();
-  for (const l of LOANS.filter((x) => x.borrow === today() && !x.ret)) { // handed over just now: it is out on loan
-    const card = todo.querySelector('#todo-out .todo-card:not(.is-late)').cloneNode(true);
-    card.innerHTML = card.innerHTML.replaceAll('data-loan="30"', `data-loan="${l.loan}"`).replaceAll('Viola-2', l.code).replaceAll('todo-c301', `todo-c${l.loan}`).replaceAll('todo-n301', `todo-n${l.loan}`);
-    card.querySelector('.todo-name').textContent = l.name;
-    card.querySelector('.todo-meta').textContent = `${l.class_name} · request ${l.loan} · due ${l.due}`;
-    if (!l.paid) card.querySelector('.todo-fee').outerHTML = `<div class="todo-fee">Fee RM 10 not paid yet <button type="button" class="t-Button t-Button--small" data-todo="paid" data-loan="${l.loan}" data-what="the fee of RM 10 for request ${l.loan}">Paid</button></div>`;
-    next.querySelector('#todo-out').append(card);
-  }
-  for (const button of next.querySelectorAll('[data-todo="paid"]')) {
-    if (LOANS.find((x) => x.loan === Number(button.dataset.loan))?.paid) { const row = button.parentElement; row.className = 'todo-fee is-paid'; row.dataset.loan = button.dataset.loan; row.textContent = 'Fee paid'; }
-  }
-  for (const key of ['handover', 'out']) {
-    const section = next.querySelector(`#todo-${key}`);
-    const n = section.querySelectorAll('.todo-rows > li').length;
-    const count = section.querySelector('.todo-n');
-    count.textContent = n;
-    count.classList.toggle('is-due', key === 'handover' && n > 0);
-    const lateOnes = section.querySelectorAll('.todo-card.is-late').length;
-    const lateTag = section.querySelector('.todo-n.is-late');
-    if (lateTag) { if (lateOnes) lateTag.textContent = `${lateOnes} overdue`; else lateTag.remove(); }
-    if (!n) section.insertAdjacentHTML('beforeend', `<p class="todo-empty">${key === 'handover' ? 'Nothing to hand over.' : 'Nothing is out on loan.'}</p>`);
-  }
-  return next;
+/** The counts on the page (GET summary). */
+export function summary() {
+  const own = items.filter((i) => i.condition !== 'Written Off');
+  const n = (...states) => own.filter((i) => states.includes(state(i))).length;
+  const paid = [...new Map(LOANS.filter((l) => l.paid).map((l) => [l.loan, l])).values()];
+  return { instruments: own.length, available: n('free', 'waiting'), on_loan: n('out', 'late', 'collect'), pending_requests: new Set(LOANS.filter((l) => l.status === 'Pending').map((l) => l.loan)).size,
+    overdue: n('late'), asset_value_rm: own.reduce((t, i) => t + i.price_rm, 0), fees_collected_rm: paid.reduce((t, l) => t + feeOf(l), 0) };
 }

@@ -1,14 +1,16 @@
 // Browser tests of the teachers' app styling and scripts (apex/stso.css,
-// apex/stso-teachers.js, apex/stso-scan.js) on a test copy of APEX page 1
-// (tests/teachers/), with a fake apex.server.process and, for the label
-// scanner, a fake camera. No Oracle, no APEX, made-up names.
+// apex/stso-teachers.js, apex/stso-scan.js, apex/stso-slip.js) and of the To do
+// list's own buttons (the script in sql/10) on a test copy of APEX page 1
+// (tests/teachers/), with a pretend database that really changes and, for the
+// label scanner, a fake camera. No Oracle, no APEX, made-up names.
 //
 //   node --test tests/*.mjs
 //
 // Checks what matters to teachers around 60: no text under 16px, buttons at
 // least 44px tall, Approve readable in every state, Student logins as a
 // full-screen view that the Back button closes, errors above their field,
-// and an axe WCAG 2.2 AA scan. Skipped with a note without Playwright.
+// every job on the list really done, the slip on STSO's letterhead, and an
+// axe WCAG 2.2 AA scan. Skipped with a note without Playwright.
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -18,6 +20,8 @@ import { join } from 'node:path';
 import { serve, REPO } from './support/serve.mjs';
 import { photo, cameraFile } from './support/photo.mjs';
 import { labelUrl } from '../web/js/labels.js';
+import { when } from '../web/js/slip.js';
+import { LOANS } from './teachers/mock-store.js';
 
 const require = createRequire(import.meta.url);
 let chromium = null;
@@ -27,6 +31,9 @@ try { axePath = require.resolve('axe-core/axe.min.js'); } catch { /* scan skippe
 
 /** Text this script and stso.css draw, plus the to-do list from sql/10. */
 const OURS = '.stso-jobs, .todo, .stso-theme-picker, .stso-size, .stso-logins, .t-Header-logo-link';
+
+/** A request of the pretend data. Its dates move along with today. */
+const request = (id) => LOANS.find((l) => l.loan === id);
 
 describe("teachers' app (test page)", () => {
   let server;
@@ -45,8 +52,9 @@ describe("teachers' app (test page)", () => {
     if (server) server.close();
   });
 
-  /** sees: the text of a QR code to hold in front of the camera. Without it there is no camera. */
-  async function open(t, { width = 1280, height = 900, scheme = 'light', large = false, sees = '', at = '' } = {}) {
+  /** sees: the text of a QR code to hold in front of the camera. Without it there is no camera.
+      yes: false leaves the questions with Cancel and OK on the screen. */
+  async function open(t, { width = 1280, height = 900, scheme = 'light', large = false, sees = '', at = '', yes = true } = {}) {
     if (!browser) { if (process.env.CI) throw new Error(why); t.skip(why); return null; }
     let from = browser;
     if (sees) {
@@ -56,13 +64,18 @@ describe("teachers' app (test page)", () => {
       t.after(async () => { await from.close(); rmSync(dir, { recursive: true, force: true }); });
     }
     const ctx = await from.newContext({ viewport: { width, height }, colorScheme: scheme, reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => {
-      window.print = () => { window.printed = document.querySelector('.stso-paper')?.innerText || 'nothing'; };
+    await ctx.addInitScript((answer) => {
+      window.mockYes = answer;
+      window.print = () => { // a print window that is closed again a little later
+        window.dispatchEvent(new Event('beforeprint'));
+        window.printed = [...document.querySelectorAll('.paper-copy > *, .stso-paper')].map((p) => p.textContent);
+        setTimeout(() => window.dispatchEvent(new Event('afterprint')), 300);
+      };
       window.streams = []; // every camera stream that was opened, to see that it is closed again
       if (!navigator.mediaDevices) return; // about:blank has no camera
       const ask = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
       navigator.mediaDevices.getUserMedia = async (want) => { const got = await ask(want); window.streams.push(got); return got; };
-    });
+    }, yes);
     await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
@@ -200,28 +213,127 @@ describe("teachers' app (test page)", () => {
     assert.match(await msg.textContent(), /^Error: /, 'screen readers hear "Error:" first');
   });
 
-  it('a card shows the signature, with the whole slip behind it', async (t) => {
+  /** The card of one request in a list, and the green bar after a job was done. */
+  const cardOf = (page, list, id) => page.locator(`#todo-${list} .todo-card`, { has: page.locator(`[data-loan="${id}"]`) });
+  const done = (page, words) => page.waitForSelector(`.t-Alert--success:has-text("${words}")`);
+  const counts = (page) => page.evaluate(() => Object.fromEntries(['decide', 'handover', 'out', 'pay'].map((k) => [k, Number(document.querySelector(`#todo-${k} .todo-n`).textContent)])));
+  const tab = (page, name) => page.click(`.stso-tasks button:has-text("${name}")`);
+
+  it('every job on the list is really done, and the request moves on', async (t) => {
+    const page = await open(t, { yes: false });
+    if (!page) return;
+    assert.deepEqual(await counts(page), { decide: 3, handover: 2, out: 3, pay: 4 });
+    const sent = () => page.evaluate(() => window.mockLog.filter((d) => ['approve', 'reject', 'handover', 'return', 'paid'].includes(d.x01)).map((d) => [d.x01, d.x02, d.x03, d.x04, d.x06].join('/')));
+
+    // Cancel changes nothing, and the button can be pressed again soon after
+    const approve = cardOf(page, 'decide', 41).locator('[data-todo="approve"]');
+    await approve.click();
+    assert.equal(await page.textContent('#mock-ask'), 'Approve request 41 from Lim Jia Hui?');
+    await page.click('.mock-ask button:text-is("Cancel")');
+    await page.waitForTimeout(700);
+    assert.deepEqual(await sent(), []);
+    await approve.click();
+    await page.click('.mock-ask button:text-is("OK")');
+    await done(page, 'Request 41 approved.');
+    await page.waitForFunction(() => !document.querySelector('#todo-decide [data-loan="41"]'));
+    assert.deepEqual(await counts(page), { decide: 2, handover: 3, out: 3, pay: 5 }, 'it waits to be collected now');
+
+    const other = cardOf(page, 'decide', 43);
+    await other.locator('[data-todo="open"]').click();
+    await other.locator('button:text-is("Needed for a performance")').click();
+    await other.locator('[data-todo="reject"]').click();
+    await done(page, 'Request 43 rejected.');
+
+    await tab(page, 'Hand Over');
+    await cardOf(page, 'handover', 41).locator('[data-todo="handover"]').click();
+    await page.click('.mock-ask button:text-is("OK")');
+    await done(page, 'Violin-7 handed over.');
+    await page.waitForFunction(() => document.querySelector('#todo-out [data-code="Violin-7"]'));
+    assert.deepEqual(await counts(page), { decide: 1, handover: 2, out: 4, pay: 5 });
+
+    await tab(page, 'Record Payment');
+    await cardOf(page, 'pay', 38).locator('button:text-is("Mark paid…")').click();
+    assert.equal(await page.textContent('#mock-ask'), 'Record payment of the fee of RM 20 for request 38?');
+    await page.click('.mock-ask button:text-is("OK")');
+    await done(page, 'Fee for request 38 recorded as paid.');
+    await page.waitForFunction(() => !document.querySelector('#todo-pay [data-todo="paid"][data-loan="38"]'));
+    assert.equal((await counts(page)).pay, 4);
+
+    await tab(page, 'Return Instrument');
+    const late = cardOf(page, 'out', 7);
+    await late.locator('[data-todo="open"]').click();
+    await late.locator('select').selectOption('Damaged');
+    await late.locator('.todo-panel input').fill('Second valve sticks');
+    await late.locator('[data-todo="return"]').click();
+    await done(page, 'Trumpet-1 returned. Everything on request 7 is back, so the loan is closed.');
+    await page.waitForFunction(() => !document.querySelector('#todo-out [data-code="Trumpet-1"]'));
+
+    assert.deepEqual(await sent(), ['approve/41///', 'reject/43//Needed for a performance/', 'handover/41/Violin-7//', 'paid/38///', 'return/7/Trumpet-1/Second valve sticks/Damaged']);
+
+    // The other pages of the practice app tell the same story
+    await page.goto(`${url}?page=payments`);
+    const paid = page.locator('tbody tr', { hasText: 'Ong Kai Jie' });
+    assert.match(await paid.textContent(), /^38.*RM 20/);
+    await page.goto(`${url}?page=register`);
+    assert.match(await page.locator('tbody tr', { hasText: 'Trumpet-1' }).textContent(), /Closed.*Returned: Second valve sticks/);
+    assert.match(await page.locator('tbody tr', { hasText: 'Cello-4' }).textContent(), /Rejected: Needed for a performance/);
+    await page.click('#practice-again');
+    await page.waitForSelector('.stso-open-logins');
+    assert.deepEqual(await counts(page), { decide: 3, handover: 2, out: 3, pay: 4 }, 'Start again brings everything back');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('a DuitNow receipt can be looked at, and recorded as paid', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    page.on('dialog', (d) => { page.asked = d.message(); d.accept(); });
+    await tab(page, 'Record Payment');
+    await page.click('#todo-pay .todo-card:has-text("Vanessa Lim") button:text-is("View receipt")');
+    const receipt = page.locator('.stso-receipt-modal');
+    await receipt.locator('img:visible').waitFor();
+    await receipt.locator('button:text-is("Verify & Mark paid")').click();
+    await done(page, 'Payment recorded.');
+    assert.match(page.asked, /^Confirmed RM 20 in the STSO account for request 36\?$/);
+    await page.waitForFunction(() => document.querySelector('#todo-pay .todo-n').textContent === '3');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('a card shows both signatures in words, with the slip to print behind it', async (t) => {
     const page = await open(t, { width: 390 });
     if (!page) return;
     await page.waitForSelector('.stso-signed');
-    const [drawn, typed] = [41, 42].map((id) => page.locator('#todo-decide .todo-card', { has: page.locator(`[data-loan="${id}"]`) }).locator('.stso-signed'));
+    const signed = (list, id) => cardOf(page, list, id).locator('.stso-signed');
+    const [drawn, typed, adult] = [41, 42, 43].map((id) => signed('decide', id));
+    const sent = when(request(41).request);
     assert.equal(await drawn.locator('svg.stso-ink path').count(), 1);
-    assert.match(await drawn.textContent(), /Signed on the website 12 Dec 2026, 16:20/);
+    assert.match(await drawn.textContent(), new RegExp(`Signed on the website ${sent}, 16:20.*Mother signed too\\. Chan Siew Ling, ${sent}, 16:24`));
     assert.equal(await typed.locator('svg').count(), 0);
-    assert.match(await typed.textContent(), /Signed by typing their name/);
+    assert.match(await typed.textContent(), /Signed by typing their name.*No parent or guardian has signed yet/);
+    assert.match(await adult.textContent(), /No parent needed\. They say they are 18 or older/);
+    assert.match(await signed('handover', 39).textContent(), /No parent or guardian has signed yet\. Print the slip and have one sign it before the instrument leaves/);
+    assert.match(await signed('handover', 38).textContent(), /Not signed on the website\. Print the slip and have it signed/);
 
     await drawn.locator('button').click();
-    const slip = page.locator('dialog.stso-agreement');
-    await slip.locator('.stso-ink').waitFor();
-    assert.match(await slip.textContent(), /Lim Jia Hui \(5 Bestari\).*Violin-7RM[\d,]+ if lost or damaged.*Return by28 Feb 2027/s);
+    const slip = page.locator('dialog.paper-view');
+    const [front, back] = [slip.locator('.paper').first(), slip.locator('.paper').last()];
+    await slip.locator('button:text-is("Print")').waitFor();
+    assert.match(await front.textContent(), /Sam Tet Symphony Orchestra.*5, Jalan Gereja, 30300 Ipoh.*STSO41.*Lim Jia Hui.*5 Bestari.*Violin-7/s);
+    assert.match(await back.textContent(), /Perjanjian Peminjaman Instrumen.*Instrument Loan Agreement.*MESTI membayar.*MUST pay/s);
+    assert.equal(await front.locator('.paper-signs svg').count(), 2, 'both drawings');
     const [box, close] = [await slip.boundingBox(), await slip.locator('button:text-is("Close")').boundingBox()];
-    assert.ok(box.x >= 0 && box.x + box.width <= 390 && close.y + close.height <= 900, 'the slip fits the phone, and Close is in view');
-    await slip.locator('button:text-is("Bahasa Malaysia")').click();
-    assert.match(await slip.locator('ol[lang="ms"]').textContent(), /MESTI membayar ganti rugi/);
-    await slip.locator('button:text-is("Print slip")').click();
-    assert.match(await page.evaluate(() => window.printed), /instrument loan 41[\s\S]*Lim Jia Hui[\s\S]*Signed on the website/);
+    assert.ok(box.x >= 0 && box.x + box.width <= 390 && close.y >= 0 && close.y + close.height <= 900, 'the slip fits the phone, and Close is in view');
+    await slip.locator('button:text-is("Print")').click();
+    const printed = await page.waitForFunction(() => window.printed);
+    const pages = await printed.jsonValue();
+    assert.equal(pages.length, 2, 'the slip, and the agreement');
+    assert.match(pages[0], /Lim Jia Hui/);
     await slip.locator('button:text-is("Close")').click();
     await slip.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.paper-copy').count(), 0, 'nothing is left behind');
+
+    await tab(page, 'Hand Over');
+    await signed('handover', 38).locator('button:text-is("Print the slip to sign")').click();
+    await slip.locator('.paper-say:has-text("Still to sign on paper: the student and a parent or guardian.")').waitFor();
     assert.deepEqual(page.problems, []);
   });
 
@@ -244,7 +356,7 @@ describe("teachers' app (test page)", () => {
     await page.goBack(); // the phone's Back button
     await page.waitForSelector('dialog.stso-scan', { state: 'detached' });
     assert.equal(await page.evaluate(() => window.streams.length > 0 && window.streams.every((s) => s.getTracks().every((k) => k.readyState === 'ended'))), true, 'the camera is off');
-    await page.waitForFunction(() => document.querySelector('#todo-handover .todo-n').textContent === '0'); // the list behind it is up to date
+    await page.waitForFunction(() => document.querySelector('#todo-handover .todo-n').textContent === '1'); // the list behind it is up to date
     assert.deepEqual(page.problems, []);
   });
 
@@ -345,21 +457,24 @@ describe("teachers' app (test page)", () => {
     await page.waitForSelector('.stso-report');
     assert.match(page.asked, new RegExp(`^${inStore + 1 - 3} instruments are not counted yet`));
     const report = await page.innerText('.stso-report');
-    assert.match(report, new RegExp(`3 of ${inStore + 1} found in the store, 1 with students`));
+    assert.match(report, new RegExp(`3 of ${inStore + 1} found in the store, 2 with students`));
     assert.match(report, /By condition/);
     await page.click('text=Print the report');
-    assert.match(await page.evaluate(() => window.printed), /Sam Tet Symphony Orchestra[\s\S]*Not found/);
+    await page.click('.paper-view button:text-is("Print")');
+    const printed = await page.waitForFunction(() => window.printed);
+    assert.match((await printed.jsonValue())[0], /Sam Tet Symphony Orchestra.*5, Jalan Gereja.*Stock check.*Not found/s);
+    await page.click('.paper-view button:text-is("Close")');
     await page.click('text=Back to stock checks');
     await page.waitForSelector('.stso-past-row');
     assert.deepEqual(page.problems, []);
   });
 
   it('an account that is not on the Teachers list says who it is first', async (t) => {
-    const page = await open(t, { width: 390 });
+    const page = await open(t, { width: 390, at: '?who=choose' });
     if (!page) return;
-    await page.evaluate(() => {
-      document.querySelector('#todo').insertAdjacentHTML('afterbegin', '<select id="todo-teacher"><option value="">Choose your name</option><option value="3">Wong Kah Hoe</option></select>');
-    });
+    await cardOf(page, 'decide', 41).locator('[data-todo="approve"]').click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'todo-teacher', 'the To do list asks too');
+    assert.equal(await page.evaluate(() => window.mockLog.some((d) => d.x01 === 'approve')), false);
     await page.click('.stso-open-scan');
     await page.click('.stso-scan-tab:text-is("Stock check")');
     await page.click('text=Start a stock check');

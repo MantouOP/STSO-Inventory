@@ -43,6 +43,12 @@ function code(sql) {
 
 const where = (text, index) => text.slice(0, index).split('\n').length;
 
+/** The HTML that a piece of PL/SQL writes, with § for everything that is not fixed text. */
+function writes(sql) {
+  const fixed = [...sql.replace(/^\s*--.*$/gm, '').matchAll(/'((?:[^']|'')*)'|([^']+)/g)];
+  return fixed.map(([, text]) => (text === undefined ? '§' : text.replace(/''/g, "'"))).join('');
+}
+
 describe('SQL rules (AGENTS.md)', () => {
   it('dates use Malaysia time, never bare SYSDATE or CURRENT_DATE', () => {
     for (const f of FILES) {
@@ -130,5 +136,20 @@ describe('SQL rules (AGENTS.md)', () => {
       const line = c.split('\n')[where(c, m.index) - 1];
       assert.match(line, /SUBSTR\(\s*\w+\.(ic_no|phone_no)/i, `03_views.sql:${where(c, m.index)} shows ${m[1]} unmasked`);
     }
+  });
+  it("the practice page draws the teachers' To do list as sql/10 does", () => {
+    // tests/teachers/mock-todo.js is a copy of stso_todo.render: every word, style and button of the one is in the other.
+    const sql = read('10_teacher_todo.sql');
+    const html = writes(sql.slice(sql.lastIndexOf('PROCEDURE fee_line'), sql.indexOf('-- the buttons: one listener')));
+    const mock = readFileSync(new URL('teachers/mock-todo.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    const copy = mock.slice(mock.indexOf('function feeLine'), mock.indexOf('function table'));
+    const flat = (s) => s.replace(/\s+/g, ' ');
+    const styles = (s) => [...new Set([...s.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].match(/[\w-]+/g)).filter((c) => /^(todo|is-|t-Button)/.test(c)))].sort();
+    const jobs = (s) => [...new Set([...s.matchAll(/data-todo="(\w+)"/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(styles(copy), styles(html));
+    assert.deepEqual(jobs(copy), jobs(html));
+    const words = flat(html).replace(/placeholder="([^"§]*)"/g, '>$1<').split(/<[^<>]*>|§|[<>]/).map((w) => w.trim()).filter((w) => /[a-z]{2}/i.test(w) && !/^(APEX\$SESSION|APP_USER)$/.test(w));
+    assert.ok(words.length > 40, `${words.length} pieces of text`);
+    assert.deepEqual([...new Set(words)].filter((w) => !flat(copy).includes(w)), [], 'words in sql/10 that the practice page does not have');
   });
 });

@@ -1,0 +1,124 @@
+// Presses every button and link of the student website (demo) and of the teachers'
+// practice page, each on a fresh page, and fails when one does nothing a person could
+// notice (tests/support/press.mjs). The other tests check what the buttons do.
+import { describe, it, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { serve, REPO } from './support/serve.mjs';
+import { pressAll, follow } from './support/press.mjs';
+
+let chromium = null;
+try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { /* skipped below */ }
+
+const press = (page, sel) => page.click(sel);
+const next = (page) => press(page, '.wizard-nav button[type="submit"]');
+const pick = (page) => press(page, '.pick[data-action="pick"]');
+const month = (page) => press(page, '.month[data-action="due"]');
+const label = '.roll-label img[src]';
+
+/* [name, address, what to do there first]. A student sees the first list, the President the second. */
+const STUDENT = [
+  ['home', '#/'], ['instruments', '#/instruments'], ['a section', '#/instruments/Violin'], ['an instrument', '#/i/Violin-1'], ['password', '#/password'],
+  ['my request', '#/my-request', (p) => p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }))],
+  ['borrow, step 1', '#/borrow'],
+  ['borrow, step 2', '#/borrow', async (p) => { await pick(p); await next(p); await p.waitForSelector('.month'); }],
+  ['borrow, step 3', '#/borrow', async (p) => { await pick(p); await next(p); await month(p); await next(p); await p.waitForSelector('#sign-pad'); }],
+];
+const COMMITTEE = [
+  ['overview', '#/committee'], ['requests', '#/committee/requests'], ['on loan', '#/committee/onloan'], ['register', '#/committee/register'], ['instruments', '#/committee/instruments'],
+  ['labels', '#/committee/labels', (p) => p.waitForSelector(label)],
+  ['labels on A4', '#/committee/labels', async (p) => { await p.selectOption('#lb-way', 'sheet'); await p.waitForSelector('.sheets'); }],
+  ['an instrument', '#/i/Violin-1'],
+  ['the window of a label', '#/i/Violin-1', async (p) => { await press(p, '[data-action="label"]'); await p.waitForSelector('.label-view img[src]'); }],
+];
+const tab = (name) => (p) => press(p, `.stso-tasks button:has-text("${name}")`);
+const scan = async (p, name) => { await press(p, '.stso-open-scan'); await p.waitForSelector('.stso-cam.is-off'); if (name) await press(p, `.stso-scan-tab:text-is("${name}")`); };
+const type = async (p, code) => { await p.fill('.stso-type input', code); await press(p, `.stso-type-list button:text-is("${code}")`); await p.waitForSelector('.stso-found .stso-signed'); };
+const TEACHERS = [
+  ['approve', '', tab('Approve Requests')], ['hand over', '', tab('Hand Over')], ['returns', '', tab('Return Instrument')], ['payments', '', tab('Record Payment')],
+  ['student logins', '', async (p) => { await press(p, '.stso-open-logins'); await p.waitForSelector('.stso-login-card'); }],
+  ['scanner', '', (p) => scan(p)],
+  ['scanner, an instrument', '', async (p) => { await scan(p); await type(p, 'Flute-2'); }],
+  ['repairs', '', async (p) => { await scan(p, 'Repairs'); await p.waitForSelector('.stso-row'); }],
+  ['stock check', '', async (p) => { await scan(p, 'Stock check'); await press(p, 'text=Start a stock check'); await p.waitForSelector('.stso-count'); }],
+  ['a slip', '', async (p) => { await press(p, '.stso-signed button'); await p.waitForSelector('.paper-view .is-main:visible'); }],
+  ['the payments report', '?page=payments'],
+];
+
+describe('every button does something', { concurrency: 3 }, () => {
+  let servers = [];
+  let site;
+  let teachers;
+  before(async () => {
+    servers = await Promise.all([serve(), serve(0, '127.0.0.1', REPO)]);
+    [site, teachers] = servers.map((s) => `http://127.0.0.1:${s.address().port}`);
+  });
+  after(() => servers.forEach((s) => s.close()));
+
+  /** An empty page, with what the browser remembered when somebody signed in. */
+  const fresh = (browser, kept) => async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' });
+    await ctx.route(/oracleapex\.com|\.(webp|png|jpg|ico)$/, (r) => r.abort()); // nothing here is about the pictures
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    if (kept) {
+      await page.addInitScript((k) => {
+        for (const [name, v] of Object.entries(k.local)) if (localStorage.getItem(name) === null) localStorage.setItem(name, v);
+        for (const [name, v] of Object.entries(k.session)) sessionStorage.setItem(name, v);
+      }, kept);
+    }
+    return page;
+  };
+  /** Signs in to the demo as one of its people and gives what the browser remembers. */
+  async function signIn(browser, i) {
+    const page = await fresh(browser)();
+    await page.goto(`${site}/?demo#/`);
+    await press(page, `[data-action="demo-fill"][data-i="${i}"]`);
+    await press(page, '#l-submit');
+    await page.waitForFunction(() => !document.body.classList.contains('gate'));
+    const kept = await page.evaluate(() => ({ local: { ...localStorage }, session: { ...sessionStorage } }));
+    await page.context().close();
+    return kept;
+  }
+  const onSite = (hash, then) => async (page) => {
+    await page.goto(`${site}/?demo${hash}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.querySelector('#view h1') && !document.querySelector('.skeleton') && document.querySelector('#demo-bar'));
+    if (then) await then(page);
+  };
+  const onTeachers = (at, then) => async (page) => {
+    await page.goto(`${teachers}/tests/teachers/${at}`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector(at ? '.t-IRR-region table' : '.stso-signed');
+    if (then) await then(page);
+  };
+
+  async function all(t, person, pages, open, around) {
+    let browser = null;
+    let why = 'Playwright is not installed';
+    if (chromium) { try { browser = await chromium.launch(); } catch (err) { why = `Chromium did not start: ${err.message.split('\n')[0]}`; } }
+    if (!browser) { if (process.env.CI) throw new Error(why); t.skip(why); return; }
+    t.after(() => browser.close());
+    const kept = person === null ? null : await signIn(browser, person);
+    let pressed = 0;
+    const dead = [];
+    const links = [];
+    const known = new Set();
+    for (const [name, at, then] of pages) {
+      const got = await pressAll(fresh(browser, kept), open(at, then), { around, known });
+      pressed += got.pressed;
+      links.push(...got.links);
+      dead.push(...got.dead.map((d) => `${name}: ${d}`));
+    }
+    if (links.length) {
+      const page = await fresh(browser, kept)();
+      await onSite('#/')(page);
+      dead.push(...await follow(page, links));
+    }
+    t.diagnostic(`${pressed} pressed, ${new Set(links).size} links followed`);
+    assert.ok(pressed > 25, 'the buttons were found');
+    assert.deepEqual(dead, []);
+  }
+
+  it('student website, as a student', async (t) => all(t, 0, STUDENT, onSite));
+  it('student website, as a committee member', async (t) => all(t, 1, COMMITTEE, onSite));
+  it("teachers' practice page", async (t) => all(t, null, TEACHERS, onTeachers, '.t-Body-contentInner, dialog'));
+});
