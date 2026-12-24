@@ -59,6 +59,32 @@ describe('SQL rules (AGENTS.md)', () => {
     }
   });
 
+  it('SQL inside a package calls no function that only the package body knows', () => {
+    // Oracle refuses to compile that (PLS-00231). Put the value in a variable first, or the function in the spec.
+    let seen = 0;
+    for (const f of FILES) {
+      const c = code(read(f));
+      for (const pack of c.matchAll(/CREATE OR REPLACE PACKAGE BODY (\w+) (?:AS|IS)\b([\s\S]*?)\nEND \1;/gi)) {
+        const [, name, body] = pack;
+        const spec = (c.match(new RegExp(`CREATE OR REPLACE PACKAGE ${name} (?:AS|IS)\\b([\\s\\S]*?)\\nEND ${name};`, 'i')) || [])[1];
+        assert.ok(spec, `${f}: the spec of ${name}`);
+        const own = [...body.matchAll(/\bFUNCTION\s+(\w+)(\s*\()?/gi)].filter(([, fn]) => !new RegExp(`\\bFUNCTION\\s+${fn}\\b`, 'i').test(spec));
+        seen += own.length;
+        let at = pack.index + pack[0].indexOf(body);
+        for (const statement of body.split(';')) {
+          const start = statement.search(/\b(SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO)\b/i);
+          const sql = start < 0 ? '' : statement.slice(start).split(/\)\s*LOOP\b/i)[0];
+          for (const [, fn, args] of own) {
+            const m = sql.match(new RegExp(`(?<![.\\w])${fn}${args ? '\\s*\\(' : '\\b'}`, 'i'));
+            assert.equal(m, null, `${f}:${m && where(c, at + start + m.index)} calls ${fn} inside SQL, but it is not in the spec of ${name}`);
+          }
+          at += statement.length + 1;
+        }
+      }
+    }
+    assert.ok(seen > 10, `${seen} functions checked`);
+  });
+
   it('the test scripts make no ORDS calls', () => {
     for (const f of TESTS) {
       const c = code(read(f));

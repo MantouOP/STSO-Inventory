@@ -51,6 +51,10 @@ CONNECT stso/"$PASS"@//localhost/FREEPDB1
 PROMPT Reached the end.
 EXIT
 SQL
+  # A script that stopped half way never got to check.sql, which names what does not compile.
+  grep -q '^Reached the end\.' "$log" \
+    || printf 'SET LINESIZE 32767\nCONNECT stso/"%s"@//localhost/FREEPDB1\n@tests/oracle/check.sql\nEXIT\n' "$PASS" \
+      | docker exec -i -w /repo -e NLS_LANG=.AL32UTF8 "$BOX" sqlplus -S -L /nolog >>"$log" 2>&1 || true
   verdict=$(grep -E '^Result: ' "$log" | tail -1 || true)
   if grep -qE '^(FAIL|ORA-|PLS-|SP2-|Warning: )' "$log" || ! grep -q '^Reached the end\.' "$log" \
      || { [ "${3:-}" = tests ] && ! grep -qE '^Result: [1-9][0-9]* passed, 0 failed' "$log"; }; then

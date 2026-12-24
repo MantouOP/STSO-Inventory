@@ -290,9 +290,10 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
 
     -- No drawing means that they signed by typing their name.
     PROCEDURE keep_parent (p_loan_id IN NUMBER, p_name IN VARCHAR2, p_relation IN VARCHAR2, p_signature IN VARCHAR2) IS
+        v_name  loan_agreement_parent.full_name%TYPE := tidy_name(p_name);
     BEGIN
         INSERT INTO loan_agreement_parent (loan_id, full_name, relation, signed_at, signed_how, signature_path)
-        VALUES (p_loan_id, tidy_name(p_name), p_relation, stso_auth.now_myt,
+        VALUES (p_loan_id, v_name, p_relation, stso_auth.now_myt,
                 CASE WHEN p_signature IS NULL THEN 'Typed' ELSE 'Drawn' END, p_signature);
     END keep_parent;
 
