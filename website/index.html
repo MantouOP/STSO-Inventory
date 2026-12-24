@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-w="home.title">Sam Tet Symphony Orchestra</title>
+  <meta name="description" content="The student orchestra of SMJK Sam Tet in Ipoh, Perak. Take the podium and conduct, hear past concerts and find out how to join.">
+  <meta name="theme-color" content="#ffb01f">
+  <meta property="og:title" content="Sam Tet Symphony Orchestra">
+  <meta property="og:description" content="The student orchestra of SMJK Sam Tet in Ipoh, Perak. Take the podium and conduct, hear past concerts and find out how to join.">
+  <meta property="og:image" content="assets/share.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/stso-mark.png">
+  <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/home.css">
+</head>
+<body data-page="home" data-scene="open">
+  <a class="skip" href="#news" data-w="skip">Skip to the main part</a>
+  <header class="top">
+    <a class="top-name" href="index.html"><img src="assets/stso-mark.png" alt="" width="40" height="40"><span>STSO</span></a>
+    <nav class="top-links" id="links" aria-label="Main"><a href="story.html" data-w="nav.story">Our story</a><a href="concerts.html" data-w="nav.concerts">Concerts</a><a href="join.html" data-w="nav.join">Join</a></nav>
+    <div class="langs" id="langs" role="group" aria-label="Language"><a href="?lang=en" lang="en" hreflang="en">English</a><a href="?lang=zh" lang="zh-Hans" hreflang="zh">中文</a><a href="?lang=ms" lang="ms" hreflang="ms">Melayu</a></div>
+    <button class="menu-btn" type="button" id="menu-btn" aria-haspopup="dialog" data-w="menu">Menu</button>
+  </header>
+  <main>
+    <div class="hall" id="hall">
+      <div class="hall-view">
+        <canvas id="stage" aria-hidden="true"></canvas>
+        <canvas id="dots" aria-hidden="true"></canvas>
+        <img id="real" src="assets/photos/stage-lights.webp" width="1160" height="682" alt="The orchestra’s strings on a dark stage under rows of white lights, following their conductor" data-w-alt="home.real.alt">
+      </div>
+      <div class="hall-scenes">
+        <section class="scene open" data-scene="open">
+          <h1 data-w="home.h1">Sam Tet <span>Symphony</span> Orchestra</h1>
+          <div class="open-row">
+            <p data-w="home.lead">The student orchestra of SMJK Sam Tet in Ipoh, Perak.</p>
+            <a class="btn" id="take" href="#podium" data-w="home.take">Take the podium</a>
+          </div>
+        </section>
+
+        <section class="scene podium" id="podium" data-scene="podium" data-state="before" aria-labelledby="podium-h">
+          <div class="podium-view">
+            <div class="podium-words"><h2 id="podium-h"></h2><p id="podium-p"></p></div>
+            <p class="who" id="who" aria-hidden="true"></p>
+            <div class="podium-acts">
+              <button class="btn gold" type="button" id="music"></button>
+              <div id="families" role="group" aria-label="Bring out one family" data-w-aria-label="home.families">
+                <button type="button" data-family="Strings" aria-pressed="false" data-w="Strings">Strings</button>
+                <button type="button" data-family="Woodwind" aria-pressed="false" data-w="Woodwind">Woodwind</button>
+                <button type="button" data-family="Brass" aria-pressed="false" data-w="Brass">Brass</button>
+                <button type="button" data-family="Percussion" aria-pressed="false" data-w="Percussion">Percussion</button>
+                <button type="button" data-family="Everyone" aria-pressed="false" data-w="Everyone">Everyone</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="scene real" data-scene="real" aria-labelledby="real-h">
+          <div class="real-words">
+            <h2 id="real-h" data-w="home.real.h">These are the real ones</h2>
+            <p data-w="home.real.p">The orchestra’s strings on a competition stage, gold ties and all. The lights you just conducted are theirs.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="news" id="news" aria-labelledby="news-h">
+      <h2 id="news-h" data-w="home.news">Latest from the orchestra</h2>
+      <div id="news-list"></div>
+      <div class="more" id="news-more"></div>
+    </section>
+
+    <section class="next" id="next" aria-labelledby="next-h">
+      <h2 id="next-h" data-w="home.next">The next concert</h2>
+      <div id="next-body"></div>
+    </section>
+
+    <section class="wall" id="concerts" aria-labelledby="wall-h">
+      <div class="wall-head"><h2 id="wall-h" data-w="home.wall">Nights we remember</h2><a class="btn gold" href="concerts.html" data-w="home.wall.all">See and hear them all</a></div>
+      <ul id="wall-list"></ul>
+    </section>
+
+    <section class="grew" aria-labelledby="grew-h">
+      <img src="assets/photos/bella-vista.webp" width="1440" height="868" loading="lazy" alt="The full orchestra on the school stage in red and blue light, under a banner that says Bella Vista" data-w-alt="photo.bella">
+      <div class="grew-words"><h2 id="grew-h" data-w="home.grew">It took eight years to fill this stage</h2>
+        <p data-w="home.grew.p">The orchestra was founded in 2006, out of a sixth-form band and a violin club. Watch it grow, one family at a time, and play every award it has won.</p>
+        <a class="btn gold" href="story.html" data-w="home.grew.go">See how it grew</a></div>
+    </section>
+
+    <section class="join" id="join" aria-labelledby="join-h">
+      <h2 id="join-h" data-w="home.join">There’s a chair for you</h2>
+      <div class="join-two">
+        <div><h3 data-w="home.join.new">Thinking of joining?</h3><p data-w="home.join.new.p">Pick an instrument, sit down in its chair and hear the orchestra from there.</p>
+          <p><a class="btn gold" href="join.html" data-w="home.join.new.go">Find your chair</a></p></div>
+        <div><h3 data-w="home.join.member">Already a member?</h3><p data-w="borrow.p">You don’t need your own instrument. Borrow one from the orchestra for RM10 for up to two months, or RM20 for longer.</p>
+          <p><a class="btn line" href="https://stso-inventory.vercel.app/" data-w="borrow.go">Borrow an instrument</a></p></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <p><b data-w="name">Sam Tet Symphony Orchestra</b><br><span data-w="place">SMJK Sam Tet, Ipoh, Perak, Malaysia</span></p>
+    <ul id="contact"></ul>
+  </footer>
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>

@@ -1330,8 +1330,7 @@
     const grid = element('div', 'stso-tasks');
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Choose a task');
-    header.append(grid);
-    // Student logins sit under the four tasks: a separate job, opened in its own panel.
+    // Student logins sit beside the title: a separate job, opened in its own panel.
     const more = element('div', 'stso-more');
     const logins = button('stso-open-logins', null, () => openStudentLogins(logins));
     logins.setAttribute('aria-haspopup', 'dialog');
@@ -1344,7 +1343,7 @@
     loginArrow.append(icon('arrow'));
     logins.append(keyBadge, loginWords, loginArrow);
     more.append(logins);
-    header.append(more);
+    header.append(more, grid);
     region.before(header);
     if (location.hash === LOGINS_HASH) openStudentLogins(logins);
     // A bookmark or the Forward button can bring the address back while Home is open.
@@ -1400,7 +1399,8 @@
         const badge = element('span', 'stso-task-icon');
         badge.append(icon(symbol));
         const words = element('span', 'stso-task-words');
-        const detail = element('span', 'stso-task-count', count + ' ' + unit);
+        const detail = element('span', 'stso-task-count');
+        detail.append(element('b', '', count), ' ' + unit);
         const late = section.querySelector('.todo-n.is-late');
         if (late) detail.append(' ', element('span', 'stso-overdue', late.textContent));
         words.append(element('span', 'stso-task-title', title), detail);

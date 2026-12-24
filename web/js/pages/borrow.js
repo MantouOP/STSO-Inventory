@@ -4,7 +4,7 @@
    (docs/LOGIN_API.md), which checks every rule again; nothing is lent until
    a teacher approves. */
 
-import { esc, ICON, money, listJoin, sectionIcon, $ } from '../ui.js';
+import { esc, ICON, money, listJoin, $ } from '../ui.js';
 import { LIMIT, dueOptions, fmtDate } from '../rules.js';
 import { store, call, loadData } from '../api.js';
 import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
@@ -52,10 +52,10 @@ function stepWhat(m) {
       const on = W.v.codes.includes(i.code);
       const off = !on && full;
       return `<button type="button" class="pick${on ? ' on' : ''}" data-action="pick" data-code="${esc(i.code)}" aria-pressed="${on}"${off ? ' aria-disabled="true"' : ''}>
-        <span class="pick-icon">${sectionIcon(i.section)}</span>
-        <span class="pick-code">${esc(i.code)}</span>
-        <span class="pick-meta">${esc(i.brand)} · ${esc(i.condition)}</span>
-        ${i.remark ? `<span class="pick-note">${esc(i.remark)}</span>` : ''}
+        <span class="inst-no" aria-hidden="true">${esc(i.no)}</span>
+        <span class="pick-words"><span class="pick-code">${esc(i.code)}</span>
+        <span class="pick-meta">${esc(i.brand)}, ${esc(String(i.condition).toLowerCase())}</span>
+        ${i.remark ? `<span class="pick-note">${esc(i.remark)}</span>` : ''}</span>
         <span class="pick-check" aria-hidden="true">${ICON.check}</span>
       </button>`;
     }).join('') || '<p class="empty">No free instruments in this section right now.</p>'}</div>`;
@@ -73,21 +73,22 @@ function stepWhen(m) {
     ${field('b-remark', 'remark', 'Anything the teacher should know? <span class="opt">(optional)</span>', '', `<input maxlength="200" placeholder="e.g. For the year-end concert" value="${esc(W.v.remark)}">`)}`;
 }
 
-function slip(m) {
+function slip(m, draft = false) {
   const v = W.v;
   const due = dueOptions(m.today).find((o) => o.value === v.due);
   const items = v.codes.map((c) => m.byCode[c]).filter(Boolean);
   const me = store.me || {};
+  const blankLine = '<span class="slip-blank">Not chosen yet</span>';
   const row = (label, value, step) => `<div class="slip-row"><dt>${label}</dt><dd>${value}</dd><dd class="slip-edit">${step ? `<button type="button" class="link-btn" data-action="goto" data-step="${step}">Change<span class="sr-only"> ${label}</span></button>` : ''}</dd></div>`;
   return `<div class="slip">
-    <div class="slip-head"><img src="assets/stso-mark.png" width="36" height="36" alt=""><div><p class="slip-title">Borrowing request</p><p class="slip-sub">Sam Tet Symphony Orchestra</p></div></div>
+    <div class="slip-head"><p class="slip-title">Borrowing slip</p><p class="slip-sub">Sam Tet Symphony Orchestra</p></div>
     <dl>
       ${row('Name', `<b>${esc(me.name)}</b>${me.class_name ? `, ${esc(me.class_name)}` : ''}`, 0)}
-      ${row(items.length > 1 ? 'Instruments' : 'Instrument', items.map((i) => `<b>${esc(i.code)}</b> <span class="quiet">${esc(i.brand)}</span>`).join('<br>'), 1)}
-      ${row('Return by', due ? `<b>${fmtDate(due.iso)}</b>` : '', 2)}
-      ${v.remark ? row('Note', esc(v.remark), 2) : ''}
+      ${row(items.length > 1 ? 'Instruments' : 'Instrument', items.map((i) => `<b>${esc(i.code)}</b> <span class="quiet">${esc(i.brand)}</span>`).join('<br>') || blankLine, draft ? 0 : 1)}
+      ${row('Return by', due ? `<b>${fmtDate(due.iso)}</b>` : blankLine, draft ? 0 : 2)}
+      ${v.remark && !draft ? row('Note', esc(v.remark), 2) : ''}
     </dl>
-    <div class="slip-fee"><span>Rental fee, paid once after approval</span><b>${due ? money(due.fee) : ''}</b></div>
+    <div class="slip-fee"><span>Rental fee, paid once after approval</span><b>${due ? money(due.fee) : '<span class="sr-only">not known yet</span>'}</b></div>
   </div>`;
 }
 
@@ -104,26 +105,25 @@ function nav() {
     ${W.step > 1 ? `<button type="button" class="btn ghost lg" data-action="back">${ICON.back}Back</button>`
     : `<span class="nav-picked" aria-hidden="true">${W.v.codes.length ? `${W.v.codes.length} chosen` : ''}</span>`}
     ${last
-      ? `<button type="submit" class="btn primary lg" ${W.sending ? 'disabled aria-busy="true"' : ''}>${W.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : `Send request ${ICON.arrow}`}</button>`
-      : `<button type="submit" class="btn primary lg">Next ${ICON.arrow}</button>`}
+      ? `<button type="submit" class="btn primary lg" ${W.sending ? 'disabled aria-busy="true"' : ''}>${W.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Send request'}</button>`
+      : `<button type="submit" class="btn primary lg">Next</button>`}
   </div>`;
 }
 
 function sentView() {
   const s = W.sent;
   return `<section class="sent" id="sent" tabindex="-1" aria-labelledby="sent-h">
-    <div class="sent-mark" aria-hidden="true"><span class="ring"></span><span class="ring r2"></span>${ICON.check}</div>
-    <p class="eyebrow">Request ${esc(s.id)}</p>
-    <h1 class="display" id="sent-h"><span class="foil">Your request is in!</span></h1>
-    <p class="lead">You asked for <b>${esc(listJoin(s.codes))}</b> until <b>${fmtDate(s.due)}</b>.</p>
-    <ol class="next-steps">
-      <li><span class="step-n">1</span><div><b>Wait for a teacher to approve it</b><span>Check <a href="#/my-request">My Request</a> any time.</span></div></li>
-      <li><span class="step-n">2</span><div><b>Collect it from the instrument store</b><span>You'll sign for it there.</span></div></li>
-      <li><span class="step-n">3</span><div><b>Pay ${money(s.fee)} once</b><span>No other charges.</span></div></li>
-      <li><span class="step-n">4</span><div><b>Return it by ${fmtDate(s.due)}</b><span>You'll sign again when you bring it back.</span></div></li>
+    <div class="sent-mark" aria-hidden="true">${ICON.check}</div>
+    <h1 class="display" id="sent-h">Your request is in!</h1>
+    <p class="lead">Request ${esc(s.id)}: you asked for <b>${esc(listJoin(s.codes))}</b> until <b>${fmtDate(s.due)}</b>.</p>
+    <ol class="journey-steps">
+      <li><b>Wait for a teacher to approve it</b><span>Look in <a href="#/my-request">My Request</a> any time.</span></li>
+      <li><b>Collect it from the instrument store</b><span>You'll sign for it there.</span></li>
+      <li><b>Pay ${money(s.fee)} once</b><span>No other charges.</span></li>
+      <li><b>Return it by ${fmtDate(s.due)}</b><span>You'll sign again when you bring it back.</span></li>
     </ol>
     <div class="sent-actions">
-      <a class="btn primary lg" href="#/my-request" data-action="reset">Check my request ${ICON.arrow}</a>
+      <a class="btn primary lg" href="#/my-request" data-action="reset">Check my request</a>
       <a class="btn ghost lg" href="#/" data-action="reset">Back to home</a>
     </div>
   </section>`;
@@ -209,11 +209,11 @@ export default {
       if (i && i.state === 'Available' && !W.v.codes.includes(code) && W.v.codes.length < LIMIT) W.v.codes.push(code);
       if (i) W.sec = i.section;
     }
-    if (loading(store)) return pageHead('Borrow', 'Borrow an instrument') + skeleton(1, 'tall');
-    if (!m) return pageHead('Borrow', 'Borrow an instrument') + dataNotice(store);
+    if (loading(store)) return pageHead('Borrow an instrument') + skeleton(3);
+    if (!m) return pageHead('Borrow an instrument') + dataNotice(store);
     const body = [stepWhat, stepWhen, stepSend][W.step - 1](m);
-    return `<div class="wizard">
-      <p class="eyebrow">Borrow an instrument</p>
+    return `<div class="wizard${W.step < STEPS.length ? ' with-slip' : ''}">
+      <div class="wizard-main">
       <h1 class="sr-only">Borrow an instrument, step ${W.step} of ${STEPS.length}: ${STEPS[W.step - 1]}</h1>
       ${progress()}
       ${dataNotice(store)}
@@ -221,6 +221,8 @@ export default {
         <div class="wizard-body">${body}</div>
         ${nav()}
       </form>
+      </div>
+      ${W.step < STEPS.length ? `<aside class="wizard-aside" aria-label="Your slip so far">${slip(m, true)}</aside>` : ''}
     </div>`;
   },
   onInput(e) {

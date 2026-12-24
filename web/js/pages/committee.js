@@ -3,14 +3,16 @@
    The holders and the loan register come with POST me/data for committee
    members (docs/LOGIN_API.md). Nothing here can change the data. */
 
-import { esc, ICON, money, num, plural, downloadCSV, $, sectionIcon } from '../ui.js';
+import { esc, ICON, money, num, plural, downloadCSV, $ } from '../ui.js';
 import { fmtDate } from '../rules.js';
 import { store, loadData } from '../api.js';
-import { dataNotice } from '../pieces.js';
+import { dataNotice, skeleton } from '../pieces.js';
 import { redraw } from '../redraw.js';
+import { perMonth, columns, bars } from '../chart.js';
+import { labels, labelInput, labelAction } from '../labels.js';
 
-const TABS = [['overview', 'Overview'], ['requests', 'Requests'], ['onloan', 'On loan'], ['register', 'Loan register'], ['instruments', 'Instruments']];
-const C = { tab: 'overview', q: '', filter: 'all' };
+const TABS = [['overview', 'Overview'], ['requests', 'Requests'], ['onloan', 'On loan'], ['register', 'Loan register'], ['instruments', 'Instruments'], ['labels', 'Case labels']];
+const C = { tab: 'overview', q: '', filter: 'all', from: '' };
 
 const STATE_LABEL = { Pending: 'Waiting', Approved: 'To collect', Out: 'Out', Overdue: 'Overdue', Returned: 'Returned', Rejected: 'Rejected', Closed: 'Closed' };
 const TONE = { Pending: 'wait', Waiting: 'wait', Approved: 'go', 'To collect': 'go', Out: 'have', 'On loan': 'have', Overdue: 'late', Returned: 'done', Rejected: 'no', Closed: 'done', Available: 'free', Damaged: 'fix', 'Written off': 'no' };
@@ -19,33 +21,59 @@ const d = (iso) => (iso ? `<span class="nowrap">${fmtDate(iso)}</span>` : '<span
 
 /* ---------------------------------------------------------------- tabs */
 
-function stat(label, value, note, tone, tab) {
-  return `<button type="button" class="stat tone-${tone}" data-action="tab" data-tab="${tab}"><span class="stat-label">${label}</span><span class="stat-value">${value}</span><span class="stat-note">${note}</span></button>`;
+/** Late loans grouped by class, so someone can walk to one classroom and ask for all of them. */
+export function lateByClass(overdue) {
+  const by = new Map();
+  overdue.forEach((i) => { const k = i.holderClass || 'No class'; by.set(k, [...(by.get(k) || []), i]); });
+  return [...by].map(([cls, items]) => ({ cls, items: items.sort((a, b) => b.daysOver - a.daysOver) }))
+    .sort((a, b) => b.items.length - a.items.length || a.cls.localeCompare(b.cls));
 }
 
+const jump = (tab, filter, big, text, tone) => `<button type="button" class="now-item${tone ? ` tone-${tone}` : ''}" data-action="tab" data-tab="${tab}"${filter ? ` data-filter-to="${filter}"` : ''}><b>${big}</b><span>${text}</span></button>`;
+
 function overview(m) {
-  const rows = (list, fmt) => (list.length ? `<ul class="attn-list">${list.map(fmt).join('')}</ul>` : '<p class="quiet">Nothing here.</p>');
-  return `<div class="stats">
-      ${stat('Free to borrow', `${m.c.free}<small> / ${m.c.active}</small>`, 'In the store now', 'free', 'instruments')}
-      ${stat('Out on loan', m.out.length, m.toCollect.length ? `+ ${m.toCollect.length} approved, not yet collected` : 'All collected', 'have', 'onloan')}
-      ${stat('Waiting for a teacher', m.waiting.length, m.waiting.length ? 'Needs a decision' : 'All decided', 'wait', 'requests')}
-      ${stat('Overdue', m.c.overdue, m.c.overdue ? 'Past the return date' : 'All on time', m.c.overdue ? 'late' : 'done', 'onloan')}
+  const asked = perMonth(m.reqs.map((r) => r.request), m.today, -11, 12);
+  const back = perMonth(m.out.map((l) => l.due), m.today, 0, 12);
+  const used = m.sections.map((s) => ({ name: s.name, of: s.total, n: s.items.filter((i) => ['On loan', 'Overdue'].includes(i.state)).length, href: `#/instruments/${encodeURIComponent(s.name)}` }))
+    .filter((r) => r.n).sort((x, y) => y.n / y.of - x.n / x.of || y.n - x.n);
+  const late = lateByClass(m.overdue);
+  const idle = m.sections.length - used.length;
+  const month = m.today.slice(0, 7);
+  return `<div class="dash">
+    <div class="now" role="group" aria-label="Right now">
+      ${jump('onloan', '', m.c.overdue, m.c.overdue === 1 ? 'is overdue' : 'are overdue', m.c.overdue ? 'late' : '')}
+      ${jump('requests', 'Waiting', m.waiting.length, 'waiting for a teacher', m.waiting.length ? 'wait' : '')}
+      ${jump('onloan', '', m.toCollect.length, 'approved, not collected', '')}
+      ${jump('onloan', '', m.out.length, 'out with members', '')}
+      ${jump('instruments', 'Available', m.c.free, `free of ${m.c.active}`, '')}
     </div>
-    <div class="money-row">
-      <div class="money"><span>Value of instruments</span><b>${money(m.c.value)}</b></div>
-      <div class="money"><span>Rental fees collected</span><b>${money(m.summary.fees_collected_rm)}</b></div>
-      <div class="money"><span>Members</span><b>${num(m.summary.members)}</b></div>
-    </div>
-    <div class="attn">
-      <section class="panel"><h2 class="panel-title tone-late">${ICON.alert}Overdue</h2>
-        ${rows(m.overdue, (i) => `<li><div><b>${esc(i.holder)}</b> <span class="quiet">${esc(i.holderClass)}</span><br>${esc(i.code)} · due ${fmtDate(i.due)}</div>${pill('Overdue')}<span class="days late">${plural(i.daysOver, 'day')}</span></li>`)}</section>
-      <section class="panel"><h2 class="panel-title tone-wait">${ICON.clock}Due in the next 60 days</h2>
-        ${rows(m.dueSoon, (i) => `<li><div><b>${esc(i.holder)}</b> <span class="quiet">${esc(i.holderClass)}</span><br>${esc(i.code)} · due ${fmtDate(i.due)}</div><span class="days">in ${plural(i.daysLeft, 'day')}</span></li>`)}</section>
-      <section class="panel"><h2 class="panel-title tone-go">${ICON.ticket}Waiting for a teacher</h2>
-        ${rows(m.waiting, (r) => `<li><div><b>${esc(r.member)}</b> <span class="quiet">${esc(r.cls)}</span><br>${esc(r.items.map((l) => l.code).join(', '))} · asked ${fmtDate(r.request)}</div></li>`)}</section>
-      <section class="panel"><h2 class="panel-title tone-fix">${ICON.alert}Damaged</h2>
-        ${rows(m.damaged, (i) => `<li><div><b>${esc(i.code)}</b> <span class="quiet">${esc(i.brand)}</span><br>${esc(i.remark || 'No note')}</div></li>`)}</section>
-    </div>`;
+
+    <section class="dash-late" aria-labelledby="d-late">
+      <h2 class="section-title" id="d-late">Overdue, by class</h2>
+      ${late.length ? late.map((g) => `<div class="late-class"><h3>${esc(g.cls)}</h3><ul>${g.items.map((i) => `<li><span><b>${esc(i.holder)}</b> ${esc(i.code)}</span><span class="days late">${plural(i.daysOver, 'day')} late</span></li>`).join('')}</ul></div>`).join('')
+    : '<p class="quiet">Nothing is overdue. Every loan is within its return date.</p>'}
+    </section>
+
+    <section class="dash-used" aria-labelledby="d-used">
+      <h2 class="section-title" id="d-used">How much of each section is out</h2>
+      ${used.length ? bars(used, { label: 'Instruments out on loan in each section' }) : '<p class="quiet">Everything is in the store.</p>'}
+      ${idle && used.length ? `<p class="quiet">Nothing is out from the other ${plural(idle, 'section')}.</p>` : ''}
+    </section>
+
+    <section class="dash-chart" aria-labelledby="d-asked">
+      <h2 class="section-title" id="d-asked">Requests in the last 12 months</h2>
+      ${columns(asked, { label: 'Requests sent each month', unit: 'request', mark: month })}
+    </section>
+    <section class="dash-chart" aria-labelledby="d-back">
+      <h2 class="section-title" id="d-back">Due back in the next 12 months</h2>
+      ${columns(back, { label: 'Instruments due back each month', unit: 'instrument', mark: month })}
+    </section>
+
+    ${m.damaged.length ? `<section class="dash-fix" aria-labelledby="d-fix"><h2 class="section-title" id="d-fix">In repair</h2>
+      <ul class="plain">${m.damaged.map((i) => `<li><a href="#/i/${encodeURIComponent(i.code)}"><b>${esc(i.code)}</b></a> ${esc(i.remark || 'No note')}</li>`).join('')}</ul></section>` : ''}
+    <section class="dash-money" aria-labelledby="d-money"><h2 class="section-title" id="d-money">The store on paper</h2>
+      <dl class="sums"><div><dt>Value of the instruments</dt><dd>${money(m.c.value)}</dd></div><div><dt>Rental fees collected</dt><dd>${money(m.summary.fees_collected_rm)}</dd></div><div><dt>Members</dt><dd>${num(m.summary.members)}</dd></div></dl></section>
+  </div>`;
 }
 
 const match = (q, ...vals) => !q || vals.join(' ').toLowerCase().includes(q.toLowerCase());
@@ -111,12 +139,12 @@ function instrumentRows(m) {
 function instruments(m) {
   return tools('q-inst', 'Search code, brand, holder or remark', [['all', 'All'], ['Available', 'Free'], ['On loan', 'On loan'], ['Overdue', 'Overdue'], ['Damaged', 'Damaged'], ['Written off', 'Written off']], 'instruments')
     + table(['Instrument', 'Brand', 'Condition', 'Value', 'Status', 'Held by', 'Return by', 'Remark'], instrumentRows(m).map((i) => [
-      `<span class="cell-icon">${sectionIcon(i.section)}</span><b>${esc(i.code)}</b>`, esc(i.brand), esc(i.condition), money(i.price), pill(i.state),
+      `<a href="#/i/${encodeURIComponent(i.code)}"><b>${esc(i.code)}</b></a>`, esc(i.brand), esc(i.condition), money(i.price), pill(i.state),
       i.holder ? `<b>${esc(i.holder)}</b><br><span class="quiet">${esc(i.holderClass)}</span>` : '<span class="quiet">–</span>', d(i.due), esc(i.remark),
     ]), 'No instruments match.');
 }
 
-const VIEWS = { overview, requests, onloan, register, instruments };
+const VIEWS = { overview, requests, onloan, register, instruments, labels };
 
 function csv(kind) {
   const m = store.m;
@@ -144,19 +172,19 @@ function dashboard() {
   return `<div class="committee">
     <header class="dash-head">
       <div>
-        <p class="eyebrow">Committee records · read only</p>
-        <h1 class="display">Hello, ${esc(me.name || '')}</h1>
-        <p class="quiet">${esc(me.post || '')}${m ? ` · updated ${fmtDate(m.today)}` : ''}</p>
+        <h1 class="display">Committee</h1>
+        <p class="lead">${me.post ? `Records for the ${esc(me.post)}. ` : ''}You can look and print here; teachers make the changes.</p>
       </div>
       <div class="dash-actions no-print">
+        ${m ? `<span class="quiet">As of ${fmtDate(m.today)}</span>` : ''}
         <button class="btn" type="button" id="c-refresh" data-action="refresh"${store.busy ? ' disabled aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
       </div>
     </header>
     ${dataNotice(store)}
     <nav class="tabs no-print" aria-label="Committee records">${TABS.map(([k, l]) => `<button type="button" class="tab-btn" data-action="tab" data-tab="${k}" aria-pressed="${C.tab === k}">${l}</button>`).join('')}</nav>
     <div class="print-area">
-      <div class="print-head"><img src="assets/stso-crest-mono.png" width="22" height="40" alt=""><div><b>Sam Tet Symphony Orchestra</b><br>${esc(TABS.find((t) => t[0] === C.tab)[1])}${m ? ` · ${fmtDate(m.today)}` : ''}</div></div>
-      ${m ? VIEWS[C.tab](m) : store.status === 'error' ? '' : '<div class="skeleton-row" aria-hidden="true"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div><p class="sr-only" role="status">Loading…</p>'}
+      <div class="print-head"><img src="assets/stso-crest-mono.png" width="22" height="40" alt=""><div><b>Sam Tet Symphony Orchestra</b><br>${esc(TABS.find((t) => t[0] === C.tab)[1])}${m ? `, ${fmtDate(m.today)}` : ''}</div></div>
+      ${m ? VIEWS[C.tab](m) : store.status === 'error' ? '' : skeleton(3)}
     </div>
   </div>`;
 }
@@ -167,16 +195,28 @@ export default {
     if (store.m) loadData(); // the register changes often: fetch it fresh
   },
   reset() { Object.assign(C, { tab: 'overview', q: '', filter: 'all' }); },
-  render: dashboard,
+  render: ({ parts }) => {
+    // An address can name the tab, for example #/committee/labels.
+    if (parts[0] && parts[0] !== C.from) { C.from = parts[0]; if (TABS.some(([k]) => k === parts[0])) C.tab = parts[0]; }
+    if (!parts[0]) C.from = '';
+    return dashboard();
+  },
+  mount(view) { // on a phone the row of tabs scrolls: keep the chosen one in sight
+    const row = view.querySelector('.tabs');
+    const on = row && row.querySelector('[aria-pressed="true"]');
+    if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 40);
+  },
   onInput(e) {
     const t = e.target;
     if (t.dataset.role === 'q') { C.q = t.value; redraw(); }
   },
+  onChange(e) { labelInput(e.target); },
   onAction(action, el) {
-    if (action === 'tab') { C.tab = el.dataset.tab; C.q = ''; C.filter = 'all'; redraw(); const b = $(`#view .tab-btn[data-tab="${C.tab}"]`); if (b) b.focus(); window.scrollTo({ top: 0 }); }
+    if (action === 'tab') { C.tab = el.dataset.tab; C.q = ''; C.filter = el.dataset.filterTo || 'all'; redraw(); const b = $(`#view .tab-btn[data-tab="${C.tab}"]`); if (b) b.focus(); window.scrollTo({ top: 0 }); }
     if (action === 'filter') { C.filter = el.dataset.filter; redraw(); const b = $(`#view [data-filter="${C.filter}"]`); if (b) b.focus(); }
     if (action === 'refresh') loadData();
     if (action === 'csv') csv(el.dataset.csv);
     if (action === 'print') window.print();
+    labelAction(action, el);
   },
 };

@@ -8,7 +8,9 @@ An inventory and loan system for Sam Tet Symphony Orchestra (STSO) at SMJK Sam T
 | [Committee area](https://stso-inventory.vercel.app/#/committee) | Committee members read the full loan register, who has what, and overdue items. Same sign-in; the page appears only for members with a committee post. Read only. |
 | [Teachers' app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home) | Review requests, record hand-overs and returns, manage stock and record payments. Oracle APEX sign-in required. |
 
-Both sites share a concert-stage layout. Students see gold accents on black or ivory. Teachers see royal blue on navy or cool white. The borrowing form guides students through one question per screen.
+The student site is built around the orchestra's seating plan: every instrument is a seat, filled when it is free. Students see gold on white or black, teachers see royal blue. The borrowing form asks one question per screen.
+
+The orchestra's official website for the public is a separate site in [`website/`](#the-official-stso-website). It is not published yet.
 
 This is Part 2 of the WIA2001 Database group project (OCC1, Group 1). It implements the eight-table, third normal form (3NF) design from our Part 1 poster. The sample records are fictional.
 
@@ -37,7 +39,16 @@ A student can only create a pending request for themselves. Students see stock a
 
 ## Committee area
 
-Members with a `committee_post` see **Committee** in the menu after signing in, at [#/committee](https://stso-inventory.vercel.app/#/committee). They get read-only tabs for Overview, Requests, On loan, the Loan register and Instruments, each with search, CSV export and print. The post is checked on every request, so removing it takes the page away at once.
+Members with a `committee_post` see **Committee** in the menu after signing in, at [#/committee](https://stso-inventory.vercel.app/#/committee). They get read-only tabs for Overview (what needs attention, overdue by class, how much of each section is out, requests and returns by month), Requests, On loan, the Loan register and Instruments, each with search, CSV export and print. The post is checked on every request, so removing it takes the page away at once.
+
+### Case labels
+
+**Case labels** makes stickers for the instrument cases. Each has the STSO crest on a black plate, the case number, the school office's phone number and a QR code that opens the instrument, for example `#/i/Violin-7`. At a competition, anyone can see whose case it is. Members who scan it see whether the instrument is free and can borrow it. Committee members also see who has had it. Someone who is not signed in sees that it belongs to the orchestra and where to hand it in. **Only STSO** makes a label without an instrument, for stands and boxes.
+
+- **On the small label printer:** choose the size printed on the roll, save the labels as pictures, and print them from the printer's own phone app. The pictures are pure black and white, at 203 dots per inch and up to 48 mm wide. A PDF and an Excel list are there for apps that prefer them.
+- **On A4 sticker sheets:** 21 or 8 on a sheet, from the browser's print window.
+
+**Decide the final web address first** (`LABEL_SITE` in [web/js/labels.js](web/js/labels.js)): printed stickers cannot be changed. The phone number is `OFFICE` in [web/js/rules.js](web/js/rules.js). Print one label and scan it with a phone before printing the rest.
 
 The old committee PIN sign-in (`stso_portal.set_committee_pin`, `committee/*` routes) stays installed until the [cutover](#deploying-the-student-login) and is then retired.
 
@@ -45,7 +56,7 @@ The old committee PIN sign-in (`stso_portal.set_committee_pin`, `committee/*` ro
 
 On **Stock Dashboard**, select **Approve Requests**, **Hand Over**, **Return Instrument** or **Record Payment**. Each button shows its count and opens one list on the same page. A partially collected request has only one fee. The existing APEX callback still applies the database rules. See the [teachers' guide](docs/TEACHERS_GUIDE.md).
 
-Open **More Settings** at the top left of the teacher dashboard for the full pages, including **Loan Register** and **Payments**. Select the availability count under **Manage instrument loans** or expand **Stock report** below the list for stock, store value and fees collected.
+Open **All Records** at the top left of the teacher dashboard for the full pages, including **Loan Register** and **Payments**. Select the availability count under **Manage instrument loans** or expand **Stock report** below the list for stock, store value and fees collected.
 
 | Dashboard metric | What it counts |
 |---|---|
@@ -177,15 +188,17 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/12_payment_proofs.sql` | Receipt storage, fee checks, teacher review, student submission and status handlers | SQL / PL/SQL / ORDS |
 | `sql/13_student_login.sql` | Student sign-in: `member_account`, `member_session`, package `stso_auth` (PBKDF2 passwords, lockouts, teacher actions) and the `auth/*` and `me/*` routes | SQL / PL/SQL / ORDS |
 | `sql/14_login_tests.sql` | 39 tests for the student sign-in (`L01`–`L39`). Optional, run after `13` on sample data | Testing |
-| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a copy of APEX page 1) | Testing |
+| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a copy of APEX page 1) | Testing |
 | `.github/workflows/tests.yml` | Runs every test on GitHub for each push and pull request (free) | Testing |
 | `run_all.sql` | Runs 00 to 07 in one go | |
 | `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts, receipts, the **Student logins** panel and Larger Text control | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
 | `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. Every page needs a signed-in student | |
-| `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `password.js` (the student password rules, same as `sql/13`), `stage.js` (curtain, spotlight, gold dust; off unless turned on under Display), `demo.js` and `demo-data.js` (demo mode, see below), `pages/*.js` (one file per page, including `login.js`) | |
-| `web/css/` | `tokens.css` (colours, fonts, sizes for both themes), `base.css`, `components.css`, `pages.css`, `print.css` | |
+| `website/` | The official STSO website in English, Chinese and Malay: a stage the visitor can conduct, the orchestra's story, its awards as music, past concerts, a map for concert visitors and how to join. No database and no build step. The committee edits `content.js`, `shows.js` and `awards.js` in `website/js/` | |
+| `web/js/` | `main.js` (router), `shell.js` (header, footer, tab bar), `api.js` (session, sign-in and `me/data`), `model.js` (loan states and checks), `rules.js` (fees and return months), `password.js` (the student password rules, same as `sql/13`), `stage.js` (curtain, spotlight, gold dust; off unless turned on under Display), `plan.js`, `seating.js` and `stagebox.js` (the seating plan), `chart.js` (committee charts), `labels.js` and `qr.js` (case labels), `app.js` (installing and the no-internet notice), `demo.js` and `demo-data.js` (demo mode, see below), `pages/*.js` (one file per page, including `login.js`) | |
+| `web/css/` | `tokens.css` (colours, fonts, sizes for both themes), `base.css`, `components.css`, `pages.css`, `committee.css`, `print.css` | |
+| `web/sw.js`, `web/manifest.webmanifest`, `web/vercel.json` | Let phones install the site and open it without a signal (only the site's own files are kept, never data), and the security headers Vercel sends | |
 | `DEVLOG.md` | Progress log, deployment sync status across Git / Oracle APEX / Vercel, and detailed changelogs | Docs |
 | `AGENTS.md` | Shared invariants, Oracle/ORDS gotchas, and handoff checklist for teammates and AI agents (also referenced by `CLAUDE.md`) | Docs |
 | `docs/TEACHERS_GUIDE.md` | One-page guide for teachers: signing in and each button on the To do list | Docs |
@@ -205,7 +218,27 @@ Open [the local preview](http://127.0.0.1:8000/). If Python is installed as `pyt
 
 **The local preview uses the live API by default.** You need a real login to get past the sign-in screen, and sending a request creates a real pending request. For isolated testing, set `API` in [web/js/api.js](web/js/api.js) to your test ORDS base URL, including the trailing slash.
 
-To publish the student site, run `vercel deploy --prod` from `web/` with the STSO Vercel project linked.
+To publish the student site, run `vercel deploy --prod` from `web/` with the STSO Vercel project linked. When you add, rename or remove a file in `web/js/` or `web/css/`, update the list in `web/sw.js` too (a test checks it).
+
+### The official STSO website
+
+`website/` is its own site with its own address: Home, Our story, Concerts and Join, in English, Chinese and Malay. Run `npm run demo` and open <http://localhost:8082/>, or add `?draft` to see what is still missing and which facts need checking.
+
+| To change | Edit |
+|---|---|
+| The next concert, news, where to park, how to join, practice times, contact details, recordings, photos | [website/js/content.js](website/js/content.js) |
+| Past concerts and the colours of their stage lights | [website/js/shows.js](website/js/shows.js) |
+| Competition results | [website/js/awards.js](website/js/awards.js) |
+| Chinese and Malay words (the English is in the pages) | [website/js/words.js](website/js/words.js) |
+
+Anything left as `null` is hidden or described honestly ("The date isn't set yet"). After a change, run `npm test`: it finds missing translations, missing photos and text that no longer fits.
+
+- **Where the facts come from:** the orchestra's 2024 draft website, its public Instagram posts and articles in The Star, linked on the page. The founding year, 2006, is in [Sin Chew Daily](https://perak.sinchew.com.my/news/20230525/perak/4703952) of 25 May 2023. What came before and after it is also in the school's magazines of 2004 to 2010, which former students keep at [sam-tet-alumni.com](http://sam-tet-alumni.com/), and in slides the orchestra shared in 2011. Some facts still disagree, such as the award totals. `?draft` lists those.
+- **Before you come:** the advice on parking, doors, dress and tickets on the Concerts page comes from the orchestra's own guides for its 2025 and 2026 concerts. When the next concert is filled in, the page gives the time its doors open, and leaves the map out if the concert isn't at the school.
+- **The map** is drawn by the page itself from [OpenStreetMap](https://www.openstreetmap.org/copyright) data saved in `website/js/streets.js`, so no map company sees who visits. The hall's place in the school comes from the [school's own plan](https://sites.google.com/moe-dl.edu.my/smjk-sam-tet/profil-sekolah/pelan-sekolah). The data's licence (ODbL) asks for the credit under the map: keep it.
+- **Photos:** they come from the draft website and the orchestra's Instagram. This repository is public, so the players' faces are blurred. Clear faces need the school's and the parents' permission first.
+- **Music:** Beethoven's "Ode to Joy", played by the browser, so there is no recording to license. The concert recordings are the orchestra's own YouTube videos, which load only after a visitor presses play.
+- **Before publishing:** the committee checks the `?draft` list, the school agrees to the photos, and someone who speaks each language reads the Chinese and Malay. Then create a second Vercel project with `website/` as its folder. For link previews on WhatsApp and Facebook, change `og:image` in the four pages to the full address.
 
 ### Try it without Oracle (demo mode)
 
@@ -215,7 +248,7 @@ Add `?demo` to the address, for example `http://127.0.0.1:8000/?demo`. The whole
 - The yellow bar at the top has **Teacher's next step**, which plays the teacher's part for the signed-in student's newest request, one step per press (approve, hand over, check the DuitNow receipt, take the instrument back), and **Reset demo**.
 - Demo mode never turns on at `stso-inventory.vercel.app`, so a shared link cannot confuse students.
 
-With Node installed, `npm run demo` starts two local servers: the student site at <http://127.0.0.1:8080/?demo> and a copy of the teachers' home page at <http://127.0.0.1:8081/tests/teachers/> (with the real `apex/stso.css` and `apex/stso-teachers.js`, and a few made-up To do cards).
+With Node installed, `npm run demo` starts three local servers: the student site at <http://127.0.0.1:8080/?demo>, the official website at <http://localhost:8082/> and a copy of the teachers' home page at <http://127.0.0.1:8081/tests/teachers/> (with the real `apex/stso.css` and `apex/stso-teachers.js`, and a few made-up To do cards).
 
 ### Run the tests
 
@@ -273,7 +306,7 @@ No endpoint returns IC numbers, phone numbers or addresses.
 
 The [apex/](apex/) directory contains styling and dashboard enhancements for Oracle APEX app **166554**. The app's pages and navigation are managed in App Builder. This repository does not include a full APEX application export.
 
-1. Under **Shared Components → Static Application Files**, upload [stso.css](apex/stso.css), [stso-teachers.js](apex/stso-teachers.js), [stso-theme.js](web/stso-theme.js), [sam-tet.webp](web/sam-tet.webp) and [stso-mark.png](web/assets/stso-mark.png) at the root, keeping their filenames.
+1. Under **Shared Components → Static Application Files**, upload [stso.css](apex/stso.css), [stso-teachers.js](apex/stso-teachers.js), [stso-theme.js](web/stso-theme.js), [sam-tet.webp](web/sam-tet.webp), [stso-mark.png](web/assets/stso-mark.png) and the font [archivo.woff2](web/assets/fonts/archivo.woff2) at the root, keeping their filenames.
 2. Open `stso.css` in the APEX file editor and save it to regenerate `stso.min.css`. Under **User Interface Attributes → CSS → File URLs**, use `#APP_FILES#stso#MIN#.css`.
 3. Under **JavaScript → File URLs**, enter these two lines in order.
 
@@ -304,11 +337,11 @@ Do these in order. Until step 6, the current website keeps working on the old ro
 
    `c_rounds_crypto` is 100 000. If one hash takes more than about 0.5 seconds, lower it (or `c_rounds_portable`, 5 000, when DBMS_CRYPTO is not usable) in the `stso_auth` spec, and re-run `13`.
 3. **On live**, re-run `10_teacher_todo.sql`, then run `13_student_login.sql`. Check that it finished without error `-20309`, which means the package did not compile and ORDS was left unchanged.
-4. Upload the new `stso-teachers.js` and `stso.css` to App 166554 and re-save `stso.css`.
+4. Upload the new `stso-teachers.js`, `stso.css` and `web/assets/fonts/archivo.woff2` to App 166554 and re-save `stso.css`.
 5. Teachers open **Student logins**, type each member's MOE email, press **Create logins for all filled rows** and print the slips. Hand them out at practice.
 6. Deploy `web/` to Vercel. Students now sign in.
 7. After a week with no problems, retire the old routes (`status`, `request`, `payment-proof`, `committee/*`, `GET stock`, `GET instruments`, `GET loans`) and the committee PIN tables.
-7. Check the four lists, counts, More Settings, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
+7. Check the four lists, counts, All Records, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ## Where each business rule is enforced
 

@@ -1,102 +1,120 @@
 /* STSO design tokens: one palette for the whole STSO website.
-   Dark = "concert stage" (default look), Light = "daylight hall".
+
+   The look comes from the crest (yellow running to orange, on black) and
+   from the concert platform. Gold is used as a floor, not as trimming.
+   Light = "house lights on": a gold floor with black seats, on white.
+   Dark  = "house lights down": a dark floor with the free seats lit.
    web/stso-theme.js sets <html data-stso-theme="light|dark">.
-   Contrast: body text ≥ 7:1, muted text ≥ 4.5:1 on its background, and
-   every colour stop of the gold foil ≥ 4.5:1 (dark ≥ 6:1, light ≥ 4.6:1). */
+   Contrast: body text ≥ 7:1, muted text ≥ 4.5:1, control outlines ≥ 3:1. */
+
+@font-face {
+  /* Archivo, SIL Open Font License (assets/fonts/ARCHIVO-LICENSE.txt). Kept
+     here so no visitor's address goes to a font company, and it works offline. */
+  font-family: "Archivo";
+  src: url("../assets/fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
 
 :root {
   color-scheme: dark;
 
-  /* stage */
-  --bg: #0b0908;
-  --bg-deep: #050404;
-  --surface: rgba(255, 244, 222, 0.045);
-  --surface-solid: #16120f;
-  --surface-2: rgba(255, 244, 222, 0.08);
-  --line: rgba(255, 214, 140, 0.14);
-  --line-strong: rgba(255, 214, 140, 0.32);
-  --ink: #f7f0e3;
-  --muted: #c2b59f;
-  --faint: #8d816f;
+  --bg: #000;
+  --bg-deep: #0f0f0d;
+  --surface: #141412;
+  --surface-solid: #141412;
+  --surface-2: #20201d;
+  --line: #34342f;
+  --line-strong: #7f7f76;
+  --ink: #fff;
+  --muted: #bcbcb2;
+  --faint: #93938a;
 
-  /* STSO gold */
-  --gold: #f5c518;
-  --gold-hi: #ffe27a;
-  --gold-lo: #c8930a;
-  --gold-ink: #ffd34d;           /* gold used as text */
-  --on-gold: #1c1305;
-  --foil: linear-gradient(100deg, #b8860b 0%, #ffd34d 22%, #fff1b8 38%, #f5c518 52%, #b8860b 70%, #ffe27a 88%, #c8930a 100%);
-  --glow: 0 0 0 1px rgba(255, 210, 110, 0.35), 0 10px 40px -8px rgba(245, 197, 24, 0.45);
+  /* the crest: yellow to orange */
+  --gold: #ffc629;
+  --gold-hi: #ffdc52;
+  --gold-lo: #f7941d;
+  --gold-ink: #ffc629;           /* gold used as text */
+  --on-gold: #000;
 
-  /* velvet (curtain, accents) */
+  /* the stage */
+  --floor-a: #4a3405;
+  --floor-b: #1a1202;
+  --floor-flat: #2a1e04;
+  --floor-ink: #fff;
+  --floor-muted: #e0d3b2;
+  --seat: #ffc629;
+  --seat-ring: rgba(255, 198, 41, 0.55);
+  --riser: rgba(255, 198, 41, 0.2);
+  --seat-glow: 0 0 10px rgba(255, 198, 41, 0.55);
+
+  /* velvet (the curtain, with Stage effects on) */
   --velvet: #5c0f1c;
   --velvet-hi: #8e1f30;
 
   /* status (always paired with words, never colour alone) */
-  --free: #4fd8a0;   --free-bg: rgba(79, 216, 160, 0.12);
-  --wait: #ffc94d;   --wait-bg: rgba(255, 201, 77, 0.12);
-  --go: #8fb8ff;     --go-bg: rgba(143, 184, 255, 0.13);
-  --late: #ff7a7a;   --late-bg: rgba(255, 122, 122, 0.13);
-  --fix: #ffa45c;    --fix-bg: rgba(255, 164, 92, 0.13);
-  --done: #c2b59f;   --done-bg: rgba(194, 181, 159, 0.12);
+  --free: #5be0a8;   --free-bg: #0b2a1d;
+  --wait: #ffc629;   --wait-bg: #2b2004;
+  --go: #9cc0ff;     --go-bg: #12203c;
+  --late: #ff938c;   --late-bg: #3b1112;
+  --fix: #ffb079;    --fix-bg: #341c08;
+  --done: #bcbcb2;   --done-bg: #23231f;
 
-  /* light & shadow */
-  --spot-color: rgba(255, 222, 150, 0.16);
-  --spot-color-2: rgba(255, 190, 90, 0.07);
-  --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
-  --shadow-sm: 0 8px 24px -12px rgba(0, 0, 0, 0.7);
-  --blur: saturate(140%) blur(18px);
+  --shadow: 0 24px 60px -20px #000;
 
-  /* type */
-  --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
-  --sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* type: one family. Wide and heavy speaks, normal width explains. */
+  --sans: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --wide: 125%;
   --fs: 1.125rem;            /* 18px body */
   --fs-sm: 1rem;
   --fs-lg: 1.25rem;
-  --fs-h2: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
-  --fs-h1: clamp(2.25rem, 1.6rem + 3vw, 3.75rem);
-  --fs-hero: clamp(2.75rem, 1.6rem + 5.6vw, 6rem);
+  --fs-h2: clamp(1.375rem, 1.2rem + 0.9vw, 1.875rem);
+  --fs-h1: clamp(2rem, 1.45rem + 2.7vw, 3.5rem);
 
   /* shape & motion */
-  --r: 20px;
-  --r-sm: 14px;
-  --r-lg: 28px;
+  --r: 14px;                 /* controls */
+  --r-lg: 24px;              /* the few real containers */
   --tap: 56px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --page: 1180px;
+  --page: 1200px;
   --spot-x: 50%;
   --spot-y: 0%;
 }
 
 [data-stso-theme="light"] {
   color-scheme: light;
-  --bg: #fbf6ea;
-  --bg-deep: #f3ead6;
-  --surface: rgba(255, 255, 255, 0.72);
-  --surface-solid: #fffdf8;
-  --surface-2: #f6edd9;
-  --line: rgba(120, 84, 20, 0.16);
-  --line-strong: rgba(120, 84, 20, 0.34);
-  --ink: #1d1710;
-  --muted: #55493a;
-  --faint: #7a6c58;
+  --bg: #fff;
+  --bg-deep: #f5f5f2;
+  --surface: #fff;
+  --surface-solid: #fff;
+  --surface-2: #f3f3ef;
+  --line: #dcdcd6;
+  --line-strong: #85857d;
+  --ink: #000;
+  --muted: #53534d;
+  --faint: #70706a;
 
-  --gold-ink: #8a5a00;
-  /* every stop is ≥ 4.6:1 on the light background, so foil headings stay readable */
-  --foil: linear-gradient(100deg, #6b4300 0%, #94620a 25%, #9a6500 45%, #7a4d00 65%, #94620a 85%, #6b4300 100%);
-  --glow: 0 0 0 1px rgba(184, 134, 11, 0.4), 0 10px 32px -10px rgba(184, 134, 11, 0.45);
+  --gold-ink: #000;
 
-  --free: #0a7348;   --free-bg: #e3f5ec;
-  --wait: #8a5a00;   --wait-bg: #fdf1cf;
-  --go: #1f4fb8;     --go-bg: #e5edfd;
-  --late: #b42318;   --late-bg: #fde7e4;
-  --fix: #9a4a04;    --fix-bg: #fdebdc;
-  --done: #55493a;   --done-bg: #efe8da;
+  --floor-a: #ffd945;
+  --floor-b: #ffae17;
+  --floor-flat: #ffc629;
+  --floor-ink: #000;
+  --floor-muted: #3d2c00;
+  --seat: #000;
+  --seat-ring: rgba(0, 0, 0, 0.66);
+  --riser: rgba(0, 0, 0, 0.16);
+  --seat-glow: none;
 
-  --spot-color: rgba(255, 214, 120, 0.42);
-  --spot-color-2: rgba(255, 236, 190, 0.5);
-  --shadow: 0 24px 50px -28px rgba(80, 52, 8, 0.35);
-  --shadow-sm: 0 8px 20px -12px rgba(80, 52, 8, 0.3);
+  --free: #08633d;   --free-bg: #dcf5e8;
+  --wait: #6d4300;   --wait-bg: #ffefbf;
+  --go: #1b49b0;     --go-bg: #e3ebff;
+  --late: #ad1218;   --late-bg: #ffe2e0;
+  --fix: #864000;    --fix-bg: #ffe8d4;
+  --done: #53534d;   --done-bg: #ecece7;
+
+  --shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.35);
 }
 
 html.text-lg {

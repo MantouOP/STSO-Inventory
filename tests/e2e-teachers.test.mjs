@@ -175,6 +175,8 @@ describe("teachers' app (test page)", () => {
       if (!page) return;
       await page.addScriptTag({ path: axePath });
       const scan = () => page.evaluate(async () => {
+        // With reduced motion every change is a very short transition. Two frames later it is over, also on a busy computer.
+        await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
         const r = await window.axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
         return r.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`);
       });

@@ -5,7 +5,7 @@
    so a redraw never loses it; the student sees a thumbnail before sending. */
 
 import { esc, ICON, money, sectionIcon, plural, $, toast } from '../ui.js';
-import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween } from '../rules.js';
+import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween, returnEvent } from '../rules.js';
 import { store, call, loadData } from '../api.js';
 import { groupRequests } from '../model.js';
 import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
@@ -135,7 +135,7 @@ function duitNowBox(first, fee) {
             <label for="proof-ref-${lid}">Reference you typed in the bank app</label>
             <input id="proof-ref-${lid}" data-loan="${lid}" maxlength="120" value="${esc(S.ref[lid] ?? ref)}" autocomplete="off" spellcheck="false">
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy || (S.pic[lid] && S.pic[lid].busy) ? ' disabled aria-busy="true"' : ''}>
-              ${busy ? '<span class="spinner" aria-hidden="true"></span>Sending…' : `Send receipt to the teacher ${ICON.arrow}`}
+              ${busy ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Send receipt to the teacher'}
             </button>
           </div>
         </div>
@@ -151,7 +151,7 @@ function loanCard(items) {
   return `<article class="req-card">
     <header class="req-head">
       <p class="req-id">Request ${esc(first.loan_id)}</p>
-      <p class="req-when">Sent ${fmtDate(first.request_date)} · return by ${fmtDate(first.due_date)}</p>
+      <p class="req-when">Sent ${fmtDate(first.request_date)}, return by ${fmtDate(first.due_date)}</p>
     </header>
     ${items.map((it) => {
       const e = explain(it, fee);
@@ -160,6 +160,7 @@ function loanCard(items) {
         <p class="req-state">${e.title}</p>
         ${e.text ? `<p class="req-text">${e.text}</p>` : ''}
         ${tracker(e.stage, e.tone, it)}
+        ${['Approved', 'Out'].includes(it.item_state) ? `<button class="btn small cal-btn" type="button" data-action="calendar" data-loan="${esc(it.loan_id)}" data-code="${esc(it.instrument_code)}" data-due="${esc(it.due_date)}">${ICON.clock}Add return date to calendar</button>` : ''}
       </div>`;
     }).join('')}
     ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : duitNowBox(first, fee)}
@@ -173,10 +174,10 @@ function results() {
   const busy = store.busy || S.uploading;
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
-      <h2 class="section-title" id="res-h">${open.length || past.length ? 'Your requests' : 'No requests yet'}</h2>
+      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : past.length ? 'Nothing open' : 'No requests yet'}</h2>
       <button class="link-btn" type="button" id="refresh-status" data-action="refresh-status"${busy ? ' disabled' : ''}>${store.busy ? 'Checking…' : 'Refresh status'}</button>
     </div>
-    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument ${ICON.arrow}</a></div>` : ''}
+    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
   </section>`;
@@ -212,13 +213,24 @@ export default {
     if (e.target.id && e.target.id.startsWith('proof-ref-')) S.ref[e.target.dataset.loan] = e.target.value;
   },
   render() {
-    const head = pageHead('My Request', 'Check my request', 'Everything you have asked to borrow, newest first.');
-    if (loading(store)) return head + skeleton(2, 'tall');
+    const head = pageHead('My Request', 'Everything you have asked to borrow, newest first.');
+    if (loading(store)) return head + skeleton(1, 'tall');
     return `${head}${dataNotice(store)}${store.m ? results() : ''}`;
   },
   async onAction(action, el) {
     if (S.uploading) return;
     if (action === 'refresh-status') { if (store.busy) return; await loadData(); const b = $('#refresh-status'); if (b) b.focus(); return; }
+    if (action === 'calendar' && el) {
+      const { loan, code, due } = el.dataset;
+      const url = URL.createObjectURL(new Blob([returnEvent({ loanId: loan, code, due })], { type: 'text/calendar;charset=utf-8' }));
+      const a = Object.assign(document.createElement('a'), { href: url, download: `return-${code}.ics` });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast('Open the file to add it to your calendar');
+      return;
+    }
     if (action === 'copy-ref' && el) {
       const ref = el.dataset.ref;
       try { await navigator.clipboard.writeText(ref); toast(`Copied ${ref}`); }

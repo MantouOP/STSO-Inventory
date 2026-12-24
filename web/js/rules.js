@@ -2,6 +2,7 @@
    All dates are ISO 'YYYY-MM-DD' strings in Malaysia time (see AGENTS.md). */
 
 export const TZ = 'Asia/Kuala_Lumpur';
+export const OFFICE = '05-254 5457'; // SMJK Sam Tet's office, as on the school's own website; it is printed on the case labels
 export const LIMIT = 2; // BR6: a member holds at most two instruments
 // BR11, rental_rate in 04_sample_data.sql: paid once per loan, by whole months
 export const FEE = (months) => (months <= 2 ? 10 : 20);
@@ -34,6 +35,19 @@ export function addMonths(iso, n) {
   const mm = (t % 12) + 1;
   const dd = isLast(iso) ? lastDay(yy, mm) : Math.min(d, lastDay(yy, mm));
   return `${yy}-${pad(mm)}-${pad(dd)}`;
+}
+
+/** An all-day calendar event (.ics) for a return date, with reminders 7 days and 1 day before. */
+export function returnEvent({ loanId, code, due, now = new Date() }) {
+  const flat = (iso) => iso.slice(0, 10).replace(/-/g, '');
+  const next = new Date(Date.parse(`${due.slice(0, 10)}T00:00:00Z`) + 864e5).toISOString();
+  const text = (s) => String(s).replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\r?\n/g, '\\n');
+  const alarm = (days) => ['BEGIN:VALARM', 'ACTION:DISPLAY', text(`DESCRIPTION:Return ${code}`), `TRIGGER:-P${days}D`, 'END:VALARM'];
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//STSO//Instruments//EN', 'BEGIN:VEVENT',
+    `UID:stso-${loanId}-${text(code)}@stso-inventory`, `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d+/g, '')}`,
+    `DTSTART;VALUE=DATE:${flat(due)}`, `DTEND;VALUE=DATE:${flat(next)}`,
+    `SUMMARY:Return ${text(code)} to STSO`, 'LOCATION:Instrument store\\, SMJK Sam Tet',
+    ...alarm(7), ...alarm(1), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }
 
 /** Oracle MONTHS_BETWEEN(a, b). */

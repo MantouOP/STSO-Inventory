@@ -1,6 +1,8 @@
 /* STSO Inventory, teachers' APEX app 166554. Royal blue identifies staff actions. */
 
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+/* Archivo, the font of both websites. Upload web/assets/fonts/archivo.woff2 next to
+   this file; without it the app still works, in the computer's own font. */
+@font-face { font-family: "Archivo"; src: url("archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 
 :root {
   color-scheme: light;
@@ -21,11 +23,15 @@
   --stso-accent-soft: #e3eeff;
   --stso-accent-track: #93b8ff;
   --stso-accent-ink: #1e40af;
-  --stso-serif: "Fraunces", Georgia, serif;
+  --stso-display: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif; /* set wide and heavy for headings */
+  --stso-floor: #2563eb;       /* the blue behind the title and the task tabs */
+  --stso-tab: #1e40af;
+  --stso-tab-hover: #1a3691;
+  --stso-r: 12px;
   --stso-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* type */
-  --a-base-font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --a-base-font-family: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --a-base-font-weight-semibold: 600;
 
   /* one hue, and the status colours of the website */
@@ -90,7 +96,7 @@
   --ut-component-border-radius: 12px;
   --ut-border-radius-lg: 12px;
   --ut-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.08);
-  --a-button-border-radius: 10px;
+  --a-button-border-radius: var(--stso-r);
   --a-field-input-border-radius: 10px;
   --ut-login-page-background-color: var(--stso-ground);
   --ut-login-region-background-color: var(--stso-surface);
@@ -102,8 +108,11 @@
 @media screen {
   :root[data-stso-theme="dark"] {
     color-scheme: dark;
-    --stso-ground: #0f172a;
-    --stso-surface: #18243a;
+    --stso-ground: #0b1324;
+    --stso-surface: #162138;
+    --stso-floor: #173675;
+    --stso-tab: #10264f;
+    --stso-tab-hover: #0d2044;
     --stso-raised: #21314c;
     --stso-border: #344868;
     --stso-rule: #293c58;
@@ -200,7 +209,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 .t-Header-logo, .t-Header-logo-link, .t-Header-logo-link:hover {
   color: var(--ut-header-text-color);
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.03em;
 }
 .t-Header :is(.t-Button--header, .t-Button--headerTree) {
   color: var(--ut-header-text-color);
@@ -272,7 +281,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   gap: 8px;
   padding: 0 18px;
   border: 1px solid var(--stso-border);
-  border-radius: 99px;
+  border-radius: var(--stso-r);
   background: var(--stso-surface);
   color: var(--stso-text);
   font: 700 .9rem/1.35 var(--a-base-font-family);
@@ -280,7 +289,7 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   cursor: pointer;
 }
 .stso-size { width: calc(100% - 20px); margin: 0 10px 20px; }
-.stso-size::before { content: "A+"; font: 700 1.1rem var(--stso-serif); }
+.stso-size::before { content: "A+"; font: 800 1.1rem var(--stso-display); font-stretch: 118%; }
 .stso-size:hover, .stso-size[aria-pressed="true"] { background: var(--stso-accent-soft); border-color: var(--stso-accent); }
 .js-navCollapsed .t-Body-nav .stso-size { display: none; }
 @media screen {
@@ -294,7 +303,9 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
   .stso-large .t-TreeNav .a-TreeView-label { white-space: normal; }
 }
 .t-Header-logo-link, .t-Header-logo .apex-logo-text, .t-Login-title, .t-BreadcrumbRegion-titleText {
-  font-family: var(--stso-serif);
+  font-family: var(--stso-display);
+  font-stretch: 118%;
+  font-weight: 800;
 }
 .t-Header-logo-link { display: flex; align-items: center; gap: 10px; }
 .t-Header-logo-link::before {
@@ -313,14 +324,16 @@ body { font-family: var(--a-base-font-family); -webkit-font-smoothing: antialias
 body.stso-home .t-Body { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .stso-home .t-Body-nav, .stso-home .t-Header-controls, .stso-home .t-Header-logo-link::after { display: none; }
 .stso-home .t-Body-main { margin-inline-start: 0; }
-.stso-home .t-Body-content {
-  background: radial-gradient(ellipse 65% 425px at 50% 0%, color-mix(in srgb, var(--stso-accent-track) 24%, transparent), transparent), /* taste-skill-ignore: match the student stage in blue */
-              var(--stso-ground);
-}
+.stso-home .t-Header { border-bottom-color: transparent; }
+.stso-home { --ut-header-background-color: var(--stso-floor); }
+/* the blue floor may reach the top and the sides of the page, never over the header */
+.stso-home .t-Body-content { overflow-x: clip; clip-path: inset(0 0 -100vmax); }
 .stso-dashboard { max-width: 1280px; margin-inline: auto; }
 .stso-dashboard [hidden] { display: none !important; }
-.stso-jobs { position: relative; }
-.stso-tools { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
+.stso-jobs { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 40px; color: #fff; }
+/* the blue floor runs from the header to the task tabs, edge to edge */
+.stso-jobs::before { content: ""; position: absolute; z-index: -1; inset: -200px -100vw 0; background: var(--stso-floor); }
+.stso-tools { grid-column: 1 / -1; position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
 .stso-tools-right { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
 .stso-menu { position: relative; pointer-events: auto; }
 .stso-menu summary, .stso-live, .stso-quick-size {
@@ -330,13 +343,14 @@ body.stso-home .t-Body { grid-template-columns: 0 minmax(0, 1fr) 0; }
   min-height: 46px;
   padding: 8px 16px;
   border: 1px solid var(--stso-border);
-  border-radius: 99px;
+  border-radius: var(--stso-r);
   background: var(--stso-surface);
   color: var(--stso-text);
   font: 700 .9rem/1.35 var(--a-base-font-family);
   cursor: pointer;
 }
-.stso-menu summary { gap: 9px; list-style: none; }
+.stso-menu summary, .stso-quick-size { background: transparent; border-color: #ffffff8c; color: #fff; }
+.stso-menu summary { box-sizing: border-box; gap: 9px; list-style: none; }
 .stso-menu summary::-webkit-details-marker { display: none; }
 .stso-jobs svg {
   width: 20px;
@@ -391,90 +405,42 @@ body.stso-home .t-Body { grid-template-columns: 0 minmax(0, 1fr) 0; }
 }
 .stso-link-title { font-weight: 700; }
 .stso-link-sub { font-size: .9rem; font-weight: 400; color: var(--stso-muted); }
-.stso-intro {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-  margin: -44px auto 24px;
-  padding-top: 6px;
-}
-.stso-crest { display: grid; place-items: center; position: relative; width: 84px; height: 84px; }
-.stso-crest::before {
-  content: "";
-  position: absolute;
-  inset: -48px;
-  background: repeating-conic-gradient(from 0deg, var(--stso-accent) 0deg 4deg, transparent 4deg 18deg); /* taste-skill-ignore: student crest rays */
-  opacity: .2;
-  mask-image: radial-gradient(circle, black 18%, transparent 69%); /* taste-skill-ignore: fade the crest rays */
-}
-.stso-crest::after {
-  content: "";
-  position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 19px;
-  background: #0f172a url("stso-mark.png") center / cover no-repeat;
-  box-shadow: 0 8px 28px -6px #2563eb66;
-}
-.stso-orchestra {
-  margin: 14px 0 5px;
-  color: var(--stso-accent-ink);
-  font: 700 1rem/1.35 var(--a-base-font-family);
-}
-.stso-jobs h1 {
-  margin: 0;
-  font: 600 clamp(2.1rem, 4vw, 3.25rem)/1.12 var(--stso-serif);
-  letter-spacing: -.035em;
-  color: var(--stso-accent-ink);
-  text-wrap: balance;
-}
-.stso-live { margin-top: 16px; font-weight: 500; }
-.stso-live.is-ready::before { content: ""; width: 10px; height: 10px; margin-right: 10px; background: var(--ut-palette-success); border-radius: 50%; }
-.stso-live b { color: var(--stso-accent-ink); margin-right: .24em; font: 700 1.26rem/1 var(--stso-serif); }
-.stso-live svg { margin-left: 10px; width: 17px; transform: rotate(90deg); }
+.stso-intro { display: grid; align-content: end; justify-items: start; padding: 40px 0 34px; }
+.stso-crest { display: none; }
+.stso-orchestra { order: 2; margin: 12px 0 0; font: 500 1.1rem/1.35 var(--a-base-font-family); color: #fff; }
+.stso-jobs h1 { margin: 0; font: 900 clamp(2.2rem, 4.4vw, 3.6rem)/.98 var(--stso-display); font-stretch: 125%; letter-spacing: -.045em; color: #fff; text-wrap: balance; }
+.stso-live { order: 3; margin-top: 18px; padding-inline: 0; min-height: 44px; border-color: transparent; background: none; color: #fff; font-weight: 600; text-decoration: underline; text-decoration-color: #ffffff8c; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.stso-live:hover { padding-inline: 14px; margin-inline: -14px; text-decoration: none; }
+.stso-live b { margin-right: .24em; }
+.stso-live svg { margin-left: 8px; width: 17px; transform: rotate(90deg); }
 html { scroll-padding-top: 6.5rem; }
-.stso-tasks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; scroll-margin-top: 6.5rem; }
+.stso-tasks { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; scroll-margin-top: 6.5rem; }
+/* Four tabs. The open one has the page's colour, so it runs into its list below. */
 .stso-task {
+  position: relative;
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 12px;
-  min-height: 122px;
-  padding: 18px 16px;
+  align-content: start;
+  min-height: 146px;
+  padding: 18px 20px 20px;
   text-align: left;
-  border: 1px solid var(--stso-border);
-  border-radius: 22px;
-  background: var(--stso-surface);
-  color: var(--stso-text);
-  font: 500 .9rem/1.4 var(--a-base-font-family);
+  border: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--stso-tab);
+  color: #fff;
+  font: 500 1rem/1.3 var(--a-base-font-family);
   cursor: pointer;
-  transition: border-color .2s, transform .2s var(--stso-ease);
+  transition: background-color .15s;
 }
-.stso-task-icon, .stso-arrow {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 15px;
-  color: var(--stso-accent-ink);
-  background: var(--stso-raised);
-}
+.stso-task-icon { position: absolute; top: 18px; right: 18px; }
 .stso-task-icon svg { width: 26px; height: 26px; }
-.stso-arrow { width: 32px; height: 32px; background: transparent; border-radius: 50%; border: 1px solid var(--stso-border); }
-.stso-arrow svg { width: 17px; height: 17px; }
-.stso-task-words { display: grid; gap: 5px; }
-.stso-task-count { color: var(--stso-muted); font-variant-numeric: tabular-nums; }
-.stso-overdue { display: inline-block; color: var(--ut-palette-danger-text); font-weight: 700; }
-.stso-overdue::before { content: "· "; }
-.stso-task-title { font: 600 1.14rem/1.12 var(--stso-serif); letter-spacing: -.015em; }
-.stso-task:hover { transform: translateY(-2px); border-color: var(--stso-accent); }
-.stso-task[aria-pressed="true"] { background: var(--stso-accent-soft); border-color: var(--stso-accent); box-shadow: inset 0 0 0 1px var(--stso-accent); }
-.stso-task[aria-pressed="true"] :is(.stso-task-icon, .stso-arrow) {
-  background: var(--stso-royal);
-  color: white;
-  border-color: transparent;
-}
-.stso-task[aria-pressed="true"] .stso-arrow svg { transform: rotate(90deg); }
+.stso-task .stso-arrow { display: none; }
+.stso-task-words { display: grid; gap: 10px; }
+.stso-task-title { padding-right: 38px; font: 800 1.12rem/1.15 var(--stso-display); font-stretch: 112%; letter-spacing: -.02em; }
+.stso-task-count b { margin-right: .12em; font: 900 2.9rem/.85 var(--stso-display); font-stretch: 125%; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.stso-overdue { display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 99px; background: var(--ut-palette-danger-shade); color: var(--ut-palette-danger-text); font-weight: 700; }
+.stso-task:hover { background: var(--stso-tab-hover); }
+.stso-task[aria-pressed="true"] { background: var(--stso-ground); color: var(--stso-text); }
+.stso-task[aria-pressed="true"] :is(.stso-task-icon, .stso-task-count b) { color: var(--stso-accent); }
 .stso-action[aria-expanded] { gap: 14px; margin-block: 12px; scroll-margin-top: 6.5rem; }
 .stso-action[aria-expanded]::after {
   content: "";
@@ -490,12 +456,15 @@ html { scroll-padding-top: 6.5rem; }
   outline: 3px solid var(--stso-accent);
   outline-offset: 3px;
 }
-.stso-dashboard #todo { background: transparent; border: none; box-shadow: none; margin: 18px 0; overflow: visible; }
+/* on the blue floor, the focus ring is white; inside a tab, it takes the colour of its text */
+:is(.stso-tools > * > summary, .stso-tools-right > *, .stso-tools summary, .stso-live, .stso-open-logins):focus-visible { outline-color: #fff; }
+.stso-task:focus-visible { outline-color: currentColor; outline-offset: -6px; }
+.stso-dashboard #todo { background: transparent; border: none; box-shadow: none; margin: 30px 0 18px; overflow: visible; }
 .stso-dashboard #todo > .t-Region-header { display: none; }
 .stso-dashboard #todo .t-Region-body { padding: 0; overflow: visible; }
 .stso-dashboard .todo { gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .stso-dashboard .todo-sec { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
-.stso-dashboard .todo-h { font: 600 1.5rem/1.25 var(--stso-serif); }
+.stso-dashboard .todo-h { font: 800 1.65rem/1.2 var(--stso-display); font-stretch: 118%; }
 .stso-dashboard .todo-who { margin: 0; }
 .stso-dashboard .todo-card .todo-main:has(.todo-fee) { grid-column: 1 / -1; }
 .stso-dashboard .todo :is(.todo-fee, .todo-meta, .todo-label, .todo-warn, .todo-remark) { font-size: .9rem; }
@@ -513,38 +482,36 @@ html { scroll-padding-top: 6.5rem; }
 .stso-summary { margin-bottom: 16px; font-size: .9rem; color: var(--stso-muted); }
 .stso-refresh { margin-left: auto; }
 .stso-amount b { color: var(--stso-text); }
-@media (max-width: 1150px) {
-  .stso-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stso-task { min-height: 96px; }
+@media (max-width: 1000px) {
+  /* two by two: cards with all corners round, the open one light */
+  .stso-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 20px; }
+  .stso-task { min-height: 118px; border-radius: 16px; }
+}
+@media (max-width: 760px) {
+  .stso-jobs { grid-template-columns: minmax(0, 1fr); }
+  .stso-intro { padding: 26px 0 14px; }
+  .stso-tools { gap: 6px; }
+  .stso-menu summary, .stso-quick-size { padding: 8px 10px; font-size: .9rem; font-stretch: 88%; gap: 6px; white-space: nowrap; }
 }
 @media (max-width: 640px) {
+  .stso-jobs h1 { font-size: clamp(1.5rem, 7.4vw, 2.2rem); }
+  .stso-orchestra, .stso-open-logins .stso-task-count { display: none; }
+  .stso-intro { padding-bottom: 8px; }
+  .stso-open-logins { min-height: 52px; padding-block: 8px; }
   .stso-long-name { display: none; }
-  .stso-intro { margin: 0 auto 18px; }
-  .stso-crest { width: 58px; height: 58px; }
-  .stso-crest::after { width: 54px; height: 54px; border-radius: 14px; }
-  .stso-crest::before { inset: -30px; }
-  .stso-jobs h1 { font-size: clamp(1.62rem, 7.6vw, 2.1rem); }
-  .stso-orchestra { margin-top: 10px; }
-  .stso-menu summary { padding: 8px 11px; font-size: .9rem; gap: 6px; }
-  .stso-live { font-size: .9rem; padding: 7px 12px; margin-top: 12px; }
-  .stso-tasks { gap: 9px; }
-  .stso-task { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; position: relative; padding: 12px; border-radius: 17px; }
-  .stso-task-icon { width: 35px; height: 35px; border-radius: 10px; }
-  .stso-task-icon svg { width: 21px; height: 21px; }
-  .stso-arrow { position: absolute; top: 14px; right: 12px; width: 28px; height: 28px; }
-  .stso-task-title { font-size: 1.04rem; }
-  .stso-task-words { flex: 1; grid-template-rows: 1fr auto; }
-  .stso-task-count { font-size: .9rem; }
-  .stso-overdue { display: block; }
-  .stso-overdue::before { content: none; }
+  .stso-live { margin-top: 10px; }
+  .stso-task { padding: 14px; }
+  .stso-task-icon { top: 14px; right: 12px; }
+  .stso-task-icon svg { width: 22px; height: 22px; }
+  .stso-task-title { padding-right: 28px; font-size: 1rem; }
+  .stso-task-count b { font-size: 2.3rem; }
+  .stso-overdue { margin: 6px 0 0; }
 }
-@media (max-width: 370px) {
-  .stso-task { padding: 10px; overflow-wrap: anywhere; }
-  .stso-task-title { font-size: .94rem; }
+@media (max-width: 430px) {
+  .stso-task { padding: 12px; overflow-wrap: anywhere; }
   .stso-menu summary svg { display: none; }
 }
 @media (forced-colors: active) {
-  .stso-jobs h1 { color: CanvasText; }
   .stso-task[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
 @media (max-width: 600px) {
@@ -598,7 +565,7 @@ html { scroll-padding-top: 6.5rem; }
 .t-Form-fieldContainer .apex-item-text, .t-Form-fieldContainer .apex-item-select, .t-Form-fieldContainer .apex-item-textarea { min-height: 44px; }
 .t-Button:not(.t-Button--noUI):not(.t-Button--link):not(.t-Button--small) { min-height: 44px; }
 .todo .t-Button, .stso-dashboard .t-Button--small { min-height: 44px; }
-.t-Button--hot { border-radius: 99px; }
+.t-Button--hot { border-radius: var(--stso-r); }
 /* Approve, Handed over and Save stay royal blue with white text (5.2:1 or more)
    in every state, also where a theme or a touch "hover" would pale them. */
 .t-Button--hot:not(.t-Button--simple):not(.t-Button--link):not(.t-Button--noUI) { background-color: var(--stso-royal); color: #fff; }
@@ -628,7 +595,7 @@ html { scroll-padding-top: 6.5rem; }
 .stso-search { flex: 1 1 16rem; max-width: 100% !important; }
 .stso-late-filter[aria-pressed="true"] { background: var(--ut-palette-danger-shade); color: var(--ut-palette-danger-text); border-color: var(--ut-palette-danger); font-weight: 700; }
 .stso-wa-copy { margin-top: .5rem; min-height: 44px !important; font-size: .9rem !important; }
-.stso-print { border: 1px solid var(--stso-border); border-radius: 99px; padding: 6px 14px; background: var(--stso-surface); color: var(--stso-text); font: 600 .9rem/1.3 var(--a-base-font-family); cursor: pointer; }
+.stso-print { min-height: 44px; border: 1px solid var(--stso-border); border-radius: var(--stso-r); padding: 6px 14px; background: var(--stso-surface); color: var(--stso-text); font: 600 .9rem/1.3 var(--a-base-font-family); cursor: pointer; }
 .stso-print:hover { border-color: var(--stso-accent); color: var(--stso-accent-ink); }
 .todo .t-Button:disabled { opacity: .6; cursor: not-allowed; }
 .a-IRR-table th, .a-IRR-headerLink { white-space: nowrap; }
@@ -640,7 +607,7 @@ html { scroll-padding-top: 6.5rem; }
 .stso-receipt-modal { overflow: auto; overflow-wrap: anywhere; max-height: 92vh; }
 .stso-receipt-modal img[hidden] { display: none; }
 .stso-receipt-modal::backdrop { background: #0008; }
-.stso-receipt-modal h3 { margin: 0 0 6px; font: 700 1.2rem/1.3 var(--stso-serif); }
+.stso-receipt-modal h3 { margin: 0 0 6px; font: 800 1.2rem/1.3 var(--stso-display); font-stretch: 118%; }
 .stso-receipt-modal img { display: block; width: 100%; max-height: 55vh; object-fit: contain; margin: 12px 0; border-radius: 12px; border: 1px solid var(--stso-border); background: #fff; }
 .stso-verified-proofs { margin-top: 12px; border: 1px solid var(--stso-border); border-radius: 14px; padding: 10px 14px; background: var(--stso-surface); }
 .stso-verified-proofs summary { cursor: pointer; font: 700 .95rem/1.4 var(--a-base-font-family); color: var(--stso-text); }
@@ -651,9 +618,9 @@ html { scroll-padding-top: 6.5rem; }
 .todo-n.is-late { background: var(--ut-palette-danger-shade); color: var(--ut-palette-danger-text); }
 .todo-hint { margin: -.25rem 0 .125rem; color: var(--stso-muted); font-size: .9rem; line-height: 1.45; }
 .todo-empty { margin: 0; padding: .875rem 1rem; border: 1px dashed var(--stso-border); border-radius: 12px; color: var(--stso-muted); font-size: .9rem; }
-.todo-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 1.25rem; align-items: start; padding: 1rem 1.125rem; border: 1px solid var(--stso-border); border-radius: 12px; background: var(--stso-surface); animation: 240ms var(--stso-ease) both stso-in; }
+.todo-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 1.25rem; align-items: start; padding: 1rem 1.125rem; border: 1px solid var(--stso-border); border-radius: 16px; background: var(--stso-surface); animation: 240ms var(--stso-ease) both stso-in; }
 .todo-card.is-late { box-shadow: inset 4px 0 0 var(--ut-palette-danger); }
-.todo-name { margin: 0; color: var(--stso-text); font-size: 1rem; line-height: 1.4; font-weight: 700; }
+.todo-name { margin: 0; color: var(--stso-text); font-size: 1.15rem; line-height: 1.3; font-weight: 800; letter-spacing: -.01em; }
 .todo-meta { margin: .125rem 0 0; color: var(--stso-muted); font-size: .9rem; line-height: 1.45; }
 .todo-meta b { color: var(--stso-text); font-weight: 600; }
 .todo .todo-late { color: var(--ut-palette-danger-text); }
@@ -682,27 +649,28 @@ html { scroll-padding-top: 6.5rem; }
 
 /* Student logins panel on page 1 (openStudentLogins in stso-teachers.js).
    One modal over the home page. Sizes are in rem so Larger Text scales them. */
-.stso-more { display: flex; justify-content: center; margin-top: 14px; }
+.stso-more { display: flex; align-items: end; padding-bottom: 34px; }
 .stso-open-logins {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  width: min(100%, 30rem);
+  gap: 14px;
   min-height: 64px;
-  padding: 10px 14px;
+  padding: 12px 22px 12px 16px;
   text-align: left;
-  border: 1px solid var(--stso-border);
-  border-radius: 18px;
-  background: var(--stso-surface);
-  color: var(--stso-text);
-  font: 500 .9rem/1.4 var(--a-base-font-family);
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #16327f;
+  font: 500 .95rem/1.35 var(--a-base-font-family);
   cursor: pointer;
 }
-.stso-open-logins .stso-task-icon { width: 42px; height: 42px; border-radius: 13px; }
-.stso-open-logins .stso-task-icon svg { width: 23px; height: 23px; }
-.stso-open-logins:hover { border-color: var(--stso-accent); background: var(--stso-accent-soft); }
-.stso-open-logins:focus-visible { outline: 3px solid var(--stso-accent); outline-offset: 3px; }
+.stso-open-logins .stso-task-icon { position: static; display: grid; }
+.stso-open-logins .stso-arrow { display: none; }
+.stso-open-logins .stso-task-words { gap: 2px; }
+.stso-open-logins .stso-task-title { padding: 0; }
+.stso-open-logins:hover { background: #dbe7ff; }
+.stso-open-logins:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 html.stso-modal-open { overflow: hidden; }
 /* Student logins fills the screen like its own page (address #student-logins,
    so Back closes it); the content keeps a readable width in the middle. */
@@ -740,7 +708,7 @@ html.stso-modal-open { overflow: hidden; }
   background: var(--stso-surface);
 }
 .stso-logins-titles { min-width: 0; margin-right: auto; }
-.stso-logins-head h2 { margin: 0; color: var(--stso-accent-ink); font: 600 1.5rem/1.2 var(--stso-serif); letter-spacing: -.015em; }
+.stso-logins-head h2 { margin: 0; color: var(--stso-accent-ink); font: 800 1.5rem/1.2 var(--stso-display); font-stretch: 118%; letter-spacing: -.015em; }
 .stso-logins-head h2:focus { outline: none; }
 .stso-logins-head p { margin: 2px 0 0; color: var(--stso-muted); font-size: .9rem; }
 .stso-logins-main { display: grid; gap: 14px; width: 100%; max-width: 1080px; margin-inline: auto; padding: 18px 20px 0; }
@@ -775,7 +743,7 @@ html.stso-modal-open { overflow: hidden; }
   min-height: 48px;
   padding: 6px 18px;
   border: 1px solid var(--stso-border);
-  border-radius: 99px;
+  border-radius: var(--stso-r);
   background: var(--stso-surface);
   color: var(--stso-text);
   font: 700 .95rem/1.25 var(--a-base-font-family);
@@ -883,7 +851,7 @@ html.stso-modal-open { overflow: hidden; }
 .stso-slip-pass.is-small { padding: 6px 12px; font-size: 1.35rem; letter-spacing: .08em; }
 .stso-slip-warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--ut-palette-warning-shade); color: var(--ut-palette-warning-text); font-weight: 800; }
 .stso-slip-info { margin: 0; color: var(--stso-text); font-size: .92rem; }
-.stso-bulk-result h3 { margin: 0; font: 600 1.3rem/1.25 var(--stso-serif); color: var(--stso-accent-ink); }
+.stso-bulk-result h3 { margin: 0; font: 800 1.3rem/1.25 var(--stso-display); font-stretch: 118%; color: var(--stso-accent-ink); }
 .stso-bulk-slips { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .stso-bulk-slips li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 10px 12px; border-radius: 12px; background: var(--stso-surface); }
 .stso-bulk-slips li > div { display: grid; min-width: 0; }
@@ -908,8 +876,8 @@ html.stso-modal-open { overflow: hidden; }
 .stso-logins-bulk.is-idle { position: static; box-shadow: none; }
 .stso-bulk-note { flex: 1 1 14rem; margin: 0; font-size: .92rem; font-weight: 600; }
 .stso-logins-bulk progress { flex: 1 1 10rem; height: 14px; accent-color: var(--stso-royal); }
+@media (max-width: 760px) { .stso-more { padding-bottom: 18px; } .stso-open-logins { width: 100%; } }
 @media (max-width: 640px) {
-  .stso-open-logins { width: 100%; }
   .stso-logins-head { padding: 10px 14px; }
   .stso-logins-head h2 { font-size: 1.3rem; }
   .stso-logins-head p { display: none; }

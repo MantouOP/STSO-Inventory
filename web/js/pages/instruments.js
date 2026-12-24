@@ -1,69 +1,117 @@
-/* Instruments: first the sections (Violin, Cello, ...), then the instruments
-   in one section. Free ones can be borrowed straight away. No borrower names. */
+/* Instruments: the stage and the sections (Violin, Cello, ...), then the
+   instruments in one section. Free ones can be borrowed straight away.
+   No borrower names. */
 
 import { esc, ICON, sectionIcon, plural } from '../ui.js';
 import { fmtDate } from '../rules.js';
 import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
+import { redraw } from '../redraw.js';
+import { store as data } from '../api.js';
+import { byFamily, seatKind, seatMap } from '../seating.js';
+import { stageBox, stageWaiting, stageMount, stageAction, sectionHref, pluralSection } from '../stagebox.js';
 
-const sectionHref = (name) => `#/instruments/${encodeURIComponent(name)}`;
-const pluralSection = (name) => (/s$/.test(name) || name === 'Percussion' ? name : `${name}s`);
+const F = { q: '' }; // what is typed in the search box
 
-function dots(s) {
-  return `<span class="dots" aria-hidden="true">${s.items.map((i) => `<span class="dot ${i.state === 'Available' ? 'free' : i.state === 'Damaged' ? 'fix' : 'out'}"></span>`).join('')}</span>`;
-}
+const dots = (s) => `<span class="dots" aria-hidden="true">${s.items.map((i) => `<span class="dot ${seatKind(i)}"></span>`).join('')}</span>`;
+
+const legend = '<p class="legend" aria-hidden="true"><span><span class="dot free"></span>Free</span><span><span class="dot out"></span>Out on loan</span><span><span class="dot fix"></span>In repair</span></p>';
 
 function sections(m) {
-  return `<div class="section-grid">${m.sections.map((s) => `<a class="section-tile${s.free ? '' : ' none'}" href="${sectionHref(s.name)}">
-      <span class="tile-icon">${sectionIcon(s.name)}</span>
-      <span class="tile-name">${esc(s.name)}</span>
-      <span class="tile-count"><b>${s.free}</b> of ${s.total} free</span>
-      ${dots(s)}
-    </a>`).join('')}</div>
-    <p class="legend" aria-hidden="true"><span class="dot free"></span>Free <span class="dot out"></span>On loan <span class="dot fix"></span>Being repaired</p>`;
+  return `<div class="families">${byFamily(m.sections).map((g) => `<section class="family">
+      <h2 class="family-name">${g.family}</h2>
+      ${g.sections.map((s) => `<a class="section-tile${s.free ? '' : ' none'}" href="${sectionHref(s.name)}" data-sec="${esc(s.name)}">
+        <span class="tile-icon">${sectionIcon(s.name)}</span>
+        <span class="tile-name">${esc(s.name)}</span>
+        <span class="tile-count"><b>${s.free}</b> of ${s.total} free</span>
+        ${dots(s)}
+      </a>`).join('')}
+    </section>`).join('')}</div>`;
 }
 
-function stateLine(i) {
+export function stateLine(i) {
   if (i.state === 'Available') return `<span class="state free">${ICON.check}Free to borrow</span>`;
   if (i.state === 'Damaged') return '<span class="state fix">Being repaired</span>';
+  if (i.state === 'Written off') return '<span class="state out">No longer used</span>';
   if (i.state === 'Overdue') return '<span class="state out">On loan, should be back soon</span>';
   return `<span class="state out">On loan${i.due ? `, back by ${fmtDate(i.due)}` : ''}</span>`;
 }
 
+/** A tag like the one on the instrument's case: the big number is what you look for on the shelf. */
 function card(i) {
   const free = i.state === 'Available';
   return `<article class="inst-card${free ? ' is-free' : ''}">
-    <div class="inst-top">
-      <span class="inst-no" aria-hidden="true">${esc(i.no)}</span>
-      <div><h3 class="inst-code">${esc(i.code)}</h3><p class="inst-meta">${esc(i.brand)} · ${esc(i.condition)} condition</p></div>
+    <span class="inst-no" aria-hidden="true">${esc(i.no)}</span>
+    <div class="inst-body">
+      <h3 class="inst-code"><a href="#/i/${encodeURIComponent(i.code)}">${esc(i.code)}</a></h3>
+      <p class="inst-meta">${esc(i.brand)}, ${esc(String(i.condition).toLowerCase())}</p>
+      ${i.remark ? `<p class="inst-meta">${esc(i.remark)}</p>` : ''}
+      ${free ? '' : stateLine(i)}
     </div>
-    ${i.remark ? `<p class="inst-remark">${esc(i.remark)}</p>` : ''}
-    <div class="inst-foot">${stateLine(i)}
-      ${free ? `<a class="btn primary" href="#/borrow?code=${encodeURIComponent(i.code)}">Borrow this ${ICON.arrow}</a>` : ''}
-    </div>
+    ${free ? `<a class="btn primary" href="#/borrow?code=${encodeURIComponent(i.code)}">Borrow<span class="sr-only"> ${esc(i.code)}</span></a>` : ''}
   </article>`;
 }
 
 function section(m, name) {
   const s = m.sections.find((x) => x.name === name);
   if (!s) return `<p class="empty">There is no section called ${esc(name)}. <a href="#/instruments">See all sections</a></p>`;
-  return `<div class="inst-grid">${s.items.map(card).join('')}</div>`;
+  const free = s.items.filter((i) => i.state === 'Available');
+  const rest = s.items.filter((i) => i.state !== 'Available');
+  return `${free.length ? `<h2 class="group-title">Free now</h2><div class="inst-grid">${free.map(card).join('')}</div>` : ''}
+    ${rest.length ? `<h2 class="group-title">Not in the store</h2><div class="inst-grid">${rest.map(card).join('')}</div>` : ''}`;
+}
+
+/** Every word typed must appear somewhere in the instrument's details. Free ones come first. */
+export function findInstruments(list, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return list.filter((i) => {
+    const text = [i.code, i.section, i.brand, i.condition, i.remark, i.state === 'Available' ? 'free' : ''].join(' ').toLowerCase();
+    return words.every((x) => text.includes(x));
+  }).sort((a, b) => (b.state === 'Available') - (a.state === 'Available'));
+}
+
+function searchBox() {
+  return `<label class="search inst-search">${ICON.search}<span class="sr-only">Search all instruments</span><input id="inst-q" type="search" placeholder="Search, e.g. free violin" value="${esc(F.q)}" autocomplete="off" data-role="inst-q"></label>`;
+}
+
+function found(m) {
+  const hits = findInstruments(m.active, F.q);
+  return `<p class="found-count" role="status">${hits.length ? `${plural(hits.length, 'instrument')} found` : `Nothing matches “${esc(F.q.trim())}”. Try a section or a brand.`}</p>
+    ${hits.length ? `<div class="inst-grid">${hits.map(card).join('')}</div>` : ''}`;
+}
+
+function everything(store, m) {
+  const head = `${pageHead('Instruments', 'Every seat is one instrument. Pick a section to see what is free.')}${dataNotice(store)}`;
+  if (!m) return head + (loading(store) ? stageWaiting() : '');
+  if (F.q.trim()) return head + searchBox() + found(m);
+  return `<div class="onstage">
+    <div class="onstage-map">${head}${stageBox(m)}${legend}</div>
+    <div class="onstage-list">${searchBox()}${sections(m)}</div>
+  </div>`;
 }
 
 export default {
+  reset() { F.q = ''; },
+  onInput(e) { if (e.target.dataset.role === 'inst-q') { F.q = e.target.value; redraw(); } },
   title: ({ parts }) => (parts[0] ? pluralSection(parts[0]) : 'Instruments'),
   render({ store, parts }) {
     const name = parts[0];
     const m = store.m;
-    if (name) {
-      const s = m && m.sections.find((x) => x.name === name);
-      return `<a class="back-link" href="#/instruments">${ICON.back}All sections</a>
-        <div class="section-hero"><span class="tile-icon big">${sectionIcon(name)}</span>
-        ${pageHead('Instruments', pluralSection(name), s ? `${plural(s.free, 'instrument')} free out of ${s.total}.` : '')}</div>
-        ${dataNotice(store)}
-        ${loading(store) ? skeleton(3, 'tall') : m ? section(m, name) : ''}`;
-    }
-    return `${pageHead('Instruments', 'Everything the orchestra owns', m ? `<b>${m.c.free}</b> of ${m.c.active} instruments are free right now. Tap a section to see each one.` : 'Tap a section to see each instrument.')}
+    if (!name) return everything(store, m);
+    const s = m && m.sections.find((x) => x.name === name);
+    return `<a class="back-link" href="#/instruments">${ICON.back}All sections</a>
+      <div class="section-hero">
+        ${pageHead(pluralSection(name), s ? `<b>${s.free}</b> of ${s.total} free right now.` : '')}
+        ${s ? `<div class="section-map" aria-hidden="true">${seatMap(m.sections, { on: name })}</div>` : ''}
+      </div>
       ${dataNotice(store)}
-      ${loading(store) ? skeleton(4) : m ? sections(m) : ''}`;
+      ${loading(store) ? skeleton(3) : m ? section(m, name) : ''}`;
+  },
+  mount(view, { store }) { stageMount(view, store.m); },
+  onAction(action, el, e) {
+    if (action === 'seat' && data.m) {
+      if (el.closest('.section-map')) location.hash = sectionHref(el.dataset.sec);
+      else stageAction(data.m, el, e);
+    }
   },
 };

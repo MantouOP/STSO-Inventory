@@ -3,11 +3,12 @@
    with a temporary password (must_change) goes straight to Choose your
    password; the Display menu's Change password opens the same screen. */
 
-import { esc, ICON, $ } from '../ui.js';
-import { pad } from '../rules.js';
+import { esc, ICON, $, sectionIcon } from '../ui.js';
+import { pad, OFFICE } from '../rules.js';
 import { store, session, signIn, signOut, changePassword, takeNotice } from '../api.js';
 import { redraw } from '../redraw.js';
 import { DEMO, DEMO_ACCOUNTS } from '../demo-flag.js';
+import { houseSeats } from '../house.js';
 import { PW_MIN, PW_MAX, pwLength, sameAsTemp, hasEmail, easyReason, passwordProblem } from '../password.js';
 
 const EMAIL = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
@@ -96,11 +97,11 @@ function statusBox() {
 function loginView() {
   const locked = secondsLeft() > 0;
   return `<section class="signin" aria-labelledby="login-h">
+    ${houseSeats()}
+    <div class="podium-card">
+    ${scanned()}
     <div class="signin-head">
-      <div class="crest-stage small" aria-hidden="true"><div class="rays"></div><div class="halo"></div>
-        <img class="crest" src="assets/stso-mark.png" width="192" height="192" alt=""></div>
-      <p class="eyebrow">Sam Tet Symphony Orchestra</p>
-      <h1 class="display" id="login-h"><span class="foil">Sign in</span></h1>
+      <h1 class="display" id="login-h">Sign in</h1>
       <p class="lead">Use your MOE school email and password.</p>
     </div>
     ${L.notice ? `<div class="notice" role="status">${ICON.user}<p>${esc(L.notice)}</p></div>` : ''}
@@ -113,7 +114,7 @@ function loginView() {
         <span class="check-text">Keep me signed in on this phone<small>Untick this on a shared computer.</small></span>
       </label>
       ${statusBox()}
-      <button class="btn primary lg wide" id="l-submit" type="submit"${L.busy || locked ? ' disabled' : ''}${L.busy ? ' aria-busy="true"' : ''}>${L.busy ? '<span class="spinner" aria-hidden="true"></span>Signing in…' : locked ? `${ICON.lock}Sign in` : `Sign in ${ICON.arrow}`}</button>
+      <button class="btn primary lg wide" id="l-submit" type="submit"${L.busy || locked ? ' disabled' : ''}${L.busy ? ' aria-busy="true"' : ''}>${L.busy ? '<span class="spinner" aria-hidden="true"></span>Signing in…' : locked ? `${ICON.lock}Sign in` : 'Sign in'}</button>
       <details class="forgot">
         <summary id="l-forgot">Forgot your password?</summary>
         <p>Ask an orchestra teacher to reset it. They will give you a new temporary password.</p>
@@ -121,7 +122,24 @@ function loginView() {
       <p class="privacy">${ICON.lock}After 5 wrong tries, your account locks for 15 minutes.</p>
     </form>
     ${DEMO ? demoAccounts() : ''}
+    </div>
   </section>`;
+}
+
+/* Someone scanned the QR label on a case (#/i/Violin-7) and is not signed in.
+   It may be a member, or a stranger who found the instrument. The code is
+   only repeated back; nothing about the instrument is looked up. */
+export function scannedCode(hash) {
+  const hit = /^#\/i\/([A-Za-z][A-Za-z ]{1,24}-\d{1,3})$/.exec(decodeURIComponent(hash || ''));
+  return hit ? hit[1] : '';
+}
+function scanned() {
+  let code = '';
+  try { code = scannedCode(location.hash); } catch { /* a broken address */ }
+  if (!code) return '';
+  const section = code.replace(/-\d+$/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+  return `<div class="scanned"><span class="tile-icon" aria-hidden="true">${sectionIcon(section)}</span>
+    <div><b>${esc(code)}</b><p>This instrument belongs to Sam Tet Symphony Orchestra. <strong>Found it?</strong> Please call the school office on <a class="nowrap" href="tel:+60${OFFICE.replace(/\D/g, '').slice(1)}">${OFFICE}</a>, or bring it to SMJK Sam Tet, Ipoh. Members, sign in to see it.</p></div></div>`;
 }
 
 /* Demo mode only (demo-flag.js): one-tap sample accounts. */
@@ -235,10 +253,10 @@ function passwordView(forced) {
   const showOld = !forced || !typed || P.revealOld;
   const email = (store.me && store.me.email) || '';
   return `<section class="signin" aria-labelledby="pw-h">
+    ${forced ? houseSeats() : ''}
+    <div class="podium-card">
     <div class="signin-head">
-      <div class="login-mark" aria-hidden="true">${ICON.key}</div>
-      <p class="eyebrow">${forced ? 'Welcome to STSO Instruments' : 'Your account'}</p>
-      <h1 class="display" id="pw-h"><span class="foil">${forced ? 'Choose your password' : 'Change your password'}</span></h1>
+      <h1 class="display" id="pw-h">${forced ? 'Choose your password' : 'Change your password'}</h1>
       <p class="lead">${forced ? 'Your temporary password worked. Now choose your own password that only you know.' : 'Choose a new password. You will be signed out on your other phones and computers.'}</p>
     </div>
     <form class="login-card" novalidate>
@@ -249,11 +267,12 @@ function passwordView(forced) {
       <ul class="rules" id="p-rules" aria-label="Your new password must be">${rules(forced)}</ul>
       ${P.resting ? restingNotice('p-retry') : ''}
       ${P.error ? `<div class="notice bad" role="alert" id="p-status" tabindex="-1">${ICON.alert}<p>${esc(P.error)}</p></div>` : ''}
-      <button class="btn primary lg wide" id="p-submit" type="submit"${P.busy ? ' disabled aria-busy="true"' : ''}>${P.busy ? '<span class="spinner" aria-hidden="true"></span>Saving…' : `Save my password ${ICON.arrow}`}</button>
+      <button class="btn primary lg wide" id="p-submit" type="submit"${P.busy ? ' disabled aria-busy="true"' : ''}>${P.busy ? '<span class="spinner" aria-hidden="true"></span>Saving…' : 'Save my password'}</button>
       ${forced
         ? `<p class="signin-alt">Not you? <button class="link-btn" type="button" id="p-signout" data-action="signout">Sign out</button></p>`
         : '<a class="btn ghost lg wide signin-cancel" href="#/">Cancel</a>'}
     </form>
+    </div>
   </section>`;
 }
 

@@ -31,12 +31,65 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 51 tests (website in a real browser on demo data, teachers' CSS/JS on a copy of page 1, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
-| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 148 tests (both websites in a real browser, the student site on demo data, teachers' CSS/JS on a copy of page 1, labels, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
+| **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
+| **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-23 — Official website: four pages in three languages. Labels for the small label printer
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/production-upgrade`, commits from `1eaaee1` on, in draft PR #6 (stacked on PR #4). Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle — (no SQL changed) · ORDS — · APEX — (nothing new since the entry below) · Vercel `web/` [ ] · Vercel `website/` [ ] (new project, once the committee and the school agree)
+- **Files Changed:** `website/**`, `web/js/labels.js`, `qr.js`, `rules.js`, `pages/committee.js`, `pages/login.js`, new `web/js/roll.js`, `crest.js` and `files.js`, `web/css/committee.css`, `web/sw.js`, `tests/**`, `README.md`, `AGENTS.md`, `docs/BRAND_TOOLKIT.md`
+- **Summary & Rationale:**
+  - **Official website:** Home, Our story, Concerts and Join, in English, Chinese and Malay. Visitors conduct the orchestra and its lights fly off the stage to become a photo of the real one. The stage fills up year by year, every award since 2011 is a note they can play, the stage lights change to each concert's colours, and they can sit in any chair and hear the orchestra from there. A wrong address shows the stage with one empty chair.
+  - **Before you come:** a map of the streets around the school at night, with the school lit like a stage, shows the four car parks the orchestra suggests. Each one links to directions. Next to it: when the doors open, what to wear and how to behave in the hall, all from the orchestra's own visitor guides. The map is drawn by the page from OpenStreetMap data, so nothing loads from a map company. The address and the hall's place in the school come from the school's own website. The guides say SMJK Yuk Choy by mistake. Wei Jian confirmed that the car park is the one beside SJK(C) Yuk Choy.
+  - **From Instagram:** the Speranza concert (14 June 2025), eight results from three competitions in 2024 and 2025 (now 115 results, 45 of them gold), four pieces of news up to June 2026, and an invitation for new Form 1 students.
+  - **The next concert** also tells search engines its date and place. A concert that isn't at the school hides the map and the car parks.
+  - **Facts and photos** come from the orchestra's 2024 draft website, its public Instagram posts and articles in The Star. Facts that disagree, such as the award totals, are listed under `?draft`. This repository is public, so the players' faces in the photos are blurred, and no student is named.
+  - **Founded in 2006, not 2004:** [Sin Chew Daily](https://perak.sinchew.com.my/news/20230525/perak/4703952) says so, in an article of 25 May 2023 that also calls the orchestra 17 years old. The school's own magazines, scanned by former students, fill in the rest. The Sixth Form Symphonic Band before it was set up in July 2003 (2004 magazine, page 178). The 2006 magazine is the first with younger students on its committee, and has a contest for a T-shirt and badge in April (page 209). The 2009 one is the first to say Symphony Orchestra (page 197). Slides of a committee meeting in March 2011 set the goal of a full orchestra by 2020. The home and story pages now say this in all three languages, and so does the information for search engines (`founded` in `content.js`).
+  - **No more broken words:** on some screens a long heading was cut in two ("Speranz-a" in Malay) or ran into its neighbour. The page test now looks for both, also on a small laptop. The teachers' accessibility scan waits for the last frame, so it no longer fails by chance on a busy computer.
+  - **Small label printer:** the committee has a small thermal printer that prints from its own phone app. **Case labels** now makes pictures for it (203 dots per inch, pure black and white, up to 48 mm wide), a PDF and an Excel list. A4 sticker sheets still work.
+  - **Labels say STSO first:** a black plate with the crest and STSO, so cases are not mixed up with other orchestras' at competitions. **Only STSO** makes labels for stands and boxes.
+  - **School office number** (05-254 5457, from the school's own website) on the labels, on the page a stranger sees after scanning one, and at the foot of the official website.
+  - **On phones:** the stage fills the screen when the address bar shrinks (a black strip used to show), and the page asks an iPhone to play the music even when it is set to silent. Only visitors who press play hear anything.
+  - **iPhones that save their battery** draw every page at 30 frames a second. The home page took that for a slow phone and drew the stage at half its sharpness for nothing. Now it goes back to sharp when fewer pixels don't help, and the opening and the stage at rest are always sharp, also on slow phones.
+  - **Fixed:** the failing check on PR #6. After a choice on the labels form, the keyboard's place was lost.
+- **Needs someone from the orchestra:** the `?draft` list on the official website, the school's yes to the photos, and a reader for the Chinese and Malay. The printer's model and roll size are not known, so print **one** label and scan it before printing the rest. `LABEL_SITE` must be the final address by then.
+- **Verification:** 148 tests passed (64 open every page of the official website from 320 to 1600 px wide and in each language, 7 check its facts and words, 32 student site, 10 teachers' app, 35 offline), including axe WCAG 2.2 AA. The website was also opened in Firefox 162, at desktop and phone size. The links to the four car parks were opened in Google Maps. On a computer with a graphics card, the home and story pages scroll at 53 to 60 frames a second, also with the processor slowed four times to stand in for a cheap phone.
+  - **Label scans, 23 December 2026:** all 312 labels with a code (12 sizes, 26 instruments) were read by zbar from the picture itself, and all 936 simulated phone photos of them (tilted, blurred, on a black case). A saved PDF gave 37 of 37 codes, and so did both A4 sizes. No label has grey, or ink within 1 mm of the edge.
+  - **Not tested:** the real printer, paper, a real phone, Safari. Nobody has listened to the music: only its loudness was measured.
+- **For Mantou:** nothing new to run on Oracle or APEX. The steps in the entry below still apply.
+
+### 2026-12-23 — New look for all three apps, committee charts, case labels, installable app, official website
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/production-upgrade`, stacked on PR #4 (`29638da`). Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle — (no SQL changed) · ORDS — · APEX `stso.css` + `stso-teachers.js` + **new** `archivo.woff2` [ ] · Vercel `web/` [ ] (after PR #4's Oracle steps) · Vercel `website/` [ ] (new project, once the committee agrees)
+- **Files Changed:** `web/**` (all pages and styles; new `committee.css`, `plan.js`, `seating.js`, `stagebox.js`, `house.js`, `chart.js`, `qr.js`, `labels.js`, `app.js`, `pages/instrument.js`, `sw.js`, `manifest.webmanifest`, `vercel.json`, font and icons), `website/**` (new), `apex/stso.css`, `apex/stso-teachers.js`, `tests/**`, `.github/workflows/tests.yml`, `README.md`, `AGENTS.md`, `docs/BRAND_TOOLKIT.md`
+- **Summary & Rationale:**
+  - **Student site:** redesigned around the seating plan, with every instrument as a seat. Same routes, same rules, same API calls. Google Fonts is gone, so no visitor address goes to Google.
+  - **Committee overview:** what needs attention now, overdue by class, how much of each section is out, requests in the last 12 months and returns due in the next 12.
+  - **Case labels and `#/i/<code>`:** printable QR stickers, and a page for each instrument. Its borrowing history shows to committee members only and uses the register they already receive. The QR maker is our own code (`web/js/qr.js`), so nothing is sent to an outside service.
+  - **Installable:** phones can add the site to the home screen and open it without a signal. `sw.js` keeps only the site's own files, never an API answer.
+  - **Security headers** in `web/vercel.json`: scripts only from the site itself, connections only to `oracleapex.com`, no framing.
+  - **Official website** in `website/`: visitors conduct the orchestra in "Ode to Joy". Past concerts are from The Star, with links. Unknown facts are left out and listed under `?draft`.
+  - **Teachers' app:** same jobs and buttons. The four tasks are now tabs with large counts, and Student logins sits beside the title.
+- **Not done:** photos and condition notes for each return need a new table and APEX screens. Loan remarks are shown until then.
+- **Verification:** 80 tests passed (32 student site, 10 teachers' app, 12 official website, 26 offline), including axe WCAG 2.2 AA in both themes. 150 QR codes of every size used were read back correctly by a separate reader (jsQR). Label size checked at 63.5 × 38.1 mm in the browser's print layout, not on paper. Not tried on a real phone, on live APEX or with a real printer. Nobody has listened to the music: only its loudness was measured.
+- **For Mantou:** after the PR #4 steps, upload `apex/stso.css`, `apex/stso-teachers.js` and `web/assets/fonts/archivo.woff2` to App 166554, then re-save `stso.css`. After deploying `web/`, check that sign-in still works (the new security headers would block a different API address).
+
+### 2026-12-23 — Instrument search and return-date calendar reminders
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/production-upgrade`, built on PR #4 (`29638da`). Not merged, not deployed.
+- **Deployment Sync:** Git [ ] (local only) · Oracle — · ORDS — · APEX — · Vercel `web/` [ ] (goes out with PR #4)
+- **Files Changed:** `web/js/pages/instruments.js`, `web/js/pages/status.js`, `web/js/rules.js`, `web/css/pages.css`, `tests/e2e-demo.test.mjs`, `tests/find-remind.test.mjs` (new)
+- **Summary & Rationale:**
+  - **Instruments** has one search box across every section (for example `free violin`), free instruments first. The full seed has 193 instruments, too many to browse section by section.
+  - **My Request** has **Add return date to calendar** on approved and collected instruments. It downloads an `.ics` file with reminders 7 days and 1 day before. No server or email needed.
+- **Verification:** all 53 tests passed (24 student site, 10 teachers' app, 19 offline). The calendar file was not opened on a real phone.
 
 ### 2026-12-19 02:50 MYT — Demo mode, automatic tests, calmer student site, readable teachers' app, stronger passwords
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

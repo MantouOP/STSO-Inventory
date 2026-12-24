@@ -12,7 +12,8 @@ Shared technical context, invariants, and handoff rules for all teammates and AI
 | **ORDS REST API** | `sql/09_rest_api.sql`, `sql/12_payment_proofs.sql`, `sql/13_student_login.sql` (+ tests `10_committee_tests.sql`, `14_login_tests.sql`) | `https://oracleapex.com/ords/stso-inventory/api/` | Website (after the login cutover): `POST auth/login`, `auth/change-password`, `auth/logout`, `me/data`, `me/request`, `me/payment-proof`. Contract: [`docs/LOGIN_API.md`](docs/LOGIN_API.md). Teachers' dashboard: `GET summary`. Legacy until cutover: `GET stock`, `GET instruments`, `GET loans`, `POST request`, `POST status`, `POST payment-proof`, `committee/*`. |
 | **Teachers' App** | `apex/stso.css`, `apex/stso-teachers.js`, `web/sam-tet.webp` | `https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home` | Oracle APEX App `166554` (Universal Theme / Iris). CSS uploaded as `#APP_FILES#stso#MIN#.css` (`sam-tet.webp` for `.stso-hero-photo`). |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package `stso_todo`: Dynamic Content region "To do" (Static ID and HTML DOM ID `todo`, `RETURN stso_todo.render;`) and Ajax Callback `TODO_ACTION` (`stso_todo.ajax;`). Each button runs the same UPDATE/INSERT as `05_daily_operations.sql`, so the triggers still check every rule. Not part of `run_all.sql`. |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Static HTML + native ES modules (`web/js/`, `web/css/`), no build step. Every page needs a signed-in student; calls only `auth/*` and `me/*` from the browser. No offline copy. Node tests in `tests/`. |
+| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | Static HTML + native ES modules (`web/js/`, `web/css/`), no build step. Every page needs a signed-in student; calls only `auth/*` and `me/*` from the browser. `web/sw.js` keeps the site's own files for use without a signal and must never store an API answer; its file list has to match `web/js/` and `web/css/` (tested). `web/vercel.json` sets the security headers: a new outside address needs an entry there. Node tests in `tests/`. |
+| **Official STSO website** | `website/` | Not published yet | Separate static site for the public, no database. Four pages and `404.html`. Facts live in `website/js/content.js`, `shows.js` and `awards.js`; every sentence needs its Chinese and Malay in `words.js` (tested). Use only facts the committee has confirmed or a published source, and add doubtful ones to `TO_CHECK`. No student names. This repository is public: never commit a photo with a recognisable student's face until the school and the parents agree. YouTube may load only after a visitor presses play. The map (`map.js`, `streets.js`) uses OpenStreetMap data, so its credit on the Concerts page must stay (tested). `web/js/plan.js` and `website/js/plan.js` must stay identical (tested). |
 
 ---
 
@@ -51,7 +52,12 @@ Use gold accents for the student site and royal blue for the teachers’ app in 
    - Teacher actions (`login_*` jobs) run only through `stso_todo.ajax` on authenticated App 166554 page 1. `13` creates its tables only if missing and leaves ORDS untouched unless `stso_auth` compiled (error `-20309`). Tests live in `14_login_tests.sql`, not `07`.
 9. **Loan Item States (`v_loan_register` & `web/js/model.js`):**
    - An `Approved` loan item with `borrow_date IS NULL` and `return_date IS NULL` has `item_state = 'Approved'` (UI badge: `"To collect"`), **not** `'Out'` or `'Overdue'`. Only handed-over items (`borrow_date IS NOT NULL`, `return_date IS NULL`) appear in the `"Loan record"` slip or count as `'Overdue'`.
-10. **Scope Authority:**
+10. **Case labels (`web/js/labels.js`, `roll.js`, `crest.js`):**
+   - Every label carries the black plate with the crest and STSO, so cases are not mixed up with other orchestras' at competitions. Do not remove it or make it smaller.
+   - Pictures for the small label printer are pure black and white at 203 dpi, at most 48 mm (384 dots) wide, with nothing within 1 mm of the edge.
+   - The office number is `OFFICE` in `web/js/rules.js` and `phone` in `website/js/content.js`: change both together (tested). Never print a person's own number.
+   - `LABEL_SITE` is printed on stickers that cannot be changed. Do not edit it without asking the committee.
+11. **Scope Authority:**
    - Where interview notes and `OCC1-1 Design Poster.pdf` differ (e.g., no separate repair module, flat RM 10 / RM 20 rental rate, no attire form), **the poster wins** unless the team explicitly updates both.
 
 ---
