@@ -95,6 +95,7 @@ export function openClubs(t, onClosed, first) {
     } catch (error) {
       if (!open) return;
       body.replaceChildren(line('stso-logins-status is-error', error.message), ...(error.missing ? [] : [lbtn('Try again', '', () => load())]));
+      if (note) say(note, act); // it was saved, only the list did not come
       return;
     }
     if (!open) return;
@@ -296,6 +297,23 @@ export function openClubs(t, onClosed, first) {
   }
 
   /* ---------- lending ---------- */
+  /** What the club agrees to when it signs, as on the back of the slip. The Malay text counts, so it comes first. */
+  function conditions(terms) {
+    const box = el('details', 'stso-club-terms');
+    const both = el('div', '');
+    for (const lang of ['ms', 'en']) {
+      const part = el('div', '');
+      part.lang = lang;
+      part.append(...terms[lang].split('\n').map((words, k) => {
+        const at = words.indexOf(': ');
+        return k ? line('', strong(k + '. ' + words.slice(0, at) + '. '), words.slice(at + 2)) : line('', words);
+      }));
+      both.append(part);
+    }
+    box.append(el('summary', '', 'Read the conditions'), both);
+    return box;
+  }
+
   async function showForm(code) {
     heading('Lend to a club', 'Record what another club takes, and until when', 'Club loans');
     form = { filled: () => false };
@@ -384,10 +402,11 @@ export function openClubs(t, onClosed, first) {
     /* the club signs here, or on the printed slip */
     const sign = el('details', 'stso-found-more');
     const place = el('div', 'stso-found-job');
+    const terms = [line('', 'Whoever signs accepts the conditions for the club.'), conditions(data.terms)];
     const clear = lbtn('Clear', '', () => { ink = ''; pad(); });
     const pad = () => {
       clear.hidden = !ink;
-      place.replaceChildren(t.signPad(kit, ink, 'Box for the signature of the person who collects them', drawn => { ink = drawn; clear.hidden = false; }), clear);
+      place.replaceChildren(...terms, t.signPad(kit, ink, 'Box for the signature of the person who collects them', drawn => { ink = drawn; clear.hidden = false; }), clear);
     };
     sign.append(el('summary', '', 'The person who collects them signs here'), place);
     if (kit) pad();

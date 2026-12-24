@@ -19,7 +19,7 @@ The big instruments (Percussion, Double Bass, Tuba) stay at school: students can
 ## What a club has
 
 - A club loan has no fee, no phone number and no member. It keeps the club, who collects the instruments, what for, and until when.
-- A teacher signs for STSO, as for **Approve**. The person who collects the instruments signs on the same screen or on the printed slip.
+- A teacher signs for STSO, as for **Approve**. The person who collects the instruments signs on the same screen, under the conditions, or on the printed slip.
 - Instruments come back together or one by one. One that comes back damaged opens a damage report (`16`) that names the club.
 - The return date can move while something is out. The slip shows the first date too.
 - Nothing else can change, also not by hand in SQL Workshop (error `-20612`). Something recorded by mistake is taken back with a note, then recorded again.

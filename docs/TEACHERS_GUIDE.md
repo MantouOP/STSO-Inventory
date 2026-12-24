@@ -88,7 +88,7 @@ To lend something:
 1. Press **Lend to a club**. Type what the club needs, for example `bass drum` or `percussion 5`, and press it in the list. Do the same for the next one, up to 40 on one slip.
 2. Type the club, who collects the instruments, and what for. If the club has borrowed before, just press its name.
 3. Choose the day everything has to be back.
-4. The person who collects the instruments can sign on your screen. If they are not there yet, let them sign the printed slip later, and keep it.
+4. The person who collects the instruments can read the conditions and sign on your screen. If they are not there yet, let them sign the printed slip later, and keep it.
 5. Press **Next: your signature**, sign for STSO, and press **Sign and lend**. Then press **Print the slip**.
 
 When something comes back, press **Take back** on the card of that club. Take the tick away from anything that is still missing, choose the condition of the others, and press the blue button. You can also scan the label. If something is damaged, write what is wrong: it then waits under **Repairs**.

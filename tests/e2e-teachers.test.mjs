@@ -184,6 +184,7 @@ describe("teachers' app (test page)", () => {
     await page.click('.stso-club-pick >> nth=0');
     await page.fill('.stso-club-lend input[type="search"]', 'violin');
     await page.click('summary:has-text("signs here")');
+    await page.click('summary:text-is("Read the conditions")');
     await page.click('text=Next: your signature');
     await look('lending to a club');
   }
@@ -521,6 +522,9 @@ describe("teachers' app (test page)", () => {
 
     // The club signs in the form, the teacher in the same window as for Approve
     await page.click('summary:has-text("The person who collects them signs here")');
+    await page.click('summary:text-is("Read the conditions")');
+    const terms = await page.locator('.stso-club-terms').innerText();
+    assert.match(terms, /Bahasa Malaysia diguna pakai\..*1\. Ownership\. The instruments belong to STSO at all times\..*6\. Language\./s, 'the club can read what it signs, in both languages');
     await draw(page, page.locator('.stso-club-lend .stso-pad svg'));
     await next();
     await signing(page).waitFor();
@@ -670,8 +674,13 @@ describe("teachers' app (test page)", () => {
     await page.evaluate(() => { window.mockNext = 'network'; });
     await band.locator('button:text-is("Take back 2 instruments")').click();
     await said(page, 'Could not reach the database.');
+    await page.evaluate(() => { window.mockNext = (d) => (d.x01 === 'club_list' ? 'network' : null); });
     await band.locator('button:text-is("Take back 2 instruments")').click();
-    await said(page, '2 instruments are back from Brass Band. That was everything.');
+    await said(page, '2 instruments are back from Brass Band. That was everything.'); // also when the list cannot be read again
+    await page.evaluate(() => { window.mockNext = null; });
+    await page.click('button:text-is("Try again")');
+    await clubCard(page, 'Chinese Orchestra').waitFor();
+    assert.equal(await band.count(), 0);
     assert.deepEqual(await page.evaluate(() => window.mockLog.filter((d) => d.x01 === 'club_back').map((d) => d.x05)), ['3', '3']);
     await page.click('.stso-logins-back');
     await page.waitForSelector('dialog.stso-clubs', { state: 'detached' });

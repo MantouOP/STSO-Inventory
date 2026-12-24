@@ -1094,6 +1094,11 @@ label.stso-tick { cursor: pointer; }
 .stso-club-picked li:last-child { border-bottom: 1px solid var(--stso-rule); }
 .stso-club-lend .stso-found-more { border-bottom: 1px solid var(--stso-rule); }
 .stso-club-lend .stso-pad { max-width: 560px; }
+.stso-club-terms { border: 1px solid var(--stso-border); border-radius: 12px; }
+.stso-club-terms > summary { display: flex; align-items: center; min-height: 48px; padding: 0 16px; color: var(--stso-accent); font-weight: 700; cursor: pointer; }
+.stso-club-terms > summary:focus-visible { outline: 3px solid var(--stso-accent); outline-offset: 2px; border-radius: 12px; }
+.stso-club-terms > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; padding: 4px 16px 18px; }
+.stso-club-terms > div > div { display: grid; align-content: start; gap: 10px; }
 .stso-clubs .is-wide { width: 100%; min-height: 58px; font-size: 1.05rem; }
 .stso-clubs-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 14px 0 0; font-size: 1rem; }
 
@@ -1109,7 +1114,7 @@ label.stso-tick { cursor: pointer; }
   .stso-scan-tab { padding-inline: 6px; font-stretch: 92%; }
   .stso-found { padding: 16px; border-radius: 18px; }
   .stso-count { padding: 0 16px; }
-  .stso-club-dates { grid-template-columns: minmax(0, 1fr); }
+  .stso-club-dates, .stso-club-terms > div { grid-template-columns: minmax(0, 1fr); }
   .stso-club-items li, .stso-club-pick { grid-template-columns: minmax(0, 1fr); }
   .stso-club-items small, .stso-club-pick small { grid-column: 1; }
   .stso-clubs-now .stso-lbtn { width: 100%; }
