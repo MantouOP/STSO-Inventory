@@ -50,13 +50,13 @@ b, strong { font-weight: 700; }
   position: absolute; left: 50%; top: -30vh;
   width: 140vmax; height: 120vh; transform: translateX(-50%);
   background: radial-gradient(ellipse 34% 60% at 50% 0%, var(--spot-color), transparent 70%);
-  animation: breathe 9s ease-in-out infinite;
 }
+/* Anything that loops runs only with Stage effects on (js/stage.js). */
+html.stage-on .stage .spot { animation: breathe 9s ease-in-out infinite; }
 .stage .spot-2 {
   left: var(--spot-x); top: var(--spot-y);
   width: 70vmax; height: 70vmax; transform: translate(-50%, -50%);
   background: radial-gradient(circle, var(--spot-color-2), transparent 60%);
-  animation: none;
   transition: left 1.2s var(--ease), top 1.2s var(--ease);
 }
 .stage .floor {
@@ -65,6 +65,7 @@ b, strong { font-weight: 700; }
 }
 [data-stso-theme="light"] .stage .floor { background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(200, 147, 10, 0.1), transparent 70%); }
 #dust { position: fixed; inset: 0; z-index: -1; pointer-events: none; width: 100vw; height: 100vh; }
+html:not(.stage-on) #dust { display: none; }
 
 @keyframes breathe {
   0%, 100% { opacity: 0.85; transform: translateX(-50%) scaleX(1); }
@@ -133,12 +134,22 @@ b, strong { font-weight: 700; }
 }
 .icon-btn:hover { border-color: var(--line-strong); }
 .display-panel {
-  position: absolute; right: 0; top: calc(100% + 10px); width: min(320px, 90vw);
+  position: absolute; right: 0; top: calc(100% + 10px); width: min(320px, calc(100vw - 32px));
   padding: 18px; border-radius: var(--r); background: var(--surface-solid); border: 1px solid var(--line-strong);
   box-shadow: var(--shadow); display: grid; gap: 10px; z-index: 60;
+  max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain;
   animation: pop 0.25s var(--ease);
 }
 .panel-label { font-size: 0.875rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.panel-hint { font-size: var(--fs-sm); color: var(--muted); line-height: 1.4; margin-top: -2px; }
+.switch:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Signed-in name, Change password and Sign out at the top of the Display menu */
+.account { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.account-name { font: 600 1.375rem/1.2 var(--serif); }
+.account-sub { color: var(--muted); font-size: var(--fs-sm); }
+.account-actions { display: grid; gap: 8px; padding-bottom: 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.account-actions .btn { justify-content: flex-start; min-height: var(--tap); font-size: var(--fs); }
 @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
 
 /* Light / Dark / Auto picker from stso-theme.js */
@@ -167,6 +178,8 @@ b, strong { font-weight: 700; }
   view-transition-name: view;
 }
 .view:focus { outline: none; }
+/* Sign in and Choose your password: no menus to wander into */
+.gate .top-nav, .gate .tab-bar { display: none !important; }
 ::view-transition-old(view) { animation: 0.22s ease both fade-out; }
 ::view-transition-new(view) { animation: 0.45s var(--ease) both rise-in; }
 @keyframes fade-out { to { opacity: 0; } }
@@ -214,8 +227,10 @@ b, strong { font-weight: 700; }
   .brand-name { font-size: 1.125rem; }
   .view { padding: 28px 16px 120px; }
   .site-footer { padding-bottom: 80px; }
+  .gate .view { padding-bottom: 56px; }
+  .gate .site-footer { padding-bottom: 0; }
   .tab-bar {
-    display: grid; grid-template-columns: repeat(4, 1fr);
+    display: grid; grid-template-columns: repeat(var(--tabs, 4), minmax(min-content, 1fr)); gap: 2px;
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
     padding: 6px 6px max(6px, env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--bg) 82%, transparent);
@@ -228,6 +243,8 @@ b, strong { font-weight: 700; }
     font-size: 0.8125rem; font-weight: 700;
   }
   .tab svg { width: 26px; height: 26px; }
+  .tab { padding: 0 2px; }
+  .tab span { text-align: center; line-height: 1.15; }
   .tab[aria-current="page"] { color: var(--gold-ink); background: var(--surface-2); }
   html.text-lg .tab { font-size: 0.875rem; }
 }

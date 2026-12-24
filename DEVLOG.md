@@ -31,11 +31,79 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 51 tests (website in a real browser on demo data, teachers' CSS/JS on a copy of page 1, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Concert-stage tokens. Draft Google Site facts and links removed |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-19 02:50 MYT — Demo mode, automatic tests, calmer student site, readable teachers' app, stronger passwords
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9` (PR #4, not merged): `289fa35` demo mode and browser tests · `1677fe6` student site · `d462388` teachers' app · `4aee976` passwords and two database fixes · this commit (CI, SQL rule checks, docs)
+- **Deployment Sync:** Git [x] · Oracle `02` re-run [ ] then `07` [ ] · Oracle `12` re-run [ ] · Oracle `13` first run with hash benchmark [ ] · `14` on a test schema [ ] · APEX `stso.css` + `stso-teachers.js` upload [ ] · Vercel `web/` [ ] (only once `13` is live and slips are handed out)
+- **Files Changed:** `web/js/demo.js`, `web/js/demo-data.js`, `web/js/demo-flag.js`, `web/js/password.js` (all new), `web/js/{api,main,shell,stage,pieces}.js`, `web/js/pages/{home,status,borrow,login}.js`, `web/css/*.css`, `apex/stso.css`, `apex/stso-teachers.js`, `sql/02_triggers.sql`, `sql/12_payment_proofs.sql`, `sql/13_student_login.sql`, `sql/14_login_tests.sql`, `tests/*` (new browser, password and SQL rule tests; `tests/teachers/` copy of page 1; `tests/support/serve.mjs`), `.github/workflows/tests.yml`, `package.json`, `package-lock.json`, `.gitignore`, `README.md`, `AGENTS.md`, `docs/LOGIN_API.md`, `docs/LOGIN_PLAN.md`
+- **Summary & Rationale:** Work that needs no Oracle access while the SQL teammate is away. Everything stays free (no Oracle Cloud account).
+  - **Demo mode.** `?demo` runs the whole student site on made-up data kept in the browser, with sample accounts and a **Teacher's next step** button. It never turns on at `stso-inventory.vercel.app`. Use it for showing the project, testing and screenshots.
+  - **Automatic tests.** `npm test` checks both sites in a real browser (text 16px or bigger, buttons 44px or taller, colours, an axe WCAG 2.2 AA scan, the full borrow → approve → collect → DuitNow receipt flow) and checks the SQL files against the `AGENTS.md` rules (MYT dates, no ORDS in tests, guarded ORDS modules, drop list, `/` after PL/SQL, no IC/phone/address returned). GitHub runs them on every push. Two timing races in the teachers' Back-button test were fixed so the check does not fail at random.
+  - **Student site.** Calm by default: the curtain, spotlight and gold dust are off unless turned on under **Display → Effects**, and never with reduced motion. Home shows the student's own instruments first. My Request shows dates on the tracker, a **Save QR to Photos** button, a copyable `STSO<loan>` payment reference and a picture picker with a preview. The Borrow buttons stay on screen on phones. Gold text in light mode now passes contrast everywhere.
+  - **Teachers' app.** No text under 16px, no button under 44px, the Approve button is clearly royal blue (darker on hover), **Student logins** opens full screen with **Back to Home**, and the browser Back button closes it. Errors are read out by screen readers.
+  - **Passwords** (`13` is not deployed yet, so it was changed in place). Own passwords are 12–64 characters and not an easy guess (`password`, `orchestra2027`, `samtet`…, or containing the email name). Capitals and symbols are never required; the screen suggests three or four words. Temporary passwords last 7 days instead of 14. PBKDF2 uses 100 000 rounds on the DBMS_CRYPTO path. Students can sign in with just `m-1234`. The browser (`web/js/password.js`) and `sql/13` share the same rules, and a test keeps them matched.
+  - **Database fix 1 (`02`).** Two teachers approving at the same moment could both pass the 2-instrument and one-loan-per-instrument checks (BR6/BR8). Approval now locks the member and the instruments first, in a fixed order.
+  - **Database fix 2 (`12`).** Verifying a DuitNow receipt deleted the picture, so the teachers' archive showed blanks. Verified pictures are now kept; rejected ones are still dropped.
+- **Verification:**
+  - `npm test`: 51/51 locally with `CI=1` (browser tests fail instead of skipping). Teachers' tests passed 25 runs in a row and the student-site tests 6 runs in a row after the race fixes. `node --check` passes on every `web/` and `apex/` script.
+  - The SQL tests were broken on purpose in a scratch copy (bare SYSDATE, an ORDS call in `07`, a missing drop, a missing `/`, `SELECT ic_no`); all five were caught.
+  - **Not run on Oracle (untested):** `02`, `12`, `13`, `14`. Suggested order when someone has access: re-run `02`, then `07` (all 40 should pass); re-run `12`; for `13`, run the benchmark in its header first and lower `c_rounds_crypto` if one hash takes over about 0.5 s; then `14` on a test schema. The teachers' CSS/JS was checked only on the copy of page 1, not in live APEX.
+
+
+### 2026-12-17 00:40 MYT — Research: lessons from production loan systems
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9` (docs only; no code changed)
+- **Deployment Sync:** Git [x] · Oracle — · ORDS — · APEX — · Vercel — (nothing to deploy)
+- **Files Changed:** `docs/research/README.md` (new, one-page team summary), `docs/research/LESSONS_FROM_PRODUCTION_SYSTEMS.md` (new, full report), `docs/research/notes/*.md` (new, six research notes), `README.md` (files table)
+- **Summary & Rationale:**
+  - Compared STSO with music-programme tools (CutTime, SOCS Music), checkout products (Cheqroom, Shelf, Booqable), open-source projects (Snipe-IT, Shelf.nu, Koha, leihs), UX and security standards (GOV.UK, WCAG 2.2, OWASP ASVS 5.0, NIST) and the Malaysian school context (DELIMa, KEW.PA-9, PDPA).
+  - Main findings: the loan lifecycle is right; oracleapex.com terms forbid production use and sensitive data and it has no backups, so move to OCI Always Free before the login goes live; the UI gap is the stage effects, not the structure; raise PBKDF2 rounds, password length and temporary-password life in `sql/13` before slips are printed; teachers' app text is too small.
+  - Roadmap of 29 items in Now / Next / Later. Team decisions needed are listed in `docs/research/README.md`.
+- **Verification:**
+  - Re-checked findings against the code: the verified-receipt image is still set to NULL on verify (`sql/12_payment_proofs.sql`), so the archive shows blanks. Some web sources were read from search summaries only (network limits); key quotes, especially Oracle's terms, should be checked before acting.
+
+### 2026-12-15 04:46 MYT — Student login with MOE email and teacher-issued temporary passwords
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `claude/ecstatic-turing-9kqcc9` (not merged, not deployed)
+- **Deployment Sync:** Git [x] · Oracle `10_teacher_todo` re-run [ ] · Oracle `13` [ ] · `14` tests on a test schema [ ] · hash benchmark [ ] · APEX JS/CSS [ ] · Vercel `web/` [ ] (only after `13` is live and slips are handed out)
+- **Files Changed:** `sql/13_student_login.sql` (new), `sql/14_login_tests.sql` (new), `sql/00_drop_all.sql`, `sql/10_teacher_todo.sql` (`login_` dispatch only), `apex/stso-teachers.js`, `apex/stso.css`, `web/**` (new `web/js/pages/login.js`; `web/snapshot.json` removed), `tests/model.test.mjs` (new), `tests/receipt-status.mjs`, `tests/fixtures/*` (new), `docs/LOGIN_PLAN.md`, `docs/LOGIN_API.md` (new), `README.md`, `AGENTS.md`
+- **Summary & Rationale:**
+  - Every student now signs in before using the website. Accounts are MOE emails (`@moe-dl.edu.my`) only. Teachers create logins on a new **Student logins** panel on page 1, one by one or a whole class at once, and print cut-out slips with an 8-character temporary password that lasts 14 days. The first sign-in forces the student to choose their own password.
+  - 5 wrong passwords lock the login for 15 minutes (60 for a second lock the same day), with an on-screen countdown. Teachers can unlock, reset or turn off a login.
+  - Replaces the guessable name + class + IC4 check and the separate committee PIN. Committee members use the same login; the Committee page appears only while they hold a post.
+  - Passwords use PBKDF2-HMAC-SHA256 (DBMS_CRYPTO when available, else a portable `STANDARD_HASH` HMAC with identical output). Only token hashes are stored. Sessions last 30 days with "Keep me signed in", otherwise 12 hours.
+  - The website calls only `auth/*` and `me/*`. Borrow lost its "who are you" step; My Request shows the member's requests straight away. The offline saved copy was removed because every page needs a session.
+  - The old routes stay installed until the cutover, so the live site keeps working.
+- **Verification:**
+  - Built by three parallel agents against the fixed contract `docs/LOGIN_API.md`, then cross-checked.
+  - SQL, static only (no Oracle in this session):
+    - no bare `SYSDATE`
+    - every object dropped in `00`
+    - `/` terminators and quoted JSON aliases
+    - no `ic_no`/`phone_no`/`address` selects
+    - PBKDF2 test vectors (including RFC 7914) recomputed with Python `hashlib`
+    - 39 tests written, **not yet run**
+  - Website: `node --check` on all 16 modules. 29 Playwright checks against a mocked API on iPhone 13 and desktop, covering:
+    - wrong password, 423 countdown, 410 expired
+    - first sign-in and choose password
+    - remember vs session storage, deep links, 401/403 mid-session
+    - borrow and receipt POST bodies (token only, no name/IC)
+    - committee nav hidden or shown, sign out
+    - no overflow at 320/390 px in both themes
+  - `node --test tests/*.mjs`: 3/3 passed.
+  - Teachers' panel: `node --check`, 74 Playwright checks on a mocked page 1, covering:
+    - create, bulk create with bad and duplicate emails
+    - reset, unlock, turn off
+    - printed slips (8 per A4)
+    - phone width in light and dark
+- **To deploy:** follow README → "Deploying the student login". Test `13`/`14` on a test schema first, benchmark the hash, then live `10` + `13`, upload the APEX files, create logins and print slips, then deploy Vercel. Retire the old routes after a week.
 
 ### 2026-12-15 00:30 MYT — Keep verified DuitNow receipts viewable in Teacher APEX
 - **Author / Agent:** Chew Wei Jian (+ Antigravity)

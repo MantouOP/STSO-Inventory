@@ -16,8 +16,9 @@
 .foil {
   background: var(--foil); background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: foil 7s ease-in-out infinite;
 }
+html.stage-on .foil { animation: foil 7s ease-in-out infinite; }
+@media (forced-colors: active) { .foil { background: none; color: CanvasText; } }
 @keyframes foil { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 /* ---------------------------------------------------------------- buttons */
@@ -119,6 +120,8 @@
 .notice p { flex: 1 1 260px; }
 .notice.bad { background: var(--late-bg); border-color: color-mix(in srgb, var(--late) 45%, transparent); }
 .notice.bad > svg { color: var(--late); }
+.notice.ok { background: var(--free-bg); border-color: color-mix(in srgb, var(--free) 45%, transparent); }
+.notice.ok > svg { color: var(--free); }
 
 /* ---------------------------------------------------------------- status pills & tones */
 
@@ -190,3 +193,19 @@ table.data { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .skeleton-row.tall .skeleton { height: 300px; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .nowrap { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- demo mode (web/js/demo.js)
+   A plain strip above the header, and the sample accounts under Sign in. */
+.demo-bar {
+  position: relative; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  padding: 8px max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left));
+  background: var(--wait-bg); color: var(--ink); border-bottom: 2px dashed var(--wait); font-size: var(--fs-sm);
+}
+.demo-what { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.demo-what b { color: var(--wait); text-transform: uppercase; letter-spacing: 0.08em; }
+.demo-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-accounts { margin: 24px auto 0; max-width: 520px; padding: 20px; border: 2px dashed var(--wait); border-radius: var(--r); background: var(--wait-bg); }
+.demo-accounts h2 { margin: 0 0 4px; font-size: var(--fs-lg); }
+.demo-accounts ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 12px; }
+.demo-accounts li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+@media (max-width: 420px) { .demo-accounts li { grid-template-columns: 1fr; gap: 4px; } }

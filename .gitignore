@@ -5,3 +5,6 @@
 .claude/settings.local.json
 .codex/
 *.bak
+
+# Test tools (npm install)
+node_modules/

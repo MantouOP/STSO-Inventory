@@ -1,0 +1,134 @@
+// Static checks of the SQL rules in AGENTS.md, so they hold even when nobody
+// can run the scripts on Oracle. These read the files only; they do not
+// prove the SQL compiles. sql/07, 10_committee_tests and 14 do that on Oracle.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const DIR = new URL('../sql/', import.meta.url);
+const FILES = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
+const read = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\r\n/g, '\n');
+const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql'];
+const CLOSE = { '[': ']', '{': '}', '(': ')', '<': '>' };
+
+/** The SQL with comments and string contents blanked out. Line numbers stay the same. */
+function code(sql) {
+  let out = '';
+  let i = 0;
+  const blank = (s) => s.replace(/[^\n]/g, ' ');
+  while (i < sql.length) {
+    const two = sql.slice(i, i + 2);
+    let end = -1;
+    if (two === '--') end = sql.indexOf('\n', i) < 0 ? sql.length : sql.indexOf('\n', i);
+    else if (two === '/*') end = sql.indexOf('*/', i + 2) + 2;
+    else if (/[qQ]/.test(sql[i]) && sql[i + 1] === "'" && !/\w/.test(sql[i - 1] || '')) {
+      const close = (CLOSE[sql[i + 2]] || sql[i + 2]) + "'";
+      end = sql.indexOf(close, i + 3) + 2;
+      out += "q'" + blank(sql.slice(i + 2, end - 1)) + "'";
+      i = end;
+      continue;
+    } else if (sql[i] === "'") {
+      let j = i + 1;
+      while (j < sql.length && !(sql[j] === "'" && sql[j + 1] !== "'")) j += sql[j] === "'" ? 2 : 1;
+      out += "'" + blank(sql.slice(i + 1, j)) + "'";
+      i = j + 1;
+      continue;
+    }
+    if (end > i) { out += blank(sql.slice(i, end)); i = end; continue; }
+    out += sql[i];
+    i += 1;
+  }
+  return out;
+}
+
+const where = (text, index) => text.slice(0, index).split('\n').length;
+
+describe('SQL rules (AGENTS.md)', () => {
+  it('dates use Malaysia time, never bare SYSDATE or CURRENT_DATE', () => {
+    for (const f of FILES) {
+      const c = code(read(f));
+      for (const m of c.matchAll(/\b(SYSDATE|CURRENT_DATE)\b/gi)) {
+        assert.fail(`${f}:${where(c, m.index)} uses ${m[1]}. Use TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) for today in MYT.`);
+      }
+    }
+  });
+
+  it('the test scripts make no ORDS calls', () => {
+    for (const f of TESTS) {
+      const c = code(read(f));
+      const m = c.match(/\bORDS(_METADATA)?\s*\./i);
+      assert.equal(m, null, `${f}:${m && where(c, m.index)} calls ORDS. Keep ORDS out of the test scripts.`);
+    }
+  });
+
+  it('ORDS modules are never deleted, and only defined when missing', () => {
+    for (const f of FILES) {
+      const c = code(read(f));
+      assert.doesNotMatch(c, /ORDS\s*\.\s*DELETE_MODULE/i, `${f} deletes an ORDS module`);
+      for (const m of c.matchAll(/ORDS\s*\.\s*DEFINE_MODULE/gi)) {
+        const before = c.slice(Math.max(0, m.index - 400), m.index);
+        assert.match(before, /user_ords_modules[\s\S]*IF\s+\w+\s*=\s*0\s+THEN\s*$/i,
+          `${f}:${where(c, m.index)} defines the module without first checking that it is missing`);
+      }
+    }
+  });
+
+  it('every table, view, package, procedure, function and sequence is in 00_drop_all.sql', () => {
+    // Raw text: 00 drops everything through drop_if_exists('DROP ...') strings.
+    const drops = new Set([...read('00_drop_all.sql').matchAll(/DROP\s+(?:TABLE|VIEW|PACKAGE|PROCEDURE|FUNCTION|SEQUENCE|TYPE)\s+(\w+)/gi)]
+      .map((m) => m[1].toLowerCase()));
+    const missing = [];
+    for (const f of FILES.filter((x) => x !== '00_drop_all.sql' && !x.startsWith('08_'))) {
+      // Raw text: 09 and 13 create their tables inside EXECUTE IMMEDIATE strings.
+      for (const m of read(f).matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?(?:EDITIONABLE\s+)?(TABLE|VIEW|PACKAGE(?:\s+BODY)?|PROCEDURE|FUNCTION|SEQUENCE|TYPE)\s+(\w+)/gi)) {
+        if (!drops.has(m[2].toLowerCase())) missing.push(`${f}: ${m[1]} ${m[2]}`);
+      }
+    }
+    assert.deepEqual(missing, [], 'add these to sql/00_drop_all.sql (indexes and triggers go with their tables)');
+  });
+
+  it('every PL/SQL unit ends with a / line before the next statement', () => {
+    const problems = [];
+    for (const f of FILES) {
+      const lines = code(read(f)).split('\n');
+      let open = null;
+      lines.forEach((l, i) => {
+        const unit = /^(CREATE\s+(OR\s+REPLACE\s+)?(EDITIONABLE\s+)?(PACKAGE|PROCEDURE|FUNCTION|TRIGGER|TYPE)\b|DECLARE\b|BEGIN\b)/i.test(l);
+        const statement = /^(CREATE|INSERT|UPDATE|DELETE|SELECT|ALTER|DROP|COMMIT|ROLLBACK|GRANT|REVOKE|MERGE|SET\s|PROMPT|SPOOL|@)/i.test(l);
+        if (open !== null && statement) { problems.push(`${f}:${open + 1} has no / before line ${i + 1}`); open = null; }
+        if (open === null && unit) open = i;
+        else if (l.trim() === '/') open = null;
+      });
+      if (open !== null) problems.push(`${f}:${open + 1} has no / at the end`);
+    }
+    assert.deepEqual(problems, []);
+  });
+
+  it('the API and teacher packages never return IC, phone or address', () => {
+    // They may compare them (the old IC-digits check) but never select them.
+    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql']) {
+      const c = code(read(f));
+      for (const m of c.matchAll(/\b(ic_no|phone_no|address)\b/gi)) {
+        const line = c.split('\n')[where(c, m.index) - 1].trim();
+        assert.match(line, /^(AND|WHERE|OR)\b/i, `${f}:${where(c, m.index)} uses ${m[1]} outside a WHERE filter: ${line}`);
+      }
+    }
+    // Query text inside q'[...]' strings (ORDS handlers) is checked on the raw text.
+    for (const f of ['09_rest_api.sql', '12_payment_proofs.sql', '13_student_login.sql']) {
+      const raw = read(f).split('\n');
+      raw.forEach((l, i) => {
+        if (/^\s*--/.test(l) || !/\b(ic_no|phone_no)\b|\bm\.address\b|\baddress\s+AS\b/i.test(l)) return;
+        assert.match(l.trim(), /^(AND|WHERE|OR)\b/i, `${f}:${i + 1} may return a private field: ${l.trim()}`);
+      });
+    }
+  });
+
+  it('the committee views show IC and phone only masked, and never the address', () => {
+    const c = code(read('03_views.sql'));
+    assert.doesNotMatch(c, /\baddress\b/i, '03_views.sql selects the address');
+    for (const m of c.matchAll(/\b(ic_no|phone_no)\b/gi)) {
+      const line = c.split('\n')[where(c, m.index) - 1];
+      assert.match(line, /SUBSTR\(\s*\w+\.(ic_no|phone_no)/i, `03_views.sql:${where(c, m.index)} shows ${m[1]} unmasked`);
+    }
+  });
+});

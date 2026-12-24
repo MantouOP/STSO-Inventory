@@ -1,35 +1,43 @@
 /* The page frame shared by every page: header, navigation, footer and the
    phone tab bar. To grow this into the full STSO website later, add entries
-   to NAV and a page module in js/pages/; nothing else needs to change. */
+   to NAV and a page module in js/pages/; nothing else needs to change.
+   The Display menu also holds the signed-in name, Change password and Sign out,
+   and the Stage effects switch (js/stage.js), which is off unless turned on. */
 
 import { ICON, esc, $, $$, readPref, savePref, toast } from './ui.js';
-import { TEACHER_APP } from './api.js';
+import { TEACHER_APP, signOut } from './api.js';
+import { setStage, stageOn } from './stage.js';
 
 export const NAV = [
   { route: 'home', href: '#/', label: 'Home', icon: ICON.home, tabOnly: true },
   { route: 'borrow', href: '#/borrow', label: 'Borrow', icon: ICON.borrow },
   { route: 'my-request', href: '#/my-request', label: 'My Request', icon: ICON.ticket },
   { route: 'instruments', href: '#/instruments', label: 'Instruments', icon: ICON.grid },
+  { route: 'committee', href: '#/committee', label: 'Committee', icon: ICON.key, committee: true },
 ];
+
+const shown = (me) => NAV.filter((n) => !n.committee || (me && me.committee));
 
 const TEXT_KEY = 'stso-text-lg';
 
 function header() {
   return `<div class="bar">
-    <a class="brand" href="#/" aria-label="STSO Instruments, home">
+    <a class="brand" href="#/">
       <img class="brand-mark" src="assets/stso-mark.png" width="44" height="44" alt="">
-      <span class="brand-words"><span class="brand-name">STSO Instruments</span><span class="brand-sub">Sam Tet Symphony Orchestra</span></span>
+      <span class="brand-words"><span class="brand-name">STSO Instruments</span><span class="brand-sub">Sam Tet Symphony Orchestra</span></span><span class="sr-only">, home</span>
     </a>
-    <nav class="top-nav" aria-label="Main">
-      ${NAV.filter((n) => !n.tabOnly).map((n) => `<a href="${n.href}" data-route="${n.route}">${esc(n.label)}</a>`).join('')}
-    </nav>
+    <nav class="top-nav" id="top-nav" aria-label="Main"></nav>
     <div class="display-menu">
       <button class="icon-btn" type="button" id="display-btn" aria-expanded="false" aria-controls="display-panel" aria-label="Display settings">${ICON.text}<span class="icon-btn-label">Display</span></button>
       <div class="display-panel" id="display-panel" hidden>
+        <div id="account-slot"></div>
         <p class="panel-label">Colour</p>
         <div id="stso-theme-slot"></div>
         <p class="panel-label">Text size</p>
         <button class="switch" type="button" id="text-size-btn" aria-pressed="false"><span class="switch-track"><span class="switch-dot"></span></span>Larger text</button>
+        <p class="panel-label">Effects</p>
+        <button class="switch" type="button" id="stage-btn" aria-pressed="false" aria-describedby="stage-hint"><span class="switch-track"><span class="switch-dot"></span></span>Stage effects</button>
+        <p class="panel-hint" id="stage-hint">Moving lights, gold dust and a curtain. Off keeps pages calm and quick.</p>
       </div>
     </div>
   </div>`;
@@ -43,14 +51,37 @@ function footer() {
     </div>
     <div class="foot-links">
       <a class="foot-card" href="${TEACHER_APP}" target="_blank" rel="noopener">${ICON.user}<span><b>Teachers</b>Open the Teachers' App</span>${ICON.out}</a>
-      <a class="foot-card" href="#/committee">${ICON.key}<span><b>Committee</b>Sign in to see the records</span>${ICON.arrow}</a>
     </div>
-    <p class="foot-note">${ICON.lock} Only the last 4 digits of an IC are ever checked. Full IC numbers, phone numbers and addresses never leave the school's database.</p>
+    <p class="foot-note">${ICON.lock} You only ever see your own requests. Passwords are stored scrambled, and IC numbers, phone numbers and addresses never leave the school's database.</p>
   </div>`;
 }
 
-function tabs() {
-  return NAV.map((n) => `<a class="tab" href="${n.href}" data-route="${n.route}">${n.icon}<span>${esc(n.label)}</span></a>`).join('');
+function account(me) {
+  if (!me) return '';
+  return `<div class="account">
+      <p class="panel-label">Signed in as</p>
+      <p class="account-name">${esc(me.name)}</p>
+      <p class="account-sub">${esc([me.class_name, me.post].filter(Boolean).join(' · '))}</p>
+    </div>
+    <div class="account-actions">
+      <a class="btn wide" href="#/password" id="change-pw">${ICON.key}Change password</a>
+      <button class="btn ghost wide" type="button" id="sign-out">${ICON.logout}Sign out</button>
+    </div>`;
+}
+
+/** Draws the parts of the frame that depend on who is signed in. */
+let drawnFor;
+export function updateShell(me) {
+  const key = me ? JSON.stringify([me.member_id, me.name, me.class_name, me.post, me.committee]) : '';
+  if (key === drawnFor) return;
+  drawnFor = key;
+  $('#top-nav').innerHTML = shown(me).filter((n) => !n.tabOnly).map((n) => `<a href="${n.href}" data-route="${n.route}">${esc(n.label)}</a>`).join('');
+  const tabs = shown(me);
+  $('#tab-bar').innerHTML = tabs.map((n) => `<a class="tab" href="${n.href}" data-route="${n.route}">${n.icon}<span>${esc(n.label)}</span></a>`).join('');
+  $('#tab-bar').style.setProperty('--tabs', tabs.length);
+  $('#account-slot').innerHTML = account(me);
+  $('#display-btn').setAttribute('aria-label', me ? 'Display, account and sign out' : 'Display settings');
+  document.body.classList.toggle('signed-in', !!me);
 }
 
 function applyTextSize(large, announce) {
@@ -63,13 +94,30 @@ function applyTextSize(large, announce) {
 export function mountShell() {
   $('#site-header').innerHTML = header();
   $('#site-footer').innerHTML = footer();
-  $('#tab-bar').innerHTML = tabs();
 
   applyTextSize(readPref(TEXT_KEY, '0') === '1', false);
   $('#text-size-btn').addEventListener('click', () => {
     const large = !document.documentElement.classList.contains('text-lg');
     savePref(TEXT_KEY, large ? '1' : '0');
     applyTextSize(large, true);
+  });
+
+  const stageBtn = $('#stage-btn');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const showStage = () => {
+    stageBtn.setAttribute('aria-pressed', String(stageOn()));
+    stageBtn.disabled = still.matches;
+    $('#stage-hint').textContent = still.matches
+      ? 'Off, because this device asks for less motion.'
+      : 'Moving lights, gold dust and a curtain. Off keeps pages calm and quick.';
+  };
+  showStage();
+  still.addEventListener('change', showStage);
+  stageBtn.addEventListener('click', () => {
+    const on = !stageOn();
+    setStage(on);
+    showStage();
+    toast(on ? 'Stage effects are on' : 'Stage effects are off');
   });
 
   const btn = $('#display-btn');
@@ -81,6 +129,10 @@ export function mountShell() {
     btn.setAttribute('aria-expanded', String(!panel.hidden));
   });
   document.addEventListener('click', (e) => { if (!panel.hidden && !panel.contains(e.target)) close(); });
+  panel.addEventListener('click', (e) => {
+    if (e.target.closest('#change-pw')) close();
+    if (e.target.closest('#sign-out')) { close(); signOut(); }
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { close(); btn.focus(); } });
 }
 

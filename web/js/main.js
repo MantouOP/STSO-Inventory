@@ -1,10 +1,12 @@
-/* Starts the site: draws the frame, loads the public data and shows the
-   page named in the address (#/borrow, #/my-request, ...).
-   Each page module exports { title, render(ctx), mount?(root, ctx), onAction?(name, el, e) }. */
+/* Starts the site: draws the frame, and shows the page named in the address
+   (#/borrow, #/my-request, ...) once someone is signed in. Without a session
+   every address shows Sign in and keeps the address, so the student lands
+   where they meant to go afterwards.
+   Each page module exports { title, render(ctx), enter?, reset?, onAction?(name, el, e), onInput?, onChange?, onSubmit? }. */
 
-import { mountShell, markCurrent } from './shell.js';
-import { store, onStore, loadPublic } from './api.js';
-import { $ } from './ui.js';
+import { mountShell, markCurrent, updateShell } from './shell.js';
+import { store, session, onStore, onAuthChange, loadData, resume } from './api.js';
+import { $, toast } from './ui.js';
 import { startStage } from './stage.js';
 import { setRedraw } from './redraw.js';
 import home from './pages/home.js';
@@ -12,10 +14,15 @@ import instruments from './pages/instruments.js';
 import borrow from './pages/borrow.js';
 import status from './pages/status.js';
 import committee from './pages/committee.js';
+import { login, password } from './pages/login.js';
+import { DEMO } from './demo-flag.js';
 
-const PAGES = { home, instruments, borrow, 'my-request': status, committee };
-// Old addresses from the previous site keep working.
-const ALIAS = { '': 'home', overview: 'home', stock: 'instruments', form: 'borrow', request: 'borrow', responses: 'my-request', status: 'my-request', record: 'committee', loans: 'committee' };
+const PAGES = { home, instruments, borrow, 'my-request': status, committee, password };
+// Old addresses from the previous site keep working (and still ask for sign-in first).
+const ALIAS = {
+  '': 'home', overview: 'home', login: 'home', 'sign-in': 'home', stock: 'instruments', form: 'borrow', request: 'borrow',
+  responses: 'my-request', status: 'my-request', record: 'committee', loans: 'committee', 'change-password': 'password',
+};
 
 function route() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
@@ -24,20 +31,36 @@ function route() {
   return { name, parts: rest, query: new URLSearchParams(query) };
 }
 
+const goHome = () => history.replaceState(null, '', `${location.pathname}${location.search}#/`);
+
+/** The session gate: which page to show for this address right now. */
+function pick() {
+  const r = route();
+  if (!session.current) return { ...r, name: 'login', page: login, gate: true };
+  if (store.mustChange) return { ...r, name: 'password', page: password, gate: true };
+  if (r.name === 'committee' && !(store.me && store.me.committee)) {
+    goHome();
+    return { ...route(), page: home };
+  }
+  return { ...r, page: PAGES[r.name] };
+}
+
 const view = () => $('#view');
 let current = null;
 
 /** Draws the current page. Keeps keyboard focus and typing position where they were. */
 export function render({ scroll = false } = {}) {
-  const r = route();
-  const page = PAGES[r.name];
+  const r = pick();
+  const page = r.page;
   const ctx = { ...r, store };
   const active = document.activeElement;
   const keep = active && active.id && view().contains(active)
     ? { id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
+  const onHeading = active && active.tagName === 'H1' && view().contains(active);
 
   view().innerHTML = page.render(ctx);
   view().dataset.page = r.name;
+  document.body.classList.toggle('gate', !!r.gate);
   if (page.mount) page.mount(view(), ctx);
   markCurrent(r.name);
   document.title = `${page.title(ctx)} · STSO Instruments`;
@@ -46,12 +69,16 @@ export function render({ scroll = false } = {}) {
     const el = document.getElementById(keep.id);
     if (el) { el.focus({ preventScroll: true }); try { if (keep.start != null) el.setSelectionRange(keep.start, keep.end); } catch { /* not a text field */ } }
   }
+  else if (onHeading) {
+    const h = $('#view h1');
+    if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
+  }
   if (scroll) window.scrollTo({ top: 0, behavior: 'instant' });
   current = page;
 }
 
 function navigate() {
-  const next = PAGES[route().name];
+  const next = pick().page;
   if (next.enter) next.enter();
   const go = () => {
     render({ scroll: true });
@@ -70,7 +97,7 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-action]');
   if (!el || !view().contains(el)) return;
   if (el.tagName === 'A' && el.getAttribute('href') === '#') e.preventDefault();
-  if (el.dataset.action === 'retry') { loadPublic(); return; }
+  if (el.dataset.action === 'retry') { loadData(); return; }
   if (current && current.onAction) current.onAction(el.dataset.action, el, e);
 });
 document.addEventListener('input', (e) => { if (current && current.onInput && view().contains(e.target)) current.onInput(e); });
@@ -81,12 +108,26 @@ document.addEventListener('submit', (e) => {
   current.onSubmit(e);
 });
 
+/* Signed in, signed out, 401, must change password, password changed. */
+onAuthChange(({ reason, newMember }) => {
+  if (reason === 'signed-out' || newMember) [login, ...Object.values(PAGES)].forEach((p) => p.reset && p.reset({ newMember: reason !== 'signed-out' }));
+  if (reason === 'signed-out' || (reason === 'password-changed' && route().name === 'password')) goHome();
+  updateShell(session.current ? store.me : null);
+  navigate();
+  if (reason === 'password-changed') toast('Your new password is saved');
+});
+
 setRedraw(() => render());
 mountShell();
-onStore(() => render());
+if (DEMO) {
+  document.documentElement.classList.add('demo');
+  import('./demo.js').then((d) => d.mountBanner());
+}
+if (resume()) loadData();
+updateShell(session.current ? store.me : null);
+onStore(() => { updateShell(session.current ? store.me : null); render(); });
 window.addEventListener('hashchange', navigate);
-const first = PAGES[route().name];
+const first = pick().page;
 if (first.enter) first.enter();
 render();
-loadPublic();
 startStage();

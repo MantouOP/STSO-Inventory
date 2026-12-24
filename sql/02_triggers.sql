@@ -96,6 +96,21 @@ BEGIN
     END IF;
 
     IF v_status = 'Approved' THEN
+        -- Two teachers approving at the same moment must not both pass the
+        -- BR6/BR8 checks below: neither would see the other's approval until
+        -- it is committed. Locking the member and the instruments first makes
+        -- the second approval wait here until the first commits, and its
+        -- checks then see it. Rows are locked in a fixed order (member, then
+        -- instruments by code) so two approvals cannot wait on each other.
+        SELECT member_id INTO v_member FROM member WHERE member_id = v_member FOR UPDATE;
+        FOR r IN (SELECT i.instrument_code
+                    FROM instrument i
+                   WHERE i.instrument_code IN (SELECT li.instrument_code FROM loan_item li WHERE li.loan_id = p_loan_id)
+                   ORDER BY i.instrument_code
+                     FOR UPDATE) LOOP
+            NULL;
+        END LOOP;
+
         -- BR6: an approved loan must list at least one instrument
         IF v_items = 0 THEN
             RAISE_APPLICATION_ERROR(-20003,
