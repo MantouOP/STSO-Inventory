@@ -33,13 +33,33 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
 | **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | In `main` since 2026-12-25. Not installed yet. |
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 241 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
+| **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Not installed yet (branch `feat/instrument-record`, PR #9). |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 252 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
 | **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-25 — Instrument record: every instrument and the total worth, for the files of the school and the club
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/instrument-record` on `feat/club-loans` (PR #8), draft PR #9. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle **new** `20`, changed `10` [ ] · APEX **new** `stso-assets.js` and `stso-files.js`, changed `stso-teachers.js`, `stso-slip.js` and `stso.css` [ ] · Vercel `web/` [ ] (`slip.js` and `files.js` changed, students see no difference)
+- **Files Changed:** `sql/00`, `sql/10`, `sql/20` and `sql/21` (new), `apex/stso-assets.js` (new), `apex/stso-files.js` (new) = `web/js/files.js`, `apex/stso-teachers.js`, `apex/stso-slip.js` = `web/js/slip.js`, `apex/stso.css`, `tests/**`, `docs/INSTRUMENT_RECORD.md` (new), `docs/TEACHERS_GUIDE.md`, `README.md`, `AGENTS.md`
+- **Summary & Rationale:**
+  - **Instrument record**, a new screen in the teachers' app (All Records, or the stock report), shows what STSO owns and what it is worth, by section.
+  - **The full record** prints on STSO's letterhead: the totals with room for three signatures, then every instrument with its code, make, serial number, condition and price, in Malay and English.
+  - **The school's form** is Lampiran 19 of its co-curriculum file, filled in: what there is and how many, without prices.
+  - **The Excel file** has the same lists with real numbers and sums, so the totals follow when somebody changes a price. It is made in the browser and sent nowhere.
+  - Teachers can note who paid (STSO, PIBG, the school, the government, a gift) and the year, for many instruments at once. It is not needed: the record works without it. The two values live in a table of their own, so the 8-table design is unchanged.
+  - It is STSO's own record and not the government's asset register (KEW.PA). The screen says when to ask the school's asset officer.
+- **Verification:**
+  - **Browser and offline tests:** 252 passed. New ones check the sums, both papers, the Excel file, noting who paid, both themes, a phone and Bigger Text. Both papers were also printed in a real Firefox 162 (7 pages and 1 page), and the file was opened in a real Excel.
+  - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51671951932)):** core 40, committee 15, login 39, signature and stock check 33, club loans 19, instrument record 18, all passed. 269 checks press every teacher button and send every website form. APEX and ORDS are stand-ins there.
+  - **Not tried:** the screen inside live APEX, paper from a real printer.
+- **For Mantou:** after `18`, run `20` (and `21` on a test schema only). Run `10` again. Upload `stso-assets.js` and `stso-files.js` too, and keep both out of the File URLs. The whole order is in `README.md`.
+- **For a teacher:** check the prices before the first record is signed. They came with the data of the course project (`sql/11`), and nobody has compared them with STSO's receipts yet.
 
 ### 2026-12-25 — The big instruments stay at school, and other clubs can borrow
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
