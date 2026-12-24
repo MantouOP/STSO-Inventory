@@ -63,13 +63,13 @@ const LOOKS_LIKE = {
 export const sectionIcon = (name) => SECTION_ICON[name] || SECTION_ICON[LOOKS_LIKE[name]] || SECTION_ICON.default;
 
 let toastTimer = null;
-export function toast(msg) {
+export function toast(msg, ms = 2800) {
   const el = $('#toast');
   if (!el) return;
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, 2800);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
 
 const csvCell = (v) => { const s = String(v ?? ''); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };

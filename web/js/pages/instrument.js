@@ -8,7 +8,7 @@ import { store as data } from '../api.js';
 import { dataNotice, skeleton, loading } from '../pieces.js';
 import { sectionHref, pluralSection } from '../stagebox.js';
 import { stateLine } from './instruments.js';
-import { labelFor } from '../labels.js';
+import { openLabel } from '../labels.js';
 
 /** The instrument's past loans, newest first (only collected ones: a rejected request never left the store). */
 export function story(loans, code) {
@@ -49,12 +49,12 @@ export default {
             ${mine ? '<a class="btn primary lg" href="#/my-request">Open my request</a>'
     : i.state === 'Available' ? `<a class="btn primary lg" href="#/borrow?code=${encodeURIComponent(i.code)}">Borrow this ${esc(i.section.toLowerCase())}</a>`
       : `<a class="btn lg" href="${sectionHref(i.section)}">See other ${esc(pluralSection(i.section).toLowerCase())}</a>`}
-            ${store.me && store.me.committee && i.state !== 'Written off' ? `<a class="btn lg ghost" href="#/committee/labels" data-action="label" data-code="${esc(i.code)}">${ICON.tag}Print its label</a>` : ''}
+            ${store.me && store.me.committee && i.state !== 'Written off' ? `<button class="btn lg ghost" type="button" data-action="label" data-code="${esc(i.code)}">${ICON.tag}Print its label</button>` : ''}
           </div>
           <dl class="one-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
           ${m.full && data.me && data.me.committee ? history(m, i) : ''}
         </div>
       </div>`;
   },
-  onAction(action, el) { if (action === 'label') labelFor(el.dataset.code); },
+  onAction(action, el) { if (action === 'label') openLabel(data.m.byCode[el.dataset.code]); },
 };

@@ -1,6 +1,6 @@
 // Case labels (web/js/labels.js, roll.js, files.js, qr.js): the pictures, PDF and
-// Excel list for the small label printer. The browser part needs Playwright, as
-// in e2e-demo.test.mjs; the rest is plain Node.
+// Excel list for the small label printer, and printing them on any other printer.
+// The browser part needs Playwright, as in e2e-demo.test.mjs; the rest is plain Node.
 import { describe, it, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -136,6 +136,23 @@ describe('the labels tab, for the label printer', () => {
     return page;
   }
   const drawn = (page) => page.waitForFunction(() => [...document.querySelectorAll('.roll-label img')].every((i) => i.src));
+  /** Opens the window of one label on the labels tab. */
+  async function choose(page, code) {
+    await page.click(`.roll-label[data-code="${code}"]`);
+    await page.waitForSelector('.label-view img[src]');
+    return page.locator('.label-view');
+  }
+  /** A print window that opens (and stays open, as far as the page can tell), or an app that has none. */
+  const printer = (page, works) => page.evaluate((yes) => {
+    window.asked = 0;
+    window.print = () => { window.asked += 1; window.dispatchEvent(new Event('beforeprint')); if (!yes) window.dispatchEvent(new Event('afterprint')); };
+  }, works);
+  /** What comes out of the printer: the size of every page in millimetres. */
+  async function paper(page) {
+    const doc = text(await page.pdf({ preferCSSPageSize: true }));
+    const sizes = [...doc.matchAll(/\/MediaBox\s*\[0 0 (\S+) (\S+?)\]/g)].map((m) => m.slice(1).map((pt) => Math.round((pt * 25.4) / 72)).join('x'));
+    return { pages: (doc.match(/\/Type\s*\/Page\b/g) || []).length, size: [...new Set(sizes)].join() };
+  }
   /** What the site saves when a control is pressed. */
   async function saved(page, press, count = 1) {
     const got = [];
@@ -148,7 +165,8 @@ describe('the labels tab, for the label printer', () => {
   it('saves a picture with one dot for each of the printer\'s, and a code made of whole dots', async (t) => {
     const page = await open(t);
     if (!page) return;
-    const [file] = await saved(page, () => page.click('[data-code="Violin-7"]'));
+    const window7 = await choose(page, 'Violin-7');
+    const [file] = await saved(page, () => window7.locator('button:text-is("Save the picture")').click());
     assert.equal(file.name, 'STSO-Violin-7.png');
     const d = dots(file.data);
     assert.deepEqual([d[0].length, d.length], [320, 240], '40 x 30 mm at 8 dots in a millimetre');
@@ -158,6 +176,62 @@ describe('the labels tab, for the label printer', () => {
     const plate = d.slice(12, 60).flat();
     assert.ok(plate.filter(Boolean).length / plate.length > 0.5, 'the black STSO plate is on top');
     assert.deepEqual(page.problems, []);
+  });
+
+  it('prints one label from its instrument, on a page as big as the sticker', async (t) => {
+    // A phone keeps the pages ready while its print window is open, so here they can be looked at.
+    const page = await open(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    if (!page) return;
+    await page.goto(`${base}/?demo#/i/Violin-7`);
+    await page.click('button:has-text("Print its label")');
+    const view = page.locator('.label-view');
+    await view.locator('img[src]').waitFor();
+    assert.equal(await view.locator('h2').textContent(), 'Label for Violin-7');
+    await printer(page, true);
+    await view.locator('button:text-is("Print")').click();
+    await page.waitForFunction(() => window.asked === 1);
+    assert.deepEqual(await paper(page), { pages: 1, size: '40x30' });
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.paper-copy img')].map((i) => [i.naturalWidth, i.src === document.querySelector('.label-view img').src]));
+    assert.deepEqual(shown, [[320, true]], 'the same picture as on the screen');
+    await view.locator('select').selectOption('50x80');
+    await page.waitForFunction(() => document.querySelector('.label-view img').naturalHeight === 640);
+    await view.locator('button:text-is("Print")').click();
+    await page.waitForFunction(() => window.asked === 2);
+    assert.deepEqual(await paper(page), { pages: 1, size: '50x80' });
+    const [doc] = await saved(page, () => view.locator('button:text-is("Save as PDF")').click());
+    assert.equal(doc.name, 'STSO-Violin-7-50x80mm.pdf');
+    await view.locator('button:text-is("Close")').click();
+    await view.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.paper-copy').count(), 0, 'the page prints as itself again');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('prints a whole section, and says so when no print window opens', async (t) => {
+    const page = await open(t, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    if (!page) return;
+    await printer(page, true);
+    const total = await page.locator('.roll-label').count();
+    assert.equal((await page.textContent('#lb-now')).trim(), `Print ${total} labels`);
+    await page.click('#lb-now');
+    await page.waitForFunction(() => window.asked === 1);
+    assert.deepEqual(await paper(page), { pages: total, size: '40x30' });
+
+    // A computer whose window has no printing, such as an app that shows web pages
+    const desk = await open(t);
+    await printer(desk, false);
+    await desk.click('#lb-now');
+    await desk.waitForSelector('#lb-say:has-text("No print window opened here.")');
+    const view = await choose(desk, 'Violin-7');
+    await view.locator('button:text-is("Print")').click();
+    await view.locator('.label-say:has-text("No print window opened here.")').waitFor();
+    assert.match(await view.locator('.label-say').textContent(), /Or save it as a PDF\.$/);
+    assert.equal(await desk.locator('.paper-copy').count(), 0);
+    await desk.keyboard.press('Escape');
+    await view.waitFor({ state: 'detached' });
+    await desk.selectOption('#lb-way', 'sheet');
+    await desk.click('#lb-print');
+    await desk.waitForSelector('#lb-say:has-text("No print window opened here.")');
+    assert.deepEqual([...page.problems, ...desk.problems], []);
   });
 
   it('fits every section on every roll, with a code no smaller than phones can read', async (t) => {

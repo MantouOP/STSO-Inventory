@@ -3,13 +3,14 @@
    The holders and the loan register come with POST me/data for committee
    members (docs/LOGIN_API.md). Nothing here can change the data. */
 
-import { esc, ICON, money, num, plural, downloadCSV, $ } from '../ui.js';
+import { esc, ICON, money, num, plural, downloadCSV, toast, $ } from '../ui.js';
 import { fmtDate } from '../rules.js';
 import { store, loadData } from '../api.js';
 import { dataNotice, skeleton } from '../pieces.js';
 import { redraw } from '../redraw.js';
 import { perMonth, columns, bars } from '../chart.js';
 import { labels, labelInput, labelAction } from '../labels.js';
+import { askToPrint, NO_PRINTER } from '../slip.js';
 
 const TABS = [['overview', 'Overview'], ['requests', 'Requests'], ['onloan', 'On loan'], ['register', 'Loan register'], ['instruments', 'Instruments'], ['labels', 'Case labels']];
 const C = { tab: 'overview', q: '', filter: 'all', from: '' };
@@ -177,7 +178,7 @@ function dashboard() {
       </div>
       <div class="dash-actions no-print">
         ${m ? `<span class="quiet">As of ${fmtDate(m.today)}</span>` : ''}
-        <button class="btn" type="button" id="c-refresh" data-action="refresh"${store.busy ? ' disabled aria-busy="true"' : ''}>${ICON.refresh}Refresh</button>
+        <button class="btn" type="button" id="c-refresh" data-action="refresh"${store.busy ? ' disabled aria-busy="true"' : ''}>${ICON.refresh}${store.busy ? 'Refreshing…' : 'Refresh'}</button>
       </div>
     </header>
     ${dataNotice(store)}
@@ -214,9 +215,9 @@ export default {
   onAction(action, el) {
     if (action === 'tab') { C.tab = el.dataset.tab; C.q = ''; C.filter = el.dataset.filterTo || 'all'; redraw(); const b = $(`#view .tab-btn[data-tab="${C.tab}"]`); if (b) b.focus(); window.scrollTo({ top: 0 }); }
     if (action === 'filter') { C.filter = el.dataset.filter; redraw(); const b = $(`#view [data-filter="${C.filter}"]`); if (b) b.focus(); }
-    if (action === 'refresh') loadData();
+    if (action === 'refresh') loadData().then(() => { if (store.m && !store.refreshFailed) toast('These records are up to date'); });
     if (action === 'csv') csv(el.dataset.csv);
-    if (action === 'print') window.print();
+    if (action === 'print') askToPrint().then((opened) => { if (!opened) toast(NO_PRINTER, 9000); });
     labelAction(action, el);
   },
 };
