@@ -42,6 +42,11 @@ CREATE OR REPLACE PACKAGE stso_todo AS
     -- a plain message for an Oracle error
     FUNCTION friendly (p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2) RETURN VARCHAR2;
 
+    -- From 18_club_loans.sql, which is optional: the club that has this instrument now,
+    -- or NULL, and 'Y' when its section is not lent to students
+    FUNCTION club_with       (p_code IN VARCHAR2) RETURN VARCHAR2;
+    FUNCTION stays_at_school (p_code IN VARCHAR2) RETURN VARCHAR2;
+
     -- the To do list as HTML, for the APEX Dynamic Content region
     FUNCTION render RETURN CLOB;
 
@@ -220,6 +225,30 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         RETURN 'The database did not accept this: ' || v_first;
     END friendly;
 
+    -- One value about one instrument. Without 18 there is no such table, and no answer.
+    FUNCTION from_clubs (p_sql IN VARCHAR2, p_code IN VARCHAR2) RETURN VARCHAR2 IS
+        v_n     PLS_INTEGER;
+        v_text  VARCHAR2(400);
+    BEGIN
+        SELECT COUNT(*) INTO v_n FROM user_tables WHERE table_name = 'CLUB_LOAN_ITEM';
+        IF v_n > 0 THEN
+            EXECUTE IMMEDIATE p_sql INTO v_text USING p_code;
+        END IF;
+        RETURN v_text;
+    END from_clubs;
+
+    FUNCTION club_with (p_code IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN from_clubs('SELECT MAX(c.club_name) FROM club_loan_item ci JOIN club_loan c ON c.club_loan_id = ci.club_loan_id '
+                          || 'WHERE ci.returned_on IS NULL AND ci.instrument_code = :code', p_code);
+    END club_with;
+
+    FUNCTION stays_at_school (p_code IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN NVL(from_clubs('SELECT MAX(''Y'') FROM instrument i JOIN school_only_section o ON o.section_id = i.section_id '
+                              || 'WHERE i.instrument_code = :code', p_code), 'N');
+    END stays_at_school;
+
     -- ------------------------------------------------------------------
     -- render
     -- ------------------------------------------------------------------
@@ -233,6 +262,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         v_overdue   PLS_INTEGER;
         v_today     DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
         v_warn      VARCHAR2(4000);
+        v_club      VARCHAR2(400);
         v_held      PLS_INTEGER;
         v_asked     PLS_INTEGER;
         v_n         PLS_INTEGER;
@@ -334,8 +364,13 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 add('<li><b>' || esc(i.instrument_code) || '</b> ' || esc(i.brand) || ', ' || LOWER(i.condition_grade)
                     || CASE WHEN i.remark IS NOT NULL THEN '<span class="todo-remark">&ldquo;' || esc(i.remark) || '&rdquo;</span>' END
                     || '</li>');
-                IF i.out_now > 0 THEN
+                v_club := CASE WHEN i.out_now > 0 THEN club_with(i.instrument_code) END;
+                IF v_club IS NOT NULL THEN
+                    v_warn := v_warn || '<li>' || esc(i.instrument_code) || ' is with ' || esc(v_club) || '.</li>';
+                ELSIF i.out_now > 0 THEN
                     v_warn := v_warn || '<li>' || esc(i.instrument_code) || ' is already lent to someone else.</li>';
+                ELSIF stays_at_school(i.instrument_code) = 'Y' THEN
+                    v_warn := v_warn || '<li>' || esc(i.instrument_code) || ' stays at school and is not lent to students. Reject this request.</li>';
                 ELSIF i.condition_grade NOT IN ('Good', 'Fair') THEN
                     v_warn := v_warn || '<li>' || esc(i.instrument_code) || ' is ' || LOWER(i.condition_grade) || '.</li>';
                 END IF;
@@ -548,7 +583,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
         END IF;
 
-        -- Jobs of the optional migrations (12, 13, 15 and 16), which are installed after
+        -- Jobs of the optional migrations (12, 13, 15, 16 and 18), which are installed after
         -- this package. Each one answers for itself. When its package is not there the
         -- job falls through to "Unknown job.", which the page shows as "not installed".
         v_other := CASE
@@ -556,6 +591,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                        WHEN v_job LIKE 'login\_%' ESCAPE '\' THEN 'STSO_AUTH.TEACHER_AJAX'
                        WHEN v_job LIKE 'sign\_%'  ESCAPE '\' THEN 'STSO_SIGN.TEACHER_AJAX'
                        WHEN v_job LIKE 'store\_%' ESCAPE '\' THEN 'STSO_STORE.TEACHER_AJAX'
+                       WHEN v_job LIKE 'club\_%'  ESCAPE '\' THEN 'STSO_CLUBS.TEACHER_AJAX'
                    END;
         IF v_other IS NOT NULL THEN
             SELECT COUNT(*) INTO v_closed FROM user_objects

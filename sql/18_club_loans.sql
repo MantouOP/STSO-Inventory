@@ -438,11 +438,10 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
                     p_person_signature IN  VARCHAR2,
                     o_club_loan_id     OUT NUMBER)
     IS
-        TYPE t_codes IS TABLE OF VARCHAR2(20) INDEX BY VARCHAR2(20);
-        v_codes    t_codes;                      -- by code, so sorted: every lock is taken in that order
-        v_code     VARCHAR2(20);
-        v_real     instrument.instrument_code%TYPE;
+        TYPE t_rows IS TABLE OF instrument%ROWTYPE INDEX BY VARCHAR2(20);
+        v_rows     t_rows;                       -- by code, so sorted: every lock is taken in that order
         v_i        instrument%ROWTYPE;
+        v_code     VARCHAR2(20);
         v_why      VARCHAR2(400);
         v_club     VARCHAR2(400) := tidy(p_club);
         v_person   VARCHAR2(400) := tidy(p_person);
@@ -468,17 +467,17 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         LOOP
             v_code := SUBSTR(TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, v_k)), 1, 20);
             EXIT WHEN v_code IS NULL;
-            SELECT MAX(instrument_code) INTO v_real FROM instrument WHERE UPPER(instrument_code) = UPPER(v_code);
-            IF v_real IS NULL THEN
+            SELECT MAX(instrument_code) INTO v_i.instrument_code FROM instrument WHERE UPPER(instrument_code) = UPPER(v_code);
+            IF v_i.instrument_code IS NULL THEN
                 RAISE_APPLICATION_ERROR(-20605, v_code || ' is not in the instrument list.');
             END IF;
-            v_codes(v_real) := v_real;
-            IF v_codes.COUNT > c_most THEN
+            v_rows(v_i.instrument_code) := v_i;
+            IF v_rows.COUNT > c_most THEN
                 RAISE_APPLICATION_ERROR(-20605, 'One slip holds at most ' || c_most || ' instruments. Record the others on a second one.');
             END IF;
             v_k := v_k + 1;
         END LOOP;
-        IF v_codes.COUNT = 0 THEN
+        IF v_rows.COUNT = 0 THEN
             RAISE_APPLICATION_ERROR(-20605, 'Choose at least one instrument.');
         END IF;
 
@@ -493,22 +492,30 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
             RAISE_APPLICATION_ERROR(-20606, 'The signature of ' || v_person || ' is very short. Clear it and sign again, or leave the box empty.');
         END IF;
 
-        INSERT INTO club_loan (club_name, person, purpose, lent_on, first_due, due_date, terms_version,
-                               person_signature, lent_by, signed_at, signed_how, signature_path)
-        VALUES (v_club, v_person, v_purpose, v_from, v_until, v_until, c_terms,
-                p_person_signature, p_by, v_now, CASE WHEN p_signature IS NULL THEN 'Typed' ELSE 'Drawn' END, p_signature)
-        RETURNING club_loan_id INTO v_loan;
-
-        v_code := v_codes.FIRST;
+        -- Nobody else can lend them from here on.
+        v_code := v_rows.FIRST;
         WHILE v_code IS NOT NULL LOOP
             SELECT * INTO v_i FROM instrument WHERE instrument_code = v_code FOR UPDATE;
             v_why := not_free(v_i);
             IF v_why IS NOT NULL THEN
                 RAISE_APPLICATION_ERROR(-20605, v_why);
             END IF;
+            v_rows(v_code) := v_i;
+            v_code := v_rows.NEXT(v_code);
+        END LOOP;
+
+        INSERT INTO club_loan (club_name, person, purpose, lent_on, first_due, due_date, terms_version,
+                               person_signature, lent_by, signed_at, signed_how, signature_path)
+        VALUES (v_club, v_person, v_purpose, v_from, v_until, v_until, c_terms,
+                p_person_signature, p_by, v_now, CASE WHEN p_signature IS NULL THEN 'Typed' ELSE 'Drawn' END, p_signature)
+        RETURNING club_loan_id INTO v_loan;
+
+        v_code := v_rows.FIRST;
+        WHILE v_code IS NOT NULL LOOP
+            v_i := v_rows(v_code);
             INSERT INTO club_loan_item (club_loan_id, instrument_code, price_rm, condition_out)
-            VALUES (v_loan, v_code, v_i.price_rm, v_i.condition_grade);
-            v_code := v_codes.NEXT(v_code);
+            VALUES (v_loan, v_i.instrument_code, v_i.price_rm, v_i.condition_grade);
+            v_code := v_rows.NEXT(v_code);
         END LOOP;
         o_club_loan_id := v_loan;
     END lend;
@@ -592,8 +599,10 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
     -- One loan as the list shows it: open_object ... close_object is up to the caller.
     PROCEDURE write_loan (p_loan IN club_loan%ROWTYPE) IS
         v_today  DATE := TRUNC(now_myt);
+        v_out    PLS_INTEGER;
         v_cur    SYS_REFCURSOR;
     BEGIN
+        SELECT COUNT(*) INTO v_out FROM club_loan_item WHERE club_loan_id = p_loan.club_loan_id AND returned_on IS NULL;
         apex_json.write('club_loan_id', p_loan.club_loan_id);
         apex_json.write('club', p_loan.club_name);
         apex_json.write('person', p_loan.person);
@@ -605,7 +614,8 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         apex_json.write('moved_by', p_loan.moved_by, p_write_null => TRUE);
         apex_json.write('lent_by', p_loan.lent_by);
         apex_json.write('person_signed', p_loan.person_signature IS NOT NULL);
-        apex_json.write('days_late', GREATEST(0, v_today - p_loan.due_date));
+        apex_json.write('out_now', v_out);
+        apex_json.write('days_late', CASE WHEN v_out > 0 THEN GREATEST(0, v_today - p_loan.due_date) ELSE 0 END);
         OPEN v_cur FOR
             SELECT ci.instrument_code AS "code", s.section_name AS "section", i.brand AS "brand",
                    i.serial_no AS "serial_no", i.remark AS "remark", ci.price_rm AS "price_rm",
@@ -686,7 +696,12 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         v_id    NUMBER;
         v_by    teacher.full_name%TYPE;
         v_msg   VARCHAR2(400);
-        v_form  VARCHAR2(32767) := apex_application.g_x08;
+        v_form  CLOB := apex_application.g_x08;   -- club_lend and club_back send their form as JSON
+        v_club     VARCHAR2(1000);
+        v_person   VARCHAR2(1000);
+        v_purpose  VARCHAR2(1000);
+        v_from     VARCHAR2(40);
+        v_until    VARCHAR2(40);
         v_n     PLS_INTEGER := 0;
         v_left  PLS_INTEGER;
         v_loan  club_loan%ROWTYPE;
@@ -754,15 +769,20 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
 
         ELSIF v_job = 'club_lend' THEN
             need_name;
-            IF v_form IS NULL OR v_form IS NOT JSON THEN
-                RAISE_APPLICATION_ERROR(-20611, 'This page is out of date. Refresh it and try again.');
-            END IF;
-            lend(JSON_VALUE(v_form, '$.club' RETURNING VARCHAR2(1000)),
-                 JSON_VALUE(v_form, '$.person' RETURNING VARCHAR2(1000)),
-                 JSON_VALUE(v_form, '$.purpose' RETURNING VARCHAR2(1000)),
-                 SUBSTR(apex_application.g_x03, 1, 4000),
-                 JSON_VALUE(v_form, '$.from' RETURNING VARCHAR2(40)),
-                 JSON_VALUE(v_form, '$.until' RETURNING VARCHAR2(40)),
+            BEGIN
+                SELECT f.club, f.person, f.purpose, f.day_from, f.day_until
+                  INTO v_club, v_person, v_purpose, v_from, v_until
+                  FROM JSON_TABLE(v_form, '$'
+                           COLUMNS (club      VARCHAR2(1000) PATH '$.club',
+                                    person    VARCHAR2(1000) PATH '$.person',
+                                    purpose   VARCHAR2(1000) PATH '$.purpose',
+                                    day_from  VARCHAR2(40)   PATH '$.from',
+                                    day_until VARCHAR2(40)   PATH '$.until')) f;
+            EXCEPTION
+                WHEN NO_DATA_FOUND THEN   -- not JSON
+                    RAISE_APPLICATION_ERROR(-20611, 'This page is out of date. Refresh it and try again.');
+            END;
+            lend(v_club, v_person, v_purpose, SUBSTR(apex_application.g_x03, 1, 4000), v_from, v_until,
                  v_by, apex_application.g_x04, SUBSTR(apex_application.g_x07, 1, 400), apex_application.g_x09, v_id);
             COMMIT;
             need_loan;
@@ -773,16 +793,13 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         ELSIF v_job = 'club_back' THEN
             need_name;
             need_loan;
-            IF v_form IS NULL OR v_form IS NOT JSON THEN
-                RAISE_APPLICATION_ERROR(-20611, 'This page is out of date. Refresh it and try again.');
-            END IF;
-            FOR r IN (SELECT code, condition_in, note
+            FOR r IN (SELECT f.code, f.condition_now, f.what
                         FROM JSON_TABLE(v_form, '$[*]'
-                                 COLUMNS (code         VARCHAR2(20)  PATH '$.code',
-                                          condition_in VARCHAR2(12)  PATH '$.condition',
-                                          note         VARCHAR2(800) PATH '$.note'))
-                       ORDER BY code) LOOP
-                take_back(v_id, r.code, r.condition_in, r.note, v_by);
+                                 COLUMNS (code          VARCHAR2(20)  PATH '$.code',
+                                          condition_now VARCHAR2(12)  PATH '$.condition',
+                                          what          VARCHAR2(800) PATH '$.note')) f
+                       ORDER BY f.code) LOOP
+                take_back(v_id, r.code, r.condition_now, r.what, v_by);
                 v_n := v_n + 1;
                 v_msg := r.code;
             END LOOP;
