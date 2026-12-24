@@ -166,8 +166,8 @@ function slipOf(st, id) {
   return {
     loan_id: id, name: l.member, class_name: CLASSES[l.member], status: l.status, request_date: l.request,
     decided_by: l.by, decision_date: l.decided, paid_date: l.paid ? l.paidOn || l.decided : null,
-    signed_name: null, signed_at: null, how: null, signature: null, ...(a && a.by), erased_on: null,
-    adult: !!(a && a.adult), parent_name: null, parent_relation: null, parent_signed_at: null, parent_how: null, parent_signature: null, ...(a && a.parent), parent_erased_on: null,
+    signed_name: null, signed_at: null, how: null, signature: null, ...(a && a.by),
+    adult: !!(a && a.adult), parent_name: null, parent_relation: null, parent_signed_at: null, parent_how: null, parent_signature: null, ...(a && a.parent),
     due_date: a ? a.due : l.due, fee_rm: feeOf(st, id), changed: !!a && (a.due !== l.due || rows.some((r) => !items.some((i) => i.instrument_code === r.code))),
     terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
     items: items.map((i) => {

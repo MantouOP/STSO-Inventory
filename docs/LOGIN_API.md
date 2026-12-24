@@ -100,17 +100,17 @@ Fields: `token`, `loan_id`. Everything on the printed slip (`loanSlip` in `web/j
 {
   "ok": true, "loan_id": 137, "name": "…", "class_name": "4 Amanah", "status": "Approved",
   "request_date": "2026-12-23", "decided_by": "Tan Mei Ling", "decision_date": "2026-12-24", "paid_date": null,
-  "signed_name": "…", "signed_at": "2026-12-23T10:11:12+08:00", "how": "Drawn", "signature": "M12 80L14 78…", "erased_on": null,
+  "signed_name": "…", "signed_at": "2026-12-23T10:11:12+08:00", "how": "Drawn", "signature": "M12 80L14 78…",
   "adult": false, "parent_name": "…", "parent_relation": "Mother", "parent_signed_at": "2026-12-23T10:14:02+08:00",
-  "parent_how": "Drawn", "parent_signature": "M20 90L31 77…", "parent_erased_on": null,
+  "parent_how": "Drawn", "parent_signature": "M20 90L31 77…",
   "due_date": "2027-03-31", "fee_rm": 20, "changed": false,
-  "terms": { "version": "2027-2", "en": "Introduction\nOwnership: …\nUse: …", "ms": "Pengenalan\nPemilikan: …\nKegunaan: …" },
+  "terms": { "version": "2027-3", "en": "Introduction\nOwnership: …\nUse: …", "ms": "Pengenalan\nPemilikan: …\nKegunaan: …" },
   "items": [ { "instrument_code": "Cello-1", "price_rm": 3500, "condition": "Good", "section_name": "Cello", "brand": "…", "serial_no": "…",
                "borrow_date": null, "return_date": null, "returned_to": null } ],
   "message": null
 }
 ```
-- `how` is `Drawn` or `Typed`. `signature` is null when the name was typed, or once the drawing is deleted (then `erased_on` has the date). The same goes for the `parent_` fields, which are all null until a parent or guardian has signed on the website. `adult` is true when the student said they are 18 or older.
+- `how` is `Drawn` or `Typed`. `signature` is null when the name was typed. The same goes for the `parent_` fields, which are all null until a parent or guardian has signed on the website. `adult` is true when the student said they are 18 or older.
 - `terms`, `due_date` and the `instrument_code`, `price_rm` and `condition` of the `items` are what was on the slip at the moment of signing, whatever changed later. `changed` is true when the request no longer has the instruments or the return date that were signed for.
 - `fee_rm` is the fee that was paid, or else what it is now. The other values are always the present ones.
 - A request that nobody signed on the website: `signed_name`, `signed_at`, `how` and `signature` are null, and the agreement, instruments, prices and return date are those of now. The slip can then be printed and signed by hand.
@@ -161,4 +161,4 @@ Teacher messages are plain English, for example "Lim Jia Hui already has a login
 
 Tests go in `sql/14_login_tests.sql`, in the same style as `10_committee_tests.sql`, with no ORDS calls.
 
-In `sql/15_loan_signature.sql`: `loan_terms` (every version of the loan agreement), `loan_agreement` (one signed slip per request), `loan_agreement_item` (its instruments, with the price and the condition on the day), `loan_agreement_parent` (the parent or guardian who signed too), and the package `stso_sign`. The drawings are emptied 90 days after everything on the request is back, or after it was turned down (`c_keep_days`). Who signed, when and what they agreed to is kept with the loan.
+In `sql/15_loan_signature.sql`: `loan_terms` (every version of the loan agreement), `loan_agreement` (one signed slip per request), `loan_agreement_item` (its instruments, with the price and the condition on the day), `loan_agreement_parent` (the parent or guardian who signed too), and the package `stso_sign`. Signed slips, with their drawings, are kept for good: triggers refuse every change and deletion, except when a waiting request is withdrawn.

@@ -123,9 +123,9 @@ function slipOf(id) {
   if (!l) no('That request no longer exists. Refresh the list.');
   return { loan_id: l.loan, name: l.name, class_name: l.class_name, status: own.every((x) => x.ret) ? 'Closed' : l.status,
     request_date: l.request, decided_by: l.by, decision_date: l.decided, paid_date: l.paid,
-    signed_name: l.how && l.name, signed_at: l.how && `${l.request}T16:20:05+08:00`, how: l.how, signature: l.how === 'Drawn' ? scribble(l.seed) : null, erased_on: null,
+    signed_name: l.how && l.name, signed_at: l.how && `${l.request}T16:20:05+08:00`, how: l.how, signature: l.how === 'Drawn' ? scribble(l.seed) : null,
     parent_name: l.parent && l.parent.name, parent_signed_at: l.parent && `${l.request}T16:24:40+08:00`, parent_how: l.parent && l.parent.how,
-    parent_signature: l.parent?.how === 'Drawn' ? scribble(l.seed + 2.6) : null, parent_erased_on: null, parent_relation: l.parent && l.parent.relation, adult: l.adult,
+    parent_signature: l.parent?.how === 'Drawn' ? scribble(l.seed + 2.6) : null, parent_relation: l.parent && l.parent.relation, adult: l.adult,
     due_date: l.due, fee_rm: feeOf(l), terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
     items: own.map((x) => { const i = find(x.code); return { instrument_code: x.code, price_rm: i.price_rm, section_name: i.section, brand: i.brand, serial_no: i.serial_no, condition: i.condition, borrow_date: x.borrow, return_date: x.ret, returned_to: x.returned_to }; }) };
 }

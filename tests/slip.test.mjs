@@ -44,8 +44,8 @@ const LONG = 'Muhammad Khairul Hafizuddin Syahmi bin Megat Abdul Rahman Nasution
 const FULL = {
   loan_id: 1042, name: LONG, class_name: '5 Cemerlang', status: 'Approved', changed: true,
   request_date: '2026-12-22', decided_by: LONG, decision_date: '2026-12-23', paid_date: '2026-12-24', due_date: '2027-12-31', fee_rm: 20,
-  signed_name: LONG, signed_at: '2026-12-22T16:20:05+08:00', how: 'Drawn', signature: INK, erased_on: null,
-  parent_name: LONG, parent_relation: 'Guardian', parent_signed_at: '2026-12-22T16:24:40+08:00', parent_how: 'Drawn', parent_signature: INK, parent_erased_on: null, adult: false,
+  signed_name: LONG, signed_at: '2026-12-22T16:20:05+08:00', how: 'Drawn', signature: INK,
+  parent_name: LONG, parent_relation: 'Guardian', parent_signed_at: '2026-12-22T16:24:40+08:00', parent_how: 'Drawn', parent_signature: INK, adult: false,
   terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
   items: ['BaritoneSaxophone-108', 'DoubleFrenchHorn-12'].map((code) => ({ instrument_code: code, section_name: 'Double French Horn', brand: 'Yamaha Custom YHR-871D Triumph', serial_no: 'YHR-2026-0004711-B', condition: 'Damaged', price_rm: 12345.67, borrow_date: '2026-12-24', return_date: '2027-12-30', returned_to: LONG })),
 };

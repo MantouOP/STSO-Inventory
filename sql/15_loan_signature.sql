@@ -37,9 +37,8 @@
 --
 -- PERSONAL DATA: a signature is personal data. Only the shape of the ink is
 -- kept, never the speed or the pressure. Only the student and the teachers
--- can see it. The drawings are emptied c_keep_days after everything on the
--- request is back (or it was turned down). purge_drawings runs whenever a
--- student signs and whenever a teacher opens the To do list.
+-- can see it. STSO keeps signed slips for good, as its record of who took
+-- what: the trg_..._keep triggers let nobody change or delete one.
 -- =====================================================================
 
 DECLARE
@@ -82,16 +81,14 @@ CREATE TABLE loan_agreement (
     signed_at       DATE            NOT NULL,
     signed_how      VARCHAR2(5)     NOT NULL,
     signature_path  VARCHAR2(4000),
-    erased_on       DATE,
     due_date        DATE            NOT NULL,
     fee_rm          NUMBER(6,2)     NOT NULL,
     adult           CHAR(1)         DEFAULT 'N' NOT NULL,
     CONSTRAINT pk_loan_agreement  PRIMARY KEY (loan_id),
     CONSTRAINT ck_agreement_adult CHECK (adult IN ('Y', 'N')),
     CONSTRAINT ck_agreement_how   CHECK (signed_how IN ('Drawn', 'Typed')),
-    CONSTRAINT ck_agreement_path  CHECK ((signed_how = 'Typed' AND signature_path IS NULL AND erased_on IS NULL)
-                                      OR (signed_how = 'Drawn' AND signature_path IS NOT NULL AND erased_on IS NULL)
-                                      OR (signed_how = 'Drawn' AND signature_path IS NULL AND erased_on IS NOT NULL)),
+    CONSTRAINT ck_agreement_path  CHECK ((signed_how = 'Typed' AND signature_path IS NULL)
+                                      OR (signed_how = 'Drawn' AND signature_path IS NOT NULL)),
     CONSTRAINT fk_agreement_loan  FOREIGN KEY (loan_id) REFERENCES loan (loan_id) ON DELETE CASCADE,
     CONSTRAINT fk_agreement_terms FOREIGN KEY (terms_version) REFERENCES loan_terms (terms_version)
 )~');
@@ -115,13 +112,11 @@ CREATE TABLE loan_agreement_parent (
     signed_at       DATE               NOT NULL,
     signed_how      VARCHAR2(5)        NOT NULL,
     signature_path  VARCHAR2(4000),
-    erased_on       DATE,
     CONSTRAINT pk_agreement_parent      PRIMARY KEY (loan_id),
     CONSTRAINT ck_parent_relation       CHECK (relation IN ('Mother', 'Father', 'Guardian')),
     CONSTRAINT ck_parent_how            CHECK (signed_how IN ('Drawn', 'Typed')),
-    CONSTRAINT ck_parent_path           CHECK ((signed_how = 'Typed' AND signature_path IS NULL AND erased_on IS NULL)
-                                            OR (signed_how = 'Drawn' AND signature_path IS NOT NULL AND erased_on IS NULL)
-                                            OR (signed_how = 'Drawn' AND signature_path IS NULL AND erased_on IS NOT NULL)),
+    CONSTRAINT ck_parent_path           CHECK ((signed_how = 'Typed' AND signature_path IS NULL)
+                                            OR (signed_how = 'Drawn' AND signature_path IS NOT NULL)),
     CONSTRAINT fk_agreement_parent_loan FOREIGN KEY (loan_id) REFERENCES loan_agreement (loan_id) ON DELETE CASCADE
 )~');
 
@@ -135,7 +130,7 @@ END;
 -- compares them). A version that is already here is left alone.
 -- ---------------------------------------------------------------------
 INSERT INTO loan_terms (terms_version, text_en, text_ms)
-SELECT '2027-2',
+SELECT '2027-3',
        'This agreement is between the Symphony Orchestra Club of SMJK Sam Tet, Ipoh (STSO) and the student named on this slip (the borrower). It covers every instrument on this slip, with its case, bow and other parts.' || CHR(10) ||
        'Ownership: The instruments belong to STSO at all times. The borrower may not sell, pawn, lend or give them to anyone else.' || CHR(10) ||
        'Use: The borrower has special permission to take the instruments home to practise. They may be used only for that and for STSO rehearsals, lessons and performances.' || CHR(10) ||
@@ -146,7 +141,7 @@ SELECT '2027-2',
        'Return: The borrower must return every instrument on or before the return date on this slip without being asked, in good condition and with no parts missing. The loan ends only when a teacher has checked the instrument and recorded its return.' || CHR(10) ||
        'Early return: STSO may take back the loan at any time, for example for a stock check, a performance or a repair. The borrower must then return the instruments by the date STSO gives.' || CHR(10) ||
        'Late return and breach: If the borrower returns an instrument late or breaks this agreement, STSO may end the loan at once and refuse new requests. The borrower stays responsible for the instruments until they are returned.' || CHR(10) ||
-       'Personal data: STSO uses the names and signatures on this slip and the borrower''s class only to manage this loan. The website deletes the drawings of the signatures 90 days after the loan is over. Anyone named on this slip may ask a teacher to see or correct their data. The parent or guardian agrees to this for a borrower under 18.' || CHR(10) ||
+       'Personal data: STSO uses the names and signatures on this slip and the borrower''s class only to manage this loan and to keep a record of it. The signed slip is kept permanently as a record of STSO, also after the loan is over. Anyone named on this slip may ask a teacher to see or correct their data. The parent or guardian agrees to this for a borrower under 18.' || CHR(10) ||
        'Electronic signature: Whoever signs on the STSO website agrees to sign electronically. A signature drawn or typed there counts the same as one on paper.' || CHR(10) ||
        'Parent or guardian: If the borrower is under 18, a parent or guardian must also sign before the instruments are collected. By signing, they accept this agreement and promise, as a debt of their own, to pay STSO for any loss, damage or fee under it.' || CHR(10) ||
        'Law and language: The laws of Malaysia apply to this agreement. If the two languages differ, the Bahasa Malaysia text is followed.',
@@ -160,19 +155,52 @@ SELECT '2027-2',
        'Pemulangan: Peminjam mesti memulangkan setiap instrumen pada atau sebelum tarikh pemulangan pada slip ini tanpa perlu diminta, dalam keadaan yang baik dan tanpa kehilangan mana-mana bahagian. Pinjaman tamat hanya selepas guru memeriksa instrumen dan merekodkan pemulangannya.' || CHR(10) ||
        'Penarikan balik: STSO berhak menarik balik peminjaman pada bila-bila masa, contohnya untuk penyemakan stok, persembahan atau pembaikan. Peminjam mesti memulangkan instrumen pada tarikh yang ditetapkan oleh STSO.' || CHR(10) ||
        'Kelewatan dan pelanggaran: Jika peminjam lewat memulangkan instrumen atau melanggar perjanjian ini, STSO boleh menamatkan pinjaman serta-merta dan menolak permohonan baharu. Peminjam kekal bertanggungjawab terhadap instrumen sehingga instrumen dipulangkan.' || CHR(10) ||
-       'Data peribadi: STSO menggunakan nama dan tandatangan pada slip ini serta kelas peminjam hanya untuk menguruskan pinjaman ini. Imej tandatangan dipadamkan dari laman web 90 hari selepas pinjaman tamat. Sesiapa yang namanya tertera pada slip ini boleh meminta guru menunjukkan atau membetulkan datanya. Bagi peminjam di bawah 18 tahun, ibu bapa atau penjaga bersetuju bagi pihaknya.' || CHR(10) ||
+       'Data peribadi: STSO menggunakan nama dan tandatangan pada slip ini serta kelas peminjam hanya untuk menguruskan pinjaman ini dan menyimpan rekodnya. Slip yang telah ditandatangani disimpan secara kekal sebagai rekod STSO, termasuk selepas pinjaman tamat. Sesiapa yang namanya tertera pada slip ini boleh meminta guru menunjukkan atau membetulkan datanya. Bagi peminjam di bawah 18 tahun, ibu bapa atau penjaga bersetuju bagi pihaknya.' || CHR(10) ||
        'Tandatangan elektronik: Sesiapa yang menandatangani di laman web STSO bersetuju menandatangani secara elektronik. Tandatangan yang dilukis atau ditaip di situ sama kesannya dengan tandatangan di atas kertas.' || CHR(10) ||
        'Ibu bapa atau penjaga: Jika peminjam berumur di bawah 18 tahun, ibu bapa atau penjaga mesti turut menandatangani sebelum instrumen diambil. Dengan menandatanganinya, mereka menerima perjanjian ini dan berjanji, sebagai hutang mereka sendiri, untuk membayar STSO bagi sebarang kehilangan, kerosakan atau bayaran di bawahnya.' || CHR(10) ||
        'Undang-undang dan bahasa: Perjanjian ini tertakluk kepada undang-undang Malaysia. Jika terdapat perbezaan antara kedua-dua bahasa, teks Bahasa Malaysia diguna pakai.'
   FROM dual
- WHERE NOT EXISTS (SELECT 1 FROM loan_terms WHERE terms_version = '2027-2');
+ WHERE NOT EXISTS (SELECT 1 FROM loan_terms WHERE terms_version = '2027-3');
 COMMIT;
+
+-- ---------------------------------------------------------------------
+-- A signed slip is a record: nobody changes it, and it is deleted only
+-- together with a request that is withdrawn. trg_loan_rules (02) allows that
+-- while a request is waiting, and notes in stso_trg_ctx which one it is.
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE TRIGGER trg_agreement_keep
+BEFORE UPDATE OR DELETE ON loan_agreement
+FOR EACH ROW
+BEGIN
+    IF UPDATING OR NOT stso_trg_ctx.g_deleting_loan_ids.EXISTS(:OLD.loan_id) THEN
+        RAISE_APPLICATION_ERROR(-20403, 'A signed slip is a record. It cannot be changed or deleted.');
+    END IF;
+END trg_agreement_keep;
+/
+
+CREATE OR REPLACE TRIGGER trg_agreement_item_keep
+BEFORE UPDATE OR DELETE ON loan_agreement_item
+FOR EACH ROW
+BEGIN
+    IF UPDATING OR NOT stso_trg_ctx.g_deleting_loan_ids.EXISTS(:OLD.loan_id) THEN
+        RAISE_APPLICATION_ERROR(-20403, 'A signed slip is a record. It cannot be changed or deleted.');
+    END IF;
+END trg_agreement_item_keep;
+/
+
+CREATE OR REPLACE TRIGGER trg_agreement_parent_keep
+BEFORE UPDATE OR DELETE ON loan_agreement_parent
+FOR EACH ROW
+BEGIN
+    IF UPDATING OR NOT stso_trg_ctx.g_deleting_loan_ids.EXISTS(:OLD.loan_id) THEN
+        RAISE_APPLICATION_ERROR(-20403, 'A signed slip is a record. It cannot be changed or deleted.');
+    END IF;
+END trg_agreement_parent_keep;
+/
 
 CREATE OR REPLACE PACKAGE stso_sign AS
     -- the agreement students sign now (TERMS.version in web/js/agreement.js)
-    c_terms      CONSTANT VARCHAR2(12) := '2027-2';
-    -- how long a drawing is kept once the loan is over (KEEP_DAYS in web/js/agreement.js)
-    c_keep_days  CONSTANT PLS_INTEGER  := 90;
+    c_terms  CONSTANT VARCHAR2(12) := '2027-3';
 
     -- 'Y' when the text is a drawing that could be a signature
     FUNCTION drawing_ok (p_signature IN VARCHAR2) RETURN VARCHAR2;
@@ -208,9 +236,6 @@ CREATE OR REPLACE PACKAGE stso_sign AS
                               p_signature IN  VARCHAR2,
                               p_agree     IN  VARCHAR2,
                               o_error     OUT VARCHAR2);
-
-    -- Empties the drawings that are past their time. Does not commit.
-    PROCEDURE purge_drawings;
 
     -- ORDS handlers, used like the api_* functions of stso_auth (13)
     FUNCTION api_request   (p_token IN VARCHAR2, p_codes IN VARCHAR2, p_due_month IN VARCHAR2,
@@ -409,43 +434,6 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             o_error := c_once;
     END sign_as_parent;
 
-    PROCEDURE purge_drawings IS
-        v_today  DATE := TRUNC(stso_auth.now_myt);
-        v_before DATE := v_today - c_keep_days;
-    BEGIN
-        FOR r IN (SELECT l.loan_id
-                    FROM loan l
-                   WHERE ((l.status = 'Rejected' AND l.decision_date < v_before)
-                       OR (l.status = 'Closed'
-                           AND l.decision_date < v_before
-                           AND NOT EXISTS (SELECT 1
-                                             FROM loan_item li
-                                            WHERE li.loan_id = l.loan_id
-                                              AND li.return_date >= v_before)))
-                     AND (EXISTS (SELECT 1 FROM loan_agreement a
-                                   WHERE a.loan_id = l.loan_id AND a.signature_path IS NOT NULL)
-                       OR EXISTS (SELECT 1 FROM loan_agreement_parent g
-                                   WHERE g.loan_id = l.loan_id AND g.signature_path IS NOT NULL)))
-        LOOP
-            UPDATE loan_agreement
-               SET signature_path = NULL, erased_on = v_today
-             WHERE loan_id = r.loan_id AND signature_path IS NOT NULL;
-            UPDATE loan_agreement_parent
-               SET signature_path = NULL, erased_on = v_today
-             WHERE loan_id = r.loan_id AND signature_path IS NOT NULL;
-        END LOOP;
-    END purge_drawings;
-
-    -- The purge must never stop a student from borrowing or a teacher from working.
-    PROCEDURE purge_quietly IS
-    BEGIN
-        purge_drawings;
-        COMMIT;
-    EXCEPTION
-        WHEN OTHERS THEN
-            ROLLBACK;
-    END purge_quietly;
-
     -- =================================================================
     -- JSON
     -- =================================================================
@@ -472,13 +460,12 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         END write_day;
 
         PROCEDURE write_ink (p_before IN VARCHAR2, p_name IN VARCHAR2, p_at IN DATE, p_how IN VARCHAR2,
-                             p_path IN VARCHAR2, p_erased IN DATE) IS
+                             p_path IN VARCHAR2) IS
         BEGIN
             apex_json.write(CASE p_before WHEN 'parent_' THEN 'parent_name' ELSE 'signed_name' END, p_name, p_write_null => TRUE);
             apex_json.write(p_before || 'signed_at', TO_CHAR(p_at, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"'), p_write_null => TRUE);
             apex_json.write(p_before || 'how', p_how, p_write_null => TRUE);
             apex_json.write(p_before || 'signature', p_path, p_write_null => TRUE);
-            write_day(p_before || 'erased_on', p_erased);
         END write_ink;
     BEGIN
         SELECT * INTO v_l FROM loan WHERE loan_id = p_loan_id;
@@ -524,8 +511,8 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         apex_json.write('decided_by', v_teacher, p_write_null => TRUE);
         write_day('decision_date', v_l.decision_date);
         write_day('paid_date', v_paid);
-        write_ink('', v_a.signed_name, v_a.signed_at, v_a.signed_how, v_a.signature_path, v_a.erased_on);
-        write_ink('parent_', v_g.full_name, v_g.signed_at, v_g.signed_how, v_g.signature_path, v_g.erased_on);
+        write_ink('', v_a.signed_name, v_a.signed_at, v_a.signed_how, v_a.signature_path);
+        write_ink('parent_', v_g.full_name, v_g.signed_at, v_g.signed_how, v_g.signature_path);
         apex_json.write('parent_relation', v_g.relation, p_write_null => TRUE);
         apex_json.write('adult', NVL(v_a.adult, 'N') = 'Y');
         write_day('due_date', NVL(v_a.due_date, v_l.due_date));
@@ -601,7 +588,6 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         IF g_msg IS NULL THEN
             COMMIT;
             g_status := 201;
-            purge_quietly;
         ELSE
             ROLLBACK;
             g_status := 400;
@@ -714,7 +700,6 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         v_loan := TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR);
 
         IF v_job = 'sign_list' THEN
-            purge_quietly;
             OPEN v_items FOR
                 SELECT a.loan_id AS "loan_id", a.signed_name AS "signed_name", a.signed_how AS "how",
                        TO_CHAR(a.signed_at, 'YYYY-MM-DD HH24:MI') AS "signed_at",

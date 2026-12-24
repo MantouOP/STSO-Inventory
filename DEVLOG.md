@@ -40,6 +40,17 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-24 — Signed slips are kept for good
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/sign-and-scan`, draft PR #7. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle `15` [ ] (changed, nothing of it was live) · APEX **new** `stso-slip.js` [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/15`, `sql/17`, `web/js/agreement.js`, `web/js/signform.js`, `web/js/slip.js` = `apex/stso-slip.js`, `web/js/demo.js`, `tests/**`, `AGENTS.md`, `docs/LOGIN_API.md`
+- **Summary & Rationale:**
+  - The drawings of the signatures were deleted 90 days after a loan. The orchestra wants them as a permanent record, so that is gone.
+  - Nobody can change or delete a signed slip any more, not even by hand in SQL Workshop (error `-20403`). Only a request that is withdrawn while it waits takes its slip with it.
+  - The agreement and the borrowing form now say that the signed slip is kept permanently. New words, so a new version: `2027-3`. Nobody had signed the one before.
+- **Verification:** `tests/sign`, `slip`, `sql-rules` and the browser tests pass. On Oracle: a slip of four years ago is still complete, and every change or deletion is refused (S07, S08).
+
 ### 2026-12-24 — A proper loan slip and agreement, a parent's signature, label printing, and every button checked
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `feat/sign-and-scan`, draft PR #7. Not merged, not deployed.
@@ -66,7 +77,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Files Changed:** `sql/15_loan_signature.sql`, `sql/16_store_checks.sql`, `sql/17_sign_and_store_tests.sql` (new), `sql/00`, `sql/10`, `sql/13`, `sql/14`, `web/js/promise.js`, `web/js/sign.js` (new), `web/js/pages/borrow.js`, `web/js/pages/status.js`, `web/js/demo.js`, `apex/stso-scan.js` (new), `apex/stso-teachers.js`, `apex/stso.css`, `tests/oracle/**`, `.github/workflows/oracle.yml` (new), `tests/**`, `README.md`, `AGENTS.md`, `docs/LOGIN_API.md`, `docs/SCANNER.md` (new), `docs/TEACHERS_GUIDE.md`
 - **Summary & Rationale:**
   - **Students sign.** Borrowing has a third step, **Sign**: the instruments with their prices, the return date and the fee, the promise from the paper form (in plain English, or in Malay as printed), a box to sign in with a finger, and a tick to agree. Who can't draw types their full name. The student sees what they signed under **My Request**. The teacher sees the signature on the card and can print the slip. A change after signing is marked.
-  - **What is kept:** the shape of the drawing, never how fast or hard it was drawn. It is deleted 90 days after the loan is over. The words, the date, the instruments and the prices stay with the loan.
+  - **What is kept:** the shape of the drawing, never how fast or hard it was drawn. It stays with the loan, like the words, the date, the instruments and the prices (first it was deleted 90 days after the loan, see the entry above).
   - **Scan a label.** Teachers point their phone at the QR code on a case (or type `violin 9`) and hand the instrument over, take it back, report damage, or record a repair and its cost. **Stock check** counts the store: every scan is a tick, and several teachers can count together. Without a signal the ticks wait on the phone. At the end there is a list of what was not found, by section, to print. The QR reader is our own code, and the camera's picture never leaves the phone.
   - **Outside the graded design.** `15` and `16` only add tables, like `12` and `13`. The 8-table design still builds and passes its tests without them, and the apps then work as before.
   - **The SQL is tested for real.** Until now the tests only read the SQL files. `tests/oracle/run.sh` builds everything in a throw-away Oracle Database Free, runs all test scripts, presses every teacher button and sends every website form, installs every migration a second time (nothing may be lost), drops everything (nothing may stay behind), and does it again with the big data of `11`. It takes about 3 minutes and runs by itself when `sql/` changes. It found one real fault before anybody could hit it: `16` did not compile, because SQL cannot call a private function of a package.

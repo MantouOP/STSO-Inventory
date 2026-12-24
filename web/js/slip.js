@@ -106,14 +106,10 @@ export function loanSlip(s) {
     el('dl.paper-ref', el('div', el('dt', both('No. rujukan', 'Reference')), el('dd', ref))));
 
   const wide = (n, node) => { node.colSpan = n; return node; };
-  const mark = (d, how, name, erased) => {
-    if (d) return ink(d, name);
-    if (how === 'Typed') return el('span.paper-typed', name);
-    return erased ? el('span.paper-note', `Imej tandatangan dipadamkan / drawing deleted ${when(erased)}`) : null;
-  };
+  const mark = (d, how, name) => (d ? ink(d, name) : how === 'Typed' ? el('span.paper-typed', name) : null);
   const online = 'Laman web STSO / STSO website';
   const parent = s.parent_signed_at
-    ? [mark(s.parent_signature, s.parent_how, s.parent_name, s.parent_erased_on), s.parent_name, when(s.parent_signed_at), el('p.paper-note', `${RELATIONS[s.parent_relation] || ''}. ${online}`)]
+    ? [mark(s.parent_signature, s.parent_how, s.parent_name), s.parent_name, when(s.parent_signed_at), el('p.paper-note', `${RELATIONS[s.parent_relation] || ''}. ${online}`)]
     : s.adult ? [el('span.paper-note', 'Tidak perlu: peminjam menyatakan umurnya 18 tahun ke atas / not needed, the borrower says they are 18 or older'), '-', '-'] : [];
 
   const front = el('article.paper', letterhead(),
@@ -134,7 +130,7 @@ export function loanSlip(s) {
     el('p.paper-agree', inLang('ms', el('span', 'Saya telah membaca dan memahami perjanjian di halaman 2 dan bersetuju untuk mematuhinya.')),
       el('span.paper-gloss', 'I have read and understood the agreement on page 2 and I agree to be bound by it.')),
     el('div.paper-signs',
-      signature('Tandatangan peminjam', 'Borrower', mark(s.signature, s.how, s.signed_name, s.erased_on), signed ? s.signed_name : s.name, signed ? when(s.signed_at) : null,
+      signature('Tandatangan peminjam', 'Borrower', mark(s.signature, s.how, s.signed_name), signed ? s.signed_name : s.name, signed ? when(s.signed_at) : null,
         signed ? el('p.paper-note', online) : null),
       signature('Tandatangan ibu bapa atau penjaga', 'Parent or guardian, if under 18', ...parent),
       signature('Tandatangan guru', 'Teacher', null, decided ? s.decided_by : null)),

@@ -6,7 +6,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BOX, strokesOf, pack, isSigned, inkLength, smooth, signatureSvg } from '../web/js/sign.js';
-import { TERMS, KEEP_DAYS, agreementBlock } from '../web/js/agreement.js';
+import { TERMS, agreementBlock } from '../web/js/agreement.js';
 import { clausesOf } from '../web/js/slip.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -85,12 +85,21 @@ describe('signing for a loan', () => {
     for (const [e, m] of [['Loss and damage', 'Kehilangan dan kerosakan'], ['Personal data', 'Data peribadi'], ['Parent or guardian', 'Ibu bapa atau penjaga']]) {
       assert.ok(at(en, e) >= 0 && at(en, e) === at(ms, m), e);
     }
-    assert.ok(en.concat(ms).some(([, text]) => text.includes(`${KEEP_DAYS} days`)) && ms.some(([, text]) => text.includes(`${KEEP_DAYS} hari`)), 'and says how long a drawing is kept');
+    const about = (clauses, word) => clauses[at(clauses, word)][1];
+    assert.match(about(en, 'Personal data'), /kept permanently/, 'and says that the slip is kept');
+    assert.match(about(ms, 'Data peribadi'), /disimpan secara kekal/);
     assert.match(agreementBlock('ms', { ms: TERMS.ms.join('\n') }), /<b>Kehilangan dan kerosakan\.<\/b>/, 'an older version is shown the same way');
   });
 
-  it('both sides use the same version, and say the same about how long a drawing is kept', () => {
+  it('both sides use the same version', () => {
     assert.equal(SQL.match(/c_terms\s+CONSTANT VARCHAR2\(12\) := '([\w-]+)'/)[1], TERMS.version);
-    assert.equal(Number(SQL.match(/c_keep_days\s+CONSTANT PLS_INTEGER\s+:= (\d+)/)[1]), KEEP_DAYS);
+  });
+
+  it('a signed slip is kept for good: nothing in the database changes or deletes one', () => {
+    const code = SQL.replace(/--.*$/gm, '');
+    assert.doesNotMatch(code, /(UPDATE|DELETE FROM)\s+loan_agreement/i);
+    for (const table of ['loan_agreement', 'loan_agreement_item', 'loan_agreement_parent']) {
+      assert.match(code, new RegExp(`BEFORE UPDATE OR DELETE ON ${table}\\nFOR EACH ROW`), `${table} has a guard`);
+    }
   });
 });

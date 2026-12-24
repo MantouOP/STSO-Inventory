@@ -217,7 +217,7 @@ BEGIN
                UPDATE instrument SET price_rm = price_rm + 100, condition_grade = 'Fair' WHERE instrument_code = c;
                SELECT * INTO a FROM loan_agreement WHERE loan_id = l;
                IF a.terms_version <> stso_sign.c_terms OR a.signed_name <> 'Priya a/p Raj Kumar' OR a.signed_how <> 'Drawn'
-                  OR a.signature_path <> ink OR a.erased_on IS NOT NULL OR ABS(a.signed_at - stso_auth.now_myt) > 2/1440 THEN
+                  OR a.signature_path <> ink OR ABS(a.signed_at - stso_auth.now_myt) > 2/1440 THEN
                    fail('wrong name, time or drawing');
                END IF;
                SELECT fee_rm INTO n FROM rental_rate WHERE rate_code = 'SHORT';
@@ -295,38 +295,30 @@ BEGIN
                IF n <> 0 THEN fail('the slip is still there'); END IF;
            END;~');
 
-    expect_error('S07 the table itself refuses a drawing that vanished without a date', -2290,
+    expect_ok('S07 a signed slip cannot be changed or deleted, not even by hand',
         c_decl || q'~BEGIN
                ask(free_code);
-               UPDATE loan_agreement SET signature_path = NULL WHERE loan_id = l;
+               refused(-2290, 'INSERT INTO loan_agreement_parent (loan_id, full_name, relation, signed_at, signed_how) VALUES ('
+                              || l || ', ''Raj Kumar'', ''Father'', DATE ''2026-12-24'', ''Drawn'')');   -- drawn, but no drawing
+               stso_sign.sign_as_parent(l, stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'Father', ink, '1', err);
+               IF err IS NOT NULL THEN fail(err); END IF;
+               FOR r IN (SELECT COLUMN_VALUE AS name FROM sys.odcivarchar2list('loan_agreement', 'loan_agreement_item', 'loan_agreement_parent')) LOOP
+                   refused(-20403, 'DELETE FROM ' || r.name || ' WHERE loan_id = ' || l);
+                   refused(-20403, 'UPDATE ' || r.name || ' SET loan_id = loan_id WHERE loan_id = ' || l);
+               END LOOP;
+               refused(-20403, 'UPDATE loan_agreement SET signature_path = NULL WHERE loan_id = ' || l);
            END;~');
 
-    expect_ok('S08 the drawings are deleted 90 days after the loan is over, not sooner; the rest of the slip stays',
-        c_decl || q'~
-               FUNCTION drawing (p_loan NUMBER) RETURN VARCHAR2 IS
-                   v_state VARCHAR2(40);
-               BEGIN
-                   SELECT CASE WHEN x.signature_path IS NOT NULL AND (p.loan_id IS NULL OR p.signature_path IS NOT NULL) THEN 'kept'
-                               WHEN x.erased_on = today AND (p.loan_id IS NULL OR (p.erased_on = today AND p.signature_path IS NULL)) THEN 'deleted'
-                               ELSE 'only one of the two' END
-                     INTO v_state FROM loan_agreement x LEFT JOIN loan_agreement_parent p ON p.loan_id = x.loan_id
-                    WHERE x.loan_id = p_loan;
-                   RETURN v_state;
-               END drawing;
-           BEGIN
-               IF stso_sign.c_keep_days <> 90 THEN fail('the agreement says 90 days'); END IF;
-               old_loan(today - 91); n  := l;
-               old_loan(today - 90); n2 := l;
-               INSERT INTO loan (member_id, request_date, due_date) VALUES (8, today - 100, LAST_DAY(today)) RETURNING loan_id INTO l2;
-               INSERT INTO loan_agreement (loan_id, terms_version, signed_name, signed_at, signed_how, signature_path, due_date, fee_rm)
-               VALUES (l2, stso_sign.c_terms, 'Priya a/p Raj Kumar', today - 100, 'Drawn', ink, LAST_DAY(today), 20);
-               UPDATE loan SET status = 'Rejected', teacher_id = tea, decision_date = today - 91 WHERE loan_id = l2;
-               lend;
-               stso_sign.purge_drawings;
-               IF drawing(n) <> 'deleted' THEN fail('91 days: still there'); END IF;
-               IF drawing(n2) <> 'kept' THEN fail('90 days: deleted too soon'); END IF;
-               IF drawing(l2) <> 'deleted' THEN fail('turned down 91 days ago: still there'); END IF;
-               IF drawing(l) <> 'kept' THEN fail('deleted while the instrument is out'); END IF;
+    expect_ok('S08 signatures are kept for good: years later the slip is still complete',
+        c_decl || q'~BEGIN
+               old_loan(today - 1500);
+               sign_in(8, 'zt.priya@moe-dl.edu.my');
+               st := stso_sign.api_signature(tok, TO_CHAR(l));
+               IF st <> 200 THEN fail('the slip: ' || st); END IF;
+               j := last_json;
+               SELECT JSON_VALUE(j, '$.status') || ', ' || JSON_VALUE(j, '$.signature' RETURNING VARCHAR2(4000)) || ', '
+                      || JSON_VALUE(j, '$.parent_signature' RETURNING VARCHAR2(4000)) INTO v FROM dual;
+               IF NVL(v, '-') <> 'Closed, ' || ink || ', ' || ink THEN fail('after four years: ' || v); END IF;
            END;~');
 
     expect_ok('S09 students see their own slip, and nobody else''s',
@@ -405,7 +397,7 @@ BEGIN
                IF err IS NOT NULL THEN fail(err); END IF;
                SELECT * INTO g FROM loan_agreement_parent WHERE loan_id = l;
                IF g.full_name <> 'Raj Kumar a/l Suppiah' OR g.relation <> 'Father' OR g.signed_how <> 'Drawn' OR g.signature_path <> ink
-                  OR g.erased_on IS NOT NULL OR ABS(g.signed_at - stso_auth.now_myt) > 2/1440 THEN
+                  OR ABS(g.signed_at - stso_auth.now_myt) > 2/1440 THEN
                    fail('kept as ' || g.full_name || ', ' || g.relation || ', ' || g.signed_how);
                END IF;
 
