@@ -1,0 +1,19 @@
+/* The privacy notice and the credits: a black opening, then plain reading on white. */
+.opening { padding: calc(var(--top) + clamp(40px, 7vw, 110px)) var(--pad) clamp(48px, 7vw, 110px); background: #000; }
+.opening h1 { font-size: clamp(min(2.5rem, 10.4vw), 1rem + 5vw, 6rem); max-width: 12em; }
+.opening .big { margin-top: 30px; }
+
+.names { list-style: none; padding: 0; margin: clamp(40px, 6vw, 88px) 0; display: grid; gap: clamp(28px, 4vw, 56px); }
+.names b { display: block; margin-bottom: 14px; color: var(--gold); font-stretch: 125%; font-weight: 900; font-size: clamp(2.25rem, 0.6rem + 6.4vw, 7.5rem); letter-spacing: -0.05em; line-height: 0.92; text-wrap: balance; }
+.names span { font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.5rem); }
+.made > p:last-child { max-width: 38em; }
+
+.notice { padding: clamp(28px, 4vw, 64px) var(--pad) var(--gap); background: #fff; color: #000; }
+.notice section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 14px clamp(32px, 5vw, 88px); padding: clamp(26px, 3vw, 44px) 0; border-bottom: 2px solid #000; }
+.notice h2 { font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.375rem); line-height: 1.05; letter-spacing: -0.035em; }
+.notice p { max-width: 36em; }
+.notice p + p { margin-top: 14px; }
+.notice a { font-weight: 700; }
+@media (max-width: 899px) { .notice section { grid-template-columns: minmax(0, 1fr); } }
+
+@media print { .top, .skip, footer { display: none; } .opening, .notice { padding: 0 0 12px; background: none; color: #000; } .opening h1 { font-size: 20pt; } .names b { color: #000; font-size: 18pt; } .notice section { grid-template-columns: 1fr; padding: 8px 0; break-inside: avoid; } .notice h2 { font-size: 13pt; } body { font-size: 11pt; background: none; color: #000; } }

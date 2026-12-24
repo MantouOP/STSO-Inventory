@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title data-w="support.title">Support us | Sam Tet Symphony Orchestra</title>
+  <meta name="description" content="Sponsor or give to the student orchestra of SMJK Sam Tet in Ipoh: advertise in the programme book, or help with instruments, music scores and competition trips.">
+  <meta name="theme-color" content="#000000">
+  <meta property="og:title" content="Support us | Sam Tet Symphony Orchestra">
+  <meta property="og:description" content="Sponsor or give to the student orchestra of SMJK Sam Tet in Ipoh: advertise in the programme book, or help with instruments, music scores and competition trips.">
+  <meta property="og:image" content="assets/share.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/stso-mark.png">
+  <link rel="preload" href="assets/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/support.css">
+</head>
+<body data-page="support">
+  <a class="skip" href="#talk" data-w="skip">Skip to the main part</a>
+  <header class="top">
+    <a class="top-name" href="index.html"><img src="assets/stso-mark.png" alt="" width="40" height="40"><span>STSO</span></a>
+    <nav class="top-links" id="links" aria-label="Main"><a href="story.html" data-w="nav.story">Our story</a><a href="concerts.html" data-w="nav.concerts">Concerts</a><a href="join.html" data-w="nav.join">Join</a><a href="support.html" data-w="nav.support">Support us</a></nav>
+    <div class="langs" id="langs" role="group" aria-label="Language"><a href="?lang=en" lang="en" hreflang="en">English</a><a href="?lang=zh" lang="zh-Hans" hreflang="zh">中文</a><a href="?lang=ms" lang="ms" hreflang="ms">Melayu</a></div>
+    <button class="menu-btn" type="button" id="menu-btn" aria-haspopup="dialog" data-w="menu">Menu</button>
+  </header>
+  <main id="main">
+    <section class="give" id="give" aria-labelledby="give-h">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div class="give-words">
+        <h1 id="give-h" data-w="support.h1">Be part of the orchestra without playing a note</h1>
+        <p class="give-lead" id="give-lead" role="status" data-w="support.lead">Sponsors and donors help pay for three things. Switch them on, one by one, and watch the hall change.</p>
+        <p class="acts"><a class="btn gold" href="#talk" data-w="support.go">Get in touch</a></p>
+      </div>
+      <div id="room"></div>
+      <div class="lamps" id="lamps" role="group" aria-label="What support pays for" data-w-aria-label="support.for">
+        <button type="button" data-lamp="chairs" aria-pressed="false"><b data-w="support.chairs">Instruments</b><span data-w="support.chairs.p">Members borrow them, so nobody has to buy one to join.</span></button>
+        <button type="button" data-lamp="scores" aria-pressed="false"><b data-w="support.scores">Music scores</b><span data-w="support.scores.p">Every section needs a part of its own. Switch this on and listen.</span></button>
+        <button type="button" data-lamp="trips" aria-pressed="false"><b data-w="support.trips">Competition trips</b><span id="trips-p"></span></button>
+      </div>
+    </section>
+
+    <section class="talk" id="talk" aria-labelledby="talk-h">
+      <h2 id="talk-h" data-w="talk.h">Tell us how you’d like to help</h2>
+      <div class="talk-two">
+        <fieldset class="how-help" id="how-help">
+          <legend data-w="talk.p">Pick one and we’ll start the message for you.</legend>
+          <label><input type="radio" name="how" value="ad" checked><b data-w="way.ad">Advertise in the programme book</b><span data-w="way.ad.p">For businesses. Your advertisement is printed in the book of a concert.</span></label>
+          <label><input type="radio" name="how" value="money"><b data-w="way.money">Give money</b><span data-w="way.money.p">Every gift goes towards instruments, scores and trips.</span></label>
+          <label><input type="radio" name="how" value="instrument"><b data-w="way.instrument">Give an instrument</b><span data-w="way.instrument.p">Ask first, so a teacher can tell you whether we need it.</span></label>
+          <label><input type="radio" name="how" value="other"><b data-w="way.other">Something else</b><span data-w="way.other.p">A hall, transport, printing: tell us your idea.</span></label>
+        </fieldset>
+        <div class="letter">
+          <label for="message" data-w="talk.label">Your message</label>
+          <textarea id="message" rows="12" spellcheck="false"></textarea>
+          <p class="acts"><button class="btn" type="button" id="copy" data-w="talk.copy">Copy the message</button></p>
+          <p class="copied" id="copied" role="status"></p>
+          <h3 data-w="talk.send">Then send it to us</h3>
+          <p class="acts" id="send"></p>
+          <p class="call" id="call"></p>
+        </div>
+      </div>
+      <div class="pay">
+        <h3 data-w="pay.h">Before you pay</h3>
+        <p data-w="pay.p">This website never takes payments or asks for bank details. A teacher at SMJK Sam Tet arranges it with you. Ask for an official receipt.</p>
+        <p data-w="pay.p2">Not sure a message is really from us? Call the school office before you pay anything.</p>
+      </div>
+    </section>
+
+    <section class="thanks" id="thanks" aria-labelledby="thanks-h" hidden></section>
+
+    <section class="whom" aria-labelledby="whom-h">
+      <img src="assets/photos/bella-vista.webp" width="1440" height="868" alt="The full orchestra on the school stage in red and blue light, under a banner that says Bella Vista" data-w-alt="photo.bella" loading="lazy">
+      <div class="whom-words">
+        <h2 id="whom-h" data-w="whom.h">Who you’d be helping</h2>
+        <div><p class="big" data-w="whom.p">Students of SMJK Sam Tet in Ipoh, who have played together as an orchestra since 2006.</p>
+          <p data-w="whom.p2">In June 2016 about 1,200 people came to hear them, in a packed school hall.</p>
+          <p class="acts"><a class="btn gold" href="concerts.html#listen" data-w="whom.hear">Hear them play</a><a href="story.html#awards" data-w="whom.awards">See every award</a><a id="star" href="concerts.html"></a></p></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="foot-top">
+      <div class="foot-who">
+        <img src="assets/stso-mark.png" alt="" width="64" height="64" loading="lazy">
+        <p><b data-w="name">Sam Tet Symphony Orchestra</b><br><span data-w="foot.at">SMJK Sam Tet<br>5, Jalan Gereja<br>30300 Ipoh, Perak, Malaysia</span></p>
+      </div>
+      <nav aria-labelledby="foot-pages"><h2 id="foot-pages" data-w="foot.pages">Pages</h2>
+        <ul><li><a href="index.html" data-w="nav.home">Home</a></li><li><a href="story.html" data-w="nav.story">Our story</a></li><li><a href="concerts.html" data-w="nav.concerts">Concerts</a></li><li><a href="join.html" data-w="nav.join">Join</a></li><li><a href="support.html" data-w="nav.support">Support us</a></li></ul></nav>
+      <div><h2 data-w="foot.contact">Contact</h2><ul id="contact"></ul></div>
+      <div><h2 data-w="foot.members">For members</h2><ul><li><a href="https://stso-inventory.vercel.app/" data-w="borrow.go">Borrow an instrument</a></li></ul></div>
+    </div>
+    <p class="foot-made" data-w="foot.made">Built free of charge by a team of Universiti Malaya undergraduates: <b>Chew Wei Jian</b>, a former member of the orchestra who started the project, and <b>Emmanuel Heng Zi Teng</b>.</p>
+    <div class="foot-end">
+      <p>© <span class="this-year">2026</span> <span data-w="foot.rights">Sam Tet Symphony Orchestra. All rights reserved.</span></p>
+      <ul><li><a href="privacy.html" data-w="foot.privacy">Privacy notice</a></li><li><a href="credits.html" data-w="foot.credits">Credits</a></li></ul>
+    </div>
+  </footer>
+  <script type="module" src="js/support.js"></script>
+</body>
+</html>

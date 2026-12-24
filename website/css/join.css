@@ -47,8 +47,7 @@
 .price b { display: block; font-stretch: 125%; font-weight: 900; font-size: clamp(4rem, 1rem + 6.6vw, 8rem); letter-spacing: -0.07em; line-height: 0.8; margin-bottom: 16px; }
 .price span { font-weight: 700; }
 .help { background: #000; }
-.ways { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 44px clamp(28px, 4vw, 72px); margin-top: clamp(40px, 6vw, 88px); }
-.ways h3 { font-size: clamp(1.5rem, 1.2rem + 1vw, 2.125rem); margin-bottom: 14px; }
+.help .big { margin-top: 32px; }
 @media (prefers-reduced-motion: reduce) { .chairs::before { transition: none; } }
 @media (max-width: 1059px) { .borrow-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 20px; align-items: start; } .price b { font-size: min(11.5vw, 6rem); } .borrow-row > div { grid-column: 1 / -1; } }
-@media (max-width: 899px) { .how-two, .ways { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 899px) { .how-two { grid-template-columns: minmax(0, 1fr); } }

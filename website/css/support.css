@@ -1,0 +1,83 @@
+/* ------------------------------------------- the hall and its three switches */
+.give { position: relative; min-height: 100vh; min-height: 100svh; padding: calc(var(--top) + 3vh) var(--pad) clamp(18px, 3.4vh, 36px); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1.05fr) minmax(0, 1fr); gap: 20px clamp(20px, 3vw, 48px); background: #000; overflow: hidden; transition: color 0.5s; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* A shade behind the words, in the colour of the floor: the rows of the audience end there. */
+.give::before, .give::after { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(90deg, #000 37%, transparent 60%); transition: opacity 0.8s; pointer-events: none; }
+.give::after { background: linear-gradient(90deg, var(--floor) 37%, transparent 60%); opacity: 0; }
+.give.is-lit { color: #000; }
+.give.is-lit::before { opacity: 0; }
+.give.is-lit::after { opacity: 1; }
+.give > :not(canvas) { position: relative; z-index: 2; }
+.give-words h1 { font-size: clamp(min(2.5rem, 11vw), 0.6rem + 3.9vw, 5.5rem); margin-bottom: 20px; }
+.give-lead { max-width: 27em; min-height: 3.1em; }
+.give.is-lit .give-lead { font-weight: 700; }
+.give-words .acts { margin-top: 24px; }
+.give.is-lit .btn.gold { background: #000; color: #fff; }
+
+.lamps { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lamps button { position: relative; display: grid; align-content: start; gap: 4px; padding: 18px 22px 20px 74px; border: 0; border-radius: 16px; background: #2b2b27; color: #fff; text-align: left; transition: background-color 0.3s, color 0.3s; }
+.lamps b { font-stretch: 118%; font-weight: 800; font-size: 1.375rem; line-height: 1.2; letter-spacing: -0.02em; }
+.lamps span { font-size: 1.0625rem; line-height: 1.4; }
+/* the lamp itself: dark glass, then a bright one */
+.lamps button::before { content: ""; position: absolute; left: 22px; top: 17px; width: 32px; height: 32px; border-radius: 50%; background: #000; box-shadow: inset 0 0 0 3px #8f8a7a; transition: background-color 0.3s, box-shadow 0.3s; }
+.lamps button:hover::before { box-shadow: inset 0 0 0 3px var(--gold); }
+.lamps button[aria-pressed="true"] { background: var(--gold); color: #000; }
+.lamps button[aria-pressed="true"]::before { background: #fff; box-shadow: inset 0 0 0 3px #000, 0 0 0 7px rgb(255 255 255 / 0.45), 0 0 26px 12px #fff; }
+.give.is-lit .lamps button { background: #000; color: #fff; }
+.give.is-lit .lamps button::before { background: var(--gold); box-shadow: 0 0 0 5px rgb(255 198 41 / 0.35), 0 0 26px 8px rgb(255 198 41 / 0.75); }
+
+@media (max-width: 899px) {
+  .give { grid-template: auto minmax(230px, 1fr) auto / minmax(0, 1fr); gap: 14px; }
+  .give::before, .give::after { display: none; }
+  .give-words h1 { margin-bottom: 14px; }
+  .give-words .acts { margin-top: 18px; }
+  .lamps { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .lamps button { padding: 13px 16px 14px 62px; }
+  .lamps button::before { left: 16px; top: 13px; width: 28px; height: 28px; }
+  .lamps b { font-size: 1.1875rem; }
+  .lamps span { font-size: 1rem; }
+}
+
+/* ------------------------------------------------------ the first message */
+.talk { padding: var(--gap) var(--pad); background: #fff; color: #000; }
+.talk h2 { max-width: 11em; }
+.talk-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 48px clamp(32px, 5vw, 88px); align-items: start; margin-top: clamp(36px, 5vw, 72px); }
+.how-help { min-width: 0; margin: 0; padding: 0; border: 0; }
+.how-help legend { padding: 0; margin-bottom: 20px; font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.5rem); font-weight: 600; line-height: 1.35; }
+.how-help label { position: relative; display: grid; gap: 4px; padding: 18px 20px 20px 62px; border-top: 2px solid #000; cursor: pointer; }
+.how-help label:last-child { border-bottom: 2px solid #000; }
+.how-help b { font-stretch: 118%; font-weight: 800; font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem); line-height: 1.15; letter-spacing: -0.02em; }
+.how-help input { appearance: none; position: absolute; left: 14px; top: 20px; width: 28px; height: 28px; margin: 0; border: 3px solid #000; border-radius: 50%; background: #fff; cursor: pointer; }
+.how-help input:checked { border-width: 9px; }
+.how-help label:has(:checked) { background: var(--gold); }
+.how-help label:has(:focus-visible) { outline: 4px solid #000; outline-offset: 4px; }
+.how-help input:focus-visible { outline: none; }
+.how-help label:hover b { text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.how-help label:has(:checked):hover b { text-decoration-color: currentColor; }
+
+.letter > label { display: block; margin-bottom: 10px; font-weight: 800; }
+.letter textarea { display: block; width: 100%; overflow: hidden; padding: 20px 22px; border: 3px solid #000; border-radius: 4px; background: #fff; color: #000; font: inherit; line-height: 1.5; resize: none; }
+.letter .acts { margin-top: 16px; }
+.letter h3 { margin-top: 34px; font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.75rem); }
+.copied { min-height: 1.55em; margin-top: 12px; font-weight: 700; }
+.call { margin-top: 18px; }
+.call a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 800; }
+.pay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 14px clamp(32px, 5vw, 88px); margin-top: clamp(56px, 7vw, 104px); }
+.pay h3 { grid-row: span 2; }
+.pay p { max-width: 34em; }
+
+/* ----------------------------------------------- who already helps, if any */
+.thanks { padding: var(--gap) var(--pad); background: radial-gradient(120% 130% at 50% 100%, var(--gold-hi), var(--floor) 62%, var(--orange) 130%); color: #000; }
+.thanks > p { margin-top: 20px; max-width: 34em; }
+.thanks ul { list-style: none; padding: 0; margin-top: clamp(32px, 5vw, 64px); display: grid; gap: 10px; font-stretch: 118%; font-weight: 800; font-size: clamp(1.5rem, 1rem + 2.4vw, 3rem); line-height: 1.15; letter-spacing: -0.03em; }
+.thanks a { display: inline-block; padding: 8px 0; }
+
+/* ---------------------------------------------------------- the orchestra */
+.whom { position: relative; background: #000; }
+.whom > img { width: 100%; max-height: 84vh; min-height: min(78vw, 70vh); object-fit: cover; object-position: 50% 42%; -webkit-mask: linear-gradient(#000 62%, transparent 98%); mask: linear-gradient(#000 62%, transparent 98%); }
+.whom-words { position: relative; z-index: 1; margin-top: clamp(-150px, -9vw, -30px); padding: 0 var(--pad) var(--gap); display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px clamp(32px, 5vw, 88px); align-items: end; }
+.whom-words p + p { margin-top: 16px; }
+
+@media (max-width: 899px) { .talk-two, .pay, .whom-words { grid-template-columns: minmax(0, 1fr); } .pay h3 { grid-row: auto; } .how-help label { padding-left: 56px; } .how-help input { left: 12px; } }
+@media (prefers-reduced-motion: reduce) { .give, .give::before, .give::after, .lamps button, .lamps button::before { transition: none; } }
+@media (forced-colors: active) { .lamps button { border: 2px solid; } .lamps button[aria-pressed="true"]::before { background: Highlight; forced-color-adjust: none; } .how-help input { appearance: auto; } }

@@ -13,7 +13,7 @@ import { OFFICE } from '../web/js/rules.js';
 
 const SITE = new URL('../website/', import.meta.url);
 const read = (f) => readFileSync(new URL(f, SITE), 'utf8');
-const PAGES = ['index.html', 'story.html', 'concerts.html', 'join.html', '404.html'];
+const PAGES = ['index.html', 'story.html', 'concerts.html', 'join.html', 'support.html', 'privacy.html', 'credits.html', '404.html'];
 const html = Object.fromEntries(PAGES.map((p) => [p, read(p)]));
 const scripts = readdirSync(new URL('js/', SITE)).map((f) => [f, read(`js/${f}`)]);
 
@@ -37,11 +37,12 @@ it('every word is there in English, Chinese and Malay', () => {
 
   // Words the scripts ask for, by name or by the start of the name.
   const code = scripts.filter(([f]) => f !== 'words.js').map(([, s]) => s).join('\n');
-  const asked = [...code.matchAll(/say\((?:music\.on \? |together \? )?'([^']+)'(?: : '([^']+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
+  const asked = [...code.matchAll(/say\((?:music\.on \? |together \? |done \? )?'([^']+)'(?: : '([^']+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean);
   for (const k of asked) assert.ok(SAY[k], `the scripts say '${k}'`);
   const instruments = Object.keys(CONTENT.instruments);
   const built = [
     ...instruments, ...instruments.map((n) => `about.${n}`), ...FAMILIES.map(([f]) => f), 'Everyone',
+    ...[...html['support.html'].matchAll(/name="how" value="(\w+)"/g)].map((m) => `msg.${m[1]}`),
     ...['before', 'after'].flatMap((s) => ['h', 'p', 'go'].map((x) => `podium.${s}.${x}`)),
     ...AWARDS.flatMap((a) => [...a.results.map((r) => `group.${r.group}`), ...a.notes.map((n) => `medal.${n}`), ...(a.extra ? [`extra.${a.extra}`] : [])]),
     ...CONTENT.recordings.flatMap((g) => [`listen.${g.group}`, ...g.items.filter((i) => i[2]).map((i) => `by.${i[2].split(' ')[0]}`)]),
@@ -58,7 +59,7 @@ it('the founding year is the same everywhere, and the headings count from it', (
   const years = [...html['story.html'].matchAll(/data-year="(\d{4})"/g)].map((m) => Number(m[1]));
   const said = (page, key) => [html[page].match(new RegExp(`data-w="${key}"[^>]*>([^<]+)`))[1], ...PAGE[key]];
   assert.ok(years.includes(CONTENT.founded), 'the story has a chapter for it');
-  for (const text of [...said('index.html', 'home.grew.p'), html['story.html'].match(/name="description" content="([^"]+)/)[1]]) assert.ok(text.includes(CONTENT.founded), text);
+  for (const text of [...said('index.html', 'home.grew.p'), ...said('support.html', 'whom.p'), html['story.html'].match(/name="description" content="([^"]+)/)[1]]) assert.ok(text.includes(CONTENT.founded), text);
   assert.equal(years.at(-1) - CONTENT.founded, 8, 'from then to the last chapter, when the stage is full');
   for (const [page, key] of [['index.html', 'home.grew'], ['story.html', 'story.h1']]) said(page, key).forEach((text, i) => assert.match(text, [/eight years/, /八年/, /Lapan tahun/][i]));
 });
@@ -100,4 +101,26 @@ it('the pages name only files that exist, and every photo in the folder is used'
   assert.ok(files.length > 20);
   for (const f of new Set([...files, ...links])) if (!f.includes('hall.webp')) assert.ok(existsSync(new URL(f, SITE)), f); // hall.webp is an example in a comment
   for (const f of readdirSync(new URL('assets/photos/', SITE))) assert.ok(files.includes(`assets/photos/${f}`), `assets/photos/${f} is shown somewhere`);
+});
+
+it('the privacy notice says what the website really does', () => {
+  const code = scripts.map(([f, s]) => [f, s.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')]);
+  const uses = (what) => code.filter(([, s]) => what.test(s)).map(([f]) => f);
+  assert.deepEqual(uses(/document\.cookie|sessionStorage|indexedDB|sendBeacon|XMLHttpRequest|\bfetch\(|navigator\.serviceWorker/), [], 'nothing is sent or kept');
+  assert.deepEqual(code.flatMap(([, s]) => [...s.matchAll(/localStorage\.\w+\('([^']+)'/g)].map((m) => m[1])).filter((k) => k !== 'stso-lang'), [], 'only the language is remembered');
+  for (const p of PAGES) assert.doesNotMatch(html[p], /<(script|link|img|iframe)[^>]+(src|href)="https?:/, `${p} asks no other website for anything`);
+  assert.match(html['privacy.html'], new RegExp(`href="tel:\\+60${OFFICE.replace(/\D/g, '').slice(1)}">${OFFICE}<`), 'the number of the school office');
+  const dates = [html['privacy.html'].match(/last changed on (\d+) (\w+) (\d{4})/).slice(1), PAGE['privacy.ask.p2'][0].match(/(\d{4}) 年 (\d+) 月 (\d+) 日/).slice(1), PAGE['privacy.ask.p2'][1].match(/(\d+) (\w+) (\d{4})/).slice(1)];
+  assert.deepEqual([dates[0][0], dates[0][2]], [dates[1][2], dates[1][0]]);
+  assert.deepEqual([dates[0][0], dates[0][2]], [dates[2][0], dates[2][2]], 'the same date in every language');
+});
+
+it('both websites and the teachers’ app name the people who built them', () => {
+  const teachers = readFileSync(new URL('../apex/stso-teachers.js', import.meta.url), 'utf8');
+  const members = readFileSync(new URL('../web/js/shell.js', import.meta.url), 'utf8');
+  for (const name of ['Chew Wei Jian', 'Emmanuel Heng Zi Teng']) {
+    for (const p of PAGES) assert.ok(html[p].includes(`<b>${name}</b>`), `${p}: ${name}`);
+    for (const w of PAGE['foot.made']) assert.ok(w.includes(`<b>${name}</b>`), w);
+    assert.ok(members.includes(`<b>${name}</b>`) && teachers.includes(`'${name}'`), name);
+  }
 });
