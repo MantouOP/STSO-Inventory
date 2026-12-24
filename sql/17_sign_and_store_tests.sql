@@ -27,6 +27,7 @@ DECLARE
     c_decl CONSTANT VARCHAR2(32767) := q'~
 DECLARE
     ink    VARCHAR2(200) := 'M10 120L40 60L80 150L120 70L160 140L220 90L300 130';
+    ink2   VARCHAR2(200) := 'M20 200L60 40L90 180L140 60L200 170L260 80';
     today  DATE          := TRUNC(stso_auth.now_myt);
     mon    VARCHAR2(7)   := TO_CHAR(ADD_MONTHS(TRUNC(stso_auth.now_myt), 2), 'YYYY-MM');
     st     PLS_INTEGER;
@@ -48,6 +49,7 @@ DECLARE
     j      CLOB;
     a      loan_agreement%ROWTYPE;
     g      loan_agreement_parent%ROWTYPE;
+    t      loan_agreement_teacher%ROWTYPE;
     r      damage_report%ROWTYPE;
     i      instrument%ROWTYPE;
     s      stock_check_item%ROWTYPE;
@@ -302,7 +304,10 @@ BEGIN
                               || l || ', ''Raj Kumar'', ''Father'', DATE ''2026-12-24'', ''Drawn'')');   -- drawn, but no drawing
                stso_sign.sign_as_parent(l, stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'Father', ink, '1', err);
                IF err IS NOT NULL THEN fail(err); END IF;
-               FOR r IN (SELECT COLUMN_VALUE AS name FROM sys.odcivarchar2list('loan_agreement', 'loan_agreement_item', 'loan_agreement_parent')) LOOP
+               SELECT MIN(teacher_id) INTO tea FROM teacher;
+               stso_sign.approve_signed(l, tea, ink2, NULL);
+               FOR r IN (SELECT COLUMN_VALUE AS name FROM sys.odcivarchar2list('loan_agreement', 'loan_agreement_item',
+                                                                               'loan_agreement_parent', 'loan_agreement_teacher')) LOOP
                    refused(-20403, 'DELETE FROM ' || r.name || ' WHERE loan_id = ' || l);
                    refused(-20403, 'UPDATE ' || r.name || ' SET loan_id = loan_id WHERE loan_id = ' || l);
                END LOOP;
@@ -468,6 +473,69 @@ BEGIN
                no(stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'This request was not signed on the website%');
                l := 999999;
                no(stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'This request was not signed on the website%');
+           END;~');
+
+    expect_ok('S15 a teacher signs when approving: drawn or typed, once, and never without the approval',
+        c_decl || q'~
+               PROCEDURE no (p_code NUMBER, p_teacher NUMBER, p_drawn VARCHAR2, p_typed VARCHAR2) IS
+               BEGIN
+                   refused(p_code, 'stso_sign.approve_signed(' || l || ', ' || NVL(TO_CHAR(p_teacher), 'NULL') || ', '''
+                                   || p_drawn || ''', ''' || p_typed || ''')');
+                   SELECT COUNT(*) INTO n  FROM loan WHERE loan_id = l AND status = 'Pending';
+                   SELECT COUNT(*) INTO n2 FROM loan_agreement_teacher WHERE loan_id = l;
+                   IF n <> 1 OR n2 <> 0 THEN fail('something was kept'); END IF;
+               END no;
+           BEGIN
+               SELECT MIN(teacher_id) INTO tea FROM teacher;
+               SELECT full_name INTO who FROM teacher WHERE teacher_id = tea;
+               ask(free_code);
+               no(-20404, tea,    NULL,     NULL);
+               no(-20404, tea,    'M10 10', NULL);
+               no(-20404, tea,    NULL,     'Somebody Else');
+               no(-20101, NULL,   ink2,     NULL);
+               no(-20101, 999999, ink2,     NULL);
+               stso_sign.approve_signed(l, tea, ink2, NULL);
+               SELECT * INTO t FROM loan_agreement_teacher WHERE loan_id = l;
+               IF t.teacher_id <> tea OR t.full_name <> who OR t.signed_how <> 'Drawn' OR t.signature_path <> ink2
+                  OR ABS(t.signed_at - stso_auth.now_myt) > 2/1440 THEN
+                   fail('kept as ' || t.full_name || ', ' || t.signed_how);
+               END IF;
+               SELECT COUNT(*) INTO n FROM loan WHERE loan_id = l AND status = 'Approved' AND teacher_id = tea AND decision_date = today;
+               IF n <> 1 THEN fail('it is not approved'); END IF;
+               refused(-20102, 'stso_sign.approve_signed(' || l || ', ' || tea || ', ''' || ink2 || ''', NULL)');
+
+               ask(free_code);
+               stso_sign.approve_signed(l, tea, NULL, '  ' || LOWER(who) || ' ');
+               SELECT * INTO t FROM loan_agreement_teacher WHERE loan_id = l;
+               IF t.signed_how <> 'Typed' OR t.signature_path IS NOT NULL OR t.full_name <> who THEN fail('typed, kept as ' || t.signed_how); END IF;
+           END;~');
+
+    expect_ok('S16 the slip says which teacher signed and when, but a student never gets that drawing',
+        c_decl || q'~BEGIN
+               SELECT MIN(teacher_id) INTO tea FROM teacher;
+               SELECT full_name INTO who FROM teacher WHERE teacher_id = tea;
+               ask(free_code);
+               sign_in(8, 'zt.priya@moe-dl.edu.my');
+               st := stso_sign.api_signature(tok, TO_CHAR(l));
+               j := last_json;
+               SELECT JSON_VALUE(j, '$.teacher_name') || JSON_VALUE(j, '$.teacher_signed_at') INTO v FROM dual;
+               IF v IS NOT NULL THEN fail('nobody has approved it yet: ' || v); END IF;
+               stso_sign.approve_signed(l, tea, ink2, NULL);
+               st := stso_sign.api_signature(tok, TO_CHAR(l));
+               j := last_json;
+               SELECT JSON_VALUE(j, '$.teacher_name') || ', ' || JSON_VALUE(j, '$.teacher_how') || ', ' || SUBSTR(JSON_VALUE(j, '$.teacher_signed_at'), 1, 10) INTO v FROM dual;
+               IF st <> 200 OR NVL(v, '-') <> who || ', Drawn, ' || TO_CHAR(today, 'YYYY-MM-DD') THEN fail('the teacher on the slip: ' || v); END IF;
+               IF INSTR(j, ink2) > 0 THEN fail('the student got the drawing of the teacher'); END IF;
+
+               -- a request on paper: the student did not sign on the website, the teacher does
+               c := free_code;
+               INSERT INTO loan (member_id, request_date, due_date) VALUES (8, today, LAST_DAY(ADD_MONTHS(today, 2))) RETURNING loan_id INTO l;
+               INSERT INTO loan_item (loan_id, instrument_code) VALUES (l, c);
+               stso_sign.approve_signed(l, tea, NULL, who);
+               st := stso_sign.api_signature(tok, TO_CHAR(l));
+               j := last_json;
+               SELECT JSON_VALUE(j, '$.signed_at') || JSON_VALUE(j, '$.teacher_name') INTO v FROM dual;
+               IF st <> 200 OR NVL(v, '-') <> who THEN fail('a request on paper: ' || st || ' ' || v); END IF;
            END;~');
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || '--- Damage and repairs (stso_store, trg_damage_log) ---');

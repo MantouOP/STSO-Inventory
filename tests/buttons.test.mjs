@@ -43,6 +43,8 @@ const TEACHERS = [
   ['repairs', '', async (p) => { await scan(p, 'Repairs'); await p.waitForSelector('.stso-row'); }],
   ['stock check', '', async (p) => { await scan(p, 'Stock check'); await press(p, 'text=Start a stock check'); await p.waitForSelector('.stso-count'); }],
   ['a slip', '', async (p) => { await press(p, '.stso-signed button'); await p.waitForSelector('.paper-view .is-main:visible'); }],
+  ['signing to approve', '', async (p) => { await tab('Approve Requests')(p); await press(p, '[data-todo="approve"][data-loan="41"]'); await p.waitForSelector('.stso-sign .stso-pad'); }],
+  ['loan slips', '', async (p) => { await press(p, '.stso-open-slips'); await p.waitForSelector('.stso-slip-row'); }],
   ['the payments report', '?page=payments'],
 ];
 

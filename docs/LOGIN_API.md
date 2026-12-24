@@ -103,14 +103,19 @@ Fields: `token`, `loan_id`. Everything on the printed slip (`loanSlip` in `web/j
   "signed_name": "…", "signed_at": "2026-12-23T10:11:12+08:00", "how": "Drawn", "signature": "M12 80L14 78…",
   "adult": false, "parent_name": "…", "parent_relation": "Mother", "parent_signed_at": "2026-12-23T10:14:02+08:00",
   "parent_how": "Drawn", "parent_signature": "M20 90L31 77…",
+  "teacher_name": "Tan Mei Ling", "teacher_signed_at": "2026-12-24T09:02:40+08:00", "teacher_how": "Drawn", "teacher_signature": null,
   "due_date": "2027-03-31", "fee_rm": 20, "changed": false,
-  "terms": { "version": "2027-3", "en": "Introduction\nOwnership: …\nUse: …", "ms": "Pengenalan\nPemilikan: …\nKegunaan: …" },
+  "terms": { "version": "2027-4", "en": "Introduction\nOwnership: …\nUse: …", "ms": "Pengenalan\nPemilikan: …\nKegunaan: …" },
   "items": [ { "instrument_code": "Cello-1", "price_rm": 3500, "condition": "Good", "section_name": "Cello", "brand": "…", "serial_no": "…",
                "borrow_date": null, "return_date": null, "returned_to": null } ],
+  "receipt": { "status": "Verified", "amount_rm": 20, "reference": "Cello-1", "sent_at": "2026-12-24 12:30",
+               "checked_by": "Tan Mei Ling", "checked_at": "2026-12-24 15:05", "image": "data:image/jpeg;base64,…" },
   "message": null
 }
 ```
 - `how` is `Drawn` or `Typed`. `signature` is null when the name was typed. The same goes for the `parent_` fields, which are all null until a parent or guardian has signed on the website. `adult` is true when the student said they are 18 or older.
+- The `teacher_` fields are null until a teacher has signed while approving (`sign_approve`). **A student never gets the teacher's drawing:** here `teacher_signature` is always null, so nobody can copy it onto something else. `sign_view` has it.
+- `receipt` is only there when `12` is installed and the student sent a DuitNow receipt: `Submitted` while it waits for a teacher, or `Verified`, then with the picture (`image`) and who checked it. A rejected one is not shown. `checked_by` can be missing when the account is not on the Teachers list.
 - `terms`, `due_date` and the `instrument_code`, `price_rm` and `condition` of the `items` are what was on the slip at the moment of signing, whatever changed later. `changed` is true when the request no longer has the instruments or the return date that were signed for.
 - `fee_rm` is the fee that was paid, or else what it is now. The other values are always the present ones.
 - A request that nobody signed on the website: `signed_name`, `signed_at`, `how` and `signature` are null, and the agreement, instruments, prices and return date are those of now. The slip can then be printed and signed by hand.
@@ -144,7 +149,9 @@ Call it as `apex.server.process('TODO_ACTION', { x01: job, x02: …, x03: … })
 | `login_unlock` | `x02` member_id | none |
 | `login_off` | `x02` member_id | none (turns the login off and ends sessions) |
 | `sign_list` | none | `items`: `loan_id`, `how`, `signed_name`, `signed_at` (`YYYY-MM-DD HH24:MI`), `signature`, `adult` (1 or 0), `parent_name`, `parent_relation`, `parent_signed_at` for every waiting or open request that was signed on the website |
-| `sign_view` | `x02` loan_id | the same fields as `POST me/signature`, for any request |
+| `sign_view` | `x02` loan_id | the same fields as `POST me/signature`, for any request, and the drawing of the teacher in `teacher_signature` |
+| `sign_approve` | `x02` loan_id, `x04` the drawing (like `signature` above) or `x07` the teacher's full name when they type it, `x05` teacher_id for an account that is not on the Teachers list | none. Approves like the job `approve`, with the same messages, and keeps the signature. When one of the two fails, neither happens. Without `15` the app uses `approve`, and the teacher signs the printed slip |
+| `sign_find` | `x04` words from the name, the class, an instrument or the number on the slip, in any order. Empty: every loan | `items`: `loan_id`, `name`, `class_name`, `codes`, `status`, `out_now` (how many instruments are with the student), `request_date`, `paid_date`. Newest first, at most 51: the app shows 50 and says that there are more |
 
 `sign_*` jobs go to `stso_sign.teacher_ajax` (`15_loan_signature.sql`). The jobs of the label scanner, `store_*`, are in [SCANNER.md](SCANNER.md).
 
@@ -161,4 +168,4 @@ Teacher messages are plain English, for example "Lim Jia Hui already has a login
 
 Tests go in `sql/14_login_tests.sql`, in the same style as `10_committee_tests.sql`, with no ORDS calls.
 
-In `sql/15_loan_signature.sql`: `loan_terms` (every version of the loan agreement), `loan_agreement` (one signed slip per request), `loan_agreement_item` (its instruments, with the price and the condition on the day), `loan_agreement_parent` (the parent or guardian who signed too), and the package `stso_sign`. Signed slips, with their drawings, are kept for good: triggers refuse every change and deletion, except when a waiting request is withdrawn.
+In `sql/15_loan_signature.sql`: `loan_terms` (every version of the loan agreement), `loan_agreement` (one signed slip per request), `loan_agreement_item` (its instruments, with the price and the condition on the day), `loan_agreement_parent` (the parent or guardian who signed too), `loan_agreement_teacher` (the teacher who approved it and signed for STSO), and the package `stso_sign`. Signed slips, with their drawings, are kept for good: triggers refuse every change and deletion, except when a waiting request is withdrawn.

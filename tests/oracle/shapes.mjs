@@ -45,6 +45,11 @@ ask('sign_list');
 ask('sign_view', { x02: 41 });
 ask('sign_view', { x02: 42 });
 ask('sign_view', { x02: 7 }); // not signed on the website
+ask('sign_view', { x02: 30 }); // paid, with the receipt
+ask('sign_view', { x02: 36 }); // a receipt that waits
+ask('sign_find');
+ask('sign_approve', { x02: 41, x04: 'M20 200L60 40L90 180L140 60L200 170L260 80' });
+ask('sign_view', { x02: 41 });
 ask('proof_list');
 ask('store_codes');
 for (const x03 of ['Violin-7', 'Flute-2', 'Trumpet-1', 'Violin-1', 'Cello-2']) ask('store_find', { x03 });
@@ -62,12 +67,14 @@ ask('store_check');
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
 globalThis.sessionStorage = globalThis.localStorage;
-const { demoPost } = await import('../../web/js/demo.js');
+const { demoPost, teacherStep } = await import('../../web/js/demo.js');
+const { session } = await import('../../web/js/api.js');
 const { TERMS } = await import('../../web/js/agreement.js');
 const INK = 'M10 120L40 60L80 150L120 70L160 140L220 90L300 130';
 const PARENT = { parent_name: 'Chan Siew Ling', parent_relation: 'Mother', parent_signature: INK, parent_agree: '1' };
 for (const [email, parent] of [['m-1004@moe-dl.edu.my', { parent: 'later' }], ['m-1001@moe-dl.edu.my', { parent: 'now', ...PARENT }]]) {
-  const { body: { token } } = await demoPost('auth/login', { email, password: 'Bow-and-Strings' });
+  const { body: { token, me } } = await demoPost('auth/login', { email, password: 'Bow-and-Strings' });
+  session.save({ token, me });
   const { body: data } = await demoPost('me/data', { token });
   note(pretend, 'me/data', data);
   const code = data.instruments.find((i) => i.state === 'Available').code;
@@ -82,6 +89,13 @@ for (const [email, parent] of [['m-1004@moe-dl.edu.my', { parent: 'later' }], ['
     note(pretend, 'me/parent-signature', (await demoPost('me/parent-signature', { token, loan_id: sent.loan_id, terms: TERMS.version, ...PARENT })).body);
     await slip();
   }
+  if (parent.parent !== 'later') continue; // she has two instruments already: no teacher approves a third
+  const said = teacherStep();
+  if (!said.includes(`approved request ${sent.loan_id}`)) throw new Error(`The demo teacher did not approve request ${sent.loan_id}: ${said}`);
+  await demoPost('me/payment-proof', { token, loan_id: sent.loan_id, receipt_data: 'data:image/jpeg;base64,/9j/' });
+  await slip(); // a receipt that waits
+  teacherStep();
+  await slip(); // and one that a teacher has checked
 }
 for (const f of ['member', 'committee']) {
   const { note: about, ...data } = JSON.parse(readFileSync(new URL(`../fixtures/me-data-${f}.json`, import.meta.url), 'utf8'));

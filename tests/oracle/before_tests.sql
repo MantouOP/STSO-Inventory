@@ -9,7 +9,7 @@ BEGIN
     stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');
     apex_application.g_flow_id := 166554;
     apex_application.g_flow_step_id := 1;
-    FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('sign_list', 'store_codes')) LOOP
+    FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('sign_list', 'sign_approve', 'sign_find', 'store_codes')) LOOP
         apex_application.g_x01 := r.job;
         apex_json.initialize_clob_output;
         stso_todo.ajax;

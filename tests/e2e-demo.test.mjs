@@ -374,9 +374,24 @@ describe('student website in demo mode', () => {
     assert.equal(await page.inputValue('.req-card:first-of-type [id^="proof-ref-"]'), ref);
     await page.click('.req-card:first-of-type [data-action="upload-proof"]');
     await page.waitForSelector('text=Receipt uploaded');
+    const slip = async () => {
+      await page.click('.req-card:first-of-type [data-action="slip"]');
+      await page.waitForSelector('.paper-view .is-main:visible');
+      const pages = await page.locator('.paper-view .paper').allTextContents();
+      const pictures = await page.locator('.paper-view .paper-picture').evaluateAll((all) => all.map((i) => i.naturalWidth));
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.paper-view', { state: 'detached' });
+      return { pages, pictures };
+    };
+    const waits = await slip();
+    assert.match(waits.pages[0], /resit sedang disemak \/ receipt being checked.*Signed\. STSO keeps the signature\..*Teacher, for STSO.*Tan Mei Ling/s, 'the teacher signed when approving');
+    assert.equal(waits.pages.length, 2);
 
     await page.click('[data-demo="step"]'); // the teacher checks the receipt
-    await page.waitForSelector('.req-paid');
+    await page.waitForSelector('.req-paid:has-text("Your receipt is on the slip.")');
+    const paid = await slip();
+    assert.match(paid.pages[2], new RegExp(`Payment Receipt.*${ref}.*Tan Mei Ling`, 's'));
+    assert.ok(paid.pictures.length === 1 && paid.pictures[0] > 0, 'with the picture that was sent');
     await page.click('[data-demo="step"]'); // collected
     await page.waitForSelector(`.req-card:first-of-type .req-state:has-text("You have this instrument")`);
     clean(page);

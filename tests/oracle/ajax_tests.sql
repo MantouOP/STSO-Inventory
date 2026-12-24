@@ -25,6 +25,7 @@ CREATE OR REPLACE PACKAGE zt AS
     tok     VARCHAR2(64);
     chk     NUMBER;
     ink     CONSTANT VARCHAR2(200) := 'M10 120L40 60L80 150L120 70L160 140L220 90L300 130';
+    ink2    CONSTANT VARCHAR2(200) := 'M20 200L60 40L90 180L140 60L200 170L260 80';   -- the teacher
 
     PROCEDURE part (p_name IN VARCHAR2);
     PROCEDURE yes  (p_name IN VARCHAR2, p_true IN BOOLEAN);
@@ -152,7 +153,7 @@ BEGIN
     apex_application.g_flow_id := 166554;
     apex_application.g_flow_step_id := 1;
     FOR r IN (SELECT COLUMN_VALUE AS job
-                FROM sys.odcivarchar2list('proof_list', 'login_list', 'sign_list', 'sign_view', 'store_codes', 'store_find', 'store_check')) LOOP
+                FROM sys.odcivarchar2list('proof_list', 'login_list', 'sign_list', 'sign_view', 'sign_approve', 'sign_find', 'store_codes', 'store_find', 'store_check')) LOOP
         stub_session.sign_out;
         zt.ajax(r.job);
         zt.yes(r.job || ' is refused when signed out', zt.val('$.ok') = 'false' AND INSTR(zt.j, 'items') = 0);
@@ -290,8 +291,22 @@ DECLARE
     v_n       PLS_INTEGER;
 BEGIN
     zt.part('Approve, pay, hand over');
-    zt.ajax('approve', zt.loan);
-    zt.yes('approved', zt.val('$.ok') = 'true' AND zt.val('$.message') LIKE '%approved%');
+    zt.ajax('sign_approve', zt.loan);
+    zt.same('approving needs a signature', zt.val('$.message'), 'Sign in the box first.');
+    zt.ajax('sign_approve', zt.loan, NULL, zt.ink2);
+    zt.show('sign_approve');
+    zt.yes('approved and signed', zt.val('$.ok') = 'true' AND zt.val('$.message') LIKE '%approved and signed%');
+    zt.ajax('sign_approve', zt.loan, NULL, zt.ink2);
+    zt.same('but only once', zt.val('$.message'), 'Request ' || zt.loan || ' has already been decided. The list has been refreshed.');
+    zt.ajax('sign_view', zt.loan);
+    zt.show('sign_view');
+    zt.same('teachers see the signature of the teacher', zt.val('$.teacher_name') || ', ' || zt.val('$.teacher_how') || ', ' || zt.val('$.teacher_signature'),
+            'Tan Mei Ling, Drawn, ' || zt.ink2);
+    zt.field('token', zt.tok);
+    zt.field('loan_id', zt.loan);
+    zt.post('me/signature', 200);
+    zt.yes('the student sees who signed and when, not the drawing',
+           zt.val('$.teacher_name') = 'Tan Mei Ling' AND zt.val('$.teacher_signed_at') IS NOT NULL AND INSTR(zt.j, zt.ink2) = 0);
     zt.ajax('store_find', NULL, zt.code);
     zt.show('store_find collect');
     zt.same('the scanner says it can be collected', zt.val('$.item.state'), 'collect');
@@ -303,6 +318,9 @@ BEGIN
     zt.field('reference_note', 'Priya');
     zt.field('receipt_data', v_receipt);
     zt.post('me/payment-proof', 200);
+    zt.ajax('sign_view', zt.loan);
+    zt.show('sign_view');
+    zt.same('the slip says that a receipt waits, without its picture', zt.val('$.receipt.status') || ', ' || zt.val('$.receipt.image'), 'Submitted, ');
     zt.ajax('paid', zt.loan);
     zt.same('cash waits while a receipt does', zt.val('$.message'), 'Review the submitted DuitNow receipt first.');
     zt.ajax('proof_list');
@@ -319,6 +337,20 @@ BEGIN
     zt.show('sign_view');
     zt.same('the slip says who approved it, and that the fee is paid', zt.val('$.decided_by') || ', RM' || zt.val('$.fee_rm') || ', ' || zt.val('$.paid_date'),
             'Tan Mei Ling, RM10, ' || TO_CHAR(stso_auth.now_myt, 'YYYY-MM-DD'));
+    zt.same('with the receipt and who checked it', zt.val('$.receipt.status') || ', RM' || zt.val('$.receipt.amount_rm') || ', ' || zt.val('$.receipt.reference')
+            || ', ' || zt.val('$.receipt.checked_by') || ', ' || zt.val('$.receipt.image'), 'Verified, RM10, Priya, Tan Mei Ling, ' || v_receipt);
+    zt.field('token', zt.tok);
+    zt.field('loan_id', zt.loan);
+    zt.post('me/signature', 200);
+    zt.show('me/signature');
+    zt.same('also for the student', zt.val('$.receipt.image'), v_receipt);
+    -- The longest picture that 12 takes: more than one VARCHAR2 can hold together with the rest
+    UPDATE payment_proof SET receipt_data = TO_CLOB('data:image/jpeg;base64,/9j/') || RPAD(TO_CLOB('A'), 27972, 'A') WHERE loan_id = zt.loan;
+    zt.ajax('sign_view', zt.loan);
+    zt.yes('a picture of 28,000 characters arrives whole', REGEXP_COUNT(zt.j, '"image":"data:image/jpeg;base64,/9j/A{972}') = 1
+           AND DBMS_LOB.INSTR(zt.j, RPAD('A', 3000, 'A') || '"', 27000) > 0 AND DBMS_LOB.GETLENGTH(zt.j) > 34000);
+    UPDATE payment_proof SET receipt_data = v_receipt WHERE loan_id = zt.loan;
+    COMMIT;
     SELECT COUNT(*) INTO v_n FROM payment WHERE loan_id = zt.loan;
     zt.same('the fee is paid', v_n, 1);
     zt.ajax('paid', zt.loan);
@@ -340,6 +372,19 @@ BEGIN
     zt.same('a second tap changes nothing', zt.val('$.ok'), 'false');
     zt.ajax('store_damage', NULL, zt.code, 'dent');
     zt.yes('damage on an instrument that is out: take it back first', zt.val('$.message') LIKE '%is out on loan. Take it back first%');
+
+    SELECT LEAST(COUNT(*), 51) INTO v_n FROM loan;
+    zt.ajax('sign_find');
+    zt.show('sign_find');
+    zt.same('every slip can be found again', zt.val('$.items.size()'), v_n);
+    zt.same('the newest first, with who has what', zt.val('$.items[0].loan_id') || ', ' || zt.val('$.items[0].name') || ', ' || zt.val('$.items[0].codes')
+            || ', ' || zt.val('$.items[0].status') || ', ' || zt.val('$.items[0].out_now'), zt.loan || ', Priya a/p Raj Kumar, ' || zt.code || ', Approved, 1');
+    zt.ajax('sign_find', NULL, NULL, ' amanah  PRIYA, ' || LOWER(zt.code));
+    zt.same('by class, name and instrument in any order', zt.val('$.items.size()') || ' ' || zt.val('$.items[0].loan_id'), '1 ' || zt.loan);
+    zt.ajax('sign_find', NULL, NULL, 'stso' || zt.loan);
+    zt.same('or by the number on the slip', zt.val('$.items[0].loan_id'), zt.loan);
+    zt.ajax('sign_find', NULL, NULL, 'priya kazoo');
+    zt.same('every word has to be there', zt.val('$.items.size()'), '0');
 EXCEPTION
     WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
 END;
@@ -444,6 +489,9 @@ EXCEPTION
 END;
 /
 
+DECLARE
+    v_loan  NUMBER;
+    v_due   DATE := LAST_DAY(ADD_MONTHS(TRUNC(stso_auth.now_myt), 2));
 BEGIN
     zt.part('Damage and repairs');
     zt.ajax('store_find', NULL, zt.code);
@@ -476,6 +524,27 @@ BEGIN
     zt.same('reported in that name', zt.val('$.item.damage[0].reported_by'), 'Wong Kah Hoe');
     zt.ajax('store_damage', NULL, zt.code2, 'Again', '2');
     zt.same('not twice', zt.val('$.message'), zt.code2 || ' is already marked as damaged.');
+    -- two requests that were not sent on the website
+    INSERT INTO loan (member_id, due_date) VALUES (4, v_due) RETURNING loan_id INTO v_loan;
+    INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_loan, 'Trumpet-3');
+    COMMIT;
+    zt.ajax('sign_approve', v_loan, NULL, zt.ink2);
+    zt.same('signing for STSO needs a name too', zt.val('$.message'), 'Choose which teacher you are, at the top of the list, first.');
+    zt.ajax('sign_approve', v_loan, NULL, NULL, '2', NULL, 'Wong Kah Ho');
+    zt.same('a typed name has to be right', zt.val('$.message'), 'Type your full name exactly like this: Wong Kah Hoe');
+    zt.ajax('sign_approve', v_loan, NULL, NULL, '2', NULL, 'wong kah hoe');
+    zt.same('approved with a typed name', zt.val('$.ok'), 'true');
+    zt.ajax('sign_view', v_loan);
+    zt.show('sign_view');
+    zt.same('and that is on the slip', zt.val('$.teacher_name') || ', ' || zt.val('$.teacher_how') || ', ' || zt.val('$.signed_at'), 'Wong Kah Hoe, Typed, ');
+    INSERT INTO loan (member_id, due_date) VALUES (8, v_due) RETURNING loan_id INTO v_loan;
+    INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_loan, 'Trumpet-2');
+    COMMIT;
+    zt.ajax('approve', v_loan, NULL, NULL, '2');
+    zt.yes('approving without a signature still works, for an older page', zt.val('$.ok') = 'true' AND zt.val('$.message') LIKE '%approved%');
+    zt.ajax('sign_view', v_loan);
+    zt.same('then the teacher signs the printed slip', zt.val('$.decided_by') || ', ' || zt.val('$.teacher_name'), 'Wong Kah Hoe, ');
+
     zt.ajax('store_find', NULL, 'Kazoo-9');
     zt.same('a label that is not in the list', zt.val('$.message'), 'Kazoo-9 is not in the instrument list.');
     stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');

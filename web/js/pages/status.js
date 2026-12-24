@@ -214,6 +214,7 @@ function duitNowBox(first, fee) {
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy || (S.pic[lid] && S.pic[lid].busy) ? ' disabled aria-busy="true"' : ''}>
               ${busy ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Send receipt to the teacher'}
             </button>
+            <p class="privacy">${ICON.lock}<span>Only you and the teachers can see this picture. STSO keeps it with your loan slip permanently.</span></p>
           </div>
         </div>
       </div>
@@ -245,7 +246,7 @@ function loanCard(items) {
       </div>`;
     }).join('')}
     ${parent}
-    ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : duitNowBox(first, fee)}
+    ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}<span>Rental fee of ${money(first.fee_paid_rm)} paid${first.proof_status === 'Verified' ? '. Your receipt is on the slip.' : ''}</span></p>` : duitNowBox(first, fee)}
     <div class="req-slip"><button class="btn small" type="button" data-action="slip" data-loan="${lid}">${ICON.print}See or print the slip</button></div>
   </article>`;
 }

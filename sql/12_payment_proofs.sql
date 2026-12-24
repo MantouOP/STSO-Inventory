@@ -159,6 +159,10 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
                     END IF;
                 END IF;
                 v_teacher := stso_todo.current_teacher;
+                IF v_teacher IS NULL THEN   -- an account that is not on the Teachers list says who it is
+                    SELECT MAX(teacher_id) INTO v_teacher FROM teacher
+                     WHERE teacher_id = TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
+                END IF;
                 UPDATE payment_proof
                    SET status = CASE WHEN v_job = 'proof_verify' THEN 'Verified' ELSE 'Rejected' END,
                        verified_by = v_teacher, reviewed_user = v_user, reject_reason = v_reason,

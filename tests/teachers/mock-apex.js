@@ -7,7 +7,7 @@
    Addresses: ?page=payments and the other pages of the menu, ?who=choose for an account that
    is not on the Teachers list, ?allnone for a school where nobody has a login yet.
    For the tests: window.mockLog (every job, message and question), window.mockNext (the next
-   answer, or 'network'), window.mockYes (answers every question with OK). Made-up names only. */
+   answer, 'network', or a function that gives every answer), window.mockYes (answers every question with OK). Made-up names only. */
 import { store, summary, keep, bringBack } from './mock-store.js';
 import { todoList, stockReport, PAGES } from './mock-todo.js';
 
@@ -117,7 +117,8 @@ window.apex = {
     log({ name, ...data });
     const p = new Promise((resolve, reject) => {
       setTimeout(() => {
-        const next = window.mockNext; window.mockNext = null;
+        let next = window.mockNext;
+        if (typeof next === 'function') next = next(data); else window.mockNext = null;
         if (next === 'network') { reject(new Error('net')); return; }
         const answer = next || store(data) || handle(data);
         save();

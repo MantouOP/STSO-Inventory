@@ -47,6 +47,7 @@
     menu: 'M4 6h16M4 12h16M4 18h16',
     display: 'M2 18 8 4l6 14M4 13h8M16 10h6m-3 0v8',
     scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M13.5 9v6M16 9v6',
+    slip: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h4',
     key: 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4'
   };
   function icon(name) {
@@ -200,7 +201,8 @@
 
   async function receiptRequest(job, proof = {}, reason = '') {
     const result = await apex.server.process('TODO_ACTION', {
-      x01: job, x02: proof.loan_id, x03: proof.proof_id, x04: proof.revision, x06: reason
+      x01: job, x02: proof.loan_id, x03: proof.proof_id, x04: proof.revision,
+      x05: document.getElementById('todo-teacher')?.value || '', x06: reason
     }, { dataType: 'json' });
     if (!result?.ok) throw new Error('Refresh the list and check the receipt again.');
     return result;
@@ -373,7 +375,7 @@
     // Guard against accidental double-clicks by older users on action buttons.
     todo.addEventListener('click', event => {
       const actBtn = event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"], [data-todo="handover"]');
-      if (!actBtn) return;
+      if (!actBtn || actBtn.dataset.stsoPlain) return;
       if (actBtn.dataset.stsoBusy === '1') {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -382,6 +384,12 @@
       actBtn.dataset.stsoBusy = '1';
       // A double-click takes half a second. Any longer, and the button seems dead after Cancel.
       setTimeout(() => { delete actBtn.dataset.stsoBusy; }, 600);
+    }, true);
+    todo.addEventListener('click', event => {
+      const approve = event.target.closest('[data-todo="approve"]');
+      if (!approve || approve.dataset.stsoPlain) return;
+      event.stopPropagation(); // The list's own script would only ask "Approve request 41?"
+      approvePressed(approve, todo);
     }, true);
 
     for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid…';
@@ -484,13 +492,16 @@
     return box;
   }
 
+  let signatures = null; // what sign_list answers for the cards on the page
   async function attachSignatures(todo) {
     let items;
+    signatures = ask('sign_list');
     try {
-      ({ items } = await ask('sign_list'));
+      ({ items } = await signatures);
     } catch {
       return; // Not installed, or no connection. The cards work without it.
     }
+    signKit(); // The box to sign in is ready before somebody presses Approve
     if (!todo.isConnected || !Array.isArray(items)) return;
     const signed = new Map(items.map(item => [String(item.loan_id), item]));
     for (const where of ['decide', 'handover', 'out']) {
@@ -499,6 +510,152 @@
         if (id) card.querySelector('.todo-main')?.append(signedLine(signed.get(id) || null, id, where));
       }
     }
+  }
+
+  // ---------- A teacher signs when approving (docs/LOGIN_API.md, sign_approve) ----------
+  let lastInk = null; // What this teacher drew last. Only in this page's memory, never saved in the browser.
+  const signKit = () => import(new URL('stso-sign.js', here).href).catch(() => null);
+  const plainName = name => name.trim().replace(/\s+/g, ' ').toUpperCase();
+
+  /** Approve was pressed: a window to sign in opens, or the list's own question where signing is not installed. */
+  async function approvePressed(approve, todo) {
+    approve.disabled = true;
+    let old = false;
+    let kit;
+    try {
+      await signatures.catch(error => {
+        if (error.missing) throw error;
+        return (signatures = ask('sign_list')); // No connection a moment ago
+      });
+      kit = await signKit();
+    } catch (error) {
+      old = error.missing;
+      if (!old) complain(error);
+    }
+    approve.disabled = false;
+    if (old) {
+      approve.dataset.stsoPlain = '1';
+      approve.click();
+      delete approve.dataset.stsoPlain;
+    } else if (kit !== undefined && approve.isConnected) {
+      signToApprove(approve, todo, kit);
+    }
+  }
+
+  /** kit is stso-sign.js, or null when it did not load: then there is only typing. */
+  function signToApprove(approve, todo, kit) {
+    if (document.querySelector('.stso-sign')) return;
+    const loan = approve.dataset.loan;
+    const select = todo.querySelector('#todo-teacher');
+    const name = (select ? select.selectedOptions[0] : todo.querySelector('.todo-who strong')).textContent.trim();
+    let typing = !kit;
+    let ink = '';
+    let saving = false;
+
+    const dlg = element('dialog', 'stso-sign');
+    const title = element('h2', '', 'Approve request ' + loan);
+    title.id = 'stso-sign-title';
+    title.tabIndex = -1;
+    dlg.setAttribute('aria-labelledby', title.id);
+    const facts = element('div', 'stso-sign-facts');
+    facts.append(...[...approve.closest('.todo-card').querySelectorAll('.todo-main > :is(.todo-name, .todo-meta, .todo-items)')]
+      .map(node => node.cloneNode(true)));
+
+    const place = element('div', 'stso-sign-place'); // The box to draw in, or the field to type in
+    const input = element('input', 'todo-input');
+    Object.assign(input, { type: 'text', maxLength: 80, autocomplete: 'off', spellcheck: false });
+    input.addEventListener('keydown', event => { if (event.key === 'Enter') save(); });
+    const clear = button('t-Button', 'Clear', () => { ink = ''; show(); });
+    const again = button('t-Button', 'Use my last signature', () => { ink = lastInk.ink; show(); });
+    const how = button('t-Button', '', () => { typing = !typing; show(); (typing ? input : how).focus(); });
+    const problem = element('p', 'stso-login-msg is-error');
+    problem.setAttribute('role', 'alert');
+    const say = text => { problem.textContent = text; problem.hidden = !text; };
+
+    function pad() {
+      const ns = 'http://www.w3.org/2000/svg';
+      const box = element('div', 'stso-pad' + (ink ? ' has-ink' : ''));
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 ' + kit.BOX.w + ' ' + kit.BOX.h);
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', 'Box to sign in. Draw in it, or press Type my name instead.');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('class', 'ink-now');
+      path.setAttribute('d', kit.smooth(ink));
+      svg.append(path);
+      const hint = element('span', 'stso-pad-hint', window.matchMedia('(pointer: fine)').matches ? 'Draw with your mouse' : 'Use your finger');
+      hint.setAttribute('aria-hidden', 'true');
+      box.append(svg, hint);
+      kit.startPad(box, ink, drawn => {
+        ink = drawn;
+        clear.hidden = false;
+        again.hidden = true;
+        say('');
+      });
+      return box;
+    }
+    function show() {
+      say('');
+      clear.hidden = typing || !ink;
+      again.hidden = typing || !!ink || lastInk?.name !== name;
+      how.hidden = !kit;
+      how.textContent = typing ? 'Draw my signature instead' : 'Type my name instead';
+      if (typing) {
+        const field = element('label', 'stso-logins-field');
+        field.append(element('span', '', 'Type your full name to sign'),
+          element('span', 'stso-login-note', 'Exactly like this: ' + name), input);
+        place.replaceChildren(field);
+        return;
+      }
+      const top = element('div', 'stso-sign-top');
+      top.append(element('h3', '', 'Sign here for STSO'), clear);
+      place.replaceChildren(top, pad(), element('p', 'stso-sign-name', name));
+    }
+
+    async function save() {
+      if (saving) return;
+      const wrong = typing ? (plainName(input.value) === plainName(name) ? '' : 'Type your full name exactly like this: ' + name)
+        : kit.isSigned(ink) ? '' : ink ? 'That is very short. Please sign your full signature.' : 'Sign in the box first.';
+      say(wrong);
+      if (wrong) return;
+      saving = true;
+      const all = [...dlg.querySelectorAll('button, input')];
+      all.forEach(one => { one.disabled = true; });
+      go.textContent = 'Saving…';
+      try {
+        const { message } = await ask('sign_approve', { x02: loan, x04: typing ? '' : ink, x05: select?.value || '', x07: typing ? input.value : '' });
+        if (!typing) lastInk = { name, ink };
+        saving = false;
+        dlg.close();
+        apex.message.clearErrors();
+        apex.message.showPageSuccess(message);
+        apex.region('todo').refresh();
+      } catch (error) {
+        saving = false;
+        all.forEach(one => { one.disabled = false; });
+        go.textContent = 'Sign and approve';
+        say(error.message);
+        if (!error.network) apex.region('todo').refresh(); // Somebody else may have decided it
+      }
+    }
+
+    const acts = element('div', 'todo-acts');
+    const go = button('t-Button t-Button--hot', 'Sign and approve', save);
+    acts.append(button('t-Button', 'Cancel', () => dlg.close()), go);
+    const others = element('div', 'stso-sign-how');
+    others.append(how, again);
+    dlg.append(title, facts, place, problem, others,
+      element('p', 'stso-sign-note', 'STSO keeps your signature with the loan slip for good. Students see your name there, but not your signature.'), acts);
+    dlg.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+    dlg.addEventListener('close', () => {
+      dlg.remove();
+      delete approve.dataset.stsoBusy; // After Cancel it can be pressed again at once
+      if (approve.isConnected) approve.focus();
+    }, { once: true });
+    show();
+    document.body.append(dlg);
+    dlg.showModal();
+    title.focus();
   }
 
   /** The pages STSO prints on its own paper: the same file as on the student website. */
@@ -517,8 +674,9 @@
       showPaper('Loan slip STSO' + loanId, async () => {
         const slip = await ask('sign_view', { x02: String(loanId) });
         const open = ['Pending', 'Approved'].includes(slip.status) && !slip.items.some(item => item.borrow_date);
-        const waits = [!slip.signed_at && 'the student', !slip.parent_signed_at && !slip.adult && 'a parent or guardian'].filter(Boolean);
-        return { pages: loanSlip(slip), note: open && waits.length ? 'Still to sign on paper: ' + waits.join(' and ') + '.' : '' };
+        const waits = [!slip.signed_at && 'the student', !slip.parent_signed_at && !slip.adult && 'a parent or guardian',
+          slip.status === 'Approved' && !slip.teacher_signed_at && 'a teacher'].filter(Boolean);
+        return { pages: loanSlip(slip), note: open && waits.length ? 'Still to sign on paper: ' + waits.join(', ').replace(/, (?=[^,]*$)/, ' and ') + '.' : '' };
       });
     } catch (error) {
       complain(error);
@@ -538,43 +696,48 @@
     }
   }
 
-  // ---------- The label scanner (docs/SCANNER.md) ----------
-  const SCAN_HASH = '#scan';
-  let scanner = null;
+  // ---------- Screens of their own: the label scanner (docs/SCANNER.md) and Loan slips ----------
+  // Each is a file next to this one, loaded when somebody opens it. It fills the screen and has an
+  // address, so the phone's Back button closes it and a bookmark opens it.
+  const SCREENS = {
+    '#scan': ['stso-scan.js', 'openScanner', 'the scanner'],
+    '#loan-slips': ['stso-records.js', 'openSlips', 'the loan slips']
+  };
+  let screen = null; // the one that is open
 
-  async function openScan(opener) {
-    if (scanner) return;
-    scanner = 'loading';
+  async function openScreen(hash, opener) {
+    if (screen) return;
+    screen = 'loading';
+    const [file, start, what] = SCREENS[hash];
     try {
-      const { openScanner } = await import(new URL('stso-scan.js', here).href);
-      // The phone's Back button closes the scanner, as it does Student logins.
+      const kit = await import(new URL(file, here).href);
       const onBack = () => {
-        if (location.hash === SCAN_HASH) return;
+        if (location.hash === hash) return;
         const slip = document.querySelector('.paper-view');
-        if (!slip) { scanner?.close?.(); return; }
+        if (!slip) { screen?.close?.(); return; }
         slip.close(); // Only the window on top
-        history.pushState({ stsoScan: true }, '', SCAN_HASH);
+        history.pushState({ stsoScreen: true }, '', hash);
       };
-      scanner = openScanner({ element, button, ask, dateTime, signedLine, printReport, choose: (...task) => openTask(...task) }, () => {
-        scanner = null;
+      screen = kit[start]({ element, button, ask, dateTime, signedLine, showSlip, printReport, updatedNow, choose: (...task) => openTask(...task) }, () => {
+        screen = null;
         window.removeEventListener('popstate', onBack);
         root.classList.remove('stso-modal-open');
-        if (location.hash === SCAN_HASH) {
-          if (history.state?.stsoScan) history.back();
+        if (location.hash === hash) {
+          if (history.state?.stsoScreen) history.back();
           else history.replaceState(history.state, '', location.pathname + location.search);
         }
         if (opener?.isConnected) opener.focus();
       });
       window.addEventListener('popstate', onBack);
       root.classList.add('stso-modal-open');
-      if (location.hash !== SCAN_HASH) history.pushState({ stsoScan: true }, '', SCAN_HASH);
+      if (location.hash !== hash) history.pushState({ stsoScreen: true }, '', hash);
     } catch {
-      scanner = null;
-      apex.message.clearErrors();
-      apex.message.showErrors([{ type: 'error', location: 'page', unsafe: false,
-        message: 'Could not open the scanner. Check the connection and try again.' }]);
+      screen = null;
+      complain(new Error('Could not open ' + what + '. Check the connection and try again.'));
     }
   }
+  const openScan = opener => openScreen('#scan', opener);
+  const openSlips = opener => openScreen('#loan-slips', opener);
 
   // ---------- Student logins (docs/LOGIN_API.md, "Teachers' app actions") ----------
   // Temporary passwords live only in the open panel's memory. Nothing is saved in the browser,
@@ -1437,6 +1600,7 @@
     };
     const menu = panel('All Records', 'menu');
     for (const [title, note, open] of [['Scan a label', 'Hand over, take back, count the store', openScan],
+      ['Loan slips', 'Signatures and receipts, also of old loans', openSlips],
       ['Student logins', 'Website passwords for members', openStudentLogins]]) {
       const link = button('stso-page-link', null, () => {
         const details = menu.parentElement;
@@ -1499,10 +1663,11 @@
     const grid = element('div', 'stso-tasks');
     grid.setAttribute('role', 'group');
     grid.setAttribute('aria-label', 'Choose a task');
-    // The scanner and Student logins sit beside the title: each fills the screen when it is open.
+    // These sit beside the title: each fills the screen when it is open.
     const more = element('div', 'stso-more');
-    const [scan, logins] = [
+    const [scan, slips, logins] = [
       ['stso-open-scan', 'scan', 'Scan a label', 'Hand over, take back or count with your phone', openScan],
+      ['stso-open-slips', 'slip', 'Loan slips', 'Find any slip again, with its receipt', openSlips],
       ['stso-open-logins', 'key', 'Student logins', 'Create, reset or unlock website passwords', openStudentLogins]
     ].map(([name, symbol, title, note, open]) => {
       const opener = button('stso-open ' + name, null, () => open(opener));
@@ -1514,13 +1679,13 @@
       opener.append(badge, words);
       return opener;
     });
-    more.append(scan, logins);
+    more.append(scan, slips, logins);
     header.append(more, grid);
     region.before(header);
     // A bookmark or the Forward button can bring an address back while Home is open.
     const byAddress = () => {
       if (location.hash === LOGINS_HASH && !loginPanel) openStudentLogins(logins);
-      if (location.hash === SCAN_HASH) openScan(scan);
+      if (SCREENS[location.hash]) openScreen(location.hash, location.hash === '#scan' ? scan : slips);
     };
     byAddress();
     window.addEventListener('hashchange', byAddress);

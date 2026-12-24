@@ -1,5 +1,5 @@
 // Browser tests of the teachers' app styling and scripts (apex/stso.css,
-// apex/stso-teachers.js, apex/stso-scan.js, apex/stso-slip.js) and of the To do
+// apex/stso-teachers.js and the files it loads) and of the To do
 // list's own buttons (the script in sql/10) on a test copy of APEX page 1
 // (tests/teachers/), with a pretend database that really changes and, for the
 // label scanner, a fake camera. No Oracle, no APEX, made-up names.
@@ -21,6 +21,7 @@ import { serve, REPO } from './support/serve.mjs';
 import { photo, cameraFile } from './support/photo.mjs';
 import { labelUrl } from '../web/js/labels.js';
 import { when } from '../web/js/slip.js';
+import { isSigned } from '../web/js/sign.js';
 import { LOANS } from './teachers/mock-store.js';
 
 const require = createRequire(import.meta.url);
@@ -30,7 +31,7 @@ try { ({ chromium } = require('playwright')); } catch { /* skipped below */ }
 try { axePath = require.resolve('axe-core/axe.min.js'); } catch { /* scan skipped below */ }
 
 /** Text this script and stso.css draw, plus the to-do list from sql/10. */
-const OURS = '.stso-jobs, .todo, .stso-theme-picker, .stso-size, .stso-logins, .t-Header-logo-link';
+const OURS = '.stso-jobs, .todo, .stso-theme-picker, .stso-size, .stso-logins, .stso-sign, .t-Header-logo-link';
 
 /** A request of the pretend data. Its dates move along with today. */
 const request = (id) => LOANS.find((l) => l.loan === id);
@@ -99,6 +100,18 @@ describe("teachers' app (test page)", () => {
   const said = (page, words) => page.waitForSelector(`.stso-found-say:has-text("${words}")`);
   const hot = (page) => page.locator('.stso-scan .is-hot:visible').allInnerTexts();
 
+  /** The window to sign in, which opens with Approve. */
+  const signing = (page) => page.locator('dialog.stso-sign');
+  const signIt = (page) => signing(page).locator('button:text-is("Sign and approve")').click();
+  async function draw(page) {
+    const pad = await signing(page).locator('.stso-pad svg').boundingBox();
+    const at = (t) => [pad.x + pad.width * (0.12 + t * 0.6), pad.y + pad.height * (0.5 - Math.sin(t * 22) * 0.24 * (1 - t * 0.5))];
+    await page.mouse.move(...at(0));
+    await page.mouse.down();
+    for (let i = 1; i <= 40; i += 1) await page.mouse.move(...at(i / 40));
+    await page.mouse.up();
+  }
+
   /** Visible elements with their own text under 16px, and controls under 44px tall. */
   const measure = (page) => page.evaluate((ours) => {
     const seen = (el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden';
@@ -125,9 +138,25 @@ describe("teachers' app (test page)", () => {
       const page = await open(t, { width, scheme, large });
       if (!page) return;
       await page.click('.todo-card [data-todo="open"]'); // a Reject… panel open too
-      const { small, tiny } = await measure(page);
-      assert.deepEqual(small, [], 'text under 16px');
-      assert.deepEqual(tiny, [], 'controls under 44px tall');
+      const look = async (where) => {
+        const { small, tiny } = await measure(page);
+        assert.deepEqual(small, [], `text under 16px: ${where}`);
+        assert.deepEqual(tiny, [], `controls under 44px tall: ${where}`);
+        assert.ok(await page.evaluate(() => { const d = document.querySelector('dialog[open]') || document.documentElement; return d.scrollWidth <= d.clientWidth; }), `nothing sticks out sideways: ${where}`);
+      };
+      await look('home');
+      await cardOf(page, 'decide', 41).locator('[data-todo="approve"]').click();
+      await signing(page).waitFor();
+      await signIt(page); // with its problem in words
+      await look('signing');
+      const [box, go] = [await signing(page).boundingBox(), await signing(page).locator('button:text-is("Sign and approve")').boundingBox()];
+      assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= 900 && go.y + go.height <= 900, 'the whole window is in view');
+      await signing(page).locator('button:text-is("Type my name instead")').click();
+      await look('signing by typing');
+      await signing(page).locator('button:text-is("Cancel")').click();
+      await page.click('.stso-open-slips');
+      await page.waitForSelector('.stso-slip-row');
+      await look('loan slips');
       assert.deepEqual(page.problems, []);
     });
   }
@@ -225,18 +254,18 @@ describe("teachers' app (test page)", () => {
     const page = await open(t, { yes: false });
     if (!page) return;
     assert.deepEqual(await counts(page), { decide: 3, handover: 2, out: 3, pay: 4 });
-    const sent = () => page.evaluate(() => window.mockLog.filter((d) => ['approve', 'reject', 'handover', 'return', 'paid'].includes(d.x01)).map((d) => [d.x01, d.x02, d.x03, d.x04, d.x06].join('/')));
+    const sent = () => page.evaluate(() => window.mockLog.filter((d) => ['approve', 'sign_approve', 'reject', 'handover', 'return', 'paid'].includes(d.x01)).map((d) => [d.x01, d.x02, d.x03, d.x01 === 'sign_approve' ? '' : d.x04, d.x06].join('/')));
 
     // Cancel changes nothing, and the button can be pressed again soon after
     const approve = cardOf(page, 'decide', 41).locator('[data-todo="approve"]');
     await approve.click();
-    assert.equal(await page.textContent('#mock-ask'), 'Approve request 41 from Lim Jia Hui?');
-    await page.click('.mock-ask button:text-is("Cancel")');
-    await page.waitForTimeout(700);
+    await signing(page).locator('button:text-is("Cancel")').click();
+    await signing(page).waitFor({ state: 'detached' });
     assert.deepEqual(await sent(), []);
     await approve.click();
-    await page.click('.mock-ask button:text-is("OK")');
-    await done(page, 'Request 41 approved.');
+    await draw(page);
+    await signIt(page);
+    await done(page, 'Request 41 approved and signed.');
     await page.waitForFunction(() => !document.querySelector('#todo-decide [data-loan="41"]'));
     assert.deepEqual(await counts(page), { decide: 2, handover: 3, out: 3, pay: 5 }, 'it waits to be collected now');
 
@@ -270,18 +299,147 @@ describe("teachers' app (test page)", () => {
     await done(page, 'Trumpet-1 returned. Everything on request 7 is back, so the loan is closed.');
     await page.waitForFunction(() => !document.querySelector('#todo-out [data-code="Trumpet-1"]'));
 
-    assert.deepEqual(await sent(), ['approve/41///', 'reject/43//Needed for a performance/', 'handover/41/Violin-7//', 'paid/38///', 'return/7/Trumpet-1/Second valve sticks/Damaged']);
+    assert.deepEqual(await sent(), ['sign_approve/41///', 'reject/43//Needed for a performance/', 'handover/41/Violin-7//', 'paid/38///', 'return/7/Trumpet-1/Second valve sticks/Damaged']);
 
     // The other pages of the practice app tell the same story
     await page.goto(`${url}?page=payments`);
-    const paid = page.locator('tbody tr', { hasText: 'Ong Kai Jie' });
-    assert.match(await paid.textContent(), /^38.*RM 20/);
+    assert.match(await page.locator('tbody tr', { hasText: /^38/ }).textContent(), /Ong Kai Jie.*RM 20/);
     await page.goto(`${url}?page=register`);
     assert.match(await page.locator('tbody tr', { hasText: 'Trumpet-1' }).textContent(), /Closed.*Returned: Second valve sticks/);
     assert.match(await page.locator('tbody tr', { hasText: 'Cello-4' }).textContent(), /Rejected: Needed for a performance/);
     await page.click('#practice-again');
     await page.waitForSelector('.stso-open-logins');
     assert.deepEqual(await counts(page), { decide: 3, handover: 2, out: 3, pay: 4 }, 'Start again brings everything back');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('a teacher signs to approve, and can use the same signature again', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    const win = signing(page);
+    const approve = (id) => cardOf(page, 'decide', id).locator('[data-todo="approve"]').click();
+    const wrong = () => win.locator('.is-error:visible').textContent();
+    const last = win.locator('button:text-is("Use my last signature")');
+    await approve(41);
+    assert.match(await win.textContent(), /Approve request 41.*Lim Jia Hui.*Violin-7.*Tan Mei Ling/s);
+    assert.equal(await last.isVisible(), false, 'there is none yet');
+    await signIt(page);
+    assert.equal(await wrong(), 'Sign in the box first.');
+    const pad = await win.locator('.stso-pad svg').boundingBox();
+    await page.mouse.click(pad.x + 60, pad.y + 60);
+    await signIt(page);
+    assert.equal(await wrong(), 'That is very short. Please sign your full signature.', 'a slip of the finger');
+    await win.locator('button:text-is("Clear")').click();
+    await draw(page);
+    assert.equal(await win.locator('.is-error:visible').count(), 0);
+    await page.evaluate(() => { window.mockNext = 'network'; });
+    await signIt(page);
+    await win.locator('.is-error:visible').waitFor();
+    assert.match(await wrong(), /connection/i);
+    assert.equal(await win.locator('.stso-pad.has-ink').count(), 1, 'the signature is still there');
+    await signIt(page);
+    await done(page, 'Request 41 approved and signed.');
+    await win.waitFor({ state: 'detached' });
+
+    await page.waitForFunction(() => !document.querySelector('#todo-decide [data-loan="41"]'));
+    await approve(43);
+    await last.click();
+    assert.equal(await last.isVisible(), false);
+    await signIt(page);
+    await done(page, 'Request 43 approved and signed.');
+    const inks = await page.evaluate(() => window.mockLog.filter((d) => d.x01 === 'sign_approve').map((d) => d.x04));
+    assert.ok(inks.length === 3 && isSigned(inks[0]) && inks.every((ink) => ink === inks[0]), 'the same drawing each time');
+    assert.equal(await page.evaluate((ink) => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]).split(ink).length - 1, inks[0]), 2, 'the browser keeps none: these are the two of the pretend database');
+
+    await tab(page, 'Hand Over');
+    await cardOf(page, 'handover', 41).locator('.stso-signed button').click();
+    const signs = page.locator('dialog.paper-view .paper-signs');
+    await signs.waitFor();
+    assert.equal(await signs.locator('svg').count(), 3, 'the student, the parent and the teacher');
+    assert.match(await signs.textContent(), /Teacher, for STSO.*Tan Mei Ling.*STSO teachers' app/s);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('signing also works by typing, for the teacher who was chosen', async (t) => {
+    const page = await open(t, { width: 390, at: '?who=choose' });
+    if (!page) return;
+    await page.selectOption('#todo-teacher', '3');
+    await cardOf(page, 'decide', 41).locator('[data-todo="approve"]').click();
+    await signing(page).locator('button:text-is("Type my name instead")').click();
+    const name = signing(page).locator('input');
+    assert.equal(await name.evaluate((i) => document.activeElement === i), true);
+    await name.fill('Tan Mei Ling');
+    await name.press('Enter');
+    assert.equal(await signing(page).locator('.is-error').textContent(), 'Type your full name exactly like this: Nurul Aina binti Hassan');
+    await name.fill('  nurul aina  BINTI hassan ');
+    await name.press('Enter');
+    await done(page, 'Request 41 approved and signed.');
+    const { x04, x05 } = await page.evaluate(() => window.mockLog.find((d) => d.x01 === 'sign_approve'));
+    assert.deepEqual([x04, x05], ['', '3']);
+    await tab(page, 'Hand Over');
+    await cardOf(page, 'handover', 41).locator('.stso-signed button').click();
+    await page.waitForSelector('.paper-view .paper-signs');
+    assert.match(await page.textContent('.paper-view .paper'), /Approved by.*Nurul Aina binti Hassan.*Teacher, for STSO.*Nurul Aina binti Hassan/s);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('Approve asks its own question while the database has no signatures yet', async (t) => {
+    const page = await open(t, { yes: false });
+    if (!page) return;
+    await page.waitForSelector('.stso-signed');
+    await page.evaluate(() => {
+      window.mockNext = (d) => (d.x01.startsWith('sign_') ? { ok: false, message: 'Unknown job.' } : null);
+      window.apex.region('todo').refresh();
+    });
+    await page.waitForFunction(() => document.querySelector('.todo-card') && !document.querySelector('.stso-signed'));
+    await cardOf(page, 'decide', 41).locator('[data-todo="approve"]').click();
+    await page.waitForSelector('#mock-ask');
+    assert.equal(await page.textContent('#mock-ask'), 'Approve request 41 from Lim Jia Hui?');
+    await page.click('.mock-ask button:text-is("OK")');
+    await done(page, 'Request 41 approved.');
+    assert.equal(await signing(page).count(), 0);
+    await page.click('.stso-open-slips');
+    await page.waitForSelector('.stso-records .is-error:has-text("15_loan_signature.sql")');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('Loan slips finds any slip again, with its signatures and its receipt', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    await page.click('.stso-open-slips');
+    const rows = page.locator('.stso-slip-row');
+    const says = (words) => page.waitForSelector(`.stso-logins-count:text-is("${words}")`);
+    await says(`${new Set(LOANS.map((l) => l.loan)).size} slips`);
+    assert.match(await rows.first().textContent(), /STSO43/, 'the newest first');
+    const search = page.locator('.stso-records input');
+    await search.fill('violin BESTARI koh');
+    await says('1 slip');
+    assert.match(await rows.textContent(), /Koh Jun Wei, 5 Bestari.*Violin-7.*Returned.*STSO5, sent 26 Feb 2026. Fee paid 2 Mar 2026\./s);
+    await rows.click();
+    const slip = page.locator('dialog.paper-view');
+    await slip.locator('button:text-is("Print")').waitFor();
+    assert.equal(await slip.locator('.paper').count(), 3);
+    assert.equal(await slip.locator('.paper-signs svg').count(), 3);
+    assert.match(await slip.locator('.paper').last().textContent(), /Payment Receipt.*Tan Mei Ling, 2 Mar 2026, 08:47/s);
+    assert.ok(await slip.locator('.paper-picture').evaluate((i) => i.naturalWidth > 200 && i.clientHeight / i.clientWidth > 1), 'the picture is there');
+
+    await page.goBack(); // closes only the slip
+    await slip.waitFor({ state: 'detached' });
+    assert.equal(await page.locator('dialog.stso-records[open]').count(), 1);
+    assert.equal(new URL(page.url()).hash, '#loan-slips');
+    assert.equal(await search.inputValue(), 'violin BESTARI koh', 'and the search is still there');
+    await search.fill('stso36');
+    await page.waitForSelector('.stso-slip-row:has-text("Vanessa Lim")');
+    assert.match(await rows.textContent(), /Flute-1.*On loan.*Fee not paid/s);
+    await search.fill('kazoo');
+    await says('No slip matches these words.');
+    await page.goBack();
+    await page.waitForSelector('dialog.stso-records', { state: 'detached' });
+    assert.equal(new URL(page.url()).hash, '');
+
+    await page.goto('about:blank');
+    await page.goto(`${url}#loan-slips`); // a bookmark
+    await rows.first().waitFor();
     assert.deepEqual(page.problems, []);
   });
 
@@ -482,7 +640,7 @@ describe("teachers' app (test page)", () => {
     if (!page) return;
     await cardOf(page, 'decide', 41).locator('[data-todo="approve"]').click();
     assert.equal(await page.evaluate(() => document.activeElement.id), 'todo-teacher', 'the To do list asks too');
-    assert.equal(await page.evaluate(() => window.mockLog.some((d) => d.x01 === 'approve')), false);
+    assert.equal(await page.evaluate(() => window.mockLog.some((d) => ['approve', 'sign_approve'].includes(d.x01)) || !!document.querySelector('.stso-sign')), false);
     await page.click('.stso-open-scan');
     await page.click('.stso-scan-tab:text-is("Stock check")');
     await page.click('text=Start a stock check');
@@ -563,6 +721,20 @@ describe("teachers' app (test page)", () => {
         return r.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`);
       });
       assert.deepEqual(await scan(), [], 'home');
+      await cardOf(page, 'decide', 41).locator('[data-todo="approve"]').click();
+      await signing(page).waitFor();
+      assert.deepEqual(await scan(), [], 'signing');
+      await draw(page);
+      assert.deepEqual(await scan(), [], 'signed');
+      await signing(page).locator('button:text-is("Type my name instead")').click();
+      await signIt(page);
+      assert.deepEqual(await scan(), [], 'signing by typing');
+      await signing(page).locator('button:text-is("Cancel")').click();
+      await page.click('.stso-open-slips');
+      await page.waitForSelector('.stso-slip-row');
+      assert.deepEqual(await scan(), [], 'Loan slips');
+      await page.click('.stso-logins-back');
+      await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-records'));
       await page.click('.stso-open-logins');
       await page.waitForSelector('.stso-login-card');
       assert.deepEqual(await scan(), [], 'Student logins');

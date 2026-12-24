@@ -68,6 +68,12 @@ describe('signing for a loan', () => {
     assert.match(pack(scribble()), new RegExp(rule[1].slice(1, -1)));
   });
 
+  it('the teachers sign in the same box as the students', () => {
+    const box = read('web/js/sign.js');
+    assert.equal(read('apex/stso-sign.js'), box, 'copy web/js/sign.js to apex/stso-sign.js after every change');
+    assert.doesNotMatch(box, /^\s*import\b/m, 'APEX has only this one file, so it can import nothing');
+  });
+
   it('the database keeps the same agreement, word for word', () => {
     const [, version, en, ms] = SQL.match(/SELECT '([\w-]+)',\n([\s\S]*?),\n(\s+'Perjanjian[\s\S]*?)\n\s+FROM dual/);
     const lines = (text) => [...text.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
@@ -98,7 +104,7 @@ describe('signing for a loan', () => {
   it('a signed slip is kept for good: nothing in the database changes or deletes one', () => {
     const code = SQL.replace(/--.*$/gm, '');
     assert.doesNotMatch(code, /(UPDATE|DELETE FROM)\s+loan_agreement/i);
-    for (const table of ['loan_agreement', 'loan_agreement_item', 'loan_agreement_parent']) {
+    for (const table of ['loan_agreement', 'loan_agreement_item', 'loan_agreement_parent', 'loan_agreement_teacher']) {
       assert.match(code, new RegExp(`BEFORE UPDATE OR DELETE ON ${table}\\nFOR EACH ROW`), `${table} has a guard`);
     }
   });

@@ -19,7 +19,7 @@ import { TERMS } from './agreement.js';
 import { isSigned } from './sign.js';
 
 const KEY = 'stso-demo';
-const VERSION = 5;
+const VERSION = 6;
 const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
@@ -74,6 +74,8 @@ function fresh() {
     accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, fails: 0, lockedUntil: 0 }])),
     sessions: {},
     signed: {}, // loan id: what was signed for it, and what was on the slip that day
+    approved: {}, // loan id: the teacher who signed when approving it
+    receipts: {}, // loan id: the DuitNow receipt that was sent for it
   };
 }
 
@@ -162,12 +164,15 @@ function slipOf(st, id) {
   const rows = st.loans.filter((l) => l.id === id).sort((a, b) => a.code.localeCompare(b.code));
   const [l] = rows;
   const a = st.signed[id];
+  const receipt = st.receipts[id];
   const items = a ? a.items : rows.map((r) => ({ instrument_code: r.code, price_rm: byCode[r.code].price, condition: byCode[r.code].condition }));
   return {
     loan_id: id, name: l.member, class_name: CLASSES[l.member], status: l.status, request_date: l.request,
     decided_by: l.by, decision_date: l.decided, paid_date: l.paid ? l.paidOn || l.decided : null,
     signed_name: null, signed_at: null, how: null, signature: null, ...(a && a.by),
     adult: !!(a && a.adult), parent_name: null, parent_relation: null, parent_signed_at: null, parent_how: null, parent_signature: null, ...(a && a.parent),
+    teacher_name: null, teacher_signed_at: null, teacher_how: null, teacher_signature: null, ...st.approved[id], // students never get that drawing
+    ...(receipt && { receipt: { ...receipt, image: receipt.status === 'Verified' ? receipt.image : null } }),
     due_date: a ? a.due : l.due, fee_rm: feeOf(st, id), changed: !!a && (a.due !== l.due || rows.some((r) => !items.some((i) => i.instrument_code === r.code))),
     terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
     items: items.map((i) => {
@@ -340,6 +345,7 @@ function handle(st, path, f) {
     if (items[0].proof === 'Submitted') return ok({ ok: false, message: 'A receipt for this request is already waiting for a teacher.' }, 400);
     if (!String(f.receipt_data || '').startsWith('data:image/jpeg;base64,')) return ok({ ok: false, message: 'Could not accept this receipt. Please choose a JPG or PNG screenshot.' }, 400);
     items.forEach((l) => { l.proof = 'Submitted'; });
+    st.receipts[id] = { status: 'Submitted', amount_rm: feeOf(st, id), reference: String(f.reference_note || '').trim() || null, sent_at: stamp().slice(0, 16).replace('T', ' '), image: f.receipt_data };
     return ok({ ok: true, message: 'Receipt sent for review.' });
   }
 
@@ -379,10 +385,12 @@ export function teacherStep() {
         said = `A teacher could not approve request ${id}: you would hold more than ${LIMIT} instruments.`;
       } else {
         items.forEach((l) => { l.status = 'Approved'; l.decided = today; l.by = TEACHER; });
-        said = `A teacher approved request ${id}.`;
+        st.approved[id] = { teacher_name: TEACHER, teacher_signed_at: stamp(), teacher_how: 'Drawn' };
+        said = `A teacher approved request ${id} and signed the slip.`;
       }
     } else if (first.proof === 'Submitted') {
       items.forEach((l) => { l.paid = true; l.paidOn = today; l.proof = 'Verified'; });
+      Object.assign(st.receipts[id], { status: 'Verified', checked_by: TEACHER, checked_at: stamp().slice(0, 16).replace('T', ' ') });
       said = `A teacher checked your receipt for request ${id}. The fee is paid.`;
     } else if (first.status === 'Approved') {
       const toGive = items.filter((l) => !l.borrow);

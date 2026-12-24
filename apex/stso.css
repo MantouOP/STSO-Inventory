@@ -656,7 +656,34 @@ html { scroll-padding-top: 6.5rem; }
 .stso-signed .is-missing { padding: .5rem .75rem; border-radius: 8px; background: var(--ut-palette-warning-shade); color: var(--ut-palette-warning-text); }
 .stso-ink { width: 132px; height: auto; border-bottom: 2px solid var(--stso-border); fill: none; stroke: var(--stso-accent-ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The scanner and Student logins (openScan, openStudentLogins in stso-teachers.js).
+/* The window where a teacher signs to approve (signToApprove in stso-teachers.js) */
+.stso-sign { box-sizing: border-box; width: min(620px, 94vw); max-width: none; max-height: 96dvh; overflow: auto; overscroll-behavior: contain; padding: 22px 24px 24px; border: 1px solid var(--stso-border); border-radius: 20px; background: var(--stso-surface); color: var(--stso-text); font: 500 1rem/1.45 var(--a-base-font-family); box-shadow: 0 24px 64px #0006; overflow-wrap: anywhere; }
+.stso-sign::backdrop { background: #0f172a99; }
+.stso-sign [hidden] { display: none !important; }
+.stso-sign :is(h2, h3, p) { margin: 0; }
+.stso-sign h2 { color: var(--stso-accent-ink); font: 800 min(1.5rem, 6.3vw)/1.2 var(--stso-display); font-stretch: 118%; letter-spacing: -.015em; }
+.stso-sign h2:focus { outline: none; }
+.stso-sign-facts { margin: 8px 0 12px; padding-bottom: 14px; border-bottom: 1px solid var(--stso-rule); }
+.stso-sign-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
+.stso-sign-top h3 { font: 800 1.15rem/1.3 var(--stso-display); }
+.stso-sign input { box-sizing: border-box; max-width: none; min-height: 52px; padding: 10px 14px; border-radius: 12px; font-size: 1.1rem; }
+.stso-sign .t-Button { min-height: 48px; font-size: .95rem; font-weight: 700; }
+.stso-pad { position: relative; overflow: hidden; margin-top: 4px; border: 1.5px solid #64748b; border-radius: 14px; background: var(--stso-ground); color: var(--stso-accent-ink); cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stso-pad::before { content: ""; position: absolute; right: 7%; bottom: 24%; left: 7%; border-top: 2px solid var(--stso-border); pointer-events: none; }
+.stso-pad svg { position: relative; display: block; width: 100%; height: auto; fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.stso-pad-hint { position: absolute; bottom: 27%; left: 7%; color: var(--stso-muted); font-size: 1.05rem; pointer-events: none; }
+.stso-pad.has-ink .stso-pad-hint { visibility: hidden; }
+.stso-sign-name { padding-top: 6px; font-weight: 700; }
+.stso-sign .stso-login-msg { margin-top: 10px; }
+.stso-sign-how { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.stso-sign-note { padding: 14px 0; color: var(--stso-muted); font-size: .92rem; }
+.stso-sign .todo-acts { justify-content: flex-end; }
+@media (max-width: 640px) {
+  .stso-sign { padding: 16px; border-radius: 18px; }
+  .stso-sign :is(.todo-acts, .stso-sign-how) .t-Button { flex: 1 1 auto; }
+}
+
+/* The scanner, Loan slips and Student logins (openScreen, openStudentLogins in stso-teachers.js).
    Each is one modal over the home page. Sizes are in rem so Larger Text scales them. */
 .stso-more { display: grid; align-content: end; gap: 10px; padding-bottom: 34px; }
 .stso-open {
@@ -682,6 +709,12 @@ html { scroll-padding-top: 6.5rem; }
 /* The scanner is for every day; logins are for now and then. */
 .stso-open-logins { background: transparent; box-shadow: inset 0 0 0 1px #ffffff8c; color: #fff; }
 .stso-open-logins:hover { background: #ffffff1f; }
+/* Loan slips (stso-records.js): one line for every loan, and the slip behind it */
+.stso-records .stso-logins-main { max-width: 860px; padding-bottom: 28px; }
+.stso-records .stso-count { margin: 0; }
+.stso-slip-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; overflow-wrap: anywhere; }
+.stso-slip-row > :is(:first-child, small) { grid-column: 1 / -1; }
+.stso-slip-row .stso-login-badge { align-self: start; }
 html.stso-modal-open { overflow: hidden; }
 /* Student logins fills the screen like its own page (address #student-logins,
    so Back closes it); the content keeps a readable width in the middle. */
@@ -888,7 +921,10 @@ html.stso-modal-open { overflow: hidden; }
 .stso-bulk-note { flex: 1 1 14rem; margin: 0; font-size: .92rem; font-weight: 600; }
 .stso-logins-bulk progress { flex: 1 1 10rem; height: 14px; accent-color: var(--stso-royal); }
 @media (max-width: 760px) { .stso-more { padding-bottom: 18px; } .stso-open { width: 100%; } }
-@media (max-width: 640px) { .stso-more { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .stso-more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stso-open:first-child:nth-last-child(odd) { grid-column: 1 / -1; } /* no gap beside the last one */
+}
 @media (max-width: 640px) {
   .stso-logins-head { padding: 10px 14px; }
   .stso-logins-head h2 { font-size: 1.3rem; }

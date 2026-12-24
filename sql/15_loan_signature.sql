@@ -14,8 +14,11 @@
 --   loan_agreement_parent  the parent or guardian who signed it too. Most students
 --                        are under 18, and a contract signed only by a minor
 --                        can hardly be enforced (Contracts Act 1950, section 11)
+--   loan_agreement_teacher  the teacher who approved the request and signed for STSO
 --   stso_sign            checks and keeps the signatures together with the
---                        request, and shows them to its owner and the teachers
+--                        request, and shows them to its owner and the teachers.
+--                        The slip also says how the fee was paid, with the
+--                        verified DuitNow receipt of 12_payment_proofs.sql
 --
 -- These tables are outside the 8-table design, like the logins in 13.
 -- Contract: docs/LOGIN_API.md (POST me/request, me/signature, me/parent-signature, sign_*).
@@ -37,8 +40,10 @@
 --
 -- PERSONAL DATA: a signature is personal data. Only the shape of the ink is
 -- kept, never the speed or the pressure. Only the student and the teachers
--- can see it. STSO keeps signed slips for good, as its record of who took
--- what: the trg_..._keep triggers let nobody change or delete one.
+-- can see it. The student is told which teacher signed and when, but never
+-- gets that drawing, so nobody can copy it onto something else. STSO keeps
+-- signed slips for good, as its record of who took what: the trg_..._keep
+-- triggers let nobody change or delete one.
 -- =====================================================================
 
 DECLARE
@@ -120,6 +125,23 @@ CREATE TABLE loan_agreement_parent (
     CONSTRAINT fk_agreement_parent_loan FOREIGN KEY (loan_id) REFERENCES loan_agreement (loan_id) ON DELETE CASCADE
 )~');
 
+    -- A child of LOAN: a teacher also approves requests that were not signed on the website.
+    create_if_missing('LOAN_AGREEMENT_TEACHER', q'~
+CREATE TABLE loan_agreement_teacher (
+    loan_id         NUMBER(8)     NOT NULL,
+    teacher_id      NUMBER(4)     NOT NULL,
+    full_name       VARCHAR2(80)  NOT NULL,
+    signed_at       DATE          NOT NULL,
+    signed_how      VARCHAR2(5)   NOT NULL,
+    signature_path  VARCHAR2(4000),
+    CONSTRAINT pk_agreement_teacher      PRIMARY KEY (loan_id),
+    CONSTRAINT ck_teacher_how            CHECK (signed_how IN ('Drawn', 'Typed')),
+    CONSTRAINT ck_teacher_path           CHECK ((signed_how = 'Typed' AND signature_path IS NULL)
+                                             OR (signed_how = 'Drawn' AND signature_path IS NOT NULL)),
+    CONSTRAINT fk_agreement_teacher_loan FOREIGN KEY (loan_id) REFERENCES loan (loan_id) ON DELETE CASCADE,
+    CONSTRAINT fk_agreement_teacher_who  FOREIGN KEY (teacher_id) REFERENCES teacher (teacher_id)
+)~');
+
     add_if_missing('LOAN_AGREEMENT_ITEM', 'CONDITION_GRADE', 'VARCHAR2(12)');
     add_if_missing('LOAN_AGREEMENT', 'ADULT', q'~CHAR(1) DEFAULT 'N' NOT NULL CONSTRAINT ck_agreement_adult CHECK (adult IN ('Y', 'N'))~');
 END;
@@ -130,8 +152,8 @@ END;
 -- compares them). A version that is already here is left alone.
 -- ---------------------------------------------------------------------
 INSERT INTO loan_terms (terms_version, text_en, text_ms)
-SELECT '2027-3',
-       'This agreement is between the Symphony Orchestra Club of SMJK Sam Tet, Ipoh (STSO) and the student named on this slip (the borrower). It covers every instrument on this slip, with its case, bow and other parts.' || CHR(10) ||
+SELECT '2027-4',
+       'This agreement is between the Symphony Orchestra Club of SMJK Sam Tet, Ipoh (STSO) and the student named on this slip (the borrower). It covers every instrument on this slip, with its case, bow and other parts. It starts when a teacher approves the request and signs for STSO.' || CHR(10) ||
        'Ownership: The instruments belong to STSO at all times. The borrower may not sell, pawn, lend or give them to anyone else.' || CHR(10) ||
        'Use: The borrower has special permission to take the instruments home to practise. They may be used only for that and for STSO rehearsals, lessons and performances.' || CHR(10) ||
        'Care: The borrower must look after the instruments as carefully as their own, keep them in their cases when nobody is playing them, and never leave them unattended in a public place or in a vehicle.' || CHR(10) ||
@@ -141,11 +163,11 @@ SELECT '2027-3',
        'Return: The borrower must return every instrument on or before the return date on this slip without being asked, in good condition and with no parts missing. The loan ends only when a teacher has checked the instrument and recorded its return.' || CHR(10) ||
        'Early return: STSO may take back the loan at any time, for example for a stock check, a performance or a repair. The borrower must then return the instruments by the date STSO gives.' || CHR(10) ||
        'Late return and breach: If the borrower returns an instrument late or breaks this agreement, STSO may end the loan at once and refuse new requests. The borrower stays responsible for the instruments until they are returned.' || CHR(10) ||
-       'Personal data: STSO uses the names and signatures on this slip and the borrower''s class only to manage this loan and to keep a record of it. The signed slip is kept permanently as a record of STSO, also after the loan is over. Anyone named on this slip may ask a teacher to see or correct their data. The parent or guardian agrees to this for a borrower under 18.' || CHR(10) ||
-       'Electronic signature: Whoever signs on the STSO website agrees to sign electronically. A signature drawn or typed there counts the same as one on paper.' || CHR(10) ||
+       'Personal data: STSO uses the names, signatures and payment receipt on this slip and the borrower''s class only to manage this loan and to keep a record of it. The signed slip is kept permanently as a record of STSO, also after the loan is over. Anyone named on this slip may ask a teacher to see or correct their data. The parent or guardian agrees to this for a borrower under 18.' || CHR(10) ||
+       'Electronic signature: Whoever signs on the STSO website or in the STSO teachers'' app agrees to sign electronically. A signature drawn or typed there counts the same as one on paper.' || CHR(10) ||
        'Parent or guardian: If the borrower is under 18, a parent or guardian must also sign before the instruments are collected. By signing, they accept this agreement and promise, as a debt of their own, to pay STSO for any loss, damage or fee under it.' || CHR(10) ||
        'Law and language: The laws of Malaysia apply to this agreement. If the two languages differ, the Bahasa Malaysia text is followed.',
-       'Perjanjian ini dibuat antara Kelab Orkestra Simfoni SMJK Sam Tet, Ipoh (STSO) dengan pelajar yang namanya tertera pada slip ini (peminjam). Perjanjian ini meliputi setiap instrumen pada slip ini berserta bekas, penggesek dan bahagian-bahagiannya yang lain.' || CHR(10) ||
+       'Perjanjian ini dibuat antara Kelab Orkestra Simfoni SMJK Sam Tet, Ipoh (STSO) dengan pelajar yang namanya tertera pada slip ini (peminjam). Perjanjian ini meliputi setiap instrumen pada slip ini berserta bekas, penggesek dan bahagian-bahagiannya yang lain. Perjanjian ini bermula apabila guru meluluskan permohonan dan menandatanganinya bagi pihak STSO.' || CHR(10) ||
        'Pemilikan: Instrumen kekal sebagai hak milik STSO pada setiap masa. Peminjam tidak boleh menjual, menggadai, meminjamkan atau memberikannya kepada orang lain.' || CHR(10) ||
        'Kegunaan: Peminjam diberi kebenaran khas untuk membawa pulang instrumen dengan tujuan menjalani latihan. Instrumen hanya boleh digunakan untuk latihan itu serta raptai, kelas dan persembahan STSO.' || CHR(10) ||
        'Penjagaan: Peminjam mesti menjaga instrumen seperti barang miliknya sendiri, menyimpannya di dalam bekas apabila tidak dimainkan, dan tidak meninggalkannya tanpa pengawasan di tempat awam atau di dalam kenderaan.' || CHR(10) ||
@@ -155,12 +177,12 @@ SELECT '2027-3',
        'Pemulangan: Peminjam mesti memulangkan setiap instrumen pada atau sebelum tarikh pemulangan pada slip ini tanpa perlu diminta, dalam keadaan yang baik dan tanpa kehilangan mana-mana bahagian. Pinjaman tamat hanya selepas guru memeriksa instrumen dan merekodkan pemulangannya.' || CHR(10) ||
        'Penarikan balik: STSO berhak menarik balik peminjaman pada bila-bila masa, contohnya untuk penyemakan stok, persembahan atau pembaikan. Peminjam mesti memulangkan instrumen pada tarikh yang ditetapkan oleh STSO.' || CHR(10) ||
        'Kelewatan dan pelanggaran: Jika peminjam lewat memulangkan instrumen atau melanggar perjanjian ini, STSO boleh menamatkan pinjaman serta-merta dan menolak permohonan baharu. Peminjam kekal bertanggungjawab terhadap instrumen sehingga instrumen dipulangkan.' || CHR(10) ||
-       'Data peribadi: STSO menggunakan nama dan tandatangan pada slip ini serta kelas peminjam hanya untuk menguruskan pinjaman ini dan menyimpan rekodnya. Slip yang telah ditandatangani disimpan secara kekal sebagai rekod STSO, termasuk selepas pinjaman tamat. Sesiapa yang namanya tertera pada slip ini boleh meminta guru menunjukkan atau membetulkan datanya. Bagi peminjam di bawah 18 tahun, ibu bapa atau penjaga bersetuju bagi pihaknya.' || CHR(10) ||
-       'Tandatangan elektronik: Sesiapa yang menandatangani di laman web STSO bersetuju menandatangani secara elektronik. Tandatangan yang dilukis atau ditaip di situ sama kesannya dengan tandatangan di atas kertas.' || CHR(10) ||
+       'Data peribadi: STSO menggunakan nama, tandatangan dan resit bayaran pada slip ini serta kelas peminjam hanya untuk menguruskan pinjaman ini dan menyimpan rekodnya. Slip yang telah ditandatangani disimpan secara kekal sebagai rekod STSO, termasuk selepas pinjaman tamat. Sesiapa yang namanya tertera pada slip ini boleh meminta guru menunjukkan atau membetulkan datanya. Bagi peminjam di bawah 18 tahun, ibu bapa atau penjaga bersetuju bagi pihaknya.' || CHR(10) ||
+       'Tandatangan elektronik: Sesiapa yang menandatangani di laman web STSO atau dalam aplikasi guru STSO bersetuju menandatangani secara elektronik. Tandatangan yang dilukis atau ditaip di situ sama kesannya dengan tandatangan di atas kertas.' || CHR(10) ||
        'Ibu bapa atau penjaga: Jika peminjam berumur di bawah 18 tahun, ibu bapa atau penjaga mesti turut menandatangani sebelum instrumen diambil. Dengan menandatanganinya, mereka menerima perjanjian ini dan berjanji, sebagai hutang mereka sendiri, untuk membayar STSO bagi sebarang kehilangan, kerosakan atau bayaran di bawahnya.' || CHR(10) ||
        'Undang-undang dan bahasa: Perjanjian ini tertakluk kepada undang-undang Malaysia. Jika terdapat perbezaan antara kedua-dua bahasa, teks Bahasa Malaysia diguna pakai.'
   FROM dual
- WHERE NOT EXISTS (SELECT 1 FROM loan_terms WHERE terms_version = '2027-3');
+ WHERE NOT EXISTS (SELECT 1 FROM loan_terms WHERE terms_version = '2027-4');
 COMMIT;
 
 -- ---------------------------------------------------------------------
@@ -198,9 +220,19 @@ BEGIN
 END trg_agreement_parent_keep;
 /
 
+CREATE OR REPLACE TRIGGER trg_agreement_teacher_keep
+BEFORE UPDATE OR DELETE ON loan_agreement_teacher
+FOR EACH ROW
+BEGIN
+    IF UPDATING OR NOT stso_trg_ctx.g_deleting_loan_ids.EXISTS(:OLD.loan_id) THEN
+        RAISE_APPLICATION_ERROR(-20403, 'A signed slip is a record. It cannot be changed or deleted.');
+    END IF;
+END trg_agreement_teacher_keep;
+/
+
 CREATE OR REPLACE PACKAGE stso_sign AS
     -- the agreement students sign now (TERMS.version in web/js/agreement.js)
-    c_terms  CONSTANT VARCHAR2(12) := '2027-3';
+    c_terms  CONSTANT VARCHAR2(12) := '2027-4';
 
     -- 'Y' when the text is a drawing that could be a signature
     FUNCTION drawing_ok (p_signature IN VARCHAR2) RETURN VARCHAR2;
@@ -236,6 +268,14 @@ CREATE OR REPLACE PACKAGE stso_sign AS
                               p_signature IN  VARCHAR2,
                               p_agree     IN  VARCHAR2,
                               o_error     OUT VARCHAR2);
+
+    -- A teacher approves a request and signs for STSO, with a drawing or by typing their
+    -- name: both are kept, or nothing. Stops with an error like stso_todo.approve (10),
+    -- which it calls. Does not commit.
+    PROCEDURE approve_signed (p_loan_id    IN NUMBER,
+                              p_teacher_id IN NUMBER,
+                              p_signature  IN VARCHAR2,
+                              p_typed_name IN VARCHAR2);
 
     -- ORDS handlers, used like the api_* functions of stso_auth (13)
     FUNCTION api_request   (p_token IN VARCHAR2, p_codes IN VARCHAR2, p_due_month IN VARCHAR2,
@@ -434,16 +474,80 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             o_error := c_once;
     END sign_as_parent;
 
+    PROCEDURE approve_signed (p_loan_id    IN NUMBER,
+                              p_teacher_id IN NUMBER,
+                              p_signature  IN VARCHAR2,
+                              p_typed_name IN VARCHAR2)
+    IS
+        v_name  teacher.full_name%TYPE;
+    BEGIN
+        SELECT MAX(full_name) INTO v_name FROM teacher WHERE teacher_id = p_teacher_id;
+        IF v_name IS NULL THEN
+            NULL;   -- approve() says it: choose which teacher you are
+        ELSIF p_signature IS NULL AND TRIM(p_typed_name) IS NULL THEN
+            RAISE_APPLICATION_ERROR(-20404, 'Sign in the box first.');
+        ELSIF p_signature IS NOT NULL AND drawing_ok(p_signature) <> 'Y' THEN
+            RAISE_APPLICATION_ERROR(-20404, c_scribble);
+        ELSIF p_signature IS NULL AND plain_name(p_typed_name) <> plain_name(v_name) THEN
+            RAISE_APPLICATION_ERROR(-20404, 'Type your full name exactly like this: ' || v_name);
+        END IF;
+        stso_todo.approve(p_loan_id, p_teacher_id);
+        INSERT INTO loan_agreement_teacher (loan_id, teacher_id, full_name, signed_at, signed_how, signature_path)
+        VALUES (p_loan_id, p_teacher_id, v_name, stso_auth.now_myt,
+                CASE WHEN p_signature IS NULL THEN 'Typed' ELSE 'Drawn' END, p_signature);
+    END approve_signed;
+
     -- =================================================================
     -- JSON
     -- =================================================================
+    -- The DuitNow receipt for this loan: while it waits to be checked, and for good once
+    -- it is verified, then with the picture. Dynamic, because 12 is optional too.
+    PROCEDURE write_receipt (p_loan_id IN NUMBER) IS
+        v_n        PLS_INTEGER;
+        v_row      SYS_REFCURSOR;
+        v_status   VARCHAR2(12);
+        v_amount   NUMBER;
+        v_note     VARCHAR2(480);
+        v_sent     DATE;
+        v_checked  DATE;
+        v_by       teacher.full_name%TYPE;
+        v_picture  CLOB;
+    BEGIN
+        SELECT COUNT(*) INTO v_n FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
+        IF v_n = 0 THEN
+            RETURN;
+        END IF;
+        OPEN v_row FOR q'[
+            SELECT p.status, p.amount_rm, p.reference_note, p.submitted_at, p.verified_at, t.full_name,
+                   CASE WHEN p.status = 'Verified' THEN p.receipt_data END
+              FROM payment_proof p
+              LEFT JOIN teacher t ON t.teacher_id = p.verified_by
+             WHERE p.loan_id = :loan
+               AND p.status IN ('Submitted', 'Verified')]' USING p_loan_id;
+        FETCH v_row INTO v_status, v_amount, v_note, v_sent, v_checked, v_by, v_picture;
+        IF v_row%FOUND THEN
+            apex_json.open_object('receipt');
+            apex_json.write('status', v_status);
+            apex_json.write('amount_rm', v_amount);
+            apex_json.write('reference', v_note);
+            apex_json.write('sent_at', TO_CHAR(v_sent, 'YYYY-MM-DD HH24:MI'));
+            apex_json.write('checked_by', v_by);
+            apex_json.write('checked_at', TO_CHAR(v_checked, 'YYYY-MM-DD HH24:MI'));
+            apex_json.write('image', v_picture);
+            apex_json.close_object;
+        END IF;
+        CLOSE v_row;
+    END write_receipt;
+
     -- Everything on the printed slip of one request (web/js/slip.js). The student gets
     -- it for their own requests only (api_signature checks that), the teachers for any.
+    -- Only teachers get the drawing of the teacher who approved it.
     -- When nobody signed on the website, v_a stays empty: then it is the slip to print
     -- and sign by hand, with the agreement and the prices of now.
-    PROCEDURE write_slip (p_loan_id IN NUMBER) IS
+    PROCEDURE write_slip (p_loan_id IN NUMBER, p_for_teacher IN BOOLEAN) IS
         v_a        loan_agreement%ROWTYPE;
         v_g        loan_agreement_parent%ROWTYPE;
+        v_s        loan_agreement_teacher%ROWTYPE;
         v_t        loan_terms%ROWTYPE;
         v_l        loan%ROWTYPE;
         v_name     member.full_name%TYPE;
@@ -462,7 +566,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         PROCEDURE write_ink (p_before IN VARCHAR2, p_name IN VARCHAR2, p_at IN DATE, p_how IN VARCHAR2,
                              p_path IN VARCHAR2) IS
         BEGIN
-            apex_json.write(CASE p_before WHEN 'parent_' THEN 'parent_name' ELSE 'signed_name' END, p_name, p_write_null => TRUE);
+            apex_json.write(NVL(p_before, 'signed_') || 'name', p_name, p_write_null => TRUE);
             apex_json.write(p_before || 'signed_at', TO_CHAR(p_at, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"'), p_write_null => TRUE);
             apex_json.write(p_before || 'how', p_how, p_write_null => TRUE);
             apex_json.write(p_before || 'signature', p_path, p_write_null => TRUE);
@@ -476,6 +580,9 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         END LOOP;
         FOR g IN (SELECT * FROM loan_agreement_parent WHERE loan_id = p_loan_id) LOOP
             v_g := g;
+        END LOOP;
+        FOR s IN (SELECT * FROM loan_agreement_teacher WHERE loan_id = p_loan_id) LOOP
+            v_s := s;
         END LOOP;
         SELECT * INTO v_t FROM loan_terms WHERE terms_version = NVL(v_a.terms_version, c_terms);
 
@@ -515,6 +622,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         write_ink('parent_', v_g.full_name, v_g.signed_at, v_g.signed_how, v_g.signature_path);
         apex_json.write('parent_relation', v_g.relation, p_write_null => TRUE);
         apex_json.write('adult', NVL(v_a.adult, 'N') = 'Y');
+        write_ink('teacher_', v_s.full_name, v_s.signed_at, v_s.signed_how, CASE WHEN p_for_teacher THEN v_s.signature_path END);
         write_day('due_date', NVL(v_a.due_date, v_l.due_date));
         apex_json.write('fee_rm', v_fee);
         apex_json.write('changed', v_changed > 0);
@@ -543,6 +651,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
               LEFT JOIN loan_item li ON li.loan_id = p_loan_id AND li.instrument_code = x.instrument_code
              ORDER BY x.instrument_code;
         apex_json.write('items', v_items);
+        write_receipt(p_loan_id);
     END write_slip;
 
     -- =================================================================
@@ -674,7 +783,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
                 apex_json.write('signed', TRUE);
             END IF;
         ELSIF g_kind = 'signature' AND g_status = 200 THEN
-            write_slip(g_loan);
+            write_slip(g_loan, p_for_teacher => FALSE);
         ELSIF g_kind = 'parent' AND g_status IN (200, 400) THEN
             apex_json.write('loan_id', g_loan);
         END IF;
@@ -689,6 +798,8 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         v_user     VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION', 'APP_USER');
         v_job      VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_loan     NUMBER;
+        v_teacher  NUMBER;
+        v_words    VARCHAR2(400);
         v_n        PLS_INTEGER;
         v_items    SYS_REFCURSOR;
     BEGIN
@@ -723,7 +834,48 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             END IF;
             apex_json.open_object;
             apex_json.write('ok', TRUE);
-            write_slip(v_loan);
+            write_slip(v_loan, p_for_teacher => TRUE);
+            apex_json.close_object;
+        ELSIF v_job = 'sign_approve' THEN
+            -- x04 the drawing, or x07 the name when they type it; x05 the teacher, for an
+            -- account that is not on the Teachers list
+            v_teacher := stso_todo.current_teacher;
+            IF v_teacher IS NULL THEN
+                v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
+            END IF;
+            approve_signed(v_loan, v_teacher, apex_application.g_x04, SUBSTR(apex_application.g_x07, 1, 200));
+            COMMIT;
+            apex_json.open_object;
+            apex_json.write('ok', TRUE);
+            apex_json.write('message', 'Request ' || v_loan || ' approved and signed. Its instruments are now under Instruments to hand over.');
+            apex_json.close_object;
+        ELSIF v_job = 'sign_find' THEN
+            -- Every loan there ever was, newest first. x04: words from the name, the class,
+            -- an instrument or the number on the slip, in any order.
+            v_words := UPPER(TRIM(REGEXP_REPLACE(SUBSTR(apex_application.g_x04, 1, 100), '[[:space:],]+', ' ')));
+            OPEN v_items FOR
+                SELECT q.loan_id AS "loan_id", q.full_name AS "name", q.class_name AS "class_name",
+                       q.codes AS "codes", q.status AS "status", q.out_now AS "out_now",
+                       TO_CHAR(q.request_date, 'YYYY-MM-DD') AS "request_date",
+                       TO_CHAR(q.paid_date, 'YYYY-MM-DD') AS "paid_date"
+                  FROM (SELECT l.loan_id, m.full_name, m.class_name, l.status, l.request_date, p.paid_date,
+                               (SELECT LISTAGG(li.instrument_code, ', ') WITHIN GROUP (ORDER BY li.instrument_code)
+                                  FROM loan_item li WHERE li.loan_id = l.loan_id) AS codes,
+                               (SELECT COUNT(*) FROM loan_item lo
+                                 WHERE lo.loan_id = l.loan_id AND lo.borrow_date IS NOT NULL AND lo.return_date IS NULL) AS out_now
+                          FROM loan l
+                          JOIN member m ON m.member_id = l.member_id
+                          LEFT JOIN payment p ON p.loan_id = l.loan_id) q
+                 WHERE NOT EXISTS (SELECT 1
+                                     FROM (SELECT REGEXP_SUBSTR(v_words, '[^ ]+', 1, LEVEL) AS word
+                                             FROM dual
+                                          CONNECT BY LEVEL <= REGEXP_COUNT(v_words, '[^ ]+')) w
+                                    WHERE INSTR(UPPER(q.full_name || ' ' || q.class_name || ' ' || q.codes || ' STSO' || q.loan_id), w.word) = 0)
+                 ORDER BY q.loan_id DESC
+                 FETCH FIRST 51 ROWS ONLY;   -- the page shows 50, and says when there are more
+            apex_json.open_object;
+            apex_json.write('ok', TRUE);
+            apex_json.write('items', v_items);
             apex_json.close_object;
         ELSE
             RAISE_APPLICATION_ERROR(-20400, 'Unknown job.');

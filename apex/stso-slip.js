@@ -1,5 +1,6 @@
 /* What STSO prints on its own paper: the letterhead, the instrument loan slip with
-   the agreement on its second page, and the preview it is printed from.
+   the agreement on its second page and the payment receipt on its third, and the
+   preview it is printed from.
 
    web/js/slip.js and apex/stso-slip.js are the same file, for the student website and
    for the teachers' app (tests/slip.test.mjs compares them). So it imports nothing.
@@ -92,16 +93,28 @@ function signature(ms, en, how, name, date, note) {
     el('p', el('span', both('Nama', 'Name')), name ? el('b', name) : line()), el('p', el('span', both('Tarikh', 'Date')), date ? el('b', date) : line()), note);
 }
 
+/** The picture of a DuitNow receipt, exactly as the database keeps it. Anything else is not shown. */
+function picture(data) {
+  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(data || '')) return null;
+  const img = el('img.paper-picture');
+  img.alt = 'DuitNow receipt';
+  img.src = data;
+  return img;
+}
+
 /**
- * The slip of one request, two A4 pages. s is what me/signature and sign_view answer
- * (docs/LOGIN_API.md). What the database does not know yet is left as a line to write on.
+ * The slip of one request: two A4 pages, and a third one with the DuitNow receipt once a
+ * teacher has checked it. s is what me/signature and sign_view answer (docs/LOGIN_API.md).
+ * What the database does not know yet is left as a line to write on.
  */
 export function loanSlip(s) {
   const ref = `STSO${s.loan_id}`;
   const signed = !!s.signed_at;
+  const receipt = s.receipt && s.receipt.status === 'Verified' ? s.receipt : null; // a teacher has checked it
+  const proof = receipt ? picture(receipt.image) : null;
   const decided = s.status === 'Approved' || s.status === 'Closed';
   const total = s.items.reduce((sum, i) => sum + Number(i.price_rm), 0);
-  const foot = (page) => el('footer.paper-foot', el('span', `${ref}, muka surat / page ${page} of 2`), el('span', `Perjanjian / agreement ${s.terms.version}. Dicetak / printed ${now()}`));
+  const foot = (page) => el('footer.paper-foot', el('span', `${ref}, muka surat / page ${page} of ${proof ? 3 : 2}`), el('span', `Perjanjian / agreement ${s.terms.version}. Dicetak / printed ${now()}`));
   const top = (ms, en, before) => el('div.paper-top', before, el('div.paper-title', inLang('ms', el('h2', ms)), el('p', en)),
     el('dl.paper-ref', el('div', el('dt', both('No. rujukan', 'Reference')), el('dd', ref))));
 
@@ -111,6 +124,12 @@ export function loanSlip(s) {
   const parent = s.parent_signed_at
     ? [mark(s.parent_signature, s.parent_how, s.parent_name), s.parent_name, when(s.parent_signed_at), el('p.paper-note', `${RELATIONS[s.parent_relation] || ''}. ${online}`)]
     : s.adult ? [el('span.paper-note', 'Tidak perlu: peminjam menyatakan umurnya 18 tahun ke atas / not needed, the borrower says they are 18 or older'), '-', '-'] : [];
+  // Only teachers get the drawing of a teacher. Students read here that it is there.
+  const teacher = s.teacher_signed_at
+    ? [mark(s.teacher_signature, s.teacher_how, s.teacher_name) || el('span.paper-note', 'Telah ditandatangani. Tandatangan disimpan oleh STSO. / Signed. STSO keeps the signature.'),
+      s.teacher_name, when(s.teacher_signed_at), el('p.paper-note', "Aplikasi guru STSO / STSO teachers' app")]
+    : [null, decided ? s.decided_by : null];
+  const paid = s.paid_date ? `dibayar / paid ${when(s.paid_date)}` : s.receipt ? 'resit sedang disemak / receipt being checked' : 'belum dibayar / not paid yet';
 
   const front = el('article.paper', letterhead(),
     top('Slip Peminjaman Instrumen', 'Instrument Loan Slip'),
@@ -122,7 +141,7 @@ export function loanSlip(s) {
       s.status === 'Rejected' ? ['Keputusan', 'Decision', `Tidak diluluskan / not approved, ${when(s.decision_date)}`]
         : ['Diluluskan oleh', 'Approved by', decided && s.decided_by ? `${s.decided_by}, ${when(s.decision_date)}` : null],
       ['Tarikh pemulangan', 'Return by', when(s.due_date)],
-      ['Bayaran sewa', 'Rental fee', `${rm(s.fee_rm)}, ${s.paid_date ? `dibayar / paid ${when(s.paid_date)}` : 'belum dibayar / not paid yet'}`],
+      ['Bayaran sewa', 'Rental fee', `${rm(s.fee_rm)}, ${paid}`],
     ]),
     table('is-items', [['Kod', 'Code'], ['Instrumen', 'Instrument'], ['Jenama', 'Brand'], ['No. siri', 'Serial no.'], ['Keadaan', 'Condition'], ['Harga', 'Price', 'num']],
       s.items.map((i) => [el('b', i.instrument_code), i.section_name || '', i.brand || '', i.serial_no || '-', i.condition || '', [rm(i.price_rm), 'num']]),
@@ -133,11 +152,13 @@ export function loanSlip(s) {
       signature('Tandatangan peminjam', 'Borrower', mark(s.signature, s.how, s.signed_name), signed ? s.signed_name : s.name, signed ? when(s.signed_at) : null,
         signed ? el('p.paper-note', online) : null),
       signature('Tandatangan ibu bapa atau penjaga', 'Parent or guardian, if under 18', ...parent),
-      signature('Tandatangan guru', 'Teacher', null, decided ? s.decided_by : null)),
+      signature('Tandatangan guru', 'Teacher, for STSO', ...teacher)),
     el('h3.paper-sub', both('Untuk kegunaan guru', 'For the teacher')),
     table('is-log', [['Kod', 'Code'], ['Tarikh diambil', 'Collected on'], ['T/t peminjam', 'Borrower signs'], ['Tarikh dipulangkan', 'Returned on'], ['Keadaan', 'Condition'], ['T/t guru', 'Teacher signs']],
       s.items.map((i) => [el('b', i.instrument_code), when(i.borrow_date), '', when(i.return_date), '', i.return_date ? el('span.paper-gloss', i.returned_to || '') : '']),
-      el('tfoot', el('tr', wide(2, el('th', both('Bayaran sewa', 'Rental fee'), ` ${rm(s.fee_rm)}`)), wide(3, el('td', both('Diterima pada', 'Received on'), ' ', s.paid_date ? el('b', when(s.paid_date)) : '')), el('td')))),
+      el('tfoot', el('tr', wide(2, el('th', both('Bayaran sewa', 'Rental fee'), ` ${rm(s.fee_rm)}`)), wide(3, el('td', both('Diterima pada', 'Received on'), ' ', s.paid_date ? el('b', when(s.paid_date)) : '',
+          s.paid_date && receipt ? ` DuitNow${proof ? ', muka surat / page 3' : ''}` : '')),
+        el('td', s.paid_date && receipt && receipt.checked_by ? el('span.paper-gloss', receipt.checked_by) : '')))),
     foot(1));
 
   const sides = ['ms', 'en'].map((l) => [l, ...clausesOf(s.terms[l])]);
@@ -145,8 +166,22 @@ export function loanSlip(s) {
     const [name, text] = clauses[k] || ['', ''];
     return inLang(l, el('p', el('b', `${k + 1}.${name && ` ${name}.`}`), ' ', text));
   }))));
-  return [front, el('article.paper.is-back', top('Perjanjian Peminjaman Instrumen', 'Instrument Loan Agreement', crest()),
-    el('div.paper-intro', sides.map(([l, intro]) => inLang(l, el('p', intro)))), rows, foot(2))];
+  const back = el('article.paper.is-back', top('Perjanjian Peminjaman Instrumen', 'Instrument Loan Agreement', crest()),
+    el('div.paper-intro', sides.map(([l, intro]) => inLang(l, el('p', intro)))), rows, foot(2));
+  if (!proof) return [front, back];
+
+  return [front, back, el('article.paper.is-proof', top('Bukti Pembayaran', 'Payment Receipt', crest()),
+    facts([
+      ['Nama peminjam', 'Borrower', s.name],
+      ['Kelas', 'Class', s.class_name],
+      ['Bayaran sewa', 'Rental fee', rm(receipt.amount_rm)],
+      ['Dibayar pada', 'Paid on', when(s.paid_date)],
+      ['Rujukan pembayar', "Payer's reference", receipt.reference || '-'],
+      ['Disemak oleh', 'Checked by', [receipt.checked_by, when(receipt.checked_at)].filter(Boolean).join(', ')],
+    ]),
+    el('p.paper-agree', inLang('ms', el('span', `Resit DuitNow yang dihantar oleh peminjam pada ${when(receipt.sent_at)}.`)),
+      el('span.paper-gloss', `The DuitNow receipt that the borrower sent on ${when(receipt.sent_at)}.`)),
+    proof, foot(3))];
 }
 
 /* Everything is sized in em, so one font size makes a page bigger on the screen and
@@ -213,6 +248,8 @@ const CSS = `
 .paper-intro p, .paper-clauses p { font-size: .84em; line-height: 1.29; }
 .paper-clauses { display: grid; gap: .45em; list-style: none; }
 .paper-intro > :last-child, .paper-clauses li > :last-child { padding-left: 1.2em; border-left: .07em solid #999; }
+.paper .paper-picture { display: block; align-self: center; width: auto; height: auto; max-width: 100%; max-height: 53em; border: .07em solid #555; }
+.is-proof { padding-top: 2.6em; }
 .paper-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5em; margin-top: auto; padding-top: .55em; border-top: .07em solid #555; font-size: .8em; }
 
 .paper-view { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: auto; background: #5b5f66; color: #000; font: 400 18px/1.4 Archivo, "Helvetica Neue", Arial, sans-serif; }
@@ -229,6 +266,7 @@ const CSS = `
 @media screen and (max-width: 1240px) {
   .paper-pages { display: block; padding: 0; }
   .paper-pages .paper { width: auto; min-height: 0; padding: 1.6em max(1.1em, calc(50vw - 25em)); margin-bottom: 14px; box-shadow: none; }
+  .paper-pages .paper-picture { max-height: none; }
 }
 @media screen and (max-width: 760px) {
   .paper-bar h2 { flex-basis: 100%; }
@@ -267,6 +305,17 @@ async function lettersReady(pages) {
   if (!document.fonts || !pages.offsetHeight) return; // asking for the height makes the browser fetch them
   await Promise.race([document.fonts.ready, new Promise((go) => { setTimeout(go, 2000); })]);
 }
+
+/** Waits for the pictures on these pages, and notes their size: then a copy has room for them from the start. */
+const picturesReady = (pages) => Promise.all([...pages.querySelectorAll('img')].map(async (img) => {
+  try {
+    await img.decode();
+    img.width = img.naturalWidth;
+    img.height = img.naturalHeight;
+  } catch {
+    img.replaceWith(el('p.paper-note', 'Gambar tidak dapat dipaparkan / the picture cannot be shown'));
+  }
+}));
 
 /** Long names or another font must not push a line onto a page of its own: makes the letters a little smaller until it fits. */
 function fit(copy) {
@@ -354,9 +403,10 @@ export async function showPaper(title, get, paper) {
     const { pages: list, note } = await get();
     if (!view.open) return;
     pages.append(...list);
-    await lettersReady(pages);
+    await Promise.all([lettersReady(pages), picturesReady(pages)]);
     if (!view.open) return;
     done = layOut(list, paper);
+    await Promise.all([...document.querySelectorAll('.paper-copy')].map(picturesReady));
     print.hidden = false;
     say.textContent = note || '';
     say.hidden = !note;

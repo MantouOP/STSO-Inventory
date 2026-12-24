@@ -7,7 +7,7 @@
 import { INSTRUMENTS } from '../../web/js/demo-data.js';
 import { FEE, LIMIT, daysBetween, lastDay, monthsBetween, pad } from '../../web/js/rules.js';
 import { TERMS } from '../../web/js/agreement.js';
-import { pack } from '../../web/js/sign.js';
+import { isSigned, pack } from '../../web/js/sign.js';
 
 /** The teachers, by their number. The first one is signed in. */
 export const TEACHERS = { 1: 'Tan Mei Ling', 2: 'Wong Kah Hoe', 3: 'Nurul Aina binti Hassan' };
@@ -34,8 +34,19 @@ function scribble(seed) {
   return pack([first, rest, line]);
 }
 
+/* Loans that are over: [student, class, section, code, handed over, brought back, relation and name of the parent]. The first is from before the website. */
+const PAST = [
+  ['Chong Mei Ling', '4 Cemerlang', 'Violin', 'Violin-1', '2025-08-04', '2025-11-28'],
+  ['Priya Nair', '5 Dinamik', 'Cello', 'Cello-1', '2026-01-12', '2026-10-30', 'Mother', 'Lakshmi Nair'], ['Goh Shu Fen', '5 Bestari', 'Violin', 'Violin-1', '2026-02-10', '2026-07-31', 'Father', 'Goh Eng Hock'],
+  ['Vanessa Lim', '4 Cemerlang', 'Flute', 'Flute-2', '2026-02-16', '2026-08-28', 'Father', 'Lim Boon Huat'], ['Koh Jun Wei', '5 Bestari', 'Violin', 'Violin-7', '2026-03-02', '2026-09-30', 'Mother', 'Tan Bee Choo'],
+  ['Ong Kai Jie', '4 Cemerlang', 'Violin', 'Violin-5', '2026-04-06', '2026-11-30', 'Guardian', 'Ong Siew Mei'],
+];
+/** The loan before this one, or none. */
+const before = (code) => PAST.find((p) => p[3] === code)?.[0] || null;
+
 /* One line for every instrument: [request, student, class, section, code, state, sent, decided, handed over, until, fee paid on, how it was signed, note,
-   the parent or guardian who signed on the website: [how, relation, name], or 'adult' for a student who is 18] */
+   the parent or guardian who signed on the website: [how, relation, name], or 'adult' for a student who is 18].
+   The teachers signed for every request but the one of September, which is from before they could. */
 export const LOANS = [
   [41, 'Lim Jia Hui', '5 Bestari', 'Violin', 'Violin-7', 'Pending', '2026-12-12', null, null, '2027-02-28', null, 'Drawn', 'For the year-end concert', ['Drawn', 'Mother', 'Chan Siew Ling']],
   [42, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet', 'Trumpet-2', 'Pending', '2026-12-13', null, null, '2027-03-31', null, 'Typed', null],
@@ -48,22 +59,23 @@ export const LOANS = [
   [36, 'Vanessa Lim', '4 Cemerlang', 'Flute', 'Flute-1', 'Approved', '2026-11-12', '2026-11-14', '2026-11-16', '2027-03-31', null, 'Drawn', null, ['Typed', 'Father', 'Lim Boon Huat']],
 ].map(([loan, name, cls, section, code, status, request, decided, borrow, due, paid, how, remark, parent], i) => ({ loan, name, class_name: cls, section, code, status,
   request: moved(request), decided: moved(decided), by: decided ? TEACHER : null, borrow: moved(borrow), due: dueBy(due), paid: moved(paid), how, remark, ret: null, returned_to: null, seed: i * 1.7,
-  adult: parent === 'adult', parent: Array.isArray(parent) ? { how: parent[0], relation: parent[1], name: parent[2] } : null }));
+  adult: parent === 'adult', parent: Array.isArray(parent) ? { how: parent[0], relation: parent[1], name: parent[2] } : null,
+  signed: decided > '2026-09-30' ? { how: 'Drawn', ink: scribble(9.3), at: `${moved(decided)}T10:05:12+08:00` } : null }));
+PAST.forEach(([name, cls, section, code, borrow, ret, relation, parent], i) => LOANS.push({ loan: i + 1, name, class_name: cls, section, code, status: 'Closed',
+  request: addDays(borrow, -4), decided: addDays(borrow, -2), by: TEACHER, borrow, due: monthEnd(ret), paid: borrow, how: relation ? 'Drawn' : null, remark: null, ret, returned_to: TEACHER, seed: 20 + i * 2.3,
+  adult: false, parent: relation ? { how: 'Drawn', relation, name: parent } : null, signed: relation ? { how: 'Drawn', ink: scribble(9.3), at: `${addDays(borrow, -2)}T10:05:12+08:00` } : null }));
+
 /* The DuitNow receipts that students sent in */
 const PROOFS = [
-  { proof_id: 3, loan_id: 36, revision: 1, status: 'Submitted', verified_at: null },
-  { proof_id: 2, loan_id: 30, revision: 1, status: 'Verified', verified_at: `${moved('2026-11-03')} 09:12` },
-];
-const PAST = [
-  ['Violin-1', 'Goh Shu Fen', '5 Bestari', '2026-02-10', '2026-07-31'], ['Violin-1', 'Chong Mei Ling', '4 Cemerlang', '2025-08-04', '2025-11-28'],
-  ['Violin-7', 'Koh Jun Wei', '5 Bestari', '2026-03-02', '2026-09-30'], ['Cello-1', 'Priya Nair', '5 Dinamik', '2026-01-12', '2026-10-30'],
-  ['Flute-2', 'Vanessa Lim', '4 Cemerlang', '2026-02-16', '2026-08-28'], ['Violin-5', 'Ong Kai Jie', '4 Cemerlang', '2026-04-06', '2026-11-30'],
+  { proof_id: 3, loan_id: 36, revision: 1, status: 'Submitted', sent_at: `${moved('2026-11-17')} 20:41`, verified_at: null, by: null },
+  { proof_id: 2, loan_id: 30, revision: 1, status: 'Verified', sent_at: `${moved('2026-11-02')} 19:26`, verified_at: `${moved('2026-11-03')} 09:12`, by: TEACHER },
+  { proof_id: 1, loan_id: 5, revision: 1, status: 'Verified', sent_at: '2026-03-01 18:03', verified_at: '2026-03-02 08:47', by: TEACHER },
 ];
 
 export const items = INSTRUMENTS.map(([code, section, brand, condition, price, remark]) => ({ code, section, brand, serial_no: null, price_rm: price, condition, remark: remark || null }));
 const damage = items.filter((i) => i.condition === 'Damaged').map((i, k) => ({
   code: i.code, what: i.remark || 'No note was written.', reported_on: addDays(today(), -20 - k * 9), reported_by: TEACHER,
-  last_with: PAST.find((p) => p[0] === i.code)?.[1] || null, closed_on: null, outcome: null, cost_rm: null, repair_note: null,
+  last_with: before(i.code), closed_on: null, outcome: null, cost_rm: null, repair_note: null,
 }));
 damage.push({ code: 'Violin-1', what: 'The E string snapped', reported_on: '2026-08-03', reported_by: TEACHER, last_with: 'Goh Shu Fen', closed_on: '2026-08-12', outcome: 'Repaired', cost_rm: 25, repair_note: 'New set of strings' },
   { code: 'Cello-2', what: 'Bridge cracked', reported_on: '2026-05-11', reported_by: 'Wong Kah Hoe', last_with: null, closed_on: '2026-06-02', outcome: 'Repaired', cost_rm: 180, repair_note: null });
@@ -97,8 +109,8 @@ function itemOf(i) {
   return { ...i, state: state(i),
     loan: l ? [{ loan_id: l.loan, name: l.name, class_name: l.class_name, borrow_date: l.borrow, due_date: l.due, days_late: late(l.due), fee_rm: feeOf(l), fee_paid: l.paid ? 1 : 0 }] : [],
     asked: LOANS.filter((x) => x.code === i.code && x.status === 'Pending').map((x) => ({ loan_id: x.loan, name: x.name, class_name: x.class_name, request_date: x.request })),
-    history: [...LOANS.filter((x) => x.code === i.code && x.ret).map((x) => ({ name: x.name, class_name: x.class_name, borrow_date: x.borrow, return_date: x.ret })),
-      ...PAST.filter((p) => p[0] === i.code).map(([, name, cls, a, b]) => ({ name, class_name: cls, borrow_date: a, return_date: b }))].slice(0, 5),
+    history: LOANS.filter((x) => x.code === i.code && x.ret).sort((a, b) => b.borrow.localeCompare(a.borrow)).slice(0, 5)
+      .map((x) => ({ name: x.name, class_name: x.class_name, borrow_date: x.borrow, return_date: x.ret })),
     damage: seen.slice(0, 5).map(({ code, ...d }) => d) };
 }
 /** Brings an open check up to date, as stso_store.catch_up does. */
@@ -113,7 +125,7 @@ function catchUp(c) {
 const checkOf = (c) => ({ ...c, items: c.items.map((x) => ({ ...x, holder: !c.finished_at && x.expected === 'Loan' ? openLoan(x.code)?.name || null : null })) });
 function report(i, what, teacher) {
   if (damage.some((d) => d.code === i.code && !d.closed_on)) return;
-  damage.push({ code: i.code, what, reported_on: today(), reported_by: teacher, last_with: PAST.find((p) => p[0] === i.code)?.[1] || null, closed_on: null, outcome: null, cost_rm: null, repair_note: null });
+  damage.push({ code: i.code, what, reported_on: today(), reported_by: teacher, last_with: before(i.code), closed_on: null, outcome: null, cost_rm: null, repair_note: null });
 }
 
 /** The slip of a request, signed or not: write_slip in sql/15. */
@@ -121,17 +133,21 @@ function slipOf(id) {
   const own = LOANS.filter((l) => l.loan === id);
   const [l] = own;
   if (!l) no('That request no longer exists. Refresh the list.');
+  const p = PROOFS.find((x) => x.loan_id === id && x.status !== 'Rejected');
   return { loan_id: l.loan, name: l.name, class_name: l.class_name, status: own.every((x) => x.ret) ? 'Closed' : l.status,
     request_date: l.request, decided_by: l.by, decision_date: l.decided, paid_date: l.paid,
     signed_name: l.how && l.name, signed_at: l.how && `${l.request}T16:20:05+08:00`, how: l.how, signature: l.how === 'Drawn' ? scribble(l.seed) : null,
     parent_name: l.parent && l.parent.name, parent_signed_at: l.parent && `${l.request}T16:24:40+08:00`, parent_how: l.parent && l.parent.how,
     parent_signature: l.parent?.how === 'Drawn' ? scribble(l.seed + 2.6) : null, parent_relation: l.parent && l.parent.relation, adult: l.adult,
+    teacher_name: l.signed && l.by, teacher_signed_at: l.signed && l.signed.at, teacher_how: l.signed && l.signed.how, teacher_signature: l.signed && l.signed.ink,
     due_date: l.due, fee_rm: feeOf(l), terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
-    items: own.map((x) => { const i = find(x.code); return { instrument_code: x.code, price_rm: i.price_rm, section_name: i.section, brand: i.brand, serial_no: i.serial_no, condition: i.condition, borrow_date: x.borrow, return_date: x.ret, returned_to: x.returned_to }; }) };
+    items: own.map((x) => { const i = find(x.code); return { instrument_code: x.code, price_rm: i.price_rm, section_name: i.section, brand: i.brand, serial_no: i.serial_no, condition: i.condition, borrow_date: x.borrow, return_date: x.ret, returned_to: x.returned_to }; }),
+    ...(p ? { receipt: { status: p.status, amount_rm: feeOf(l), reference: proofOf(p).reference_note, sent_at: p.sent_at, checked_by: p.by, checked_at: p.verified_at, image: p.status === 'Verified' ? samplePicture(proofOf(p)) : null } } : {}) };
 }
 
 /** A picture of a receipt, plainly a sample and not a bank's. */
 function samplePicture(p) {
+  if (typeof document === 'undefined') return 'data:image/jpeg;base64,/9j/'; // tests/oracle/shapes.mjs only looks at what kind of thing it is
   const c = Object.assign(document.createElement('canvas'), { width: 420, height: 560 });
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 420, 560);
@@ -151,10 +167,15 @@ export function store(d) {
   const id = Number(d.x02);
   const own = LOANS.filter((l) => l.loan === id);
   const loan = own.find((l) => !d.x03 || l.code === d.x03);
+  const plain = (name) => String(name || '').trim().replace(/\s+/g, ' ').toUpperCase();
   const undecided = () => { if (own[0]?.status !== 'Pending') no(`Request ${id} has already been decided. The list has been refreshed.`); };
   try {
     switch (d.x01) {
-      case 'approve':
+      case 'approve': case 'sign_approve': {
+        const signs = d.x01 === 'sign_approve';
+        if (signs && !d.x04 && !d.x07?.trim()) no('Sign in the box first.');
+        if (signs && d.x04 && !isSigned(d.x04)) no('That does not look like a signature. Clear it and sign again.');
+        if (signs && !d.x04 && plain(d.x07) !== plain(teacher)) no(`Type your full name exactly like this: ${teacher}`);
         undecided();
         if (own[0].due < today()) no('The return month of this request has already passed. Reject it and ask the member to send a new request.');
         for (const l of own) {
@@ -162,8 +183,10 @@ export function store(d) {
           if (openLoan(l.code)) no(`BR8: ${l.code} is already on another open loan.`);
         }
         if (held(own[0].name) + own.length > LIMIT) no(`BR6: this member would hold ${held(own[0].name) + own.length} instruments. The limit is ${LIMIT}.`);
-        own.forEach((l) => { Object.assign(l, { status: 'Approved', decided: today(), by: teacher }); });
-        return say(`Request ${id} approved. Its instruments are now under Instruments to hand over.`);
+        const signed = signs ? { how: d.x04 ? 'Drawn' : 'Typed', ink: d.x04 || null, at: `${myt(true).replace(' ', 'T')}:00+08:00` } : null;
+        own.forEach((l) => { Object.assign(l, { status: 'Approved', decided: today(), by: teacher, signed }); });
+        return say(`Request ${id} approved${signs ? ' and signed' : ''}. Its instruments are now under Instruments to hand over.`);
+      }
       case 'reject':
         undecided();
         own.forEach((l) => { Object.assign(l, { status: 'Rejected', decided: today(), by: teacher, remark: [d.x04?.trim() && `Rejected: ${d.x04.trim()}`, l.remark].filter(Boolean).join(' | ') || null }); });
@@ -195,7 +218,7 @@ export function store(d) {
         const p = PROOFS.find((x) => x.loan_id === id && x.proof_id === Number(d.x03) && x.revision === Number(d.x04));
         if (!p || (d.x01 !== 'proof_image' && p.status !== 'Submitted') || (d.x01 === 'proof_reject' && !d.x06?.trim())) return { ok: false };
         if (d.x01 === 'proof_image') return { ok: true, image: samplePicture(proofOf(p)) };
-        Object.assign(p, { status: d.x01 === 'proof_verify' ? 'Verified' : 'Rejected', verified_at: myt(true) });
+        Object.assign(p, { status: d.x01 === 'proof_verify' ? 'Verified' : 'Rejected', verified_at: myt(true), by: teacher });
         if (p.status === 'Verified') own.forEach((l) => { l.paid = today(); });
         return { ok: true };
       }
@@ -203,6 +226,16 @@ export function store(d) {
         return { ok: true, items: [...new Map(LOANS.filter((l) => l.how && ['Pending', 'Approved'].includes(l.status)).map((l) => [l.loan, l])).values()].map((l) => ({ loan_id: l.loan, signed_name: l.name, how: l.how, signed_at: `${l.request} 16:20`, signature: l.how === 'Drawn' ? scribble(l.seed) : null,
           adult: l.adult ? 1 : 0, parent_name: l.parent && l.parent.name, parent_relation: l.parent && l.parent.relation, parent_signed_at: l.parent && `${l.request} 16:24` })) };
       case 'sign_view': return { ok: true, ...slipOf(id), changed: false };
+      case 'sign_find': {
+        const words = String(d.x04 || '').toUpperCase().split(/[\s,]+/).filter(Boolean);
+        const all = [...new Set(LOANS.map((l) => l.loan))].sort((a, b) => b - a).map((n) => {
+          const these = LOANS.filter((l) => l.loan === n);
+          const [l] = these;
+          return { loan_id: n, name: l.name, class_name: l.class_name, codes: these.map((x) => x.code).join(', '), status: l.status,
+            out_now: these.filter((x) => x.borrow && !x.ret).length, request_date: l.request, paid_date: l.paid };
+        });
+        return { ok: true, items: all.filter((r) => words.every((w) => `${r.name} ${r.class_name} ${r.codes} STSO${r.loan_id}`.toUpperCase().includes(w))).slice(0, 51) };
+      }
       case 'store_codes': return { ok: true, items: items.map(({ code, section }) => ({ code, section })) };
       case 'store_find': return { ok: true, item: itemOf(find(d.x03)) };
       case 'store_damage': {
