@@ -13,7 +13,7 @@ const FILES = [
   'js/main.js', 'js/shell.js', 'js/api.js', 'js/ui.js', 'js/stage.js', 'js/redraw.js', 'js/rules.js', 'js/model.js', 'js/pieces.js', 'js/password.js',
   'js/plan.js', 'js/seating.js', 'js/stagebox.js', 'js/house.js', 'js/chart.js', 'js/qr.js', 'js/labels.js', 'js/roll.js', 'js/crest.js', 'js/files.js', 'js/app.js', 'js/demo-flag.js',
   'js/agreement.js', 'js/slip.js', 'js/sign.js', 'js/signform.js',
-  'js/pages/home.js', 'js/pages/instruments.js', 'js/pages/instrument.js', 'js/pages/borrow.js', 'js/pages/status.js', 'js/pages/committee.js', 'js/pages/login.js',
+  'js/pages/home.js', 'js/pages/instruments.js', 'js/pages/instrument.js', 'js/pages/borrow.js', 'js/pages/status.js', 'js/pages/committee.js', 'js/pages/login.js', 'js/pages/privacy.js',
   'assets/fonts/archivo.woff2', 'assets/stso-mark.png', 'assets/favicon.png', 'assets/icon-192.png', 'assets/stso-duitnow-qr.png', 'assets/stso-crest-mono.png',
 ];
 
