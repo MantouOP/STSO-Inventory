@@ -64,6 +64,10 @@ When `me.committee` is true, the response also has:
 - `instruments` rows with `holder`, `holder_class`, `loan_id`, `borrow_date` added
 - `loans`: the same rows as `committee/data` returns today
 
+With `18_club_loans.sql` installed ([CLUB_LOANS.md](CLUB_LOANS.md)):
+- `school_only`, for every member: the names of the sections that are not lent to students, for example `["Double Bass","Percussion","Tuba"]`. Their instruments are still `Available` when they are in the store, but `me/request` refuses them. Without `18` it is missing, and nothing is closed.
+- `club_items`, only when `me.committee` is true: what other clubs have now, `[{ "code": "Percussion-5", "club": "Brass Band" }]`. Such an instrument is `On loan` or `Overdue`, with a `borrow_date` and a `due_date` but without `holder` and `loan_id`. Other members only see that it is on loan.
+
 Dates are `YYYY-MM-DD` (the old `GET` routes add `T00:00:00Z`; the pages read only the first 10 letters). In a list, a value that is empty can be missing instead of null, so the pages must accept both.
 
 `proof_status` and `proof_reject_reason` are null when `payment_proof` does not exist. Use dynamic SQL or a check on `user_tables`, so `13` works with or without `12`.
@@ -90,7 +94,7 @@ With `15_loan_signature.sql` installed the student also signs, and so does a par
 | `parent_agree` | With `parent=now`: `1` when they ticked their own box |
 
 201 → `{"ok":true,"loan_id":137,"due_date":"2027-03-31","signed":true,"message":null}`. The website says "signed" only when the answer has `signed: true`. Without `15` these fields are ignored and `signed` is missing.
-400 → `{"ok":false,"loan_id":null,"due_date":null,"message":"…"}` for a broken borrowing rule, a missing tick, a drawing that is not a signature, a name that does not match, or an old copy of the page. Then nothing is saved.
+400 → `{"ok":false,"loan_id":null,"due_date":null,"message":"…"}` for a broken borrowing rule, an instrument that stays at school or is with another club, a missing tick, a drawing that is not a signature, a name that does not match, or an old copy of the page. Then nothing is saved.
 
 ### `POST me/signature` (`15_loan_signature.sql`)
 Fields: `token`, `loan_id`. Everything on the printed slip (`loanSlip` in `web/js/slip.js`) of one of the student's own requests.
@@ -153,7 +157,7 @@ Call it as `apex.server.process('TODO_ACTION', { x01: job, x02: …, x03: … })
 | `sign_approve` | `x02` loan_id, `x04` the drawing (like `signature` above) or `x07` the teacher's full name when they type it, `x05` teacher_id for an account that is not on the Teachers list | none. Approves like the job `approve`, with the same messages, and keeps the signature. When one of the two fails, neither happens. Without `15` the app uses `approve`, and the teacher signs the printed slip |
 | `sign_find` | `x04` words from the name, the class, an instrument or the number on the slip, in any order. Empty: every loan | `items`: `loan_id`, `name`, `class_name`, `codes`, `status`, `out_now` (how many instruments are with the student), `request_date`, `paid_date`. Newest first, at most 51: the app shows 50 and says that there are more |
 
-`sign_*` jobs go to `stso_sign.teacher_ajax` (`15_loan_signature.sql`). The jobs of the label scanner, `store_*`, are in [SCANNER.md](SCANNER.md).
+`sign_*` jobs go to `stso_sign.teacher_ajax` (`15_loan_signature.sql`). The jobs of the label scanner, `store_*`, are in [SCANNER.md](SCANNER.md), and those of Club loans, `club_*`, in [CLUB_LOANS.md](CLUB_LOANS.md).
 
 `slip` = `{"name":"…","class_name":"…","email":"…","temp_password":"KM7Q-4RTP","expires":"2026-12-28"}`. The temporary password is only ever returned here; only its hash is stored.
 

@@ -47,16 +47,20 @@ The QR holds `https://stso-inventory.vercel.app/#/i/Violin-9` (`labelUrl` in `we
   "loan": [ { "loan_id": 39, "name": "…", "class_name": "…", "borrow_date": null, "due_date": "2027-01-31", "days_late": 0, "fee_rm": 10, "fee_paid": 0 } ],
   "asked": [ { "loan_id": 41, "name": "…", "class_name": "…", "request_date": "2026-12-20" } ],
   "history": [ { "name": "…", "class_name": "…", "borrow_date": "2026-02-01", "return_date": "2026-05-30" } ],
-  "damage": [ { "what": "…", "reported_on": "2026-05-30", "reported_by": "…", "last_with": "…", "closed_on": null, "outcome": null, "cost_rm": null, "repair_note": null } ]
+  "damage": [ { "what": "…", "reported_on": "2026-05-30", "reported_by": "…", "last_with": "…", "closed_on": null, "outcome": null, "cost_rm": null, "repair_note": null } ],
+  "school_only": false
 }
 ```
 
+With `18_club_loans.sql` installed ([CLUB_LOANS.md](CLUB_LOANS.md)), `school_only` is true for an instrument that is not lent to students. One that another club has is in the state `club`, has an empty `loan`, and also has `club`: `[ { "club_loan_id": 4, "club": "Brass Band", "person": "…", "purpose": "Year-end concert", "lent_on": "2026-12-21", "due_date": "2026-12-30", "days_late": 0 } ]`. In `history` a club has its name in `name`, and who collected the instrument in `class_name`.
+
 | `state` | Meaning | What the screen offers |
 |---|---|---|
-| `free` | In the store | Report damage |
+| `free` | In the store | Lend to a club; report damage |
 | `waiting` | Somebody asked for it | Open the request; report damage |
 | `collect` | Approved, not collected | Hand over (with the fee and the signature) |
 | `out`, `late` | With a student | Take back, with its condition and a note |
+| `club` | With another club | Take back (`club_back`), with its condition and a note; its slip |
 | `damaged` | Cannot be lent | Mark repaired |
 | `gone` | Written off | Nothing |
 
@@ -68,7 +72,7 @@ The QR holds `https://stso-inventory.vercel.app/#/i/Violin-9` (`labelUrl` in `we
   "items": [ { "code": "Violin-9", "section": "Violin", "brand": "Stentor", "condition": "Good", "expected": "Store", "seen_at": null, "holder": null } ]
 }
 ```
-`expected` is `Loan` when a student has it, and `holder` says who while the check is open. A finished check keeps no names.
+`expected` is `Loan` when a student or a club has it, and `holder` says who while the check is open. A finished check keeps no names.
 
 ## Rules
 

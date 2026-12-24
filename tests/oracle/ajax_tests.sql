@@ -663,7 +663,7 @@ BEGIN
     zt.same('damage needs a note', zt.val('$.message'), 'Write what is wrong with Percussion-1.');
     zt.ajax('club_now');
     zt.same('and then nothing was saved', zt.val('$.open[1].out_now'), '2');
-    zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[{"code":"DoubleBass-2","condition":"Good","note":""}]');
+    zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[{"code":"DoubleBass-2","condition":"Good","note":"One string is new"}]');
     zt.show('club_back');
     zt.same('one is back', zt.val('$.message'), 'DoubleBass-2 is back from Brass "Band". Still out: 1.');
     zt.ajax('club_now');

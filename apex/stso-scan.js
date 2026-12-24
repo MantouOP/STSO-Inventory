@@ -977,7 +977,7 @@ export function openScanner(t, onClosed) {
       if (club) work.append(slipOf(club));
       else if (loan.fee_rm != null) work.append(fee(item, loan));
       const now = choice('Condition now', ['Good', 'Fair', 'Damaged'], item.condition);
-      const why = field('Note (optional)', { hint: 'Students can see this, so leave names out.' });
+      const why = field('Note (optional)', { hint: club ? 'Only teachers see this.' : 'Students can see this, so leave names out.' });
       now.set.addEventListener('change', () => {
         why.name.textContent = now.value === 'Damaged' ? 'What is wrong with it?' : 'Note (optional)';
       });

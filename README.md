@@ -35,6 +35,8 @@ The full design is in [docs/LOGIN_PLAN.md](docs/LOGIN_PLAN.md) and the exact API
 3. Open [My Request](https://stso-inventory.vercel.app/#/my-request) to see your own requests straight away: from **Waiting for a teacher** and **Approved! Go and collect it** to **Returned**, with a four-step tracker (Sent, Approved, Collected, Returned).
 4. Collect the instrument from a teacher and pay the fee. **See or print the slip** in My Request opens the slip on STSO's letterhead, with the agreement on the back. Once a teacher has checked your DuitNow receipt, the receipt is its last page.
 
+Percussion, double basses and tubas stay at school: students see them, but cannot borrow them. Teachers can change which sections that are.
+
 A student can only create a pending request for themselves. Students see stock and free instruments only, never who is borrowing what: that is in the committee area and the teachers' app. Old links such as `#/stock` and `#/form` still open the matching new page.
 
 ## Committee area
@@ -55,7 +57,7 @@ The old committee PIN sign-in (`stso_portal.set_committee_pin`, `committee/*` ro
 
 ## Manage loans as a teacher
 
-On **Stock Dashboard**, select **Approve Requests**, **Hand Over**, **Return Instrument** or **Record Payment**. Each button shows its count and opens one list on the same page. **Approve** opens a window where the teacher signs for STSO. A partially collected request has only one fee. The existing APEX callback still applies the database rules. **Loan slips** finds the slip of any loan again, with its signatures and its payment receipt. See the [teachers' guide](docs/TEACHERS_GUIDE.md).
+On **Stock Dashboard**, select **Approve Requests**, **Hand Over**, **Return Instrument** or **Record Payment**. Each button shows its count and opens one list on the same page. **Approve** opens a window where the teacher signs for STSO. A partially collected request has only one fee. The existing APEX callback still applies the database rules. **Loan slips** finds the slip of any loan again, with its signatures and its payment receipt. **Club loans** records what another club borrows, for example a bass drum for the brass band's concert, with a signed slip for that club. See the [teachers' guide](docs/TEACHERS_GUIDE.md).
 
 Open **All Records** at the top left of the teacher dashboard for the full pages, including **Loan Register** and **Payments**. Select the availability count under **Manage instrument loans** or expand **Stock report** below the list for stock, store value and fees collected.
 
@@ -88,7 +90,7 @@ PR #3 went live on 14 December 2026. The gold student site and royal blue teache
 
 **Never run `run_all.sql` or `00_drop_all.sql` to upgrade an existing database.** The portal upgrade used only the new objects and ORDS handlers from `09` after checking the existing tables.
 
-**Student login: built, not deployed.** The sign-in in this branch needs `13_student_login.sql` on Oracle before the website can be deployed. Follow [Deploying the student login](#deploying-the-student-login).
+**Student login: built, not deployed.** The website in `web/` needs `13_student_login.sql` on Oracle before it can be deployed. Follow [Deploying the student login](#deploying-the-student-login).
 
 ## Design
 
@@ -192,7 +194,9 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/15_loan_signature.sql` | Students, and a parent or guardian, sign the loan agreement on the website, and the teacher when approving: `loan_terms` (its words), `loan_agreement`, `loan_agreement_item`, `loan_agreement_parent`, `loan_agreement_teacher`, package `stso_sign`, and the `me/signature` and `me/parent-signature` routes. Optional, outside the 8-table design | SQL / PL/SQL / ORDS |
 | `sql/16_store_checks.sql` | Damage reports, repairs and stock checks for the label scanner: `damage_report`, `stock_check`, `stock_check_item`, trigger `trg_damage_log`, package `stso_store`. Optional, outside the 8-table design | SQL / PL/SQL |
 | `sql/17_sign_and_store_tests.sql` | 33 tests for `15` and `16`. Optional, run after both on sample data | Testing |
-| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `sign.test.mjs` (the signature pad and the words of the agreement), `slip.test.mjs` (the printed slip: two A4 pages, three with a payment receipt, and readable), `buttons.test.mjs` (presses every kind of button in both apps; none may do nothing), `scan.test.mjs` (the scanner's QR reader, on simulated photos), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a practice copy of APEX page 1) | Testing |
+| `sql/18_club_loans.sql` | The sections that stay at school, and loans to other clubs: `school_only_section`, `club_terms`, `club_loan`, `club_loan_item`, triggers, package `stso_clubs`, and the view `v_open_items` again with what clubs have. Optional, outside the 8-table design. Run it again whenever `03` is run again | SQL / PL/SQL |
+| `sql/19_club_tests.sql` | 19 tests for `18`. Optional, run after `16` and `18` on sample data | Testing |
+| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`), `sign.test.mjs` (the signature pad and the words of the agreement), `slip.test.mjs` (the printed slips: two A4 pages, more with a payment receipt or many instruments, and readable), `clubs.test.mjs` (Club loans: the practice database refuses with the words of `sql/18`), `buttons.test.mjs` (presses every kind of button in both apps; none may do nothing), `scan.test.mjs` (the scanner's QR reader, on simulated photos), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data) and `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a practice copy of APEX page 1) | Testing |
 | `tests/oracle/` | `run.sh` builds the whole database on a real, throw-away Oracle and runs every SQL test, then presses every button and sends every form. APEX and ORDS are stand-ins (`stubs.sql`) | Testing |
 | `.github/workflows/tests.yml` | Runs every test on GitHub for each push and pull request (free) | Testing |
 | `.github/workflows/oracle.yml` | Runs `tests/oracle/run.sh` on GitHub whenever the SQL changes (free, no password needed, cannot reach the live database) | Testing |
@@ -202,6 +206,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `apex/stso-slip.js` | The loan slip and the reports on STSO's letterhead, ready to print. The same file as `web/js/slip.js`: copy it after every change (a test checks it) | |
 | `apex/stso-sign.js` | The box to sign in. The same file as `web/js/sign.js`, copied the same way | |
 | `apex/stso-records.js` | **Loan slips**: finds the slip of any loan again. Loaded only when somebody opens it | |
+| `apex/stso-clubs.js` | **Club loans**: lends to other clubs, takes back, and chooses which sections stay at school. Loaded only when somebody opens it. See [docs/CLUB_LOANS.md](docs/CLUB_LOANS.md) | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
 | `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. Every page needs a signed-in student | |
@@ -213,6 +218,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `AGENTS.md` | Shared invariants, Oracle/ORDS gotchas, and handoff checklist for teammates and AI agents (also referenced by `CLAUDE.md`) | Docs |
 | `docs/TEACHERS_GUIDE.md` | Guide for teachers: signing in, each button on the To do list, and the label scanner | Docs |
 | `docs/SCANNER.md` | How the label scanner works, and its contract with the database | Docs |
+| `docs/CLUB_LOANS.md` | What stays at school, how loans to other clubs work, and their contract with the database | Docs |
 | `docs/research/` | Research on production loan systems (CutTime, Cheqroom, Shelf, Snipe-IT, Koha and others) and a prioritised roadmap for STSO. Start with [`docs/research/README.md`](docs/research/README.md) | Docs |
 
 ## How to run
@@ -340,13 +346,14 @@ The [apex/](apex/) directory contains styling and dashboard enhancements for Ora
 7. For student logins, re-run [10_teacher_todo.sql](sql/10_teacher_todo.sql) (it now passes `login_` jobs on) and run [13_student_login.sql](sql/13_student_login.sql). The **Student logins** button appears under the four tasks and in **All Records** once the new `stso-teachers.js` and `stso.css` are uploaded. No new APEX page or process is needed.
 8. For the label scanner, re-run [10_teacher_todo.sql](sql/10_teacher_todo.sql) (it now passes `store_` and `sign_` jobs on) and run [16_store_checks.sql](sql/16_store_checks.sql). Upload [stso-scan.js](apex/stso-scan.js) and [stso-slip.js](apex/stso-slip.js) next to `stso-teachers.js`, but do **not** add them to the JavaScript File URLs: the page loads them when somebody scans a label or opens a slip. No new APEX page or process is needed.
 9. For signing when approving and for **Loan slips**, run [15_loan_signature.sql](sql/15_loan_signature.sql) after `13`, and upload [stso-sign.js](apex/stso-sign.js) and [stso-records.js](apex/stso-records.js) the same way. Until `15` is there, **Approve** asks its old question.
-10. Check the four lists, counts, All Records, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
+10. For **Club loans** and the sections that stay at school, run [18_club_loans.sql](sql/18_club_loans.sql) after `16`, and upload [stso-clubs.js](apex/stso-clubs.js) the same way. Without `18` nothing is closed, and Club loans says what is missing.
+11. Check the four lists, counts, All Records, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
 ### Deploying the student login
 
 Do these in order. Until step 6, the current website keeps working on the old routes.
 
-1. **On a test schema** with the sample data, run `13_student_login.sql`, then `14_login_tests.sql`. Expect `Result: 39 passed, 0 failed`. Then `15`, `16` and `17`: expect `Result: 33 passed, 0 failed`. Do not run `14` or `17` on live data.
+1. **On a test schema** with the sample data, run `13_student_login.sql`, then `14_login_tests.sql`. Expect `Result: 39 passed, 0 failed`. Then `15`, `16` and `17`: expect `Result: 33 passed, 0 failed`. Then `18` and `19`: expect `Result: 19 passed, 0 failed`. Do not run `14`, `17` or `19` on live data.
 2. **Benchmark the password hash** in SQL Workshop and tune it to about 0.3 seconds:
 
    ```sql
@@ -358,8 +365,8 @@ Do these in order. Until step 6, the current website keeps working on the old ro
    ```
 
    `c_rounds_crypto` is 100 000. If one hash takes more than about 0.5 seconds, lower it (or `c_rounds_portable`, 5 000, when DBMS_CRYPTO is not usable) in the `stso_auth` spec, and re-run `13`.
-3. **On live**, re-run `10_teacher_todo.sql` and `12_payment_proofs.sql`, then run `13_student_login.sql`, `15_loan_signature.sql` and `16_store_checks.sql`. Check that `13` finished without error `-20309` and `15` without `-20409`, which mean that a package did not compile and ORDS was left unchanged. If a student site without the **Sign** step is already in use, do step 6 before `15`.
-4. Upload the new `stso-teachers.js`, `stso-scan.js`, `stso-slip.js`, `stso-sign.js`, `stso-records.js`, `stso.css` and `web/assets/fonts/archivo.woff2` to App 166554 and re-save `stso.css`. Of the scripts, only `stso-teachers.js` belongs in the File URLs. It loads the other four itself.
+3. **On live**, re-run `02_triggers.sql`, `10_teacher_todo.sql` and `12_payment_proofs.sql`, then run `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql` and `18_club_loans.sql`. Check that `13` finished without error `-20309` and `15` without `-20409`, which mean that a package did not compile and ORDS was left unchanged. If a student site without the **Sign** step is already in use, do step 6 before `15`.
+4. Upload the new `stso-teachers.js`, `stso-scan.js`, `stso-slip.js`, `stso-sign.js`, `stso-records.js`, `stso-clubs.js`, `stso.css` and `web/assets/fonts/archivo.woff2` to App 166554 and re-save `stso.css`. Of the scripts, only `stso-teachers.js` belongs in the File URLs. It loads the other five itself.
 5. Teachers open **Student logins**, type each member's MOE email, press **Create logins for all filled rows** and print the slips. Hand them out at practice.
 6. Deploy `web/` to Vercel. Students now sign in.
 7. After a week with no problems, retire the old routes (`status`, `request`, `payment-proof`, `committee/*`, `GET stock`, `GET instruments`, `GET loans`) and the committee PIN tables.
@@ -397,6 +404,8 @@ An instrument is **open** when it is on an `Approved` loan and has no return dat
 | -20009 | Payment for a loan that is not approved |
 | -20010 | Payment rate does not match the loan length |
 | -20011 | No rate band covers the loan length |
+
+With the optional `18_club_loans.sql` there are two more: -20601 (the instrument stays at school) and -20602 (another club has it).
 
 ## Sample data
 

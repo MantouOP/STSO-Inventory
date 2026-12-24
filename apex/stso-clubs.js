@@ -362,7 +362,7 @@ export function openClubs(t, onClosed, first) {
 
     /* who and what for */
     const club = field('Which club?', { max: 80 });
-    const person = field('Who collects them?', { hint: 'Best the teacher in charge of that club', max: 80 });
+    const person = field('Who collects them?', { hint: 'If possible, the teacher in charge of that club', max: 80 });
     const purpose = field('What for?', { hint: 'For example Year-end concert', max: 120 });
     const known = el('div', 'stso-type-list');
     known.append(...data.clubs.slice(0, 6).map(one => lbtn(one.club, '', () => {
