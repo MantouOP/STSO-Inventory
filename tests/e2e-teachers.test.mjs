@@ -22,7 +22,8 @@ import { photo, cameraFile } from './support/photo.mjs';
 import { labelUrl } from '../web/js/labels.js';
 import { when } from '../web/js/slip.js';
 import { isSigned } from '../web/js/sign.js';
-import { LOANS } from './teachers/mock-store.js';
+import { LOANS, today } from './teachers/mock-store.js';
+import { later } from '../apex/stso-clubs.js';
 
 const require = createRequire(import.meta.url);
 let chromium = null;
@@ -103,8 +104,9 @@ describe("teachers' app (test page)", () => {
   /** The window to sign in, which opens with Approve. */
   const signing = (page) => page.locator('dialog.stso-sign');
   const signIt = (page) => signing(page).locator('button:text-is("Sign and approve")').click();
-  async function draw(page) {
-    const pad = await signing(page).locator('.stso-pad svg').boundingBox();
+  async function draw(page, box = signing(page).locator('.stso-pad svg')) {
+    await box.scrollIntoViewIfNeeded();
+    const pad = await box.boundingBox();
     const at = (t) => [pad.x + pad.width * (0.12 + t * 0.6), pad.y + pad.height * (0.5 - Math.sin(t * 22) * 0.24 * (1 - t * 0.5))];
     await page.mouse.move(...at(0));
     await page.mouse.down();
@@ -157,9 +159,36 @@ describe("teachers' app (test page)", () => {
       await page.click('.stso-open-slips');
       await page.waitForSelector('.stso-slip-row');
       await look('loan slips');
+      await page.click('.stso-logins-back');
+      await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-records'));
+      await clubTour(page, look);
       assert.deepEqual(page.problems, []);
     });
   }
+
+  /** Every part of Club loans, one after another. look runs on each. */
+  async function clubTour(page, look) {
+    await page.click('.stso-open-clubs');
+    await page.waitForSelector('.stso-club');
+    await look('club loans');
+    await clubCard(page, 'Brass Band').locator('button:text-is("Take back")').click();
+    await clubCard(page, 'Brass Band').locator('input[value="Damaged"]').first().check();
+    await clubCard(page, 'Brass Band').locator('button:text-is("Take back 2 instruments")').click(); // with its problem in words
+    await clubCard(page, 'Chinese Orchestra').locator('button:text-is("Change the date")').click();
+    await page.click('text=Change this list');
+    await page.click('summary:has-text("Earlier club loans")');
+    await look('club loans, with every form open');
+    await page.click('text=Lend to a club');
+    await page.waitForSelector('.stso-club-lend');
+    await page.fill('.stso-club-lend input[type="search"]', 'violin');
+    await page.click('.stso-club-pick >> nth=0');
+    await page.fill('.stso-club-lend input[type="search"]', 'violin');
+    await page.click('summary:has-text("signs here")');
+    await page.click('summary:text-is("Read the conditions")');
+    await page.click('text=Next: your signature');
+    await look('lending to a club');
+  }
+  const clubCard = (page, name) => page.locator('.stso-club', { has: page.locator(`h3:text-is("${name}")`) });
 
   it('Approve is royal blue with white text, beside Reject…', async (t) => {
     const page = await open(t);
@@ -443,6 +472,245 @@ describe("teachers' app (test page)", () => {
     assert.deepEqual(page.problems, []);
   });
 
+  const line = (page, label) => page.locator(`.stso-club-lend label:has(> span:text-is("${label}")) input`);
+  const wrongIn = (page, label) => page.textContent(`.stso-club-lend label:has(> span:text-is("${label}")) .is-error`);
+
+  it('a slip pressed twice while it loads opens once, and each page prints once', async (t) => {
+    const page = await open(t, { at: '#club-loans' });
+    if (!page) return;
+    await page.route('**/stso-slip.js', async (route) => { await new Promise((go) => { setTimeout(go, 700); }); await route.continue(); }); // far away, like the real server
+    const press = async (...clubs) => {
+      await page.reload();
+      for (const name of clubs) await clubCard(page, name).locator('button:text-is("See or print the slip")').click();
+      await page.waitForSelector('.paper-view .is-main:visible');
+      await page.waitForTimeout(200);
+      assert.equal(await page.locator('.paper-view').count(), 1, 'one window');
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+      assert.equal((pdf.match(/\/Type\s*\/Page\b/g) || []).length, 2, 'the slip and its conditions, once');
+      return page.textContent('.paper-copy');
+    };
+    assert.match(await press('Brass Band', 'Brass Band'), /Brass Band/);
+    const last = await press('Brass Band', 'Chinese Orchestra');
+    assert.match(last, /Chinese Orchestra/, 'the one pressed last stays');
+    assert.doesNotMatch(last, /Brass Band/);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('a teacher lends to another club, with both signatures, and prints the slip', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    await page.waitForSelector('.stso-open-clubs .stso-overdue:text-is("1 late")');
+    await page.click('.stso-open-clubs');
+    await page.waitForSelector('.stso-clubs-now:has-text("3 instruments are with other clubs now.")');
+    assert.equal(new URL(page.url()).hash, '#club-loans');
+    await page.click('text=Lend to a club');
+    const next = () => page.click('text=Next: your signature');
+    const find = page.locator('.stso-club-lend input[type="search"]');
+    await next();
+    assert.equal(await wrongIn(page, 'Which instruments?'), 'Choose at least one instrument.');
+    await find.fill('bass drum'); // Percussion-5 is one, but another club has it
+    await page.waitForSelector('text=Nothing that is free now has this name.');
+    await find.fill('timpani 29');
+    await page.click('.stso-club-pick:has-text("Percussion-1")');
+    assert.equal(await page.locator('.stso-club-picked .is-error, .stso-club-lend .is-error').count(), 0, 'the problem is gone');
+    await find.fill('violin 7');
+    assert.match(await page.textContent('.stso-club-pick'), /A student has asked for it/);
+    await find.press('Enter');
+    await find.fill('tuba 1');
+    await find.press('Enter');
+    await page.click('button[aria-label="Remove Tuba-1"]');
+    assert.deepEqual(await page.locator('.stso-club-picked b').allTextContents(), ['Percussion-1', 'Violin-7']);
+
+    await next();
+    assert.equal(await wrongIn(page, 'Which club?'), 'Type the name of the club.');
+    await page.click('.stso-type-list button:text-is("Brass Band")');
+    assert.equal(await line(page, 'Who collects them?').inputValue(), 'Razif bin Omar', 'the teacher who came last time');
+    await next();
+    assert.equal(await wrongIn(page, 'What for?'), 'Write what the club needs them for.');
+    await line(page, 'What for?').fill('Merdeka parade');
+    await next();
+    assert.match(await wrongIn(page, 'Back by'), /Choose a return date between today and a year from now/);
+    await page.click('text=2 weeks');
+    const until = later(today(), 14);
+    assert.equal(await line(page, 'Back by').inputValue(), until);
+
+    // The phone's Back button asks before it throws the form away
+    page.once('dialog', (d) => { page.asked = d.message(); d.dismiss(); });
+    await page.goBack();
+    await page.waitForFunction(() => location.hash === '#club-loans');
+    assert.equal(page.asked, 'Leave without recording this loan?');
+    assert.equal(await line(page, 'What for?').inputValue(), 'Merdeka parade');
+
+    // The club signs in the form, the teacher in the same window as for Approve
+    await page.click('summary:has-text("The person who collects them signs here")');
+    await page.click('summary:text-is("Read the conditions")');
+    const terms = await page.locator('.stso-club-terms').innerText();
+    assert.match(terms, /Bahasa Malaysia diguna pakai\..*1\. Ownership\. The instruments belong to STSO at all times\..*6\. Language\./s, 'the club can read what it signs, in both languages');
+    await draw(page, page.locator('.stso-club-lend .stso-pad svg'));
+    await next();
+    await signing(page).waitFor();
+    assert.match(await signing(page).textContent(), /Lend to Brass Band.*Percussion-1, Violin-7.*Razif bin Omar collects them\. Back by \w+day /s);
+    await page.goBack(); // closes only this window
+    await signing(page).waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.stso-club-lend').count(), 1);
+    await next();
+    await signing(page).locator('button:text-is("Sign and lend")').click();
+    assert.equal(await signing(page).locator('.is-error').textContent(), 'Sign in the box first.');
+    await draw(page);
+    await signing(page).locator('button:text-is("Sign and lend")').click();
+    await said(page, `Lent to Brass Band until ${when(until)}.`);
+    await page.waitForSelector('.stso-clubs-now:has-text("5 instruments are with other clubs now.")');
+    const sent = await page.evaluate(() => window.mockLog.find((d) => d.x01 === 'club_lend'));
+    assert.deepEqual([sent.x03, JSON.parse(sent.x08)], ['Percussion-1,Violin-7', { club: 'Brass Band', person: 'Razif bin Omar', purpose: 'Merdeka parade', from: today(), until }]);
+    assert.ok(isSigned(sent.x04) && isSigned(sent.x09));
+
+    await page.click('.stso-found-say button:text-is("Print the slip")');
+    const slip = page.locator('dialog.paper-view');
+    await slip.locator('button:text-is("Print")').waitFor();
+    assert.equal(await slip.locator('.paper').count(), 2);
+    assert.equal(await slip.locator('.paper-signs svg').count(), 2);
+    assert.equal(await slip.locator('.paper-say').isVisible(), false, 'nothing is left to sign');
+    assert.match(await slip.locator('.paper').first().textContent(), /Club Loan Slip.*CLUB5.*Brass Band.*Razif bin Omar.*Merdeka parade.*Percussion-1.*RM18,000.*Violin-7/s);
+    await slip.locator('button:text-is("Close")').click();
+
+    // The request for that violin says why it cannot be approved now
+    await page.goBack();
+    await page.waitForSelector('dialog.stso-clubs', { state: 'detached' });
+    await page.waitForSelector('#todo-decide .todo-warn:has-text("Violin-7 is with Brass Band.")');
+    assert.equal(await cardOf(page, 'decide', 41).locator('[data-todo="approve"]').isDisabled(), true);
+    await tab(page, 'Return Instrument');
+    await page.waitForSelector('.stso-clubs-line:has-text("Other clubs have 5 instruments.")');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('instruments come back from a club one by one, and a date can be moved', async (t) => {
+    const page = await open(t, { at: '#club-loans' }); // a bookmark
+    if (!page) return;
+    const band = clubCard(page, 'Brass Band');
+    const choir = clubCard(page, 'Chinese Orchestra');
+    await band.waitFor();
+    assert.match(await choir.textContent(), /2 days late.*Yeoh Pei Fen collected it on .*The club did not sign in this app.*DoubleBass-2/s);
+    assert.match(await band.textContent(), /Due in 5 days.*Year-end concert.*Percussion-26.*Came back .*, good/s);
+
+    await choir.locator('button:text-is("Change the date")').click();
+    const date = choir.locator('input[type="date"]');
+    await choir.locator('button:text-is("Save the date")').click();
+    assert.match(await choir.locator('.is-error').textContent(), /between today and a year from now/);
+    await date.fill(later(today(), 3));
+    await choir.locator('button:text-is("Save the date")').click();
+    await said(page, `Chinese Orchestra may keep them until ${when(later(today(), 3))}.`);
+    assert.match(await choir.textContent(), /Due in 3 days.*moved from .* by Tan Mei Ling/s);
+
+    await band.locator('button:text-is("Take back")').click();
+    const row = (code) => band.locator('.stso-club-back', { hasText: code });
+    await row('Percussion-10').locator('input[type="checkbox"]').uncheck();
+    assert.equal(await row('Percussion-10').locator('.stso-choice').isVisible(), false);
+    await row('Percussion-5').locator('input[value="Damaged"]').check();
+    await band.locator('button:text-is("Take back Percussion-5")').click();
+    assert.equal(await band.locator('.is-error').textContent(), 'Write what is wrong with it.');
+    await row('Percussion-5').locator('input[type="text"]').fill('Head is torn');
+    await band.locator('button:text-is("Take back Percussion-5")').click();
+    await said(page, 'Percussion-5 is back from Brass Band. Still out: 1.');
+    await band.locator('button:text-is("Take back")').click();
+    await band.locator('button:text-is("Take back Percussion-10")').click();
+    await said(page, 'Percussion-10 is back from Brass Band. That was everything.');
+    assert.equal(await band.count(), 0);
+    await page.click('summary:has-text("Earlier club loans (3)")');
+    await page.click('.stso-row:has-text("Year-end concert")');
+    const slip = page.locator('dialog.paper-view');
+    await slip.locator('button:text-is("Print")').waitFor();
+    assert.match(await slip.locator('.paper').first().textContent(), /Percussion-5.*Damaged.*Tan Mei Ling/s);
+    await slip.locator('button:text-is("Close")').click();
+    await slip.waitFor({ state: 'detached' });
+    await page.click('.stso-logins-back');
+    await page.waitForSelector('dialog.stso-clubs', { state: 'detached' });
+
+    // The torn drum waits for its repair, and nobody's name is on it
+    await page.click('.stso-open-scan');
+    await type(page, 'percussion 5', 'Percussion-5');
+    await card(page, 'Percussion-5');
+    assert.match(await page.textContent('.stso-found'), /Head is torn \(came back from Brass Band\)/);
+    assert.doesNotMatch(await page.textContent('.stso-found'), /Last with/);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('a teacher decides which instruments stay at school', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.click('.stso-open-clubs');
+    const box = page.locator('.stso-club-closed');
+    await box.waitFor();
+    assert.match(await box.textContent(), /Double Bass6Percussion42Tuba4/);
+    await box.locator('text=Change this list').click();
+    await box.locator('.stso-chip:has-text("Violin")').click();
+    await box.locator('.stso-chip:has-text("Tuba")').click();
+    assert.equal(await box.locator('.stso-chip[aria-pressed="true"]').count(), 3);
+    await box.locator('text=Save this list').click();
+    await said(page, 'Saved. These stay at school: Double Bass, Percussion, Violin.');
+    await page.click('.stso-logins-back');
+    await page.waitForSelector('#todo-decide .todo-warn:has-text("Violin-7 stays at school and is not lent to students. Reject this request.")');
+    await page.click('.stso-open-clubs');
+    await box.locator('text=Change this list').click();
+    for (const name of ['Double Bass', 'Percussion', 'Violin']) await box.locator(`.stso-chip:has-text("${name}")`).click();
+    await box.locator('text=Save this list').click();
+    await said(page, 'Saved. Students can ask for every instrument now.');
+    assert.match(await box.textContent(), /Students can ask for every instrument\./);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('the scanner knows about clubs: take back from one, and lend to one', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    await page.click('.stso-open-scan');
+    await type(page, 'bass 2', 'DoubleBass-2');
+    await card(page, 'DoubleBass-2');
+    assert.equal(await page.textContent('.stso-found .stso-login-badge'), 'Overdue');
+    assert.match(await page.textContent('.stso-found'), /With Chinese Orchestra.*Yeoh Pei Fen collected it on .*For: Concert in the school hall\. Due .*2 days late\./s);
+    await page.click('text=Take back DoubleBass-2');
+    await said(page, 'DoubleBass-2 is back from Chinese Orchestra. That was everything.');
+    assert.match(await page.textContent('.stso-found'), /In the store\. It stays at school\.\s*Students cannot borrow it\. Another club can\./);
+    await page.click('text=Lend to a club');
+    await page.waitForSelector('.stso-club-lend');
+    await page.waitForFunction(() => location.hash === '#club-loans' && !document.querySelector('dialog.stso-scan'));
+    assert.deepEqual(await page.locator('.stso-club-picked b').allTextContents(), ['DoubleBass-2']);
+    page.once('dialog', (d) => d.accept());
+    await page.goBack(); // from the form to the list
+    await page.waitForSelector('.stso-clubs-now:has-text("2 instruments are with other clubs now.")');
+    await page.goBack(); // and then home
+    await page.waitForSelector('dialog.stso-clubs', { state: 'detached' });
+    assert.equal(new URL(page.url()).hash, '');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'stso-open stso-open-clubs');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('Club loans asks who it is, keeps the form without a connection, and says what is missing', async (t) => {
+    const page = await open(t, { width: 390, at: '?who=choose' });
+    if (!page) return;
+    await page.click('.stso-open-clubs');
+    const band = clubCard(page, 'Brass Band');
+    await band.locator('button:text-is("Take back")').click();
+    await band.locator('button:text-is("Take back 2 instruments")').click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'stso-who');
+    await page.selectOption('#stso-who', '3');
+    await page.evaluate(() => { window.mockNext = 'network'; });
+    await band.locator('button:text-is("Take back 2 instruments")').click();
+    await said(page, 'Could not reach the database.');
+    await page.evaluate(() => { window.mockNext = (d) => (d.x01 === 'club_list' ? 'network' : null); });
+    await band.locator('button:text-is("Take back 2 instruments")').click();
+    await said(page, '2 instruments are back from Brass Band. That was everything.'); // also when the list cannot be read again
+    await page.evaluate(() => { window.mockNext = null; });
+    await page.click('button:text-is("Try again")');
+    await clubCard(page, 'Chinese Orchestra').waitFor();
+    assert.equal(await band.count(), 0);
+    assert.deepEqual(await page.evaluate(() => window.mockLog.filter((d) => d.x01 === 'club_back').map((d) => d.x05)), ['3', '3']);
+    await page.click('.stso-logins-back');
+    await page.waitForSelector('dialog.stso-clubs', { state: 'detached' });
+    await page.evaluate(() => { window.mockNext = (d) => (d.x01.startsWith('club_') ? { ok: false, message: 'Unknown job.' } : null); });
+    await page.click('.stso-open-clubs');
+    await page.waitForSelector('.stso-clubs .is-error:has-text("18_club_loans.sql")');
+    assert.deepEqual(page.problems, []);
+  });
+
   it('a DuitNow receipt can be looked at, and recorded as paid', async (t) => {
     const page = await open(t);
     if (!page) return;
@@ -623,7 +891,7 @@ describe("teachers' app (test page)", () => {
     await page.waitForSelector('.stso-report');
     assert.match(page.asked, new RegExp(`^${inStore + 1 - 3} instruments are not counted yet`));
     const report = await page.innerText('.stso-report');
-    assert.match(report, new RegExp(`3 of ${inStore + 1} found in the store, 2 with students`));
+    assert.match(report, new RegExp(`3 of ${inStore + 1} found in the store, 5 lent out`)); // two students and two clubs
     assert.match(report, /By condition/);
     await page.click('text=Print the report');
     await page.click('.paper-view button:text-is("Print")');
@@ -644,9 +912,9 @@ describe("teachers' app (test page)", () => {
     await page.click('.stso-open-scan');
     await page.click('.stso-scan-tab:text-is("Stock check")');
     await page.click('text=Start a stock check');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'stso-scan-who');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'stso-who');
     assert.equal(await page.evaluate(() => window.mockLog.some((d) => d.x01 === 'store_check_start')), false);
-    await page.selectOption('#stso-scan-who', '3');
+    await page.selectOption('#stso-who', '3');
     assert.equal(await page.inputValue('#todo-teacher'), '3', 'the To do list knows too');
     await page.click('text=Start a stock check');
     await page.waitForSelector('.stso-count');
@@ -735,6 +1003,11 @@ describe("teachers' app (test page)", () => {
       assert.deepEqual(await scan(), [], 'Loan slips');
       await page.click('.stso-logins-back');
       await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-records'));
+      await clubTour(page, async (where) => assert.deepEqual(await scan(), [], where));
+      await page.reload();
+      await page.goto('about:blank');
+      await page.goto(url);
+      await page.addScriptTag({ path: axePath });
       await page.click('.stso-open-logins');
       await page.waitForSelector('.stso-login-card');
       assert.deepEqual(await scan(), [], 'Student logins');

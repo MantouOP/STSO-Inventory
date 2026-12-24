@@ -13,6 +13,7 @@ import { pageHead, dataNotice, skeleton, loading, openSlip, field, focusFirstPro
 import { redraw } from '../redraw.js';
 import { TERMS, agreementBlock } from '../agreement.js';
 import { signatureSvg } from '../sign.js';
+import { staysText } from '../stagebox.js';
 import { unsigned, studentForm, parentForm, choices, signPrivacy, checkSigned, studentFields, parentFields, startPads, signInput, signAction } from '../signform.js';
 
 const STEPS = ['Instrument', 'Return date', 'Sign'];
@@ -37,12 +38,12 @@ function newSlip() {
 }
 
 function stepWhat(m) {
-  const free = m.active.filter((i) => i.state === 'Available');
+  const free = m.active.filter((i) => i.free);
   const secs = m.sections.filter((s) => s.free);
   const shown = W.sec === 'all' ? free : free.filter((i) => i.section === W.sec);
   const full = W.v.codes.length >= LIMIT;
   return `<h2 class="q">Which instrument?</h2>
-    <p class="q-help">Choose 1 or 2. Only free instruments are shown.</p>
+    <p class="q-help">Choose 1 or 2. Only free instruments are shown.${m.stays.length ? ` ${esc(staysText(m.stays))}.` : ''}</p>
     <div class="chips" role="group" aria-label="Show a section">
       <button type="button" class="chip" data-action="sec" data-sec="all" aria-pressed="${W.sec === 'all'}">All <span>${free.length}</span></button>
       ${secs.map((s) => `<button type="button" class="chip" data-action="sec" data-sec="${esc(s.name)}" aria-pressed="${W.sec === s.name}">${esc(s.name)} <span>${s.free}</span></button>`).join('')}
@@ -156,7 +157,7 @@ function check(step, m) {
   const v = W.v;
   const bad = {};
   if (step === 1) {
-    v.codes = v.codes.filter((c) => m.byCode[c] && m.byCode[c].state === 'Available');
+    v.codes = v.codes.filter((c) => m.byCode[c] && m.byCode[c].free);
     if (!v.codes.length) bad.codes = 'Tap an instrument to choose it.';
   }
   if (step === 2 && !dueOptions(m.today).some((o) => o.value === v.due)) bad.due = 'Tap a month.';
@@ -208,7 +209,7 @@ async function send(m) {
       loadData();
     } else {
       W.error = j.message || 'The request was not accepted.';
-      W.errorFix = /agree|sign|tick|parent/i.test(W.error) ? null : /instrument|out on loan|cannot be lent|hold/i.test(W.error) ? 1 : /month/i.test(W.error) ? 2 : null;
+      W.errorFix = /agree|sign|tick|parent/i.test(W.error) ? null : /instrument|out on loan|cannot be lent|hold|stays at school/i.test(W.error) ? 1 : /month/i.test(W.error) ? 2 : null;
     }
   } catch (err) {
     W.sending = false;
@@ -241,8 +242,8 @@ export default {
     if (m && code && code !== W.usedCode) {
       W.usedCode = code;
       const i = m.byCode[code];
-      if (i && i.state === 'Available' && !W.v.codes.includes(code) && W.v.codes.length < LIMIT) W.v.codes.push(code);
-      if (i) W.sec = i.section;
+      if (i && i.free && !W.v.codes.includes(code) && W.v.codes.length < LIMIT) W.v.codes.push(code);
+      if (i && !i.stays) W.sec = i.section;
     }
     if (loading(store)) return pageHead('Borrow an instrument') + skeleton(3);
     if (!m) return pageHead('Borrow an instrument') + dataNotice(store);

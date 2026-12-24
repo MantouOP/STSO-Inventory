@@ -2,7 +2,8 @@
    orchestra's own seating plan. Strings sit in front of the conductor,
    then woodwind, brass, and percussion at the back.
 
-     filled seat = free     ring = out on loan     ring with a slash = in repair
+     filled seat = free     small dot = stays at school, not lent to students
+     ring = out on loan     ring with a slash = in repair
 
    seatPlan() (plan.js) only does arithmetic (no page needed, so tests can run it).
    seatMap() turns the plan into an SVG. The picture is an extra: every page
@@ -19,11 +20,11 @@ const wedgePath = (w) => `M${at(w.r0, w.from)}A${round(w.r0)} ${round(w.r0)} 0 0
 const arc = (r) => `M${at(r, 0)}A${round(r)} ${round(r)} 0 0 1 ${at(r, Math.PI)}`;
 
 const KIND = { Available: 'free', Damaged: 'fix' };
-export const seatKind = (i) => KIND[i && i.state] || 'out';
+export const seatKind = (i) => (i && i.stays && i.state === 'Available' ? 'home' : KIND[i && i.state] || 'out');
 
 function seat(p, r, k) {
   const kind = seatKind(p.item);
-  const c = `<circle class="seat ${kind}" cx="${p.x}" cy="${p.y}" r="${kind === 'free' ? r : round(r - 1)}" style="--k:${k}"/>`;
+  const c = `<circle class="seat ${kind}" cx="${p.x}" cy="${p.y}" r="${kind === 'free' ? r : kind === 'home' ? round(r * 0.45) : round(r - 1)}" style="--k:${k}"/>`;
   return kind === 'fix' ? `${c}<path class="seat-slash" d="M${round(p.x - r * 0.6)} ${round(p.y + r * 0.6)}L${round(p.x + r * 0.6)} ${round(p.y - r * 0.6)}"/>` : c;
 }
 

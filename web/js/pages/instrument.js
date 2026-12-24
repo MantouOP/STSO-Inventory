@@ -17,8 +17,9 @@ export function story(loans, code) {
 
 function history(m, i) {
   const list = story(m.loans, i.code);
+  const club = i.club ? `<li class="is-now"><b>${esc(i.club)}, another club</b><span>Since ${fmtDate(i.borrow)}, due back ${fmtDate(i.due)}</span></li>` : '';
   return `<section aria-labelledby="story-h"><h2 class="section-title" id="story-h">Who has had it</h2>
-    ${list.length ? `<ol class="story">${list.map((l) => `<li${l.ret ? '' : ' class="is-now"'}><b>${esc(l.member)}, ${esc(l.cls)}</b>
+    ${club || list.length ? `<ol class="story">${club}${list.map((l) => `<li${l.ret ? '' : ' class="is-now"'}><b>${esc(l.member)}, ${esc(l.cls)}</b>
       <span>${l.ret ? `${fmtDate(l.borrow)} to ${fmtDate(l.ret)}` : `Since ${fmtDate(l.borrow)}, due back ${fmtDate(l.due)}`}</span>
       ${l.remark ? `<span>Note: ${esc(l.remark)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="quiet">Nobody has borrowed it on this system yet.</p>'}
   </section>`;
@@ -45,10 +46,11 @@ export default {
         <div>
           <h1 class="display">${esc(i.code)}</h1>
           <p class="lead">${mine ? `<b>You have this one.</b> Bring it back by ${fmtDate(mine.due_date)}.` : stateLine(i)}</p>
+          ${i.stays && !mine ? '<p>Students play it at practice, but cannot borrow it.</p>' : ''}
           <div class="one-acts">
             ${mine ? '<a class="btn primary lg" href="#/my-request">Open my request</a>'
-    : i.state === 'Available' ? `<a class="btn primary lg" href="#/borrow?code=${encodeURIComponent(i.code)}">Borrow this ${esc(i.section.toLowerCase())}</a>`
-      : `<a class="btn lg" href="${sectionHref(i.section)}">See other ${esc(pluralSection(i.section).toLowerCase())}</a>`}
+    : i.free ? `<a class="btn primary lg" href="#/borrow?code=${encodeURIComponent(i.code)}">Borrow this ${esc(i.section.toLowerCase())}</a>`
+      : i.stays ? '<a class="btn lg" href="#/borrow">See what you can borrow</a>' : `<a class="btn lg" href="${sectionHref(i.section)}">See other ${esc(pluralSection(i.section).toLowerCase())}</a>`}
             ${store.me && store.me.committee && i.state !== 'Written off' ? `<button class="btn lg ghost" type="button" data-action="label" data-code="${esc(i.code)}">${ICON.tag}Print its label</button>` : ''}
           </div>
           <dl class="one-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>

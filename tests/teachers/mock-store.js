@@ -1,11 +1,12 @@
 /* The pretend database of the teachers' practice page (mock-apex.js asks it). It answers the
-   jobs of TODO_ACTION the way sql/10, 12, 15 and 16 do, with the same rules and the same
+   jobs of TODO_ACTION the way sql/10, 12, 15, 16 and 18 do, with the same rules and the same
    words, and it really changes: approve a request here and it moves on to Hand Over.
    The instruments are the ones of the student demo
    (web/js/demo-data.js), so any label printed from the demo can be scanned here.
-   Made-up names only. Contracts: docs/LOGIN_API.md (sign_*) and docs/SCANNER.md (store_*). */
-import { INSTRUMENTS } from '../../web/js/demo-data.js';
-import { FEE, LIMIT, daysBetween, lastDay, monthsBetween, pad } from '../../web/js/rules.js';
+   Made-up names only. Contracts: docs/LOGIN_API.md (sign_*), docs/SCANNER.md (store_*) and
+   docs/CLUB_LOANS.md (club_*). */
+import { INSTRUMENTS, SCHOOL_ONLY } from '../../web/js/demo-data.js';
+import { FEE, LIMIT, MON, addMonths, daysBetween, lastDay, monthsBetween, pad } from '../../web/js/rules.js';
 import { TERMS } from '../../web/js/agreement.js';
 import { isSigned, pack } from '../../web/js/sign.js';
 
@@ -81,10 +82,35 @@ damage.push({ code: 'Violin-1', what: 'The E string snapped', reported_on: '2026
   { code: 'Cello-2', what: 'Bridge cracked', reported_on: '2026-05-11', reported_by: 'Wong Kah Hoe', last_with: null, closed_on: '2026-06-02', outcome: 'Repaired', cost_rm: 180, repair_note: null });
 const checks = [];
 
+/* ---------- loans to other clubs (sql/18_club_loans.sql) ---------- */
+/** The sections that are not lent to students. A teacher can change them. */
+const CLOSED = [...SCHOOL_ONLY];
+const SECTIONS = [...new Set(items.map((i) => i.section))].sort();
+/* [club, who collects, what for, day out, until, how the teacher signed, did the person sign too,
+   the instruments: [code, day back, how it came back, note]]. Days are counted from today. */
+const CLUB_LOANS = [
+  ['Choir', 'Esther Selvam', 'Singing competition', -120, -113, 'Drawn', true, [['Percussion-8', -113, 'Good']]],
+  ['Brass Band', 'Razif bin Omar', 'Sports Day parade', -60, -53, 'Drawn', true, [['Percussion-2', -54, 'Fair', 'Two scratches on the rim'], ['Percussion-26', -54, 'Good']]],
+  ['Chinese Orchestra', 'Yeoh Pei Fen', 'Concert in the school hall', -12, -2, 'Typed', false, [['DoubleBass-2']]],
+  ['Brass Band', 'Razif bin Omar', 'Year-end concert', -4, 5, 'Drawn', true, [['Percussion-5'], ['Percussion-10'], ['Percussion-26', -1, 'Good']]],
+].map(([club, person, purpose, out, until, how, signed, own], k) => ({ club_loan_id: k + 1, club, person, purpose, lent_on: addDays(today(), out), due_date: addDays(today(), until),
+  first_due: addDays(today(), until), moved_on: null, moved_by: null, lent_by: TEACHER, person_signature: signed ? scribble(31 + k * 2.1) : null,
+  signed_at: `${addDays(today(), out)}T14:10:32+08:00`, how, signature: how === 'Drawn' ? scribble(9.3) : null,
+  items: own.map(([code, back, condition_in, note]) => { const i = items.find((x) => x.code === code); return { code, price_rm: i.price_rm, condition_out: i.condition,
+    returned_on: back ? addDays(today(), back) : null, returned_to: back ? TEACHER : null, condition_in: condition_in || null, note: note || null }; }) }));
+/* The conditions a club signs stand only in the database, so they come from its script. */
+const script = new URL('../../sql/18_club_loans.sql', import.meta.url);
+const sql18 = (typeof document === 'undefined' ? (await import('node:fs')).readFileSync(script, 'utf8') : await (await fetch(script)).text()).replace(/\r\n/g, '\n');
+const [, version] = sql18.match(/c_terms\s+CONSTANT VARCHAR2\(12\) := '(\w+)'/);
+const [en, ms] = sql18.match(new RegExp(`SELECT '${version}',\\n'((?:[^']|'')*)',\\n'((?:[^']|'')*)'`)).slice(1).map((t) => t.replaceAll("''", "'"));
+const CLUB_TERMS = { version, en, ms };
+
 /** Everything that can change, and putting it back: mock-apex.js keeps it when the page is left. */
-const ALL = { LOANS, PROOFS, items, damage, checks };
+const ALL = { LOANS, PROOFS, items, damage, checks, CLOSED, CLUB_LOANS };
 export const keep = () => ALL;
-export const bringBack = (old) => { for (const [name, list] of Object.entries(ALL)) list.splice(0, list.length, ...old[name]); };
+export const bringBack = (old) => {
+  if (Object.keys(ALL).every((name) => old[name])) for (const [name, list] of Object.entries(ALL)) list.splice(0, list.length, ...old[name]);
+};
 
 class Refused extends Error {}
 const no = (text) => { throw new Refused(text); };
@@ -93,8 +119,13 @@ const find = (code) => items.find((i) => i.code.toUpperCase() === String(code ||
 export const openLoan = (code) => LOANS.find((l) => l.code === code && l.status === 'Approved' && !l.ret);
 /** How many instruments a student holds, or has been promised. */
 export const held = (name) => LOANS.filter((l) => l.name === name && l.status === 'Approved' && !l.ret).length;
+/** The club loan an instrument is out on, or none. */
+export const clubWith = (code) => CLUB_LOANS.find((c) => c.items.some((x) => x.code === code && !x.returned_on));
+export const staysAtSchool = (code) => CLOSED.includes(find(code).section);
+const dayName = (iso) => `${+iso.slice(8)} ${MON[iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`;
 export const feeOf = (l) => FEE(Math.floor(monthsBetween(l.due, l.decided || l.request)));
 export const state = (i) => {
+  if (clubWith(i.code)) return 'club';
   const l = openLoan(i.code);
   if (l) return !l.borrow ? 'collect' : l.due < today() ? 'late' : 'out';
   if (i.condition === 'Written Off') return 'gone';
@@ -105,27 +136,94 @@ export const late = (due) => Math.max(0, daysBetween(due, today()));
 
 function itemOf(i) {
   const l = openLoan(i.code);
+  const c = clubWith(i.code);
   const seen = damage.filter((d) => d.code === i.code).sort((a, b) => b.reported_on.localeCompare(a.reported_on));
-  return { ...i, state: state(i),
+  return { ...i, state: state(i), school_only: staysAtSchool(i.code),
+    ...(c && { club: [{ club_loan_id: c.club_loan_id, club: c.club, person: c.person, purpose: c.purpose, lent_on: c.lent_on, due_date: c.due_date, days_late: late(c.due_date) }] }),
     loan: l ? [{ loan_id: l.loan, name: l.name, class_name: l.class_name, borrow_date: l.borrow, due_date: l.due, days_late: late(l.due), fee_rm: feeOf(l), fee_paid: l.paid ? 1 : 0 }] : [],
     asked: LOANS.filter((x) => x.code === i.code && x.status === 'Pending').map((x) => ({ loan_id: x.loan, name: x.name, class_name: x.class_name, request_date: x.request })),
-    history: LOANS.filter((x) => x.code === i.code && x.ret).sort((a, b) => b.borrow.localeCompare(a.borrow)).slice(0, 5)
-      .map((x) => ({ name: x.name, class_name: x.class_name, borrow_date: x.borrow, return_date: x.ret })),
+    history: [...LOANS.filter((x) => x.code === i.code && x.ret).map((x) => ({ name: x.name, class_name: x.class_name, borrow_date: x.borrow, return_date: x.ret })),
+      ...clubsAfter(i.code).map((x) => ({ name: x.club, class_name: x.person, borrow_date: x.lent_on, return_date: x.returned_on }))]
+      .sort((a, b) => b.return_date.localeCompare(a.return_date)).slice(0, 5),
     damage: seen.slice(0, 5).map(({ code, ...d }) => d) };
 }
+/** Every time a club had this instrument and brought it back, since that day. */
+const clubsAfter = (code, day = '') => CLUB_LOANS.flatMap((c) => c.items.filter((x) => x.code === code && x.returned_on && x.returned_on >= day).map((x) => ({ ...c, ...x })));
 /** Brings an open check up to date, as stso_store.catch_up does. */
 function catchUp(c) {
   for (const x of c.items) {
-    const now = openLoan(x.code)?.borrow ? 'Loan' : 'Store';
+    const now = isOut(x.code) ? 'Loan' : 'Store';
     if (now !== x.expected) { x.seen_at = now === 'Store' ? x.seen_at || myt(true) : null; x.expected = now; }
     x.condition = find(x.code).condition;
   }
   c.items = c.items.filter((x) => x.condition !== 'Written Off');
 }
-const checkOf = (c) => ({ ...c, items: c.items.map((x) => ({ ...x, holder: !c.finished_at && x.expected === 'Loan' ? openLoan(x.code)?.name || null : null })) });
-function report(i, what, teacher) {
+const isOut = (code) => !!(openLoan(code)?.borrow || clubWith(code));
+const checkOf = (c) => ({ ...c, items: c.items.map((x) => ({ ...x, holder: !c.finished_at && x.expected === 'Loan' ? openLoan(x.code)?.name || clubWith(x.code)?.club || null : null })) });
+function report(i, what, teacher, lastWith = clubsAfter(i.code, LOANS.filter((l) => l.code === i.code && l.ret).map((l) => l.ret).sort().at(-1)).length ? null : before(i.code)) {
   if (damage.some((d) => d.code === i.code && !d.closed_on)) return;
-  damage.push({ code: i.code, what, reported_on: today(), reported_by: teacher, last_with: before(i.code), closed_on: null, outcome: null, cost_rm: null, repair_note: null });
+  damage.push({ code: i.code, what, reported_on: today(), reported_by: teacher, last_with: lastWith, closed_on: null, outcome: null, cost_rm: null, repair_note: null });
+}
+
+/* ---------- the jobs club_* ---------- */
+/** An answer of the database leaves empty columns out of its lists. */
+const filled = (row) => Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null && v !== ''));
+const isOpen = (c) => c.items.some((x) => !x.returned_on);
+/** One loan as the list shows it: write_loan in sql/18. */
+function clubLoan({ person_signature, signed_at, how, signature, items: own, ...c }) {
+  const out = own.filter((x) => !x.returned_on).length;
+  return { ...c, person_signed: !!person_signature, out_now: out, days_late: out ? late(c.due_date) : 0,
+    items: own.map((x) => { const { section, brand, serial_no, remark } = find(x.code); return filled({ code: x.code, section, brand, serial_no, remark, ...x }); })
+      .sort((a, b) => a.section.localeCompare(b.section) || a.code.length - b.code.length || (a.code < b.code ? -1 : 1)) };
+}
+const tidy = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+const isDay = (s) => /^\d{4}-\d\d-\d\d$/.test(s || '') && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && addDays(s, 0) === s;
+const untilDay = (s) => (isDay(s) && s >= today() && s <= addMonths(today(), 12) ? s : no('Choose a return date between today and a year from now.'));
+const asJson = (text) => { try { return JSON.parse(text) || {}; } catch { return no('This page is out of date. Refresh it and try again.'); } };
+
+function clubLend(d, teacher) {
+  const form = asJson(d.x08);
+  const [club, person, purpose] = [form.club, form.person, form.purpose].map(tidy);
+  if (club.length < 2 || club.length > 80) no('Type the name of the club, with at most 80 letters.');
+  if (person.length < 2 || person.length > 80 || /[0-9<>]/.test(person)) no('Type the name of the person who collects them.');
+  if (purpose.length < 2 || purpose.length > 120) no('Write what the club needs them for, with at most 120 letters.');
+  if (!isDay(form.from) || form.from > today() || form.from < addMonths(today(), -12)) no('Choose the day the club got them: today, or a day in the past year.');
+  const until = untilDay(form.until);
+  const own = [...new Map(String(d.x03 || '').split(',').filter((c) => c.trim()).map((c) => { const i = find(c); return [i.code, i]; })).values()].sort((a, b) => (a.code < b.code ? -1 : 1));
+  if (own.length > 40) no('One slip holds at most 40 instruments. Record the others on a second one.');
+  if (!own.length) no('Choose at least one instrument.');
+  if (!d.x04 && !tidy(d.x07)) no('Sign in the box first.');
+  if (d.x04 && !isSigned(d.x04)) no('That does not look like a signature. Clear it and sign again.');
+  if (!d.x04 && tidy(d.x07).toUpperCase() !== teacher.toUpperCase()) no(`Type your full name exactly like this: ${teacher}`);
+  if (d.x09 && !isSigned(d.x09)) no(`The signature of ${person} is very short. Clear it and sign again, or leave the box empty.`);
+  for (const i of own) {
+    if (clubWith(i.code)) no(`${i.code} is already with ${clubWith(i.code).club}.`);
+    if (openLoan(i.code)) no(`${i.code} is on loan to a student.`);
+    if (!['Good', 'Fair'].includes(i.condition)) no(`${i.code} is ${i.condition.toLowerCase()} and cannot be lent.`);
+  }
+  const c = { club_loan_id: CLUB_LOANS.length + 1, club, person, purpose, lent_on: form.from, due_date: until, first_due: until, moved_on: null, moved_by: null, lent_by: teacher,
+    person_signature: d.x09 || null, signed_at: `${myt(true).replace(' ', 'T')}:00+08:00`, how: d.x04 ? 'Drawn' : 'Typed', signature: d.x04 || null,
+    items: own.map((i) => ({ code: i.code, price_rm: i.price_rm, condition_out: i.condition, returned_on: null, returned_to: null, condition_in: null, note: null })) };
+  CLUB_LOANS.push(c);
+  return { ok: true, message: `Lent to ${club} until ${dayName(until)}.`, club_loan_id: c.club_loan_id };
+}
+
+function clubBack(c, d, teacher) {
+  const back = [].concat(asJson(d.x08)).filter((x) => x.code).map((x) => ({ ...x, note: tidy(x.note) || null, row: c.items.find((i) => i.code === x.code && !i.returned_on) }))
+    .sort((a, b) => (a.code < b.code ? -1 : 1));
+  if (!back.length) no('Tick the instruments that are back.');
+  for (const x of back) {
+    if (!['Good', 'Fair', 'Damaged'].includes(x.condition)) no(`Choose Good, Fair or Damaged for ${x.code}.`);
+    if (x.condition === 'Damaged' && !x.note) no(`Write what is wrong with ${x.code}.`);
+    if (!x.row) no(`${x.code} is not out with this club any more. The list has been refreshed.`);
+  }
+  for (const x of back) {
+    Object.assign(x.row, { returned_on: today(), returned_to: teacher, condition_in: x.condition, note: x.note });
+    find(x.code).condition = x.condition;
+    if (x.condition === 'Damaged') report(find(x.code), `${x.note} (came back from ${c.club})`, teacher, null);
+  }
+  const left = c.items.filter((i) => !i.returned_on).length;
+  return { ok: true, message: `${back.length === 1 ? `${back[0].code} is` : `${back.length} instruments are`} back from ${c.club}. ${left ? `Still out: ${left}.` : 'That was everything.'}` };
 }
 
 /** The slip of a request, signed or not: write_slip in sql/15. */
@@ -180,6 +278,8 @@ export function store(d) {
         if (own[0].due < today()) no('The return month of this request has already passed. Reject it and ask the member to send a new request.');
         for (const l of own) {
           if (!['Good', 'Fair'].includes(find(l.code).condition)) no(`BR8: ${l.code} is not in usable condition and cannot be lent.`);
+          if (staysAtSchool(l.code)) no(`${l.code} stays at school. ${find(l.code).section} is not lent to students.`);
+          if (clubWith(l.code)) no(`${l.code} is with ${clubWith(l.code).club} until ${dayName(clubWith(l.code).due_date)}.`);
           if (openLoan(l.code)) no(`BR8: ${l.code} is already on another open loan.`);
         }
         if (held(own[0].name) + own.length > LIMIT) no(`BR6: this member would hold ${held(own[0].name) + own.length} instruments. The limit is ${LIMIT}.`);
@@ -241,7 +341,7 @@ export function store(d) {
       case 'store_find': return { ok: true, item: itemOf(find(d.x03)) };
       case 'store_damage': {
         const i = find(d.x03);
-        if (['out', 'late'].includes(state(i))) no(`${i.code} is out on loan. Take it back first, and choose Damaged there.`);
+        if (['out', 'late', 'club'].includes(state(i))) no(`${i.code} is out on loan. Take it back first, and choose Damaged there.`);
         i.condition = 'Damaged';
         report(i, d.x04, teacher);
         return say(`Damage reported for ${i.code}. It cannot be lent until it is repaired.`, { item: itemOf(i) });
@@ -273,7 +373,7 @@ export function store(d) {
         let open = checks.find((c) => !c.finished_at);
         if (!open) {
           open = { check_id: checks.length + 1, started_at: myt(true), started_by: teacher, finished_at: null, finished_by: null,
-            items: items.filter((i) => i.condition !== 'Written Off').sort((a, b) => a.section.localeCompare(b.section) || a.code.length - b.code.length || (a.code < b.code ? -1 : 1)).map((i) => ({ code: i.code, section: i.section, brand: i.brand, condition: i.condition, expected: openLoan(i.code)?.borrow ? 'Loan' : 'Store', seen_at: null })) };
+            items: items.filter((i) => i.condition !== 'Written Off').sort((a, b) => a.section.localeCompare(b.section) || a.code.length - b.code.length || (a.code < b.code ? -1 : 1)).map((i) => ({ code: i.code, section: i.section, brand: i.brand, condition: i.condition, expected: isOut(i.code) ? 'Loan' : 'Store', seen_at: null })) };
           checks.push(open);
         }
         return { ok: true, check: checkOf(open) };
@@ -290,6 +390,29 @@ export function store(d) {
         return say('Stock check saved.', { check: checkOf(c) });
       }
       case 'store_check_cancel': checks.splice(checks.findIndex((x) => x.check_id === Number(d.x02)), 1); return say('Stock check cancelled. Nothing was saved.');
+      case 'club_now': return { ok: true, open: CLUB_LOANS.filter(isOpen).sort((a, b) => a.due_date.localeCompare(b.due_date)).map(clubLoan) };
+      case 'club_list': return { ok: true, open: store({ x01: 'club_now' }).open, past: CLUB_LOANS.filter((c) => !isOpen(c)).sort((a, b) => b.lent_on.localeCompare(a.lent_on)).map(clubLoan),
+        sections: SECTIONS.map((section, k) => ({ section_id: k + 1, section, instruments: items.filter((i) => i.section === section && i.condition !== 'Written Off').length, school_only: CLOSED.includes(section) ? 1 : 0 })),
+        clubs: [...new Map(CLUB_LOANS.map((c) => [c.club.toUpperCase(), c])).values()].sort((a, b) => b.club_loan_id - a.club_loan_id).map(({ club, person }) => ({ club, person })), terms: CLUB_TERMS };
+      case 'club_free': return { ok: true, items: items.filter((i) => ['Good', 'Fair'].includes(i.condition) && !openLoan(i.code) && !clubWith(i.code))
+        .sort((a, b) => a.section.localeCompare(b.section) || a.code.length - b.code.length || (a.code < b.code ? -1 : 1))
+        .map(({ code, section, brand, remark, condition, price_rm }) => filled({ code, section, brand, remark, condition, price_rm, asked: LOANS.filter((l) => l.code === code && l.status === 'Pending').length })) };
+      case 'club_lend': return clubLend(d, teacher);
+      case 'club_back': case 'club_until': case 'club_slip': {
+        const c = CLUB_LOANS.find((x) => x.club_loan_id === id) || no('That club loan is not there. Refresh the list.');
+        if (d.x01 === 'club_back') return clubBack(c, d, teacher);
+        if (d.x01 === 'club_slip') return { ok: true, ...clubLoan(c), person_signature: c.person_signature, signed_at: c.signed_at, how: c.how, signature: c.signature, terms: CLUB_TERMS };
+        const until = untilDay(d.x06);
+        if (!isOpen(c)) no('Everything on this slip is back. The list has been refreshed.');
+        Object.assign(c, { due_date: until, moved_on: today(), moved_by: teacher });
+        return say(`${c.club} may keep them until ${dayName(until)}.`);
+      }
+      case 'club_sections': {
+        if (!/^[0-9, ]+$/.test(d.x03 || '')) no('This page is out of date. Refresh it and try again.');
+        const ids = d.x03.split(',').map(Number);
+        CLOSED.splice(0, CLOSED.length, ...SECTIONS.filter((_, k) => ids.includes(k + 1)));
+        return say(CLOSED.length ? `Saved. These stay at school: ${CLOSED.join(', ')}.` : 'Saved. Students can ask for every instrument now.');
+      }
       case 'store_check_view': return { ok: true, check: checkOf(checks.find((x) => x.check_id === Number(d.x02))) };
       default: return undefined;
     }
@@ -304,6 +427,6 @@ export function summary() {
   const own = items.filter((i) => i.condition !== 'Written Off');
   const n = (...states) => own.filter((i) => states.includes(state(i))).length;
   const paid = [...new Map(LOANS.filter((l) => l.paid).map((l) => [l.loan, l])).values()];
-  return { instruments: own.length, available: n('free', 'waiting'), on_loan: n('out', 'late', 'collect'), pending_requests: new Set(LOANS.filter((l) => l.status === 'Pending').map((l) => l.loan)).size,
-    overdue: n('late'), asset_value_rm: own.reduce((t, i) => t + i.price_rm, 0), fees_collected_rm: paid.reduce((t, l) => t + feeOf(l), 0) };
+  return { instruments: own.length, available: n('free', 'waiting'), on_loan: n('out', 'late', 'collect', 'club'), pending_requests: new Set(LOANS.filter((l) => l.status === 'Pending').map((l) => l.loan)).size,
+    overdue: n('late') + own.filter((i) => state(i) === 'club' && late(clubWith(i.code).due_date)).length, asset_value_rm: own.reduce((t, i) => t + i.price_rm, 0), fees_collected_rm: paid.reduce((t, l) => t + feeOf(l), 0) };
 }

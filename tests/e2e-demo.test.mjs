@@ -165,6 +165,40 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
+  it('what stays at school can be seen but not borrowed, and the committee sees which club has it', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await signInAs(page, 0);
+    await page.goto(`${base}/?demo#/instruments/Percussion`);
+    await page.waitForSelector('.inst-card');
+    assert.match(await page.textContent('#view'), /These stay at school\. Students play them at practice, but cannot borrow them\./);
+    assert.doesNotMatch(await page.textContent('#view'), /Brass Band/, 'a student does not see which club');
+    await page.goto(`${base}/?demo#/i/Percussion-1`);
+    await page.waitForSelector('.one-no');
+    assert.match(await page.textContent('#view'), /Students play it at practice, but cannot borrow it\./);
+    assert.equal(await page.locator('#view a:has-text("Borrow this")').count(), 0);
+    await page.goto(`${base}/?demo#/borrow?code=Percussion-1`); // an old link to one of them
+    await page.waitForSelector('.pick[data-action="pick"]');
+    assert.equal(await page.locator('.pick.on').count(), 0);
+    assert.match(await page.textContent('#view'), /Double basses, percussion and tubas stay at school\./);
+    const codes = await page.locator('.pick[data-action="pick"]').evaluateAll((all) => all.map((p) => p.dataset.code));
+    assert.ok(codes.length > 0 && !codes.some((c) => /^(DoubleBass|Percussion|Tuba)-/.test(c)), 'none of them can be picked');
+    clean(page);
+
+    const lead = await open(t, { width: 1280 });
+    await signInAs(lead, 1);
+    await lead.goto(`${base}/?demo#/i/Percussion-5`);
+    assert.match(await lead.textContent('.story'), /Brass Band/);
+    await lead.goto(`${base}/?demo#/committee/onloan`);
+    await lead.waitForSelector('tr:has-text("DoubleBass-2")');
+    assert.match(await lead.textContent('tr:has-text("DoubleBass-2")'), /Chinese Orchestra.*Overdue.*2 days late/s);
+    await lead.goto(`${base}/?demo#/committee/instruments`);
+    await lead.click('text=At school');
+    assert.ok(await lead.locator('tbody tr').count() > 30);
+    assert.equal(await lead.locator('tbody tr:has-text("Violin-")').count(), 0);
+    clean(lead);
+  });
+
   it('the committee sees who has had an instrument, and prints labels at true size', async (t) => {
     const page = await open(t, { width: 1280 });
     if (!page) return;

@@ -4,7 +4,7 @@
    the two together: tests/sql-rules.test.mjs compares their words, classes and buttons.
    The other pages of the menu are reports that APEX draws itself. Here they are plain
    tables, only so that the menu leads somewhere. */
-import { LOANS, TEACHERS, feeOf, held, items, late, openLoan, state, today } from './mock-store.js';
+import { LOANS, TEACHERS, clubWith, feeOf, held, items, late, openLoan, state, staysAtSchool, today } from './mock-store.js';
 import { LIMIT, MON } from '../../web/js/rules.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,7 +31,9 @@ function toDecide(own) {
   const has = held(r.name);
   const warn = own.map(({ code }) => {
     const { condition } = itemOf(code);
+    if (clubWith(code)) return `<li>${esc(code)} is with ${esc(clubWith(code).club)}.</li>`;
     if (openLoan(code)) return `<li>${esc(code)} is already lent to someone else.</li>`;
+    if (staysAtSchool(code)) return `<li>${esc(code)} stays at school and is not lent to students. Reject this request.</li>`;
     return ['Good', 'Fair'].includes(condition) ? '' : `<li>${esc(code)} is ${condition.toLowerCase()}.</li>`;
   }).join('')
     + (has + own.length > LIMIT ? `<li>${esc(r.name)} already has ${has}${has === 1 ? ' instrument' : ' instruments'}. Nobody may hold more than 2.</li>` : '')
@@ -91,14 +93,14 @@ function table(heads, rows) {
   return `<table class="a-IRR-table"><thead><tr>${heads.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${heads.length}">Nothing here yet.</td></tr>`}</tbody></table>`;
 }
 const newest = (a, b) => b.request.localeCompare(a.request) || b.loan - a.loan;
-const WORDS = { free: 'Free', waiting: 'Asked for', collect: 'To collect', out: 'On loan', late: 'Overdue', damaged: 'Damaged', gone: 'Written off' };
+const WORDS = { free: 'Free', waiting: 'Asked for', collect: 'To collect', out: 'On loan', late: 'Overdue', club: 'With a club', damaged: 'Damaged', gone: 'Written off' };
 
 /** The stock report under the list. */
 export function stockReport() {
   const own = items.filter((i) => i.condition !== 'Written Off');
   return table(['Section', 'Total', 'Free', 'On loan', 'Damaged'], [...new Set(own.map((i) => i.section))].sort().map((section) => {
     const n = (...states) => own.filter((i) => i.section === section && states.includes(state(i))).length;
-    return [section, own.filter((i) => i.section === section).length, n('free', 'waiting'), n('collect', 'out', 'late'), n('damaged')];
+    return [section, own.filter((i) => i.section === section).length, n('free', 'waiting'), n('collect', 'out', 'late', 'club'), n('damaged')];
   }));
 }
 

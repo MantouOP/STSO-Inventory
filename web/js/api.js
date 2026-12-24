@@ -160,7 +160,7 @@ export async function loadData() {
     const j = await call('me/data');
     if (!j.ok) throw new Error(j.message || `HTTP ${j.httpStatus}`);
     store.me = cleanMe(j.me) || store.me;
-    store.m = build({ summary: one(j.summary), stock: j.stock || [], instruments: j.instruments || [], loans: store.me && store.me.committee ? j.loans || [] : [] });
+    store.m = build({ ...j, summary: one(j.summary), stock: j.stock || [], instruments: j.instruments || [], loans: store.me && store.me.committee ? j.loans || [] : [] });
     store.requests = j.requests || [];
     store.at = new Date();
     store.refreshFailed = null;
