@@ -213,7 +213,8 @@ export function store(d) {
         return say(`${d.x03} returned.${all ? ` Everything on request ${id} is back, so the loan is closed.` : ''}`);
       }
       case 'proof_list':
-        return { ok: true, items: PROOFS.filter((p) => p.status === 'Verified' || !LOANS.find((l) => l.loan === p.loan_id).paid).map(proofOf).sort((a, b) => b.proof_id - a.proof_id) };
+        return { ok: true, items: PROOFS.filter((p) => p.status === 'Verified' || !LOANS.find((l) => l.loan === p.loan_id).paid).map((p) => { const { sent_at, by, ...told } = proofOf(p); return told; }) // the list says neither when it was sent nor who checked it
+          .sort((a, b) => b.proof_id - a.proof_id) };
       case 'proof_image': case 'proof_verify': case 'proof_reject': {
         const p = PROOFS.find((x) => x.loan_id === id && x.proof_id === Number(d.x03) && x.revision === Number(d.x04));
         if (!p || (d.x01 !== 'proof_image' && p.status !== 'Submitted') || (d.x01 === 'proof_reject' && !d.x06?.trim())) return { ok: false };

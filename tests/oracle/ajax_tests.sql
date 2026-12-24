@@ -347,8 +347,8 @@ BEGIN
     -- The longest picture that 12 takes: more than one VARCHAR2 can hold together with the rest
     UPDATE payment_proof SET receipt_data = TO_CLOB('data:image/jpeg;base64,/9j/') || RPAD(TO_CLOB('A'), 27972, 'A') WHERE loan_id = zt.loan;
     zt.ajax('sign_view', zt.loan);
-    zt.yes('a picture of 28,000 characters arrives whole', REGEXP_COUNT(zt.j, '"image":"data:image/jpeg;base64,/9j/A{972}') = 1
-           AND DBMS_LOB.INSTR(zt.j, RPAD('A', 3000, 'A') || '"', 27000) > 0 AND DBMS_LOB.GETLENGTH(zt.j) > 34000);
+    v_n := DBMS_LOB.INSTR(zt.j, ';base64,');   -- from here to the end of the picture. JSON writes every slash with a backslash
+    zt.same('a picture of 28,000 characters arrives whole', DBMS_LOB.INSTR(zt.j, '"', v_n) - v_n, 27972 + LENGTH(';base64,\/9j\/'));
     UPDATE payment_proof SET receipt_data = v_receipt WHERE loan_id = zt.loan;
     COMMIT;
     SELECT COUNT(*) INTO v_n FROM payment WHERE loan_id = zt.loan;
