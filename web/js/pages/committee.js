@@ -1,7 +1,8 @@
 /* Committee: read-only records for STSO committee members (R8).
    Shown only when me.committee is true (a committee post on the member).
    The holders and the loan register come with POST me/data for committee
-   members (docs/LOGIN_API.md). Nothing here can change the data. */
+   members (docs/LOGIN_API.md). Of an instrument that another club has, only
+   the club's name is known here. Nothing here can change the data. */
 
 import { esc, ICON, money, num, plural, downloadCSV, toast, $ } from '../ui.js';
 import { fmtDate } from '../rules.js';
@@ -16,9 +17,13 @@ const TABS = [['overview', 'Overview'], ['requests', 'Requests'], ['onloan', 'On
 const C = { tab: 'overview', q: '', filter: 'all', from: '' };
 
 const STATE_LABEL = { Pending: 'Waiting', Approved: 'To collect', Out: 'Out', Overdue: 'Overdue', Returned: 'Returned', Rejected: 'Rejected', Closed: 'Closed' };
-const TONE = { Pending: 'wait', Waiting: 'wait', Approved: 'go', 'To collect': 'go', Out: 'have', 'On loan': 'have', Overdue: 'late', Returned: 'done', Rejected: 'no', Closed: 'done', Available: 'free', Damaged: 'fix', 'Written off': 'no' };
+const TONE = { Pending: 'wait', Waiting: 'wait', Approved: 'go', 'To collect': 'go', Out: 'have', 'On loan': 'have', Overdue: 'late', Returned: 'done', Rejected: 'no', Closed: 'done', Available: 'free', 'At school': 'done', Damaged: 'fix', 'Written off': 'no' };
 const pill = (label) => `<span class="pill tone-${TONE[label] || 'done'}">${esc(STATE_LABEL[label] || label)}</span>`;
 const d = (iso) => (iso ? `<span class="nowrap">${fmtDate(iso)}</span>` : '<span class="quiet">–</span>');
+/** Available means free to borrow. What is in the store but not lent to students is At school. */
+const shown = (i) => (i.state === 'Available' && i.stays ? 'At school' : i.state);
+/** What another club has, in the shape of a student's loan. */
+const clubLoan = (i) => ({ member: i.club, cls: 'Another club', code: i.code, section: i.section, brand: i.brand, borrow: i.borrow, bSign: '', due: i.due, state: i.state === 'Overdue' ? 'Overdue' : 'Out', daysOver: i.daysOver });
 
 /* ---------------------------------------------------------------- tabs */
 
@@ -34,7 +39,7 @@ const jump = (tab, filter, big, text, tone) => `<button type="button" class="now
 
 function overview(m) {
   const asked = perMonth(m.reqs.map((r) => r.request), m.today, -11, 12);
-  const back = perMonth(m.out.map((l) => l.due), m.today, 0, 12);
+  const back = perMonth([...m.out, ...m.withClubs].map((l) => l.due), m.today, 0, 12);
   const used = m.sections.map((s) => ({ name: s.name, of: s.total, n: s.items.filter((i) => ['On loan', 'Overdue'].includes(i.state)).length, href: `#/instruments/${encodeURIComponent(s.name)}` }))
     .filter((r) => r.n).sort((x, y) => y.n / y.of - x.n / x.of || y.n - x.n);
   const late = lateByClass(m.overdue);
@@ -46,6 +51,7 @@ function overview(m) {
       ${jump('requests', 'Waiting', m.waiting.length, 'waiting for a teacher', m.waiting.length ? 'wait' : '')}
       ${jump('onloan', '', m.toCollect.length, 'approved, not collected', '')}
       ${jump('onloan', '', m.out.length, 'out with members', '')}
+      ${m.withClubs.length ? jump('onloan', '', m.withClubs.length, 'with other clubs', '') : ''}
       ${jump('instruments', 'Available', m.c.free, `free of ${m.c.active}`, '')}
     </div>
 
@@ -110,14 +116,14 @@ function requests(m) {
 }
 
 function onloanRows(m) {
-  return [...m.out, ...m.toCollect].filter((l) => match(C.q, l.member, l.cls, l.code, l.section))
+  return [...m.out, ...m.toCollect, ...m.withClubs.map(clubLoan)].filter((l) => match(C.q, l.member, l.cls, l.code, l.section))
     .sort((a, b) => (b.daysOver || 0) - (a.daysOver || 0) || a.due.localeCompare(b.due));
 }
 function onloan(m) {
   return tools('q-out', 'Search name, class or instrument', null, 'on-loan')
-    + table(['Instrument', 'Member', 'Collected', 'Return by', 'Status'], onloanRows(m).map((l) => [
+    + table(['Instrument', m.withClubs.length ? 'Member or club' : 'Member', 'Collected', 'Return by', 'Status'], onloanRows(m).map((l) => [
       `<b>${esc(l.code)}</b><br><span class="quiet">${esc(l.brand)}</span>`, `<b>${esc(l.member)}</b><br><span class="quiet">${esc(l.cls)}</span>`,
-      l.borrow ? `${d(l.borrow)}<br><span class="quiet">signed ${esc(l.bSign)}</span>` : '<span class="quiet">Not yet</span>', d(l.due),
+      l.borrow ? `${d(l.borrow)}${l.bSign ? `<br><span class="quiet">signed ${esc(l.bSign)}</span>` : ''}` : '<span class="quiet">Not yet</span>', d(l.due),
       `${pill(l.state)}${l.daysOver ? ` <span class="days late">${plural(l.daysOver, 'day')} late</span>` : ''}`,
     ]), 'Nothing is out on loan.');
 }
@@ -135,13 +141,13 @@ function register(m) {
 }
 
 function instrumentRows(m) {
-  return m.instruments.filter((i) => (C.filter === 'all' || i.state === C.filter) && match(C.q, i.code, i.section, i.brand, i.condition, i.remark, i.holder, i.holderClass));
+  return m.instruments.filter((i) => (C.filter === 'all' || shown(i) === C.filter) && match(C.q, i.code, i.section, i.brand, i.condition, i.remark, i.holder, i.holderClass));
 }
 function instruments(m) {
-  return tools('q-inst', 'Search code, brand, holder or remark', [['all', 'All'], ['Available', 'Free'], ['On loan', 'On loan'], ['Overdue', 'Overdue'], ['Damaged', 'Damaged'], ['Written off', 'Written off']], 'instruments')
+  return tools('q-inst', 'Search code, brand, holder or remark', [['all', 'All'], ['Available', 'Free'], ...(m.stays.length ? [['At school', 'At school']] : []), ['On loan', 'On loan'], ['Overdue', 'Overdue'], ['Damaged', 'Damaged'], ['Written off', 'Written off']], 'instruments')
     + table(['Instrument', 'Brand', 'Condition', 'Value', 'Status', 'Held by', 'Return by', 'Remark'], instrumentRows(m).map((i) => [
-      `<a href="#/i/${encodeURIComponent(i.code)}"><b>${esc(i.code)}</b></a>`, esc(i.brand), esc(i.condition), money(i.price), pill(i.state),
-      i.holder ? `<b>${esc(i.holder)}</b><br><span class="quiet">${esc(i.holderClass)}</span>` : '<span class="quiet">–</span>', d(i.due), esc(i.remark),
+      `<a href="#/i/${encodeURIComponent(i.code)}"><b>${esc(i.code)}</b></a>`, esc(i.brand), esc(i.condition), money(i.price), pill(shown(i)),
+      i.holder ? `<b>${esc(i.holder)}</b><br><span class="quiet">${i.club ? 'Another club' : esc(i.holderClass)}</span>` : '<span class="quiet">–</span>', d(i.due), esc(i.remark),
     ]), 'No instruments match.');
 }
 
@@ -154,14 +160,14 @@ function csv(kind) {
     downloadCSV(`stso-requests-${stamp}.csv`, ['Request', 'Member', 'Class', 'Instruments', 'Asked', 'Return by', 'Status', 'Decided by', 'Decided on'],
       requestsRows(m).map((r) => [r.id, r.member, r.cls, r.items.map((l) => l.code).join(' + '), r.request, r.due, r.kind, r.decidedBy, r.decided]));
   } else if (kind === 'on-loan') {
-    downloadCSV(`stso-on-loan-${stamp}.csv`, ['Instrument', 'Brand', 'Member', 'Class', 'Handed over', 'Signed', 'Return by', 'Status', 'Days late'],
+    downloadCSV(`stso-on-loan-${stamp}.csv`, ['Instrument', 'Brand', 'Member or club', 'Class', 'Handed over', 'Signed', 'Return by', 'Status', 'Days late'],
       onloanRows(m).map((l) => [l.code, l.brand, l.member, l.cls, l.borrow, l.bSign, l.due, STATE_LABEL[l.state], l.daysOver || '']));
   } else if (kind === 'loan-register') {
     downloadCSV(`stso-loan-register-${stamp}.csv`, ['Loan', 'Member', 'Class', 'Instrument', 'Section', 'Brand', 'Status', 'Item state', 'Asked', 'Decided by', 'Decided on', 'Handed over', 'Hand-over signed', 'Return by', 'Returned', 'Return signed', 'Remark'],
       registerRows(m).map((l) => [l.id, l.member, l.cls, l.code, l.section, l.brand, l.status, l.state, l.request, l.decidedBy, l.decided, l.borrow, l.bSign, l.due, l.ret, l.rSign, l.remark]));
   } else {
     downloadCSV(`stso-instruments-${stamp}.csv`, ['Instrument', 'Section', 'Brand', 'Condition', 'Value (RM)', 'Status', 'Held by', 'Class', 'Return by', 'Remark'],
-      instrumentRows(m).map((i) => [i.code, i.section, i.brand, i.condition, i.price, i.state, i.holder, i.holderClass, i.due, i.remark]));
+      instrumentRows(m).map((i) => [i.code, i.section, i.brand, i.condition, i.price, shown(i), i.holder, i.club ? 'Another club' : i.holderClass, i.due, i.remark]));
   }
 }
 

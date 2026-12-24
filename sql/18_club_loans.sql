@@ -134,7 +134,7 @@ END;
 -- The conditions on the slip of a club, in the words of the students' agreement
 -- (15). The first line is the introduction, every other line is one clause.
 -- Never change words that somebody has signed: add a new version here and give it
--- to c_terms below. tests/teachers/mock-store.js has the same words (tested).
+-- to c_terms below. The practice page reads them from this file.
 -- ---------------------------------------------------------------------
 INSERT INTO club_terms (terms_version, text_en, text_ms)
 SELECT 'C1',

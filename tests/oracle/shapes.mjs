@@ -29,8 +29,9 @@ function collect(value, into, at = '') {
 
 const real = new Map();
 const pretend = new Map();
-// These answer with the same thing: an instrument's card (stso_store.write_item), a slip (stso_sign.write_slip).
-const SAME = { store_damage: 'store_find', store_fixed: 'store_find', 'me/signature': 'sign_view' };
+// These answer with the same thing: an instrument's card (stso_store.write_item), a slip (stso_sign.write_slip),
+// what clubs have now (stso_clubs.write_open).
+const SAME = { store_damage: 'store_find', store_fixed: 'store_find', 'me/signature': 'sign_view', club_now: 'club_list' };
 const note = (all, name, answer) => {
   const job = SAME[name] || name;
   collect(answer, all.get(job) || all.set(job, new Map()).get(job));
@@ -62,6 +63,20 @@ ask('store_check');
 ask('store_check_finish', { x02: check.check_id });
 ask('store_check_view', { x02: check.check_id });
 ask('store_check');
+ask('club_list');
+ask('club_free');
+const INK = 'M10 120L40 60L80 150L120 70L160 140L220 90L300 130';
+const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
+const lent = ask('club_lend', { x03: 'Percussion-1,DoubleBass-1', x04: INK, x09: INK,
+  x08: JSON.stringify({ club: 'Scouts', person: 'Lee Chee Keong', purpose: 'Camp fire', from: today, until: today }) });
+if (!lent.ok) throw new Error(`The practice page refused a club loan: ${lent.message}`);
+ask('club_until', { x02: lent.club_loan_id, x06: today });
+ask('store_find', { x03: 'Percussion-1' });
+ask('club_back', { x02: lent.club_loan_id, x08: JSON.stringify([{ code: 'Percussion-1', condition: 'Damaged', note: 'Dent in the bowl' }]) });
+ask('club_now');
+for (const x02 of [lent.club_loan_id, 3, 2]) ask('club_slip', { x02 }); // half back, signed with a typed name, all back
+ask('store_find', { x03: 'Percussion-1' });
+ask('club_sections', { x03: '1,2' });
 
 // The students' website: the demo, and the samples that the other tests use.
 const kept = new Map();
@@ -70,14 +85,13 @@ globalThis.sessionStorage = globalThis.localStorage;
 const { demoPost, teacherStep } = await import('../../web/js/demo.js');
 const { session } = await import('../../web/js/api.js');
 const { TERMS } = await import('../../web/js/agreement.js');
-const INK = 'M10 120L40 60L80 150L120 70L160 140L220 90L300 130';
 const PARENT = { parent_name: 'Chan Siew Ling', parent_relation: 'Mother', parent_signature: INK, parent_agree: '1' };
 for (const [email, parent] of [['m-1004@moe-dl.edu.my', { parent: 'later' }], ['m-1001@moe-dl.edu.my', { parent: 'now', ...PARENT }]]) {
   const { body: { token, me } } = await demoPost('auth/login', { email, password: 'Bow-and-Strings' });
   session.save({ token, me });
   const { body: data } = await demoPost('me/data', { token });
   note(pretend, 'me/data', data);
-  const code = data.instruments.find((i) => i.state === 'Available').code;
+  const code = data.instruments.find((i) => i.state === 'Available' && !data.school_only.includes(i.section)).code;
   const { body: sent } = await demoPost('me/request', { token, codes: code, due_month: data.summary.as_of.slice(0, 4) - -1 + '-01',
     terms: TERMS.version, agree: '1', signature: INK, ...parent });
   if (!sent.ok) throw new Error(`The demo refused a request: ${sent.message}`);

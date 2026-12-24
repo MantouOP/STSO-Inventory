@@ -330,7 +330,7 @@ body.stso-home .t-Body { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .stso-home .t-Body-content { overflow-x: clip; clip-path: inset(0 0 -100vmax); }
 .stso-dashboard { max-width: 1280px; margin-inline: auto; }
 .stso-dashboard [hidden] { display: none !important; }
-.stso-jobs { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 40px; color: #fff; }
+.stso-jobs { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 580px); gap: 0 40px; color: #fff; }
 /* the blue floor runs from the header to the task tabs, edge to edge */
 .stso-jobs::before { content: ""; position: absolute; z-index: -1; inset: -200px -100vw 0; background: var(--stso-floor); }
 .stso-tools { grid-column: 1 / -1; position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
@@ -482,20 +482,23 @@ html { scroll-padding-top: 6.5rem; }
 .stso-summary { margin-bottom: 16px; font-size: .9rem; color: var(--stso-muted); }
 .stso-refresh { margin-left: auto; }
 .stso-amount b { color: var(--stso-text); }
+@media (max-width: 1239px) {
+  .stso-jobs { grid-template-columns: minmax(0, 1fr); }
+  .stso-intro { padding: 26px 0 18px; }
+}
 @media (max-width: 1000px) {
   /* two by two: cards with all corners round, the open one light */
   .stso-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-bottom: 20px; }
   .stso-task { min-height: 118px; border-radius: 16px; }
 }
 @media (max-width: 760px) {
-  .stso-jobs { grid-template-columns: minmax(0, 1fr); }
   .stso-intro { padding: 26px 0 14px; }
   .stso-tools { gap: 6px; }
   .stso-menu summary, .stso-quick-size { padding: 8px 10px; font-size: .9rem; font-stretch: 88%; gap: 6px; white-space: nowrap; }
 }
 @media (max-width: 640px) {
   .stso-jobs h1 { font-size: clamp(1.5rem, 7.4vw, 2.2rem); }
-  .stso-orchestra, .stso-open .stso-task-count { display: none; }
+  .stso-orchestra, .stso-open .stso-task-count:not(:has(.stso-overdue)), .stso-open-note { display: none; } /* only what is late */
   .stso-intro { padding-bottom: 8px; }
   .stso-open { min-height: 56px; padding: 8px 12px; gap: 10px; }
   .stso-long-name { display: none; }
@@ -656,7 +659,7 @@ html { scroll-padding-top: 6.5rem; }
 .stso-signed .is-missing { padding: .5rem .75rem; border-radius: 8px; background: var(--ut-palette-warning-shade); color: var(--ut-palette-warning-text); }
 .stso-ink { width: 132px; height: auto; border-bottom: 2px solid var(--stso-border); fill: none; stroke: var(--stso-accent-ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* The window where a teacher signs to approve (signToApprove in stso-teachers.js) */
+/* The window where a teacher signs (signWindow in stso-teachers.js) */
 .stso-sign { box-sizing: border-box; width: min(620px, 94vw); max-width: none; max-height: 96dvh; overflow: auto; overscroll-behavior: contain; padding: 22px 24px 24px; border: 1px solid var(--stso-border); border-radius: 20px; background: var(--stso-surface); color: var(--stso-text); font: 500 1rem/1.45 var(--a-base-font-family); box-shadow: 0 24px 64px #0006; overflow-wrap: anywhere; }
 .stso-sign::backdrop { background: #0f172a99; }
 .stso-sign [hidden] { display: none !important; }
@@ -685,7 +688,7 @@ html { scroll-padding-top: 6.5rem; }
 
 /* The scanner, Loan slips and Student logins (openScreen, openStudentLogins in stso-teachers.js).
    Each is one modal over the home page. Sizes are in rem so Larger Text scales them. */
-.stso-more { display: grid; align-content: end; gap: 10px; padding-bottom: 34px; }
+.stso-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: end; gap: 10px; padding-bottom: 34px; }
 .stso-open {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -920,11 +923,7 @@ html.stso-modal-open { overflow: hidden; }
 .stso-logins-bulk.is-idle { position: static; box-shadow: none; }
 .stso-bulk-note { flex: 1 1 14rem; margin: 0; font-size: .92rem; font-weight: 600; }
 .stso-logins-bulk progress { flex: 1 1 10rem; height: 14px; accent-color: var(--stso-royal); }
-@media (max-width: 760px) { .stso-more { padding-bottom: 18px; } .stso-open { width: 100%; } }
-@media (max-width: 640px) {
-  .stso-more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stso-open:first-child:nth-last-child(odd) { grid-column: 1 / -1; } /* no gap beside the last one */
-}
+@media (max-width: 760px) { .stso-more { padding-bottom: 18px; } }
 @media (max-width: 640px) {
   .stso-logins-head { padding: 10px 14px; }
   .stso-logins-head h2 { font-size: 1.3rem; }
@@ -980,9 +979,9 @@ html.stso-modal-open { overflow: hidden; }
 
 .stso-found { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--stso-border); border-radius: 20px; background: var(--stso-surface); overflow-wrap: anywhere; }
 .stso-found > h3 { font: 800 1.35rem/1.25 var(--stso-display); }
-.stso-found-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 14px; }
+.stso-found-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
 .stso-found-head h3 { font: 900 clamp(1.8rem, 8vw, 2.6rem)/1 var(--stso-display); font-stretch: 118%; letter-spacing: -.035em; }
-.stso-found-what { grid-column: 1 / -1; color: var(--stso-muted); }
+.stso-found-what { flex-basis: 100%; color: var(--stso-muted); }
 .stso-found-job { display: grid; gap: 12px; }
 .stso-found-head + .stso-found-job { padding-top: 16px; border-top: 1px solid var(--stso-rule); }
 .stso-found-who { font-size: 1.15rem; line-height: 1.35; }
@@ -1057,6 +1056,47 @@ html.stso-modal-open { overflow: hidden; }
 .stso-report tbody th { font-weight: 500; }
 .stso-report .is-all :is(th, td) { border-bottom: 0; font-weight: 800; }
 
+/* Club loans (stso-clubs.js): what other clubs have, the form to lend, and what stays at school */
+.stso-clubs .stso-logins-main { max-width: 860px; }
+.stso-clubs-body { display: grid; gap: 16px; padding-bottom: 34px; }
+.stso-clubs :is(h3, h4, p) { margin: 0; }
+.stso-clubs-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 6px 0; }
+.stso-clubs-now p { font: 800 1.25rem/1.3 var(--stso-display); }
+.stso-clubs-now .stso-lbtn { min-height: 56px; padding-inline: 26px; font-size: 1.05rem; }
+.stso-club .stso-found-head h3 { font: 800 1.5rem/1.2 var(--stso-display); font-stretch: 110%; letter-spacing: -.015em; }
+.stso-club-facts { display: grid; gap: 4px; }
+.stso-club.is-late { border-left: 4px solid var(--ut-palette-danger); }
+.stso-club-items, .stso-club-picked { display: grid; margin: 0; padding: 0; list-style: none; }
+.stso-club-items li { display: grid; grid-template-columns: minmax(8.5rem, auto) minmax(0, 1fr); gap: 2px 14px; padding: 10px 0; border-top: 1px solid var(--stso-rule); }
+.stso-club-items small { grid-column: 2; color: var(--stso-muted); font-size: .9rem; }
+.stso-club-items .is-back > :not(small) { color: var(--stso-muted); }
+.stso-club-form:empty { display: none; }
+.stso-club-form h4, .stso-club-closed h4 { font: 800 1.15rem/1.3 var(--stso-display); }
+.stso-club :is(h4), .stso-club-closed :is(h4) { outline: none; }
+.stso-club-form { padding-top: 16px; border-top: 1px solid var(--stso-rule); }
+.stso-club-back { display: grid; gap: 10px; padding: 4px 0 14px; border-bottom: 1px solid var(--stso-rule); }
+.stso-tick { display: flex; align-items: center; gap: 12px; min-height: 48px; font-size: 1.05rem; }
+label.stso-tick { cursor: pointer; }
+.stso-logins .stso-tick input { flex: none; width: 26px; min-height: 26px; height: 26px; margin: 0; padding: 0; accent-color: var(--stso-royal); }
+.stso-club-date { display: grid; align-content: start; gap: 10px; }
+.stso-club-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px 20px; }
+.stso-club-closed { justify-items: start; }
+.stso-club-closed .stso-count-row { padding: 0; }
+.stso-club-lend { gap: 20px; }
+.stso-club-found { display: grid; gap: 8px; }
+.stso-club-found:empty, .stso-club-lend > .stso-club-found:empty { display: none; }
+.stso-club-pick { display: grid; grid-template-columns: minmax(8.5rem, auto) minmax(0, 1fr); gap: 2px 14px; padding: 12px 16px; border: 1px solid var(--stso-border); border-radius: 12px; background: var(--stso-surface); color: var(--stso-text); font: 500 1rem/1.4 var(--a-base-font-family); text-align: left; cursor: pointer; }
+.stso-club-pick small { grid-column: 2; color: var(--stso-muted); font-size: .9rem; }
+.stso-club-pick:hover { border-color: var(--stso-accent); background: var(--stso-accent-soft); }
+.stso-club-pick:focus-visible { outline: 3px solid var(--stso-accent); outline-offset: 2px; }
+.stso-club-picked li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 0; border-top: 1px solid var(--stso-rule); }
+.stso-club-picked .stso-lbtn { flex: none; }
+.stso-club-picked li:last-child { border-bottom: 1px solid var(--stso-rule); }
+.stso-club-lend .stso-found-more { border-bottom: 1px solid var(--stso-rule); }
+.stso-club-lend .stso-pad { max-width: 560px; }
+.stso-clubs .is-wide { width: 100%; min-height: 58px; font-size: 1.05rem; }
+.stso-clubs-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 14px 0 0; font-size: 1rem; }
+
 @media (min-width: 900px) {
   /* The camera stays beside what it finds. */
   .stso-scan-body:has(> .stso-cam) { grid-template-columns: 460px minmax(0, 1fr); align-items: start; }
@@ -1069,6 +1109,10 @@ html.stso-modal-open { overflow: hidden; }
   .stso-scan-tab { padding-inline: 6px; font-stretch: 92%; }
   .stso-found { padding: 16px; border-radius: 18px; }
   .stso-count { padding: 0 16px; }
+  .stso-club-dates { grid-template-columns: minmax(0, 1fr); }
+  .stso-club-items li, .stso-club-pick { grid-template-columns: minmax(0, 1fr); }
+  .stso-club-items small, .stso-club-pick small { grid-column: 1; }
+  .stso-clubs-now .stso-lbtn { width: 100%; }
   .stso-report :is(th, td) { padding-inline: 5px; }
 }
 @media (forced-colors: active) {

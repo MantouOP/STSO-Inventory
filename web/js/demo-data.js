@@ -27,7 +27,17 @@ const MORE = [
   ['BassTrombone', 'Bass Trombone', 1, 1, ['Yamaha YBL-421G'], 5550],
   ['Euphonium', 'Euphonium', 1, 4, ['Yamaha YEP-321', 'Besson BE165'], 5700],
   ['Tuba', 'Tuba', 1, 4, ['Yamaha YBB-321', 'Besson BE187'], 20000],
-  ['Percussion', 'Percussion', 4, 42, ['Adams', 'Yamaha', 'Pearl', 'Zildjian'], 2800],
+];
+// What a percussion instrument is stands in its make, as in the real list: [make, price_rm], from Percussion-4 on
+const PERCUSSION = [
+  ['Adams Concert Marimba', 75000], ['Adams Concert Bass Drum', 40000], ['Adams Concert Vibraphone', 38000], ['Adams Concert Xylophone', 26000],
+  ['Yamaha Concert Glockenspiel', 8500], ['Adams Concert Timpani 32"', 21250], ['Adams Concert Timpani 29"', 21250], ['Adams Concert Timpani 26"', 21250],
+  ['Adams Concert Timpani 23"', 21250], ['Adams Tubular Bells', 35000], ['Pearl Drum Set', 10000], ['Dixon Drum Set', 7000], ['Jinbao Drum Set', 3500],
+  ['Dixon Floor Tom', 1500], ['Jinbao Floor Tom', 1500], ['LP Concert Conga 1', 3500], ['LP Concert Conga 2', 3500], ['LP Concert Bongos', 1500],
+  ['Istanbul Concert Crash', 2500], ['Istanbul Hi-Hat Pair', 2500], ['Istanbul Crash Cymbal', 2500], ['Istanbul Ride Cymbal', 2500], ['Zildjian Suspended Cymbal', 2500],
+  ['Meinl Concert Wind Chimes', 1500], ['LP Vibratone', 1500], ['LP Cabasa 1', 350], ['LP Cabasa 2', 350], ['Remo Tambourine 1', 350], ['Remo Tambourine 2', 350],
+  ['Concert Castanets 1', 350], ['Concert Castanets 2', 350], ['Concert Castanets 3', 350], ['Concert Castanets 4', 350], ['Orchestral Triangle', 350],
+  ['LP Shaker', 350], ['LP Maracas', 350], ['LP Claves', 350], ['Concert Sleigh Bells', 350], ['LP Cowbell', 350],
 ];
 const BROKEN = {
   'Violin-37': 'Bridge cracked, waiting for a new one', 'Flute-11': 'Sticky G key, sent for servicing', 'Oboe-5': 'Upper joint cork loose',
@@ -70,6 +80,17 @@ export const INSTRUMENTS = [
     const code = `${pre}-${from + k}`;
     return [code, section, makes[k % makes.length], BROKEN[code] ? 'Damaged' : k % 6 === 4 ? 'Fair' : 'Good', price, BROKEN[code] || '', BROKEN[code] ? 'Damaged' : null];
   })),
+  ...PERCUSSION.map(([make, price], k) => [`Percussion-${k + 4}`, 'Percussion', make, k % 13 === 12 ? 'Fair' : 'Good', price, '', null]),
+];
+
+/** The sections that are not lent to students (sql/18_club_loans.sql). */
+export const SCHOOL_ONLY = ['Double Bass', 'Percussion', 'Tuba'];
+
+/** What other clubs have now: [instrument, club, since, until]. */
+export const CLUBS = [
+  ['Percussion-5', 'Brass Band', '2026-12-10', '2026-12-19'],
+  ['Percussion-10', 'Brass Band', '2026-12-10', '2026-12-19'],
+  ['DoubleBass-2', 'Chinese Orchestra', '2026-12-01', '2026-12-12'],
 ];
 
 /** More invented members, with their classes. */
@@ -88,7 +109,7 @@ export const LOANS = [
   [13, "Low Pei Shan", "Viola-1", "Pending", "2026-12-04", null, null, null, "2027-06-30", null, null, false],
   [12, "Lim Jia Hui", "Violin-4", "Pending", "2026-12-03", null, null, null, "2027-05-31", null, null, false],
   [11, "Chan Hao Ran", "Violin-2", "Approved", "2026-12-01", "2026-12-09", "Tan Mei Ling", "2026-12-10", "2027-11-30", null, null, false],
-  [10, "Teoh Zhen Yu", "Percussion-2", "Approved", "2026-11-16", "2026-11-17", "Nurul Aina binti Hassan", "2026-11-18", "2027-01-31", null, null, true],
+  [10, "Teoh Zhen Yu", "Viola-3", "Approved", "2026-11-16", "2026-11-17", "Nurul Aina binti Hassan", "2026-11-18", "2027-01-31", null, null, true],
   [9, "Ng Shu Qi", "Flute-1", "Approved", "2026-11-02", "2026-11-03", "Wong Kah Hoe", "2026-11-04", "2026-12-31", null, null, true],
   [8, "Goh Xin Yi", "Cello-2", "Approved", "2026-10-05", "2026-10-06", "Tan Mei Ling", "2026-10-07", "2027-03-31", null, null, true],
   [8, "Goh Xin Yi", "Cello-3", "Approved", "2026-10-05", "2026-10-06", "Tan Mei Ling", "2026-10-07", "2027-03-31", "2026-11-20", "Returned early, only needs one cello", true],
@@ -98,13 +119,13 @@ export const LOANS = [
   [5, "Lim Jia Hui", "Violin-7", "Approved", "2026-07-01", "2026-07-02", "Tan Mei Ling", "2026-07-03", "2027-06-30", null, null, true],
   [4, "Lee Kai Wen", "Viola-4", "Rejected", "2026-03-02", "2026-03-04", "Nurul Aina binti Hassan", null, "2026-08-31", null, "Rejected: kept for concerts", false],
   [2, "Tan Zi Xuan", "Violin-1", "Closed", "2026-02-02", "2026-02-03", "Wong Kah Hoe", "2026-02-04", "2026-03-31", "2026-03-30", null, true],
-  [3, "Yap Jun Hao", "DoubleBass-1", "Closed", "2026-01-10", "2026-01-12", "Tan Mei Ling", "2026-01-13", "2026-12-31", "2026-10-30", "Returned early before SPM", true],
+  [3, "Yap Jun Hao", "Cello-4", "Closed", "2026-01-10", "2026-01-12", "Tan Mei Ling", "2026-01-13", "2026-12-31", "2026-10-30", "Returned early before SPM", true],
   [1, "Lim Jia Hui", "Violin-6", "Closed", "2026-01-05", "2026-01-07", "Tan Mei Ling", "2026-01-08", "2026-06-30", "2026-06-26", null, true],
   [15, "Muhammad Haziq bin Rahman", "Clarinet-1", "Closed", "2026-02-10", "2026-02-11", "Tan Mei Ling", "2026-02-12", "2026-04-30", "2026-04-28", null, true],
   // Loans that fill the year: [instrument, who (index in EXTRA), asked, due, returned]
   ...[
     ['Violin-9', 0, '2026-01-12', '2026-12-31', null], ['Violin-10', 1, '2026-01-15', '2026-06-30', '2026-06-29'], ['Viola-5', 2, '2026-01-19', '2026-12-31', null],
-    ['Cello-5', 3, '2026-01-20', '2027-01-31', null], ['FrenchHorn-1', 4, '2026-01-26', '2026-11-30', '2026-11-27'], ['Tuba-1', 5, '2026-02-03', '2027-01-31', null],
+    ['Cello-5', 3, '2026-01-20', '2027-01-31', null], ['FrenchHorn-1', 4, '2026-01-26', '2026-11-30', '2026-11-27'], ['Euphonium-2', 5, '2026-02-03', '2027-01-31', null],
     ['Violin-11', 6, '2026-02-09', '2026-10-31', null], ['Bassoon-1', 7, '2026-02-16', '2027-02-28', null], ['Violin-12', 8, '2026-03-04', '2026-08-31', '2026-08-28'],
     ['Flute-4', 9, '2026-03-05', '2027-02-28', null], ['Trombone-1', 10, '2026-03-11', '2026-12-31', null], ['Oboe-1', 11, '2026-03-18', '2027-03-31', null],
     ['Violin-13', 12, '2026-04-02', '2026-12-31', null], ['Clarinet-4', 13, '2026-04-14', '2026-10-31', '2026-10-30'], ['Viola-6', 14, '2026-05-06', '2027-04-30', null],

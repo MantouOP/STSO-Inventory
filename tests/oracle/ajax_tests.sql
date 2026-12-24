@@ -666,8 +666,14 @@ BEGIN
     zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[{"code":"DoubleBass-2","condition":"Good","note":""}]');
     zt.show('club_back');
     zt.same('one is back', zt.val('$.message'), 'DoubleBass-2 is back from Brass "Band". Still out: 1.');
+    zt.ajax('club_now');
+    zt.show('club_now one back');
+    zt.same('it stays on the slip, and the later date too', zt.val('$.open[1].items[*]?(@.code == "DoubleBass-2").returned_to') || ', ' || zt.val('$.open[1].moved_by') || ', ' || zt.val('$.open[1].out_now'),
+            'Tan Mei Ling, Tan Mei Ling, 1');
     zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[{"code":"Percussion-1","condition":"Damaged","note":"Cracked \"rim\""}]');
     zt.same('and the other', zt.val('$.message'), 'Percussion-1 is back from Brass "Band". That was everything.');
+    zt.ajax('club_slip', v_club);
+    zt.show('club_slip over');
     zt.ajax('store_find', NULL, 'Percussion-1');
     zt.show('store_find after a club');
     zt.same('the damage names the club, and no student', zt.val('$.item.state') || '; ' || zt.val('$.item.damage[0].what') || '; ' || zt.val('$.item.damage[0].last_with')

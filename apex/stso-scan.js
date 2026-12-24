@@ -551,7 +551,7 @@ const SOUND = 'stso-scan-sound';
 
 const STATES = { // what the badge says, and its colour
   free: ['In the store', 'active'], waiting: ['Asked for', 'temp'], collect: ['To collect', 'temp'],
-  out: ['On loan', 'plain'], late: ['Overdue', 'locked'], damaged: ['Damaged', 'expired'], gone: ['Written off', 'plain']
+  out: ['On loan', 'plain'], late: ['Overdue', 'locked'], club: ['With a club', 'plain'], damaged: ['Damaged', 'expired'], gone: ['Written off', 'plain']
 };
 const STRINGS = /violin|viola|cello|bass$|harp/i;
 const FAULTS = {
@@ -563,12 +563,14 @@ const faultsFor = section => FAULTS[STRINGS.test(section) && !/clarinet|trombone
 
 /** Opens the scanner over the page. t: tools from stso-teachers.js. onClosed runs once, after it closes. */
 export function openScanner(t, onClosed) {
-  const { element: el, button, ask, dateTime: day } = t;
+  const { element: el, button, ask, dateTime: day, field, choice, problem } = t;
   const lbtn = (text, kind, action) => button('stso-lbtn' + (kind ? ' ' + kind : ''), text, action);
   const line = (cls, ...bits) => { const p = el('p', cls); p.append(...bits); return p; };
   const strong = text => el('b', '', text);
   const rm = n => 'RM' + Number(n).toLocaleString('en-MY');
-  const job = (name, fields) => ask(name, { x05: teacher(), ...fields }, NOT_YET);
+  const who = t.acting();
+  const { named } = who;
+  const job = (name, fields) => ask(name, { x05: who.id(), ...fields }, NOT_YET);
   const keep = (key, value) => { try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch { /* optional */ } };
   const kept = key => { try { return localStorage.getItem(key); } catch { return null; } };
 
@@ -603,36 +605,8 @@ export function openScanner(t, onClosed) {
   }
   const mark = () => { for (const pill of tabs.children) pill.setAttribute('aria-pressed', String(pill.dataset.tab === tab)); };
   const body = el('div', 'stso-scan-body');
-  main.append(whoField(), body);
+  main.append(who.field, body);
   dlg.append(head, tabs, main);
-
-  // Accounts that are not on the Teachers list say who they are, as on the To do list.
-  function whoField() {
-    const theirs = document.getElementById('todo-teacher');
-    if (!theirs) return '';
-    const wrap = el('label', 'stso-logins-field');
-    const mine = theirs.cloneNode(true);
-    mine.id = 'stso-scan-who';
-    mine.className = '';
-    mine.value = theirs.value;
-    mine.addEventListener('change', () => {
-      theirs.value = mine.value;
-      theirs.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    wrap.append(el('span', '', 'Acting as (your name for the record)'), mine);
-    return wrap;
-  }
-  const teacher = () => document.getElementById('todo-teacher')?.value || '';
-  /** True when a name can go on the record. Otherwise it asks for one. */
-  function named() {
-    const mine = dlg.querySelector('#stso-scan-who');
-    if (!mine || mine.value) return true;
-    mine.focus();
-    mine.setCustomValidity('Choose your name first.');
-    mine.reportValidity();
-    mine.setCustomValidity('');
-    return false;
-  }
 
   /* ---------- the camera ---------- */
   const cam = camera();
@@ -965,46 +939,11 @@ export function openScanner(t, onClosed) {
     p.focus({ preventScroll: true });
   }
 
-  function field(label, { hint = '', max = 150, type = 'text' } = {}) {
-    const wrap = el('label', 'stso-logins-field');
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.maxLength = max;
-    if (type === 'money') { input.inputMode = 'decimal'; input.placeholder = '0.00'; }
-    const name = el('span', '', label);
-    wrap.append(name);
-    if (hint) wrap.append(el('small', 'stso-login-note', hint));
-    wrap.append(input);
-    return { wrap, input, name };
-  }
-  function choice(legend, options, value) {
-    const set = el('fieldset', 'stso-choice');
-    set.append(el('legend', '', legend));
-    for (const option of options) {
-      const label = el('label', '');
-      const radio = document.createElement('input');
-      radio.type = 'radio';
-      radio.name = 'stso-choice';
-      radio.value = option;
-      radio.checked = option === value;
-      label.append(radio, el('span', '', option));
-      set.append(label);
-    }
-    return { set, get value() { return set.querySelector('input:checked')?.value || ''; } };
-  }
-  function problem(input, text) {
-    input.parentElement.querySelector('.is-error')?.remove();
-    const msg = el('span', 'stso-login-msg is-error', text);
-    msg.setAttribute('role', 'alert');
-    input.before(msg);
-    input.setAttribute('aria-invalid', 'true');
-    input.focus();
-  }
-
   /** The card of one instrument. done: a job was just saved, so the next one waits behind
       a line to open. Otherwise a second tap on Hand over would land on Take back. */
   function showItem(item, note, done) {
-    const [state, colour] = STATES[item.state] || STATES.free;
+    const club = item.club?.[0]; // where the database has club loans (docs/CLUB_LOANS.md)
+    const [state, colour] = club?.days_late > 0 ? STATES.late : STATES[item.state] || STATES.free;
     const card = el('article', 'stso-found');
     const top = el('header', 'stso-found-head');
     const name = el('h3', '', item.code);
@@ -1018,23 +957,25 @@ export function openScanner(t, onClosed) {
     card.append(top);
 
     const loan = item.loan[0];
-    const who = loan && loan.name + ', ' + loan.class_name;
+    const holder = club ? club.club : loan && loan.name + ', ' + loan.class_name;
     const work = el('section', 'stso-found-job');
     const form = el('div', 'stso-found-job'); // the job to do now, with the card's main button
     let label = '';
     if (item.state === 'collect') {
       label = 'Hand over';
-      work.append(line('stso-found-who', 'For ', strong(who)), line('', 'Return by ' + day(loan.due_date) + '.'));
+      work.append(line('stso-found-who', 'For ', strong(holder)), line('', 'Return by ' + day(loan.due_date) + '.'));
       if (loan.fee_rm != null) work.append(fee(item, loan));
       work.append(slip(loan));
       const go = lbtn('Hand over to ' + loan.name, 'is-hot is-wide', () => save(go, 'handover', { x02: String(loan.loan_id), x03: item.code }, item));
       form.append(go);
-    } else if (item.state === 'out' || item.state === 'late') {
+    } else if (club || item.state === 'out' || item.state === 'late') {
       label = 'Take back';
-      work.append(line('stso-found-who', 'With ', strong(who)),
-        line('', 'Since ' + day(loan.borrow_date) + '. Due ' + day(loan.due_date)
-          + (loan.days_late > 0 ? ', ' : '.'), ...(loan.days_late > 0 ? [strong(loan.days_late + (loan.days_late === 1 ? ' day late.' : ' days late.'))] : [])));
-      if (loan.fee_rm != null) work.append(fee(item, loan));
+      const { due_date: due, days_late: late } = club || loan;
+      work.append(line('stso-found-who', 'With ', strong(holder)),
+        line('', club ? club.person + ' collected it on ' + day(club.lent_on) + '. For: ' + club.purpose + '. Due ' + day(due) : 'Since ' + day(loan.borrow_date) + '. Due ' + day(due),
+          late > 0 ? ', ' : '.', ...(late > 0 ? [strong(late + (late === 1 ? ' day late.' : ' days late.'))] : [])));
+      if (club) work.append(slipOf(club));
+      else if (loan.fee_rm != null) work.append(fee(item, loan));
       const now = choice('Condition now', ['Good', 'Fair', 'Damaged'], item.condition);
       const why = field('Note (optional)', { hint: 'Students can see this, so leave names out.' });
       now.set.addEventListener('change', () => {
@@ -1044,7 +985,8 @@ export function openScanner(t, onClosed) {
         if (!named()) return;
         const text = why.input.value.trim();
         if (now.value === 'Damaged' && !text) { problem(why.input, 'Write what is wrong with it.'); return; }
-        save(go, 'return', { x02: String(loan.loan_id), x03: item.code, x04: text, x06: now.value }, item);
+        if (club) save(go, 'club_back', { x02: String(club.club_loan_id), x08: JSON.stringify([{ code: item.code, condition: now.value, note: text }]) }, item);
+        else save(go, 'return', { x02: String(loan.loan_id), x03: item.code, x04: text, x06: now.value }, item);
       });
       form.append(now.set, why.wrap, go);
     } else if (item.state === 'damaged') {
@@ -1074,8 +1016,10 @@ export function openScanner(t, onClosed) {
         label = 'Decide';
         form.append(lbtn('Open the request', 'is-hot is-wide', () => { close(); t.choose('decide', item.code); }));
       } else {
-        work.append(line('stso-found-who', 'In the store, free to lend.'));
+        work.append(line('stso-found-who', item.school_only ? 'In the store. It stays at school.' : 'In the store, free to lend.'));
+        if (item.school_only) work.append(line('', 'Students cannot borrow it. Another club can.'));
       }
+      if ('school_only' in item) work.append(lbtn('Lend to a club', 'is-wide', () => t.lendToClub(item.code)));
     }
     if (label && !done) work.append(form);
     card.append(work);
@@ -1130,6 +1074,11 @@ export function openScanner(t, onClosed) {
     ask('sign_view', { x02: String(loan.loan_id) }).then(signed => place.replaceChildren(t.signedLine(signed, loan.loan_id, loan.borrow_date ? 'out' : 'handover')), () => {});
     return place;
   }
+  const slipOf = club => {
+    const place = el('div', '');
+    place.append(lbtn('See or print the slip', '', () => t.showClubSlip(club.club_loan_id)));
+    return place;
+  };
   function damageForm(item) {
     const box = el('details', 'stso-found-more');
     const what = field('What is wrong with it?', { hint: 'Only teachers see this.', max: 200 });
@@ -1243,7 +1192,7 @@ export function openScanner(t, onClosed) {
       busy = false;
     });
     intro.append(el('h3', '', 'Count the store'), steps,
-      line('stso-login-note', 'Several teachers can count together, each with their own phone. Instruments that students have are listed too, and are not counted as missing.'), go);
+      line('stso-login-note', 'Several teachers can count together, each with their own phone. Instruments that are lent out are listed too, and are not counted as missing.'), go);
     body.replaceChildren(intro);
     if (!past.length) return;
     const old = el('section', 'stso-past');
@@ -1357,7 +1306,7 @@ export function openScanner(t, onClosed) {
         ...(odd.length ? [group('odd', 'Here, but recorded as lent', odd, unsee)] : []),
         group('find', 'Still to find', store.filter(i => !i.seen_at), item => seen(item.code, true)),
         group('seen', 'Counted', store.filter(i => i.seen_at), unsee),
-        group('lent', 'With students', lent.filter(i => !i.seen_at), item => seen(item.code, true)));
+        group('lent', 'Lent out', lent.filter(i => !i.seen_at), item => seen(item.code, true)));
       if (focus) lists.querySelector('[data-code="' + CSS.escape(focus) + '"]')?.focus();
     };
 
@@ -1429,7 +1378,7 @@ export function openScanner(t, onClosed) {
     const odd = done.items.filter(i => i.expected === 'Loan' && i.seen_at);
     const page = el('article', 'stso-found stso-report');
     page.append(el('h3', '', 'Stock check, ' + day(done.finished_at)), line('', 'Finished by ' + done.finished_by + '. '
-      + all.seen + ' of ' + all.store + ' found in the store, ' + all.lent + ' with students.'));
+      + all.seen + ' of ' + all.store + ' found in the store, ' + all.lent + ' lent out.'));
     const lost = el('section', 'stso-report-lost');
     lost.append(el('h4', '', missing.length ? 'Not found (' + missing.length + ')' : 'Everything was found'));
     const listed = items => {
