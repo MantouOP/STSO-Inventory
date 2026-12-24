@@ -475,6 +475,27 @@ describe("teachers' app (test page)", () => {
   const line = (page, label) => page.locator(`.stso-club-lend label:has(> span:text-is("${label}")) input`);
   const wrongIn = (page, label) => page.textContent(`.stso-club-lend label:has(> span:text-is("${label}")) .is-error`);
 
+  it('a slip pressed twice while it loads opens once, and each page prints once', async (t) => {
+    const page = await open(t, { at: '#club-loans' });
+    if (!page) return;
+    await page.route('**/stso-slip.js', async (route) => { await new Promise((go) => { setTimeout(go, 700); }); await route.continue(); }); // far away, like the real server
+    const press = async (...clubs) => {
+      await page.reload();
+      for (const name of clubs) await clubCard(page, name).locator('button:text-is("See or print the slip")').click();
+      await page.waitForSelector('.paper-view .is-main:visible');
+      await page.waitForTimeout(200);
+      assert.equal(await page.locator('.paper-view').count(), 1, 'one window');
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+      assert.equal((pdf.match(/\/Type\s*\/Page\b/g) || []).length, 2, 'the slip and its conditions, once');
+      return page.textContent('.paper-copy');
+    };
+    assert.match(await press('Brass Band', 'Brass Band'), /Brass Band/);
+    const last = await press('Brass Band', 'Chinese Orchestra');
+    assert.match(last, /Chinese Orchestra/, 'the one pressed last stays');
+    assert.doesNotMatch(last, /Brass Band/);
+    assert.deepEqual(page.problems, []);
+  });
+
   it('a teacher lends to another club, with both signatures, and prints the slip', async (t) => {
     const page = await open(t, { width: 390 });
     if (!page) return;

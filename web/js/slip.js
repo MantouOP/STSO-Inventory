@@ -388,12 +388,15 @@ function fit(copy) {
   copy.classList.remove('is-measured');
 }
 
+let ready = null; // takes away the pages that would print now
+
 /**
  * Gets pages ready to print: from now on this document prints only them, also with
  * Ctrl+P. page is the CSS of @page. A page that may run on over several sheets is
  * flowing. Gives a function that takes them away again.
  */
 export function layOut(pages, { page = 'size: A4 portrait; margin: 0', css = '', flowing = false } = {}) {
+  if (ready) ready(); // one set at a time, or the printer gets both
   const style = el('style', `${CSS}${css}\n@media print { @page { ${page} } }`);
   const copy = el('div.paper-copy', pages.map((p) => p.cloneNode(true)));
   copy.setAttribute('aria-hidden', 'true');
@@ -401,11 +404,15 @@ export function layOut(pages, { page = 'size: A4 portrait; margin: 0', css = '',
   document.body.append(copy);
   document.body.classList.add('is-paper');
   if (!flowing) fit(copy);
-  return () => {
+  const away = () => {
     style.remove();
     copy.remove();
-    if (!document.querySelector('.paper-copy')) document.body.classList.remove('is-paper');
+    if (ready !== away) return; // other pages took their place
+    ready = null;
+    document.body.classList.remove('is-paper');
   };
+  ready = away;
+  return away;
 }
 
 /** What to say when askToPrint() gives false. */
@@ -417,8 +424,13 @@ export function askToPrint() {
   return new Promise((done) => {
     const start = performance.now();
     let began = false;
+    let ended = false;
+    let back = false; // on a computer print() comes back when its window is closed. Firefox says afterprint long before that
     const begins = () => { began = true; };
-    const ends = () => finish(performance.now() - start > 250 || !matchMedia('(pointer: fine)').matches); // on a computer nobody closes the window that fast
+    const ends = () => {
+      ended = true;
+      if (back) finish(performance.now() - start > 250 || !matchMedia('(pointer: fine)').matches); // nobody closes the window that fast
+    };
     const finish = (opened) => {
       window.removeEventListener('beforeprint', begins);
       window.removeEventListener('afterprint', ends);
@@ -427,6 +439,8 @@ export function askToPrint() {
     window.addEventListener('beforeprint', begins);
     window.addEventListener('afterprint', ends);
     window.print();
+    back = true;
+    if (ended) ends();
     setTimeout(() => finish(began || performance.now() - start > 1200), 800);
   });
 }
@@ -437,6 +451,8 @@ export function askToPrint() {
  * paper is what layOut takes.
  */
 export async function showPaper(title, get, paper) {
+  // Pressed twice while this file was loading: only the last window stays
+  for (const other of document.querySelectorAll('.paper-view[open]')) other.close();
   let done = null;
   const style = el('style', CSS);
   document.head.append(style);

@@ -503,6 +503,7 @@
       return; // Not installed, or no connection. The cards work without it.
     }
     signKit(); // The box to sign in is ready before somebody presses Approve
+    paper().catch(() => {}); // and the slip opens at the first press
     if (!todo.isConnected || !Array.isArray(items)) return;
     const signed = new Map(items.map(item => [String(item.loan_id), item]));
     for (const where of ['decide', 'handover', 'out']) {
@@ -681,9 +682,11 @@
   }
 
   /** The pages STSO prints on its own paper: the same file as on the student website. */
-  const paper = () => import(new URL('stso-slip.js', here).href).catch(() => {
+  let paperFile = null; // asked for once: two presses are then answered in their order, and the last one stays
+  const paper = () => (paperFile ||= import(new URL('stso-slip.js', here).href).catch(() => {
+    paperFile = null;
     throw new Error('Could not open the page to print. Check the connection and try again.');
-  });
+  }));
   function complain(error) {
     apex.message.clearErrors();
     apex.message.showErrors([{ type: 'error', location: 'page', unsafe: false, message: error.message }]);
@@ -849,6 +852,7 @@
         if (opener?.isConnected) opener.focus();
       }, first);
       window.addEventListener('popstate', onBack);
+      paper().catch(() => {}); // So a slip opens at the first press, also when the server is far away
       root.classList.add('stso-modal-open');
       if (location.hash !== hash) history.pushState({ stsoScreen: true }, '', hash);
     } catch {

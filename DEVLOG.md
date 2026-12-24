@@ -33,7 +33,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
 | **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | In `main` since 2026-12-25. Not installed yet. |
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 238 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 241 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
 | **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
@@ -52,8 +52,10 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
   - Instruments come back together or one by one, on that screen or with the scanner. Damage goes to Repairs by itself. The date can be moved. A signed slip cannot be changed or deleted.
   - Everything that counts instruments knows about clubs: the website, the dashboard, the To do list, the scanner and the stock check. The committee sees which club has something. Other students only see that it is on loan.
   - Clubs pay no fee, and no phone number is kept. The 8-table design is unchanged.
+  - **Fixed: a slip could print every page twice.** Pressing its button twice while the file was still loading opened two windows, and both went to the printer. Now only the last one stays, only the pages made ready last are printed, and the file is loaded before somebody asks for it.
+  - **Fixed: in Firefox the page said "No print window opened here" after every print,** because Firefox sends `afterprint` while its print window is still open.
 - **Verification:**
-  - **Browser and offline tests:** 238 passed. New ones lend, take back, move a date and choose the sections, and check both themes, a phone and Bigger Text.
+  - **Browser and offline tests:** 241 passed. New ones lend, take back, move a date and choose the sections, and check both themes, a phone and Bigger Text. The slip was also opened and printed in a real Firefox 162.
   - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51638469143)):** core 40, committee 15, login 39, signature and stock check 33, club loans 19, all passed, also with the big data of `11`. 251 checks press every teacher button and send every website form. APEX and ORDS are stand-ins there.
   - **Not tried:** the screen inside live APEX, paper from a real printer.
 - **For Mantou:** after `16`, run `18` (and `19` on a test schema only). Run `10`, `13` and `16` again if you ran them before this change. Upload `stso-clubs.js` too, and keep it out of the File URLs. The whole order is in `README.md`.

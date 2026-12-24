@@ -123,6 +123,39 @@ describe('the slip on paper', () => {
     });
   }
 
+  it('prints only what was made ready last', async (t) => {
+    const got = await lay(t, EMPTY);
+    if (!got) return;
+    const seen = await got.page.evaluate(async () => {
+      const { layOut } = await import('/js/slip.js');
+      const paper = (text) => [Object.assign(document.createElement('article'), { className: 'paper', textContent: text })];
+      const now = () => [[...document.querySelectorAll('.paper-copy')].map((c) => c.textContent), document.body.classList.contains('is-paper')];
+      const labels = layOut(paper('labels'), { flowing: true });
+      const report = layOut(paper('report'), { flowing: true });
+      const both = now();
+      labels();
+      const one = now();
+      report();
+      return { both, one, none: now() };
+    });
+    assert.deepEqual(seen, { both: [['report'], true], one: [['report'], true], none: [[], false] });
+  });
+
+  it('knows whether a print window opened, also in Firefox', async (t) => {
+    const got = await lay(t, EMPTY);
+    if (!got) return;
+    const opened = (ms) => got.page.evaluate(async (open) => {
+      const { askToPrint } = await import('/js/slip.js');
+      window.print = () => { // Firefox sends both events at once, and comes back when its window is closed
+        for (const e of ['beforeprint', 'afterprint']) window.dispatchEvent(new Event(e));
+        for (const end = performance.now() + open; performance.now() < end;);
+      };
+      return askToPrint();
+    }, ms);
+    assert.equal(await opened(400), true);
+    assert.equal(await opened(0), false, 'no window came');
+  });
+
   it('says who borrows what, for how long, at what price, and leaves lines for what is missing', async (t) => {
     const full = await lay(t, FULL);
     if (!full) return;
