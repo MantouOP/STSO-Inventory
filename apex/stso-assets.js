@@ -38,7 +38,7 @@ export function families(items) {
 
 /** What an instrument is called, and what somebody wrote about it. A percussion instrument with only its maker
     as brand has its name in the remark: "Timpani 29 inch (Majestic)". */
-function words({ section, brand = '', remark = '' }) {
+function describe({ section, brand = '', remark = '' }) {
   return section === 'Percussion' && remark && !(brand || '').includes(' ') ? [remark + (brand ? ' (' + brand + ')' : ''), ''] : [brand || '', remark || ''];
 }
 
@@ -50,7 +50,7 @@ export function stock(items) {
   for (const { name, items: own } of families(items.filter(item => !gone(item))).flatMap(family => family.sections)) {
     if (name !== 'Percussion') { lines.push([name, own.length]); continue; }
     const kinds = new Map();
-    for (const item of own) { const [full] = words(item); kinds.set(plain(full), [...(kinds.get(plain(full)) || []), full]); }
+    for (const item of own) { const [full] = describe(item); kinds.set(plain(full), [...(kinds.get(plain(full)) || []), full]); }
     for (const [kind, names] of kinds) lines.push([names.length > 1 ? kind : names[0], names.length]);
   }
   return lines;
@@ -208,7 +208,7 @@ function recordPages({ pieces, letterhead, when }, items, check, today) {
   // How high a row is depends on its longest cell: a letter is about half an em wide, the table 59 em
   const width = 59 * (0.572 - (serial ? 0.14 : 0) - (payer ? 0.114 : 0) - (year ? 0.069 : 0)) - 1;
   const lines = (text, em) => (text ? Math.ceil(text.length * 0.53 / em) : 0);
-  const high = item => { const [name, note] = words(item); return (0.46 + 1.35 * Math.max(1, lines(name, width) + lines(note, width) * 0.9, lines(item.code, 8.6), lines(item.serial_no, 7.2), gone(item) ? 2 : 1)) * 0.92; };
+  const high = item => { const [name, note] = describe(item); return (0.46 + 1.35 * Math.max(1, lines(name, width) + lines(note, width) * 0.9, lines(item.code, 8.6), lines(item.serial_no, 7.2), gone(item) ? 2 : 1)) * 0.92; };
   let bil = 0;
   const rows = [];
   for (const section of families(own).flatMap(family => family.sections)) {
@@ -221,7 +221,7 @@ function recordPages({ pieces, letterhead, when }, items, check, today) {
     rows.push({ heading: true, high: HEADING, off: true });
     for (const item of off) rows.push({ high: high(item), item, off: true });
   }
-  const named = item => { const [name, note] = words(item); return el('td', name, note && el('span.paper-gloss', note)); };
+  const named = item => { const [name, note] = describe(item); return el('td', name, note && el('span.paper-gloss', note)); };
   const line = (item, no) => el('tr', el('td.num', no ? String(no) : ''), el('td', el('b', item.code)), named(item), serial && el('td', item.serial_no), el('td', CONDITIONS[item.condition] || item.condition),
     payer && el('td', PAYERS[item.paid_by]), year && el('td', item.came_in ? String(item.came_in) : ''), el('td.num', amount(item.price_rm)));
   const heading = (words, worth) => { const th = wide(across - 1, el('th', words)); th.scope = 'rowgroup'; return el('tr.is-section', th, el('td.num', worth)); };
@@ -320,7 +320,8 @@ export function openRecord(t, onClosed) {
     p.focus({ preventScroll: true });
   }
 
-  async function load(note) {
+  /** Reads the list, then shows it: the first page, or another one. */
+  async function load(note, show = showAll) {
     if (!items) {
       heading('Instrument record', 'What STSO owns, and what it is worth', 'Back to Home');
       body.replaceChildren(line('stso-logins-status', 'Loading\u2026'));
@@ -336,7 +337,7 @@ export function openRecord(t, onClosed) {
       return;
     }
     if (!open) return;
-    showAll();
+    show();
     if (note) say(note, 'ok');
   }
 
@@ -370,7 +371,7 @@ export function openRecord(t, onClosed) {
     const known = paid.filter(([name]) => name).map(([name, own]) => name + ' ' + own).join(', ');
     noted.append(el('h3', '', 'Who paid for them'),
       line('', known ? known + (missing ? ', not noted ' + missing : '') + '.' : 'Nobody has written this down yet. The record works without it.'));
-    if (missing) noted.append(lbtn(known ? 'Fill in the rest' : 'Fill it in', '', () => showItems('Not noted yet', items.filter(item => !gone(item) && !item.paid_by))));
+    if (missing) noted.append(lbtn(known ? 'Fill in the rest' : 'Fill it in', '', () => showItems('Not noted yet', item => !gone(item) && !item.paid_by)));
     if (paid.some(([name]) => name === 'Government' || name === 'Gift')) {
       noted.append(line('stso-assets-note', "Ask the school's asset officer about the ones that the government paid for or that were a gift: they may belong in the school's own asset register (KEW.PA) too."));
     }
@@ -383,11 +384,12 @@ export function openRecord(t, onClosed) {
       name.append(' ', el('small', '', count(own.n, 'instrument') + ', ' + money(own.worth)));
       box.append(name, ...sections.map(section => {
         const each = sum(section.items);
-        const row = button('stso-assets-row', null, () => showItems(section.name, section.items));
+        const row = button('stso-assets-row', null, () => showItems(section.name, item => item.section === section.name));
         const bar = el('span', 'stso-assets-bar');
         bar.style.setProperty('--long', (each.worth / most * 100).toFixed(1) + '%');
-        row.append(strong(section.name), el('span', 'stso-assets-n', String(each.n)), bar, el('span', 'stso-assets-rm', money(each.worth)));
-        row.setAttribute('aria-label', section.name + ', ' + count(each.n, 'instrument') + ', ' + money(each.worth) + '. See them all');
+        const n = el('span', 'stso-assets-n', String(each.n));
+        n.append(el('span', 'stso-sr', each.n === 1 ? ' instrument' : ' instruments')); // said, not shown
+        row.append(strong(section.name), ' ', n, ' ', bar, el('span', 'stso-assets-rm', money(each.worth)));
         return row;
       }));
       return box;
@@ -396,7 +398,10 @@ export function openRecord(t, onClosed) {
   }
 
   /* ---------- the instruments of one section, or all that miss something ---------- */
-  function showItems(name, own) {
+  /** which: says of an instrument whether it belongs on this page. */
+  function showItems(name, which) {
+    const own = items.filter(which);
+    if (!own.length) { showAll(); return; } // everything has been filled in
     back = showAll;
     const { n, worth } = sum(own);
     heading(name, count(n, 'instrument') + ', ' + money(worth), 'Back to the record');
@@ -405,7 +410,7 @@ export function openRecord(t, onClosed) {
     const bar = el('div', 'stso-logins-bulk is-idle');
     const words = line('stso-bulk-note', '');
     words.setAttribute('role', 'status');
-    const go = lbtn('Write who paid', 'is-hot', () => showForm(name, own, own.filter(item => picked.has(item.code))));
+    const go = lbtn('Write who paid', 'is-hot', () => showForm(name, which, own.filter(item => picked.has(item.code))));
     bar.append(words, go);
     const draw = () => {
       words.textContent = picked.size ? count(picked.size, 'instrument') + ' ticked' : 'Tick the instruments that were paid for in the same way.';
@@ -427,30 +432,36 @@ export function openRecord(t, onClosed) {
       label.append(box, ...inside);
       return label;
     };
-    const lists = families(own).flatMap(family => family.sections).map(section => {
+    const sections = families(own).flatMap(family => family.sections);
+    const lists = sections.map(section => {
       const box = el('section', 'stso-assets-list');
-      box.append(tick(section.items.map(item => item.code), 'is-all', strong(section.items.length === 1 ? 'The only one: ' + section.name : 'All ' + section.items.length + (section.name === name ? '' : ', ' + section.name))));
       const rows = el('ul', '');
       for (const item of section.items) {
         const li = el('li', '');
         const about = el('span', 'stso-assets-item');
         const origin = [item.paid_by, item.came_in].filter(Boolean).join(', ');
-        const [called, note] = words(item);
+        const [called, note] = describe(item);
         about.append(strong(item.code), el('span', '', called), el('span', 'stso-assets-rm', gone(item) ? 'Written off' : money(item.price_rm)),
           el('small', '', [note, item.condition === 'Damaged' && 'Damaged', origin && (item.paid_by ? 'Paid for by ' : 'Came in ') + origin].filter(Boolean).join('. ')));
         li.append(tick([item.code], '', about));
         rows.append(li);
       }
-      if (section.items.length > 1) box.append(rows); else box.firstChild.replaceWith(rows);
+      if (section.items.length > 1) box.append(tick(section.items.map(item => item.code), 'is-all', strong('All ' + section.items.length + (section.name === name ? '' : ', ' + section.name))));
+      box.append(rows);
       return box;
     });
+    if (sections.length > 1) {
+      const every = el('section', 'stso-assets-list');
+      every.append(tick(own.map(item => item.code), 'is-all', strong('All ' + own.length + ' instruments')));
+      lists.unshift(every);
+    }
     body.replaceChildren(...lists, bar);
     draw();
   }
 
   /** Who paid for the ticked ones, and the year they came. */
-  function showForm(name, own, chosen) {
-    back = () => showItems(name, own);
+  function showForm(name, which, chosen) {
+    back = () => showItems(name, which);
     heading('Who paid for ' + (chosen.length === 1 ? chosen[0].code : 'these ' + chosen.length) + '?', '', 'Back to the list');
     const same = key => (chosen.every(item => (item[key] || '') === (chosen[0][key] || '')) ? chosen[0][key] || '' : null);
     const box = el('section', 'stso-found stso-assets-form');
@@ -471,7 +482,7 @@ export function openRecord(t, onClosed) {
       go.textContent = 'Saving\u2026';
       try {
         const { message } = await job('asset_note', { x03: chosen.map(item => item.code).join(','), x04, x06 });
-        if (open) await load(message);
+        if (open) await load(message, back || showAll);
       } catch (error) {
         if (!open) return;
         go.disabled = false;

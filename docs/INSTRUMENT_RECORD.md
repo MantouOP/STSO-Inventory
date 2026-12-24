@@ -18,8 +18,8 @@ A complete list of STSO's instruments with their total worth, for the files of t
 
 ## The two papers
 
-1. **The full record**: a page with the totals, by section and by who paid, with room for three signatures. Then every instrument with its code, name, serial number, condition and price, with a subtotal for each section.
-2. **The school's form**, Lampiran 19 "Senarai stok & inventori" of the school's co-curriculum file: what there is and how many, without prices. It counts by instrument (39 violins), and percussion by its own names. The room and the place are lines to write on.
+1. **The full record**: a page with the totals, by section and by who paid, with room for three signatures. Then every instrument with its code, name, serial number, condition and price, with a subtotal for each section. The columns for the serial number, who paid and the year are there only when a teacher filled in at least one.
+2. **The school's form**, Lampiran 19 "Senarai stok & inventori" of the school's co-curriculum file: what there is and how many, without prices. It counts by instrument, percussion by its own names, and leaves out what is written off. The room and the place are lines to write on.
 
 Both have the three signatures of Lampiran 19: *Setiausaha*, *Ketua Guru Penasihat*, *Penolong Kanan Kokurikulum*.
 

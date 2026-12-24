@@ -22,7 +22,8 @@ import { photo, cameraFile } from './support/photo.mjs';
 import { labelUrl } from '../web/js/labels.js';
 import { when } from '../web/js/slip.js';
 import { isSigned } from '../web/js/sign.js';
-import { LOANS, today } from './teachers/mock-store.js';
+import { LOANS, items, today } from './teachers/mock-store.js';
+import { money } from '../apex/stso-assets.js';
 import { later } from '../apex/stso-clubs.js';
 
 const require = createRequire(import.meta.url);
@@ -84,7 +85,7 @@ describe("teachers' app (test page)", () => {
     page.problems = [];
     page.on('pageerror', (e) => page.problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') page.problems.push(m.text()); });
-    if (large) await page.addInitScript(() => localStorage.setItem('stso-teachers-large', 'true'));
+    if (large) await page.addInitScript(() => { if (location.protocol !== 'about:') localStorage.setItem('stso-teachers-large', 'true'); });
     t.after(() => ctx.close());
     await page.goto(url + at);
     await page.waitForSelector('.stso-open-logins');
@@ -162,6 +163,7 @@ describe("teachers' app (test page)", () => {
       await page.click('.stso-logins-back');
       await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-records'));
       await clubTour(page, look);
+      await recordTour(page, look);
       assert.deepEqual(page.problems, []);
     });
   }
@@ -187,6 +189,19 @@ describe("teachers' app (test page)", () => {
     await page.click('summary:text-is("Read the conditions")');
     await page.click('text=Next: your signature');
     await look('lending to a club');
+  }
+  /** Every part of Instrument record, one after another. */
+  async function recordTour(page, look) {
+    await page.goto('about:blank');
+    await page.goto(`${url}#instrument-record`);
+    await page.waitForSelector('.stso-assets-row');
+    await look('instrument record');
+    await page.click('text=Fill in the rest');
+    await page.click('.stso-tick:has-text("All 18, Cello") >> nth=0').catch(() => page.click('.stso-tick:has-text(", Cello")'));
+    await look('instruments that nobody noted');
+    await page.click('text=Write who paid');
+    await page.click('.stso-assets-form .is-wide'); // with its problem in words
+    await look('who paid');
   }
   const clubCard = (page, name) => page.locator('.stso-club', { has: page.locator(`h3:text-is("${name}")`) });
 
@@ -478,10 +493,14 @@ describe("teachers' app (test page)", () => {
   it('a slip pressed twice while it loads opens once, and each page prints once', async (t) => {
     const page = await open(t, { at: '#club-loans' });
     if (!page) return;
-    await page.route('**/stso-slip.js', async (route) => { await new Promise((go) => { setTimeout(go, 700); }); await route.continue(); }); // far away, like the real server
+    let arrived; // the file is far away, like on the real server, and comes only after both presses
+    await page.route('**/stso-slip.js', async (route) => { await arrived; await route.continue(); });
     const press = async (...clubs) => {
+      let send;
+      arrived = new Promise((go) => { send = go; });
       await page.reload();
       for (const name of clubs) await clubCard(page, name).locator('button:text-is("See or print the slip")').click();
+      send();
       await page.waitForSelector('.paper-view .is-main:visible');
       await page.waitForTimeout(200);
       assert.equal(await page.locator('.paper-view').count(), 1, 'one window');
@@ -708,6 +727,141 @@ describe("teachers' app (test page)", () => {
     await page.evaluate(() => { window.mockNext = (d) => (d.x01.startsWith('club_') ? { ok: false, message: 'Unknown job.' } : null); });
     await page.click('.stso-open-clubs');
     await page.waitForSelector('.stso-clubs .is-error:has-text("18_club_loans.sql")');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('the instrument record: the total worth, two papers and an Excel file', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    const own = items.filter((i) => i.condition !== 'Written Off');
+    const total = money(own.reduce((sum, i) => sum + i.price_rm, 0));
+    await page.click('.stso-live');
+    await page.click('.stso-open-record');
+    await page.waitForSelector('.stso-assets-worth');
+    assert.equal(new URL(page.url()).hash, '#instrument-record');
+    assert.equal(await page.textContent('.stso-assets-worth'), `${total} for ${own.length} instruments`);
+    assert.match(await page.textContent('.stso-assets-note'), /2 more are written off: they are on the list, but not counted\./);
+    assert.match(await page.textContent('.stso-assets-row:has-text("Cello")'), new RegExp(`Cello 18 instruments ${money(own.filter((i) => i.section === 'Cello').reduce((sum, i) => sum + i.price_rm, 0))}`));
+
+    /** The pages of a paper, as they go to the printer. */
+    const paper = async (press) => {
+      await page.click(press);
+      await page.waitForSelector('.paper-view .is-main:visible');
+      const pages = await page.evaluate(() => {
+        const copy = document.querySelector('.paper-copy');
+        copy.classList.add('is-measured');
+        const words = (p) => { const all = []; for (const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); walk.nextNode();) all.push(walk.currentNode.data.trim()); return all.filter(Boolean).join(' '); };
+        const all = [...copy.children].map((p) => ({ text: words(p), codes: [...p.querySelectorAll('.is-record td:nth-child(2) b')].map((b) => b.textContent),
+          fits: p.scrollHeight <= Math.ceil(p.clientHeight) && p.scrollWidth <= p.clientWidth && [...p.querySelectorAll('td, th')].every((x) => x.scrollWidth <= x.clientWidth + 1) }));
+        copy.classList.remove('is-measured');
+        return all;
+      });
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+      assert.equal((pdf.match(/\/Type\s*\/Page\b/g) || []).length, pages.length, 'one sheet for each page');
+      await page.click('.paper-view button:text-is("Close")');
+      assert.ok(pages.every((p) => p.fits), 'every page fits, and no word is cut off');
+      for (const p of pages) assert.doesNotMatch(p.text, /undefined|null|NaN|false/);
+      return pages;
+    };
+    const record = await paper('text=Print the record');
+    assert.match(record[0].text, new RegExp(`Rekod Alat Muzik Instrument Record.*Jumlah alat muzik Instruments ${own.length} .*Jumlah semua, ${own.length} alat muzik Total, ${own.length} instruments ${total}`));
+    assert.match(record[0].text, /Dibayar oleh Paid for by STSO PIBG Hadiah Gift Belum dicatat Not noted/);
+    assert.match(record[0].text, /Disediakan oleh Setiausaha.*Disemak oleh Ketua Guru Penasihat.*Disahkan oleh Penolong Kanan Kokurikulum/);
+    assert.deepEqual(record.flatMap((p) => p.codes).sort(), items.map((i) => i.code).sort(), 'every instrument is on it, once');
+    assert.deepEqual(record.at(-1).codes.slice(-2), ['Violin-5', 'Violin-8'], 'what is written off comes last');
+    record.forEach((p, k) => assert.match(p.text, new RegExp(`muka surat / page ${k + 1} of ${record.length}`)));
+
+    const year = Number(today().slice(0, 4));
+    await page.selectOption('.stso-assets-papers select', String(year - 1));
+    const [form, ...more] = await paper('text=Print the form');
+    assert.equal(more.length, 0);
+    assert.match(form.text, new RegExp(`Lampiran 19 SENARAI STOK & INVENTORI TAHUN ${year - 1} BAHAGIAN : BILIK LOKASI : `));
+    assert.match(form.text, /1\. Violin 37 .* LP Concert Conga 2 .*Setiausaha, Orkestra Simfoni SMJK Sam Tet, Ipoh/);
+    assert.doesNotMatch(form.text, /RM/, 'the form has no prices');
+
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click('text=Save as Excel')]);
+    assert.equal(file.suggestedFilename(), `STSO-instrument-record-${today()}.xlsx`);
+    await page.waitForSelector('text=Saved in your downloads');
+    await page.goBack();
+    await page.waitForSelector('dialog.stso-assets', { state: 'detached' });
+    assert.ok(await page.evaluate(() => document.activeElement.matches('.stso-open-record')), 'back where it began');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('a teacher writes down who paid, for many instruments at once', async (t) => {
+    const page = await open(t, { width: 390, at: '?who=choose' });
+    if (!page) return;
+    await page.click('text=All Records');
+    await page.click('text=Every instrument and the total worth');
+    await page.waitForSelector('.stso-assets-paid:has-text("STSO 17, PIBG 4, Gift 1, not noted 169.")');
+    assert.match(await page.textContent('.stso-assets-paid'), /asset officer.*KEW\.PA/);
+    await page.click('text=Fill in the rest');
+    assert.equal(await page.isDisabled('text=Write who paid'), true, 'nothing is ticked yet');
+    await page.click('.stso-tick:has-text("All 169 instruments")');
+    await page.waitForSelector('.stso-bulk-note:text-is("169 instruments ticked")');
+    await page.click('.stso-tick:has-text("Tuba-1")');
+    await page.waitForSelector('.stso-bulk-note:text-is("168 instruments ticked")');
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.stso-tick.is-all input')].filter((x) => x.indeterminate).map((x) => x.parentNode.textContent)), ['All 169 instruments', 'All 4, Tuba']);
+    await page.click('text=Write who paid');
+    const problem = () => page.textContent('.stso-assets-form .is-error');
+    const save = page.locator('.stso-assets-form .is-wide');
+    assert.equal(await save.textContent(), 'Save for 168 instruments');
+    await save.click();
+    assert.equal(await problem(), 'Choose who paid, or type the year.');
+    await page.click('.stso-choice label:has-text("PIBG")');
+    await page.fill('.stso-assets-form input[inputmode="numeric"]', '19');
+    await save.click();
+    assert.match(await problem(), /^Type the year with four digits, from 1950 to \d{4}\.$/);
+    await page.fill('.stso-assets-form input[inputmode="numeric"]', '2019');
+    await save.click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'stso-who', 'the record needs a name');
+    await page.selectOption('#stso-who', '3');
+    await page.evaluate(() => { window.mockNext = 'network'; });
+    await save.click();
+    await said(page, 'Could not reach the database.');
+    await page.click('.stso-assets-form button:text-is("Try again")');
+    await said(page, 'Saved for 168 instruments.');
+    assert.equal(await page.textContent('.stso-assets h2'), 'Not noted yet', 'the same list, with what is left');
+    assert.deepEqual(await page.locator('.stso-assets-item b').allTextContents(), ['Tuba-1']);
+    const sent = await page.evaluate(() => window.mockLog.findLast((d) => d.x01 === 'asset_note'));
+    assert.deepEqual([sent.x03.split(',').length, sent.x04, sent.x05, sent.x06], [168, 'PIBG', '3', '2019']);
+    await page.click('.stso-tick:has-text("Tuba-1")');
+    await page.click('text=Write who paid');
+    assert.equal(await page.textContent('.stso-assets h2'), 'Who paid for Tuba-1?');
+    await page.click('.stso-choice label:has-text("Government")');
+    await page.click('text=Save for Tuba-1');
+    await said(page, 'Saved for Tuba-1.');
+    await page.waitForSelector('.stso-assets-paid:has-text("STSO 17, PIBG 172, Government 1, Gift 1.")'); // nothing is left, so the first page
+    assert.equal(await page.locator('text=Fill in the rest').count(), 0);
+
+    // One section, where something is known already; the browser's Back goes one step at a time
+    await page.click('.stso-assets-row:has-text("Cello")');
+    assert.match(await page.textContent('.stso-assets-item:has(b:text-is("Cello-1"))'), /Endpin loose, check before the next loan\. Paid for by PIBG, 2019/);
+    await page.click('.stso-tick:has(b:text-is("Cello-1"))');
+    await page.click('text=Write who paid');
+    assert.equal(await page.locator('.stso-choice input:checked').getAttribute('value'), 'PIBG');
+    assert.equal(await page.inputValue('.stso-assets-form input[inputmode="numeric"]'), '2019');
+    await page.goBack();
+    await page.waitForSelector('.stso-assets h2:text-is("Cello")');
+    await page.goBack();
+    await page.waitForSelector('.stso-assets-worth');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('Instrument record says what is missing', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.evaluate(() => { window.mockNext = (d) => (/^(asset|store)_/.test(d.x01) ? { ok: false, message: 'Unknown job.' } : null); });
+    await page.click('text=All Records');
+    await page.click('text=Every instrument and the total worth');
+    await page.waitForSelector('.stso-assets .is-error:has-text("20_instrument_record.sql")');
+    await page.click('.stso-logins-back');
+    await page.waitForSelector('dialog.stso-assets', { state: 'detached' });
+    // Without stock checks (sql/16) the record still works
+    await page.evaluate(() => { window.mockNext = (d) => (d.x01.startsWith('store_') ? { ok: false, message: 'Unknown job.' } : null); });
+    await page.click('text=All Records');
+    await page.click('text=Every instrument and the total worth');
+    await page.waitForSelector('.stso-assets-worth');
     assert.deepEqual(page.problems, []);
   });
 
@@ -1004,7 +1158,10 @@ describe("teachers' app (test page)", () => {
       await page.click('.stso-logins-back');
       await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-records'));
       await clubTour(page, async (where) => assert.deepEqual(await scan(), [], where));
-      await page.reload();
+      await recordTour(page, async (where) => {
+        await page.addScriptTag({ path: axePath });
+        assert.deepEqual(await scan(), [], where);
+      });
       await page.goto('about:blank');
       await page.goto(url);
       await page.addScriptTag({ path: axePath });

@@ -440,7 +440,7 @@ export function store(d) {
       }
       case 'store_check_view': return { ok: true, check: checkOf(checks.find((x) => x.check_id === Number(d.x02))) };
       case 'asset_list': return { ok: true, items: [...items].sort((a, b) => a.section.localeCompare(b.section) || a.code.length - b.code.length || (a.code < b.code ? -1 : 1))
-        .map(({ code, section, brand, serial_no, price_rm, condition, remark }) => { const o = ORIGIN.find((x) => x.code === code); return filled({ code, section, brand, serial_no, price_rm, condition, remark, paid_by: o?.paid_by, came_in: o?.came_in }); }) };
+        .map(({ code, section, brand, serial_no, price_rm, condition, remark }) => { const o = ORIGIN.find((x) => x.code === code); return filled({ code, section, brand, serial_no, price_rm, condition, remark, paid_by: o?.paid_by ?? null, came_in: o?.came_in ?? null }); }) };
       case 'asset_note': return assetNote(d);
       default: return undefined;
     }
