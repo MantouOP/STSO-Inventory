@@ -1,4 +1,4 @@
-// Signing for a loan (web/js/sign.js, web/js/promise.js) without a browser: what is
+// Signing for a loan (web/js/sign.js, web/js/agreement.js) without a browser: what is
 // sent, what counts as a signature, and that the website, the teachers' app and the
 // database (sql/15) agree on the words and the rules. The pad itself is tested in
 // e2e-demo.test.mjs.
@@ -6,7 +6,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BOX, strokesOf, pack, isSigned, inkLength, smooth, signatureSvg } from '../web/js/sign.js';
-import { PROMISE, KEEP_DAYS } from '../web/js/promise.js';
+import { TERMS, KEEP_DAYS, agreementBlock } from '../web/js/agreement.js';
+import { clausesOf } from '../web/js/slip.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const SQL = read('sql/15_loan_signature.sql');
@@ -67,18 +68,29 @@ describe('signing for a loan', () => {
     assert.match(pack(scribble()), new RegExp(rule[1].slice(1, -1)));
   });
 
-  it('the database keeps the same promise, word for word', () => {
-    const [, version, en, ms] = SQL.match(/SELECT '([\w-]+)',\n([\s\S]*?),\n(\s+'Pelajar[\s\S]*?)\n\s+FROM dual/);
+  it('the database keeps the same agreement, word for word', () => {
+    const [, version, en, ms] = SQL.match(/SELECT '([\w-]+)',\n([\s\S]*?),\n(\s+'Perjanjian[\s\S]*?)\n\s+FROM dual/);
     const lines = (text) => [...text.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
-    assert.equal(version, PROMISE.version);
-    assert.deepEqual(lines(en), PROMISE.en);
-    assert.deepEqual(lines(ms), PROMISE.ms);
-    assert.equal(PROMISE.en.length, PROMISE.ms.length, 'one line in each language for every promise');
-    for (const text of [PROMISE.en, PROMISE.ms]) assert.ok(new TextEncoder().encode(text.join('\n')).length <= 4000);
+    assert.equal(version, TERMS.version);
+    assert.deepEqual(lines(en), TERMS.en);
+    assert.deepEqual(lines(ms), TERMS.ms);
+    for (const text of [TERMS.en, TERMS.ms]) assert.ok(new TextEncoder().encode(text.join('\n')).length <= 4000);
+  });
+
+  it('clause 5 is clause 5 in both languages, and each has a heading', () => {
+    const [en, ms] = [clausesOf(TERMS.en)[1], clausesOf(TERMS.ms.join('\n'))[1]]; // as a list, and as the database sends it
+    assert.equal(en.length, ms.length);
+    for (const [heading, text] of [...en, ...ms]) assert.ok(heading.length > 2 && heading.length < 40 && text.length > 20, `${heading}: ${text}`);
+    const at = (clauses, word) => clauses.findIndex(([heading]) => heading === word);
+    for (const [e, m] of [['Loss and damage', 'Kehilangan dan kerosakan'], ['Personal data', 'Data peribadi'], ['Parent or guardian', 'Ibu bapa atau penjaga']]) {
+      assert.ok(at(en, e) >= 0 && at(en, e) === at(ms, m), e);
+    }
+    assert.ok(en.concat(ms).some(([, text]) => text.includes(`${KEEP_DAYS} days`)) && ms.some(([, text]) => text.includes(`${KEEP_DAYS} hari`)), 'and says how long a drawing is kept');
+    assert.match(agreementBlock('ms', { ms: TERMS.ms.join('\n') }), /<b>Kehilangan dan kerosakan\.<\/b>/, 'an older version is shown the same way');
   });
 
   it('both sides use the same version, and say the same about how long a drawing is kept', () => {
-    assert.equal(SQL.match(/c_terms\s+CONSTANT VARCHAR2\(12\) := '([\w-]+)'/)[1], PROMISE.version);
+    assert.equal(SQL.match(/c_terms\s+CONSTANT VARCHAR2\(12\) := '([\w-]+)'/)[1], TERMS.version);
     assert.equal(Number(SQL.match(/c_keep_days\s+CONSTANT PLS_INTEGER\s+:= (\d+)/)[1]), KEEP_DAYS);
   });
 });

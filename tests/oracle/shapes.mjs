@@ -29,8 +29,8 @@ function collect(value, into, at = '') {
 
 const real = new Map();
 const pretend = new Map();
-// These three answer with the same instrument card (stso_store.write_item).
-const SAME = { store_damage: 'store_find', store_fixed: 'store_find' };
+// These answer with the same thing: an instrument's card (stso_store.write_item), a slip (stso_sign.write_slip).
+const SAME = { store_damage: 'store_find', store_fixed: 'store_find', 'me/signature': 'sign_view' };
 const note = (all, name, answer) => {
   const job = SAME[name] || name;
   collect(answer, all.get(job) || all.set(job, new Map()).get(job));
@@ -44,6 +44,8 @@ const ask = (x01, rest = {}) => { const a = store({ x01, ...rest }); note(preten
 ask('sign_list');
 ask('sign_view', { x02: 41 });
 ask('sign_view', { x02: 42 });
+ask('sign_view', { x02: 7 }); // not signed on the website
+ask('proof_list');
 ask('store_codes');
 for (const x03 of ['Violin-7', 'Flute-2', 'Trumpet-1', 'Violin-1', 'Cello-2']) ask('store_find', { x03 });
 ask('store_damage', { x03: 'Violin-1', x04: 'Crack near the bridge' });
@@ -61,16 +63,25 @@ const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
 globalThis.sessionStorage = globalThis.localStorage;
 const { demoPost } = await import('../../web/js/demo.js');
-const { PROMISE } = await import('../../web/js/promise.js');
-for (const email of ['m-1004@moe-dl.edu.my', 'm-1001@moe-dl.edu.my']) {
+const { TERMS } = await import('../../web/js/agreement.js');
+const INK = 'M10 120L40 60L80 150L120 70L160 140L220 90L300 130';
+const PARENT = { parent_name: 'Chan Siew Ling', parent_relation: 'Mother', parent_signature: INK, parent_agree: '1' };
+for (const [email, parent] of [['m-1004@moe-dl.edu.my', { parent: 'later' }], ['m-1001@moe-dl.edu.my', { parent: 'now', ...PARENT }]]) {
   const { body: { token } } = await demoPost('auth/login', { email, password: 'Bow-and-Strings' });
   const { body: data } = await demoPost('me/data', { token });
   note(pretend, 'me/data', data);
   const code = data.instruments.find((i) => i.state === 'Available').code;
   const { body: sent } = await demoPost('me/request', { token, codes: code, due_month: data.summary.as_of.slice(0, 4) - -1 + '-01',
-    terms: PROMISE.version, agree: '1', signature: 'M10 120L40 60L80 150L120 70L160 140L220 90L300 130' });
+    terms: TERMS.version, agree: '1', signature: INK, ...parent });
+  if (!sent.ok) throw new Error(`The demo refused a request: ${sent.message}`);
   note(pretend, 'me/request', sent);
-  note(pretend, 'me/signature', (await demoPost('me/signature', { token, loan_id: sent.loan_id })).body);
+  const slip = async () => note(pretend, 'me/signature', (await demoPost('me/signature', { token, loan_id: sent.loan_id })).body);
+  await slip();
+  if (parent.parent === 'later') { // the parent signs a day later
+    note(pretend, 'me/data', (await demoPost('me/data', { token })).body);
+    note(pretend, 'me/parent-signature', (await demoPost('me/parent-signature', { token, loan_id: sent.loan_id, terms: TERMS.version, ...PARENT })).body);
+    await slip();
+  }
 }
 for (const f of ['member', 'committee']) {
   const { note: about, ...data } = JSON.parse(readFileSync(new URL(`../fixtures/me-data-${f}.json`, import.meta.url), 'utf8'));

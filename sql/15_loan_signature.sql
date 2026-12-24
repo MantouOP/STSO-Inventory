@@ -2,52 +2,67 @@
 -- STSO Inventory & Loan Database
 -- 15_loan_signature.sql  (students sign for the loan on the website)
 --
--- The school's paper form ("Borang Peminjaman Instrumen") has the
--- student sign a promise: the instrument belongs to STSO, and if it is
--- damaged or lost the student pays, based on the price on the form.
--- This does the same on the website, when the request is sent.
+-- On the school's paper form ("Borang Peminjaman Instrumen") the student
+-- agrees that the instrument belongs to STSO, and to pay if it is damaged
+-- or lost, based on the price on the form. This does the same on the
+-- website, when the request is sent, with a full loan agreement.
 --
---   loan_terms           the promise, one row for every version of the words
+--   loan_terms           the agreement, one row for every version of the words
 --   loan_agreement       one signed slip per request: who, when, which
 --                        words, and the drawing of the signature
---   loan_agreement_item  the instruments on that slip and their price that day
---   stso_sign            checks and keeps the signature together with the
---                        request, and shows it to its owner and the teachers
+--   loan_agreement_item  the instruments on that slip, their price and condition that day
+--   loan_agreement_parent  the parent or guardian who signed it too. Most students
+--                        are under 18, and a contract signed only by a minor
+--                        can hardly be enforced (Contracts Act 1950, section 11)
+--   stso_sign            checks and keeps the signatures together with the
+--                        request, and shows them to its owner and the teachers
 --
 -- These tables are outside the 8-table design, like the logins in 13.
--- Contract: docs/LOGIN_API.md (POST me/request, POST me/signature, sign_*).
+-- Contract: docs/LOGIN_API.md (POST me/request, me/signature, me/parent-signature, sign_*).
 --
 -- ORDS (module stso.api): me/request gets a new handler that needs the
--- signature, and me/signature is added. So put the new website online
--- FIRST: an old copy of the page cannot send a request once this has run
--- (it is told to refresh). The module itself is never redefined.
+-- signature, and me/signature and me/parent-signature are added. So put the
+-- new website online FIRST: an old copy of the page cannot send a request
+-- once this has run (it is told to refresh). The module itself is never
+-- redefined.
 --
 -- Run after 13_student_login.sql, and re-run 10_teacher_todo.sql once for
 -- the teachers' part. Safe to re-run: signed slips are kept.
 -- Tests: 17_sign_and_store_tests.sql.
 --
--- TO CHANGE THE PROMISE: never edit the words of a version that somebody
--- has signed. Add the new words below under a new version, set c_terms to
--- it, change web/js/promise.js the same way, and publish both together.
+-- TO CHANGE THE AGREEMENT: never edit the words of a version that somebody
+-- has signed. Put the new words below under a new version, set c_terms to
+-- it, change web/js/agreement.js the same way, and publish both together.
+-- Older versions stay in the table for the slips that were signed with them.
 --
 -- PERSONAL DATA: a signature is personal data. Only the shape of the ink is
 -- kept, never the speed or the pressure. Only the student and the teachers
--- can see it. The drawing is emptied c_keep_days after everything on the
+-- can see it. The drawings are emptied c_keep_days after everything on the
 -- request is back (or it was turned down). purge_drawings runs whenever a
 -- student signs and whenever a teacher opens the To do list.
 -- =====================================================================
 
 DECLARE
+    v_n PLS_INTEGER;
+
     PROCEDURE create_if_missing (p_table IN VARCHAR2, p_sql IN VARCHAR2) IS
-        v_n PLS_INTEGER;
     BEGIN
         SELECT COUNT(*) INTO v_n FROM user_tables WHERE table_name = p_table;
         IF v_n = 0 THEN
             EXECUTE IMMEDIATE p_sql;
         END IF;
     END create_if_missing;
+
+    -- for a database where a first draft of this script has run
+    PROCEDURE add_if_missing (p_table IN VARCHAR2, p_column IN VARCHAR2, p_type IN VARCHAR2) IS
+    BEGIN
+        SELECT COUNT(*) INTO v_n FROM user_tab_columns WHERE table_name = p_table AND column_name = p_column;
+        IF v_n = 0 THEN
+            EXECUTE IMMEDIATE 'ALTER TABLE ' || p_table || ' ADD (' || p_column || ' ' || p_type || ')';
+        END IF;
+    END add_if_missing;
 BEGIN
-    -- One promise per line in each language.
+    -- The first line is the introduction, every other line one clause, "Heading: text".
     create_if_missing('LOAN_TERMS', q'~
 CREATE TABLE loan_terms (
     terms_version  VARCHAR2(12)    NOT NULL,
@@ -58,6 +73,7 @@ CREATE TABLE loan_terms (
 
     -- due_date and fee_rm are what the slip said when it was signed.
     -- signature_path is the drawing, "M12 80L14 78...", in a box of 600 by 240.
+    -- adult is 'Y' when the student said they are 18 or older, so nobody signs with them.
     create_if_missing('LOAN_AGREEMENT', q'~
 CREATE TABLE loan_agreement (
     loan_id         NUMBER(8)       NOT NULL,
@@ -69,7 +85,9 @@ CREATE TABLE loan_agreement (
     erased_on       DATE,
     due_date        DATE            NOT NULL,
     fee_rm          NUMBER(6,2)     NOT NULL,
+    adult           CHAR(1)         DEFAULT 'N' NOT NULL,
     CONSTRAINT pk_loan_agreement  PRIMARY KEY (loan_id),
+    CONSTRAINT ck_agreement_adult CHECK (adult IN ('Y', 'N')),
     CONSTRAINT ck_agreement_how   CHECK (signed_how IN ('Drawn', 'Typed')),
     CONSTRAINT ck_agreement_path  CHECK ((signed_how = 'Typed' AND signature_path IS NULL AND erased_on IS NULL)
                                       OR (signed_how = 'Drawn' AND signature_path IS NOT NULL AND erased_on IS NULL)
@@ -83,55 +101,113 @@ CREATE TABLE loan_agreement_item (
     loan_id          NUMBER(8)     NOT NULL,
     instrument_code  VARCHAR2(20)  NOT NULL,
     price_rm         NUMBER(9,2)   NOT NULL,
+    condition_grade  VARCHAR2(12),
     CONSTRAINT pk_agreement_item      PRIMARY KEY (loan_id, instrument_code),
     CONSTRAINT fk_agreement_item_loan FOREIGN KEY (loan_id) REFERENCES loan_agreement (loan_id) ON DELETE CASCADE,
     CONSTRAINT fk_agreement_item_inst FOREIGN KEY (instrument_code) REFERENCES instrument (instrument_code)
 )~');
+
+    create_if_missing('LOAN_AGREEMENT_PARENT', q'~
+CREATE TABLE loan_agreement_parent (
+    loan_id         NUMBER(8)          NOT NULL,
+    full_name       VARCHAR2(80 CHAR)  NOT NULL,
+    relation        VARCHAR2(8)        NOT NULL,
+    signed_at       DATE               NOT NULL,
+    signed_how      VARCHAR2(5)        NOT NULL,
+    signature_path  VARCHAR2(4000),
+    erased_on       DATE,
+    CONSTRAINT pk_agreement_parent      PRIMARY KEY (loan_id),
+    CONSTRAINT ck_parent_relation       CHECK (relation IN ('Mother', 'Father', 'Guardian')),
+    CONSTRAINT ck_parent_how            CHECK (signed_how IN ('Drawn', 'Typed')),
+    CONSTRAINT ck_parent_path           CHECK ((signed_how = 'Typed' AND signature_path IS NULL AND erased_on IS NULL)
+                                            OR (signed_how = 'Drawn' AND signature_path IS NOT NULL AND erased_on IS NULL)
+                                            OR (signed_how = 'Drawn' AND signature_path IS NULL AND erased_on IS NOT NULL)),
+    CONSTRAINT fk_agreement_parent_loan FOREIGN KEY (loan_id) REFERENCES loan_agreement (loan_id) ON DELETE CASCADE
+)~');
+
+    add_if_missing('LOAN_AGREEMENT_ITEM', 'CONDITION_GRADE', 'VARCHAR2(12)');
+    add_if_missing('LOAN_AGREEMENT', 'ADULT', q'~CHAR(1) DEFAULT 'N' NOT NULL CONSTRAINT ck_agreement_adult CHECK (adult IN ('Y', 'N'))~');
 END;
 /
 
 -- ---------------------------------------------------------------------
--- The promise. The same words as web/js/promise.js (tests/sign.test.mjs
+-- The agreement. The same words as web/js/agreement.js (tests/sign.test.mjs
 -- compares them). A version that is already here is left alone.
 -- ---------------------------------------------------------------------
 INSERT INTO loan_terms (terms_version, text_en, text_ms)
-SELECT '2027-1',
-       'Every instrument on this slip belongs to STSO. I may take it home to practise, and I am fully responsible for it until I return it.' || CHR(10) ||
-       'If it is damaged or lost, I must pay for it, based on the price on this slip.' || CHR(10) ||
-       'I will bring it back on time, in good condition and with no parts missing.' || CHR(10) ||
-       'If STSO asks for it back early, for example to count its stock, I will return it.' || CHR(10) ||
-       'I will pay the rental fee on this slip.',
-       'Pelajar yang nama tertera pada slip ini diberi kebenaran khas untuk meminjam instrumen milik Kelab Orkestra Simfoni untuk dibawa pulang ke rumah dengan tujuan menjalani latihan. Pelajar tersebut bertanggungjawab sepenuhnya terhadap instrumen yang dipinjam.' || CHR(10) ||
-       'Sebarang kerosakan atau kehilangan pada instrumen tersebut adalah tanggungjawab peminjam tersebut dan peminjam MESTI membayar ganti rugi berdasarkan harga yang dipaparkan pada slip ini.' || CHR(10) ||
-       'Pelajar yang memulangkan instrumen yang dipinjamkan perlulah memastikan instrumen tersebut dalam keadaan yang baik tanpa sebarang kerosakan atau kehilangan mana-mana bahagian.' || CHR(10) ||
-       'Kelab Orkestra Simfoni berhak untuk menarik balik peminjaman instrumen tersebut dan penyerahan balik instrumen untuk tujuan penyemakan stok.' || CHR(10) ||
-       'Peminjam dikenakan bayaran sewa yang dipaparkan pada slip ini.'
+SELECT '2027-2',
+       'This agreement is between the Symphony Orchestra Club of SMJK Sam Tet, Ipoh (STSO) and the student named on this slip (the borrower). It covers every instrument on this slip, with its case, bow and other parts.' || CHR(10) ||
+       'Ownership: The instruments belong to STSO at all times. The borrower may not sell, pawn, lend or give them to anyone else.' || CHR(10) ||
+       'Use: The borrower has special permission to take the instruments home to practise. They may be used only for that and for STSO rehearsals, lessons and performances.' || CHR(10) ||
+       'Care: The borrower must look after the instruments as carefully as their own, keep them in their cases when nobody is playing them, and never leave them unattended in a public place or in a vehicle.' || CHR(10) ||
+       'Reporting and repairs: The borrower must tell an STSO teacher at once about any damage, loss or theft. A theft must also be reported to the police. Only STSO may arrange repairs or changes to an instrument.' || CHR(10) ||
+       'Loss and damage: The borrower is fully responsible for the instruments from the day they are collected until STSO has received them back, whatever the cause of the loss or damage. The borrower MUST pay the cost of repair or, if an instrument is lost, stolen or cannot be repaired, compensation based on the price on this slip. The amount is never more than that price for each instrument. Normal wear from playing is not damage.' || CHR(10) ||
+       'Rental fee: The borrower must pay the rental fee on this slip once, after the request is approved. It is not a deposit and does not cover loss or damage.' || CHR(10) ||
+       'Return: The borrower must return every instrument on or before the return date on this slip without being asked, in good condition and with no parts missing. The loan ends only when a teacher has checked the instrument and recorded its return.' || CHR(10) ||
+       'Early return: STSO may take back the loan at any time, for example for a stock check, a performance or a repair. The borrower must then return the instruments by the date STSO gives.' || CHR(10) ||
+       'Late return and breach: If the borrower returns an instrument late or breaks this agreement, STSO may end the loan at once and refuse new requests. The borrower stays responsible for the instruments until they are returned.' || CHR(10) ||
+       'Personal data: STSO uses the names and signatures on this slip and the borrower''s class only to manage this loan. The website deletes the drawings of the signatures 90 days after the loan is over. Anyone named on this slip may ask a teacher to see or correct their data. The parent or guardian agrees to this for a borrower under 18.' || CHR(10) ||
+       'Electronic signature: Whoever signs on the STSO website agrees to sign electronically. A signature drawn or typed there counts the same as one on paper.' || CHR(10) ||
+       'Parent or guardian: If the borrower is under 18, a parent or guardian must also sign before the instruments are collected. By signing, they accept this agreement and promise, as a debt of their own, to pay STSO for any loss, damage or fee under it.' || CHR(10) ||
+       'Law and language: The laws of Malaysia apply to this agreement. If the two languages differ, the Bahasa Malaysia text is followed.',
+       'Perjanjian ini dibuat antara Kelab Orkestra Simfoni SMJK Sam Tet, Ipoh (STSO) dengan pelajar yang namanya tertera pada slip ini (peminjam). Perjanjian ini meliputi setiap instrumen pada slip ini berserta bekas, penggesek dan bahagian-bahagiannya yang lain.' || CHR(10) ||
+       'Pemilikan: Instrumen kekal sebagai hak milik STSO pada setiap masa. Peminjam tidak boleh menjual, menggadai, meminjamkan atau memberikannya kepada orang lain.' || CHR(10) ||
+       'Kegunaan: Peminjam diberi kebenaran khas untuk membawa pulang instrumen dengan tujuan menjalani latihan. Instrumen hanya boleh digunakan untuk latihan itu serta raptai, kelas dan persembahan STSO.' || CHR(10) ||
+       'Penjagaan: Peminjam mesti menjaga instrumen seperti barang miliknya sendiri, menyimpannya di dalam bekas apabila tidak dimainkan, dan tidak meninggalkannya tanpa pengawasan di tempat awam atau di dalam kenderaan.' || CHR(10) ||
+       'Laporan dan pembaikan: Peminjam mesti memberitahu guru STSO dengan segera tentang sebarang kerosakan, kehilangan atau kecurian. Kecurian mesti juga dilaporkan kepada polis. Hanya STSO boleh menguruskan pembaikan atau pengubahsuaian instrumen.' || CHR(10) ||
+       'Kehilangan dan kerosakan: Peminjam bertanggungjawab sepenuhnya terhadap instrumen dari hari instrumen diambil sehingga STSO menerimanya semula, walau apa pun punca kehilangan atau kerosakan. Peminjam MESTI membayar kos pembaikan atau, jika instrumen hilang, dicuri atau tidak dapat dibaiki, ganti rugi berdasarkan harga yang dipaparkan pada slip ini. Jumlahnya tidak akan melebihi harga tersebut bagi setiap instrumen. Haus dan lusuh biasa akibat permainan tidak dikira sebagai kerosakan.' || CHR(10) ||
+       'Bayaran sewa: Peminjam mesti membayar sewa yang dipaparkan pada slip ini sekali sahaja, selepas permohonan diluluskan. Bayaran ini bukan deposit dan tidak meliputi kehilangan atau kerosakan.' || CHR(10) ||
+       'Pemulangan: Peminjam mesti memulangkan setiap instrumen pada atau sebelum tarikh pemulangan pada slip ini tanpa perlu diminta, dalam keadaan yang baik dan tanpa kehilangan mana-mana bahagian. Pinjaman tamat hanya selepas guru memeriksa instrumen dan merekodkan pemulangannya.' || CHR(10) ||
+       'Penarikan balik: STSO berhak menarik balik peminjaman pada bila-bila masa, contohnya untuk penyemakan stok, persembahan atau pembaikan. Peminjam mesti memulangkan instrumen pada tarikh yang ditetapkan oleh STSO.' || CHR(10) ||
+       'Kelewatan dan pelanggaran: Jika peminjam lewat memulangkan instrumen atau melanggar perjanjian ini, STSO boleh menamatkan pinjaman serta-merta dan menolak permohonan baharu. Peminjam kekal bertanggungjawab terhadap instrumen sehingga instrumen dipulangkan.' || CHR(10) ||
+       'Data peribadi: STSO menggunakan nama dan tandatangan pada slip ini serta kelas peminjam hanya untuk menguruskan pinjaman ini. Imej tandatangan dipadamkan dari laman web 90 hari selepas pinjaman tamat. Sesiapa yang namanya tertera pada slip ini boleh meminta guru menunjukkan atau membetulkan datanya. Bagi peminjam di bawah 18 tahun, ibu bapa atau penjaga bersetuju bagi pihaknya.' || CHR(10) ||
+       'Tandatangan elektronik: Sesiapa yang menandatangani di laman web STSO bersetuju menandatangani secara elektronik. Tandatangan yang dilukis atau ditaip di situ sama kesannya dengan tandatangan di atas kertas.' || CHR(10) ||
+       'Ibu bapa atau penjaga: Jika peminjam berumur di bawah 18 tahun, ibu bapa atau penjaga mesti turut menandatangani sebelum instrumen diambil. Dengan menandatanganinya, mereka menerima perjanjian ini dan berjanji, sebagai hutang mereka sendiri, untuk membayar STSO bagi sebarang kehilangan, kerosakan atau bayaran di bawahnya.' || CHR(10) ||
+       'Undang-undang dan bahasa: Perjanjian ini tertakluk kepada undang-undang Malaysia. Jika terdapat perbezaan antara kedua-dua bahasa, teks Bahasa Malaysia diguna pakai.'
   FROM dual
- WHERE NOT EXISTS (SELECT 1 FROM loan_terms WHERE terms_version = '2027-1');
+ WHERE NOT EXISTS (SELECT 1 FROM loan_terms WHERE terms_version = '2027-2');
 COMMIT;
 
 CREATE OR REPLACE PACKAGE stso_sign AS
-    -- the promise students sign now (PROMISE.version in web/js/promise.js)
-    c_terms      CONSTANT VARCHAR2(12) := '2027-1';
-    -- how long a drawing is kept once the loan is over (KEEP_DAYS in web/js/promise.js)
+    -- the agreement students sign now (TERMS.version in web/js/agreement.js)
+    c_terms      CONSTANT VARCHAR2(12) := '2027-2';
+    -- how long a drawing is kept once the loan is over (KEEP_DAYS in web/js/agreement.js)
     c_keep_days  CONSTANT PLS_INTEGER  := 90;
 
     -- 'Y' when the text is a drawing that could be a signature
     FUNCTION drawing_ok (p_signature IN VARCHAR2) RETURN VARCHAR2;
 
-    -- The borrowing form with its signature: both are kept, or neither.
+    -- The borrowing form with its signatures: all of it is kept, or nothing.
+    -- p_parent: 'now' when a parent or guardian signs on the same screen (then the
+    -- other p_parent_ values are needed), 'later' when one still has to sign, 'adult'
+    -- when the student says they are 18 or older.
     -- Does not commit. o_error is a plain message, NULL when it worked.
-    PROCEDURE sign_request (p_member_id  IN  NUMBER,
-                            p_codes      IN  VARCHAR2,
-                            p_due        IN  VARCHAR2,
-                            p_remark     IN  VARCHAR2,
-                            p_terms      IN  VARCHAR2,
-                            p_agree      IN  VARCHAR2,
-                            p_signature  IN  VARCHAR2,
-                            p_typed_name IN  VARCHAR2,
-                            o_loan_id    OUT NUMBER,
-                            o_due        OUT DATE,
-                            o_error      OUT VARCHAR2);
+    PROCEDURE sign_request (p_member_id        IN  NUMBER,
+                            p_codes            IN  VARCHAR2,
+                            p_due              IN  VARCHAR2,
+                            p_remark           IN  VARCHAR2,
+                            p_terms            IN  VARCHAR2,
+                            p_agree            IN  VARCHAR2,
+                            p_signature        IN  VARCHAR2,
+                            p_typed_name       IN  VARCHAR2,
+                            o_loan_id          OUT NUMBER,
+                            o_due              OUT DATE,
+                            o_error            OUT VARCHAR2,
+                            p_parent           IN  VARCHAR2 DEFAULT 'later',
+                            p_parent_name      IN  VARCHAR2 DEFAULT NULL,
+                            p_parent_relation  IN  VARCHAR2 DEFAULT NULL,
+                            p_parent_signature IN  VARCHAR2 DEFAULT NULL,
+                            p_parent_agree     IN  VARCHAR2 DEFAULT NULL);
+
+    -- A parent or guardian signs later, for a request that the student has signed.
+    -- p_terms is the version the student signed. Does not commit.
+    PROCEDURE sign_as_parent (p_loan_id   IN  NUMBER,
+                              p_terms     IN  VARCHAR2,
+                              p_name      IN  VARCHAR2,
+                              p_relation  IN  VARCHAR2,
+                              p_signature IN  VARCHAR2,
+                              p_agree     IN  VARCHAR2,
+                              o_error     OUT VARCHAR2);
 
     -- Empties the drawings that are past their time. Does not commit.
     PROCEDURE purge_drawings;
@@ -139,8 +215,14 @@ CREATE OR REPLACE PACKAGE stso_sign AS
     -- ORDS handlers, used like the api_* functions of stso_auth (13)
     FUNCTION api_request   (p_token IN VARCHAR2, p_codes IN VARCHAR2, p_due_month IN VARCHAR2,
                             p_remark IN VARCHAR2, p_terms IN VARCHAR2, p_agree IN VARCHAR2,
-                            p_signature IN VARCHAR2, p_typed_name IN VARCHAR2) RETURN PLS_INTEGER;
+                            p_signature IN VARCHAR2, p_typed_name IN VARCHAR2,
+                            p_parent IN VARCHAR2 DEFAULT NULL, p_parent_name IN VARCHAR2 DEFAULT NULL,
+                            p_parent_relation IN VARCHAR2 DEFAULT NULL, p_parent_signature IN VARCHAR2 DEFAULT NULL,
+                            p_parent_agree IN VARCHAR2 DEFAULT NULL) RETURN PLS_INTEGER;
     FUNCTION api_signature (p_token IN VARCHAR2, p_loan_id IN VARCHAR2) RETURN PLS_INTEGER;
+    FUNCTION api_parent    (p_token IN VARCHAR2, p_loan_id IN VARCHAR2, p_terms IN VARCHAR2,
+                            p_name IN VARCHAR2, p_relation IN VARCHAR2, p_signature IN VARCHAR2,
+                            p_agree IN VARCHAR2) RETURN PLS_INTEGER;
     PROCEDURE write_result;
 
     -- Teachers: stso_todo.ajax passes every job starting with sign_ here.
@@ -152,7 +234,9 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
     c_signin    CONSTANT VARCHAR2(100) := 'Please sign in again.';
     c_must      CONSTANT VARCHAR2(100) := 'Choose your own password first.';
     c_broken    CONSTANT VARCHAR2(100) := 'Something went wrong on the server. Try again in a minute.';
-    c_not_here  CONSTANT VARCHAR2(100) := 'You did not sign this request on the website.';
+    c_not_here  CONSTANT VARCHAR2(100) := 'You have no request with that number.';
+    c_scribble  CONSTANT VARCHAR2(100) := 'That does not look like a signature. Clear it and sign again.';
+    c_once      CONSTANT VARCHAR2(100) := 'A parent or guardian has already signed this request.';
 
     -- the answer that write_result sends
     g_kind    VARCHAR2(10);
@@ -174,23 +258,60 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         RETURN CASE WHEN REGEXP_COUNT(p_signature, 'L') >= 4 THEN 'Y' ELSE 'N' END;
     END drawing_ok;
 
+    FUNCTION tidy_name (p_name IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN TRIM(REGEXP_REPLACE(SUBSTR(p_name, 1, 200), '[[:space:]]+', ' '));
+    END tidy_name;
+
     -- Names are compared without caring about case or extra spaces.
     FUNCTION plain_name (p_name IN VARCHAR2) RETURN VARCHAR2 IS
     BEGIN
-        RETURN UPPER(TRIM(REGEXP_REPLACE(SUBSTR(p_name, 1, 200), '[[:space:]]+', ' ')));
+        RETURN UPPER(tidy_name(p_name));
     END plain_name;
 
-    PROCEDURE sign_request (p_member_id  IN  NUMBER,
-                            p_codes      IN  VARCHAR2,
-                            p_due        IN  VARCHAR2,
-                            p_remark     IN  VARCHAR2,
-                            p_terms      IN  VARCHAR2,
-                            p_agree      IN  VARCHAR2,
-                            p_signature  IN  VARCHAR2,
-                            p_typed_name IN  VARCHAR2,
-                            o_loan_id    OUT NUMBER,
-                            o_due        OUT DATE,
-                            o_error      OUT VARCHAR2)
+    -- What is wrong with the part of the parent or guardian, or NULL.
+    FUNCTION parent_problem (p_student IN VARCHAR2, p_name IN VARCHAR2, p_relation IN VARCHAR2,
+                             p_signature IN VARCHAR2, p_agree IN VARCHAR2) RETURN VARCHAR2 IS
+        v_name VARCHAR2(800) := tidy_name(p_name);
+    BEGIN
+        IF NVL(LENGTH(v_name), 0) NOT BETWEEN 2 AND 80 OR REGEXP_LIKE(v_name, '[0-9<>]') THEN
+            RETURN 'Type the full name of the parent or guardian.';
+        ELSIF plain_name(v_name) = plain_name(p_student) THEN
+            RETURN 'Type the name of the parent or guardian here, not your own.';
+        ELSIF NVL(p_relation, '-') NOT IN ('Mother', 'Father', 'Guardian') THEN
+            RETURN 'Choose mother, father or guardian.';
+        ELSIF p_signature IS NOT NULL AND drawing_ok(p_signature) <> 'Y' THEN
+            RETURN c_scribble;
+        ELSIF NVL(p_agree, '0') <> '1' THEN
+            RETURN 'The parent or guardian has to tick their box too.';
+        END IF;
+        RETURN NULL;
+    END parent_problem;
+
+    -- No drawing means that they signed by typing their name.
+    PROCEDURE keep_parent (p_loan_id IN NUMBER, p_name IN VARCHAR2, p_relation IN VARCHAR2, p_signature IN VARCHAR2) IS
+    BEGIN
+        INSERT INTO loan_agreement_parent (loan_id, full_name, relation, signed_at, signed_how, signature_path)
+        VALUES (p_loan_id, tidy_name(p_name), p_relation, stso_auth.now_myt,
+                CASE WHEN p_signature IS NULL THEN 'Typed' ELSE 'Drawn' END, p_signature);
+    END keep_parent;
+
+    PROCEDURE sign_request (p_member_id        IN  NUMBER,
+                            p_codes            IN  VARCHAR2,
+                            p_due              IN  VARCHAR2,
+                            p_remark           IN  VARCHAR2,
+                            p_terms            IN  VARCHAR2,
+                            p_agree            IN  VARCHAR2,
+                            p_signature        IN  VARCHAR2,
+                            p_typed_name       IN  VARCHAR2,
+                            o_loan_id          OUT NUMBER,
+                            o_due              OUT DATE,
+                            o_error            OUT VARCHAR2,
+                            p_parent           IN  VARCHAR2 DEFAULT 'later',
+                            p_parent_name      IN  VARCHAR2 DEFAULT NULL,
+                            p_parent_relation  IN  VARCHAR2 DEFAULT NULL,
+                            p_parent_signature IN  VARCHAR2 DEFAULT NULL,
+                            p_parent_agree     IN  VARCHAR2 DEFAULT NULL)
     IS
         v_name  member.full_name%TYPE;
         v_now   DATE := stso_auth.now_myt;
@@ -205,17 +326,21 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             RETURN;
         END IF;
 
-        -- 1. The promise and the signature. Without terms it is an old copy of the page.
+        -- 1. The agreement and the signature. Without terms it is an old copy of the page.
         IF p_terms IS NULL OR p_terms <> c_terms THEN
             o_error := 'This page is out of date. Refresh it, then sign and send your request again.';
         ELSIF NVL(p_agree, '0') <> '1' THEN
-            o_error := 'Tick the box to agree to the promise first.';
+            o_error := 'Tick the box to agree to the loan agreement first.';
         ELSIF p_signature IS NULL AND p_typed_name IS NULL THEN
             o_error := 'Sign in the box first.';
         ELSIF p_signature IS NOT NULL AND drawing_ok(p_signature) <> 'Y' THEN
-            o_error := 'That does not look like a signature. Clear it and sign again.';
+            o_error := c_scribble;
         ELSIF p_signature IS NULL AND NVL(plain_name(p_typed_name), ' ') <> plain_name(v_name) THEN
             o_error := 'Type your full name exactly as it is on the slip.';
+        ELSIF NVL(p_parent, 'later') NOT IN ('now', 'later', 'adult') THEN
+            o_error := 'Choose if a parent or guardian signs now or later.';
+        ELSIF p_parent = 'now' THEN
+            o_error := parent_problem(v_name, p_parent_name, p_parent_relation, p_parent_signature, p_parent_agree);
         END IF;
         IF o_error IS NOT NULL THEN
             RETURN;
@@ -233,35 +358,81 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
           FROM rental_rate
          WHERE FLOOR(MONTHS_BETWEEN(v_due, TRUNC(v_now))) BETWEEN min_months AND max_months;
         INSERT INTO loan_agreement (loan_id, terms_version, signed_name, signed_at, signed_how,
-                                    signature_path, due_date, fee_rm)
+                                    signature_path, due_date, fee_rm, adult)
         VALUES (v_loan, c_terms, v_name, v_now, CASE WHEN v_path IS NULL THEN 'Typed' ELSE 'Drawn' END,
-                v_path, v_due, v_fee);
-        INSERT INTO loan_agreement_item (loan_id, instrument_code, price_rm)
-        SELECT li.loan_id, li.instrument_code, i.price_rm
+                v_path, v_due, v_fee, CASE WHEN p_parent = 'adult' THEN 'Y' ELSE 'N' END);
+        INSERT INTO loan_agreement_item (loan_id, instrument_code, price_rm, condition_grade)
+        SELECT li.loan_id, li.instrument_code, i.price_rm, i.condition_grade
           FROM loan_item li
           JOIN instrument i ON i.instrument_code = li.instrument_code
          WHERE li.loan_id = v_loan;
+        IF p_parent = 'now' THEN
+            keep_parent(v_loan, p_parent_name, p_parent_relation, p_parent_signature);
+        END IF;
         o_loan_id := v_loan;
         o_due     := v_due;
     END sign_request;
 
-    PROCEDURE purge_drawings IS
-        v_before DATE := TRUNC(stso_auth.now_myt) - c_keep_days;
+    PROCEDURE sign_as_parent (p_loan_id   IN  NUMBER,
+                              p_terms     IN  VARCHAR2,
+                              p_name      IN  VARCHAR2,
+                              p_relation  IN  VARCHAR2,
+                              p_signature IN  VARCHAR2,
+                              p_agree     IN  VARCHAR2,
+                              o_error     OUT VARCHAR2)
+    IS
+        v_status  loan.status%TYPE;
+        v_terms   loan_agreement.terms_version%TYPE;
+        v_name    loan_agreement.signed_name%TYPE;
+        v_done    PLS_INTEGER;
     BEGIN
-        UPDATE loan_agreement a
-           SET a.signature_path = NULL,
-               a.erased_on      = TRUNC(stso_auth.now_myt)
-         WHERE a.signature_path IS NOT NULL
-           AND EXISTS (SELECT 1
-                         FROM loan l
-                        WHERE l.loan_id = a.loan_id
-                          AND ((l.status = 'Rejected' AND l.decision_date < v_before)
-                            OR (l.status = 'Closed'
-                                AND l.decision_date < v_before
-                                AND NOT EXISTS (SELECT 1
-                                                  FROM loan_item li
-                                                 WHERE li.loan_id = l.loan_id
-                                                   AND li.return_date >= v_before))));
+        SELECT MAX(status) INTO v_status FROM loan WHERE loan_id = p_loan_id;
+        SELECT MAX(terms_version), MAX(signed_name) INTO v_terms, v_name FROM loan_agreement WHERE loan_id = p_loan_id;
+        SELECT COUNT(*) INTO v_done FROM loan_agreement_parent WHERE loan_id = p_loan_id;
+        IF v_terms IS NULL THEN
+            o_error := 'This request was not signed on the website. Print the slip and sign it by hand.';
+        ELSIF v_done > 0 THEN
+            o_error := c_once;
+        ELSIF v_status NOT IN ('Pending', 'Approved') THEN
+            o_error := 'This request is over, so nobody has to sign it any more.';
+        ELSIF NVL(p_terms, '-') <> v_terms THEN
+            o_error := 'This page is out of date. Refresh it, then sign again.';
+        ELSE
+            o_error := parent_problem(v_name, p_name, p_relation, p_signature, p_agree);
+        END IF;
+        IF o_error IS NULL THEN
+            keep_parent(p_loan_id, p_name, p_relation, p_signature);
+        END IF;
+    EXCEPTION
+        WHEN DUP_VAL_ON_INDEX THEN  -- signed on two phones at the same moment
+            o_error := c_once;
+    END sign_as_parent;
+
+    PROCEDURE purge_drawings IS
+        v_today  DATE := TRUNC(stso_auth.now_myt);
+        v_before DATE := v_today - c_keep_days;
+    BEGIN
+        FOR r IN (SELECT l.loan_id
+                    FROM loan l
+                   WHERE ((l.status = 'Rejected' AND l.decision_date < v_before)
+                       OR (l.status = 'Closed'
+                           AND l.decision_date < v_before
+                           AND NOT EXISTS (SELECT 1
+                                             FROM loan_item li
+                                            WHERE li.loan_id = l.loan_id
+                                              AND li.return_date >= v_before)))
+                     AND (EXISTS (SELECT 1 FROM loan_agreement a
+                                   WHERE a.loan_id = l.loan_id AND a.signature_path IS NOT NULL)
+                       OR EXISTS (SELECT 1 FROM loan_agreement_parent g
+                                   WHERE g.loan_id = l.loan_id AND g.signature_path IS NOT NULL)))
+        LOOP
+            UPDATE loan_agreement
+               SET signature_path = NULL, erased_on = v_today
+             WHERE loan_id = r.loan_id AND signature_path IS NOT NULL;
+            UPDATE loan_agreement_parent
+               SET signature_path = NULL, erased_on = v_today
+             WHERE loan_id = r.loan_id AND signature_path IS NOT NULL;
+        END LOOP;
     END purge_drawings;
 
     -- The purge must never stop a student from borrowing or a teacher from working.
@@ -277,33 +448,112 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
     -- =================================================================
     -- JSON
     -- =================================================================
-    -- One signed slip. The student gets it for their own request only
-    -- (api_signature checks that), the teachers for any request.
+    -- Everything on the printed slip of one request (web/js/slip.js). The student gets
+    -- it for their own requests only (api_signature checks that), the teachers for any.
+    -- When nobody signed on the website, v_a stays empty: then it is the slip to print
+    -- and sign by hand, with the agreement and the prices of now.
     PROCEDURE write_slip (p_loan_id IN NUMBER) IS
-        v_a      loan_agreement%ROWTYPE;
-        v_t      loan_terms%ROWTYPE;
-        v_items  SYS_REFCURSOR;
+        v_a        loan_agreement%ROWTYPE;
+        v_g        loan_agreement_parent%ROWTYPE;
+        v_t        loan_terms%ROWTYPE;
+        v_l        loan%ROWTYPE;
+        v_name     member.full_name%TYPE;
+        v_class    member.class_name%TYPE;
+        v_teacher  teacher.full_name%TYPE;
+        v_paid     DATE;
+        v_fee      NUMBER;
+        v_changed  PLS_INTEGER := 0;
+        v_items    SYS_REFCURSOR;
+
+        PROCEDURE write_day (p_name IN VARCHAR2, p_day IN DATE) IS
+        BEGIN
+            apex_json.write(p_name, TO_CHAR(p_day, 'YYYY-MM-DD'), p_write_null => TRUE);
+        END write_day;
+
+        PROCEDURE write_ink (p_before IN VARCHAR2, p_name IN VARCHAR2, p_at IN DATE, p_how IN VARCHAR2,
+                             p_path IN VARCHAR2, p_erased IN DATE) IS
+        BEGIN
+            apex_json.write(CASE p_before WHEN 'parent_' THEN 'parent_name' ELSE 'signed_name' END, p_name, p_write_null => TRUE);
+            apex_json.write(p_before || 'signed_at', TO_CHAR(p_at, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"'), p_write_null => TRUE);
+            apex_json.write(p_before || 'how', p_how, p_write_null => TRUE);
+            apex_json.write(p_before || 'signature', p_path, p_write_null => TRUE);
+            write_day(p_before || 'erased_on', p_erased);
+        END write_ink;
     BEGIN
-        SELECT * INTO v_a FROM loan_agreement WHERE loan_id = p_loan_id;
-        SELECT * INTO v_t FROM loan_terms WHERE terms_version = v_a.terms_version;
-        apex_json.write('loan_id', v_a.loan_id);
-        apex_json.write('signed_name', v_a.signed_name);
-        apex_json.write('signed_at', TO_CHAR(v_a.signed_at, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"'));
-        apex_json.write('how', v_a.signed_how);
-        apex_json.write('signature', v_a.signature_path, p_write_null => TRUE);
-        apex_json.write('erased_on', TO_CHAR(v_a.erased_on, 'YYYY-MM-DD'), p_write_null => TRUE);
-        apex_json.write('due_date', TO_CHAR(v_a.due_date, 'YYYY-MM-DD'));
-        apex_json.write('fee_rm', v_a.fee_rm);
+        SELECT * INTO v_l FROM loan WHERE loan_id = p_loan_id;
+        SELECT full_name, class_name INTO v_name, v_class FROM member WHERE member_id = v_l.member_id;
+        SELECT MAX(full_name) INTO v_teacher FROM teacher WHERE teacher_id = v_l.teacher_id;
+        FOR a IN (SELECT * FROM loan_agreement WHERE loan_id = p_loan_id) LOOP
+            v_a := a;
+        END LOOP;
+        FOR g IN (SELECT * FROM loan_agreement_parent WHERE loan_id = p_loan_id) LOOP
+            v_g := g;
+        END LOOP;
+        SELECT * INTO v_t FROM loan_terms WHERE terms_version = NVL(v_a.terms_version, c_terms);
+
+        -- The fee that was paid, or else what it is now (as fee_line in sql/10 shows it).
+        SELECT MAX(p.paid_date), MAX(r.fee_rm) INTO v_paid, v_fee
+          FROM payment p JOIN rental_rate r ON r.rate_code = p.rate_code
+         WHERE p.loan_id = p_loan_id;
+        IF v_paid IS NULL THEN
+            SELECT MAX(fee_rm) INTO v_fee
+              FROM rental_rate
+             WHERE FLOOR(MONTHS_BETWEEN(v_l.due_date, NVL(v_l.decision_date, v_l.request_date)))
+                   BETWEEN min_months AND max_months;
+        END IF;
+
+        -- Something else is lent now than what was signed for?
+        IF v_a.loan_id IS NOT NULL THEN
+            SELECT COUNT(*) INTO v_changed
+              FROM loan_item li
+             WHERE li.loan_id = p_loan_id
+               AND NOT EXISTS (SELECT 1 FROM loan_agreement_item ai
+                                WHERE ai.loan_id = li.loan_id
+                                  AND ai.instrument_code = li.instrument_code);
+            IF v_l.due_date <> v_a.due_date THEN
+                v_changed := v_changed + 1;
+            END IF;
+        END IF;
+
+        apex_json.write('loan_id', v_l.loan_id);
+        apex_json.write('name', v_name);
+        apex_json.write('class_name', v_class);
+        apex_json.write('status', v_l.status);
+        write_day('request_date', v_l.request_date);
+        apex_json.write('decided_by', v_teacher, p_write_null => TRUE);
+        write_day('decision_date', v_l.decision_date);
+        write_day('paid_date', v_paid);
+        write_ink('', v_a.signed_name, v_a.signed_at, v_a.signed_how, v_a.signature_path, v_a.erased_on);
+        write_ink('parent_', v_g.full_name, v_g.signed_at, v_g.signed_how, v_g.signature_path, v_g.erased_on);
+        apex_json.write('parent_relation', v_g.relation, p_write_null => TRUE);
+        apex_json.write('adult', NVL(v_a.adult, 'N') = 'Y');
+        write_day('due_date', NVL(v_a.due_date, v_l.due_date));
+        apex_json.write('fee_rm', v_fee);
+        apex_json.write('changed', v_changed > 0);
         apex_json.open_object('terms');
         apex_json.write('version', v_t.terms_version);
         apex_json.write('en', v_t.text_en);
         apex_json.write('ms', v_t.text_ms);
         apex_json.close_object;
+        -- The instruments, prices and conditions that were signed for, or else those of now
         OPEN v_items FOR
-            SELECT instrument_code AS "instrument_code", price_rm AS "price_rm"
-              FROM loan_agreement_item
-             WHERE loan_id = p_loan_id
-             ORDER BY instrument_code;
+            SELECT x.instrument_code AS "instrument_code", x.price_rm AS "price_rm", x.condition_grade AS "condition",
+                   s.section_name AS "section_name", i.brand AS "brand", i.serial_no AS "serial_no",
+                   TO_CHAR(li.borrow_date, 'YYYY-MM-DD') AS "borrow_date",
+                   TO_CHAR(li.return_date, 'YYYY-MM-DD') AS "return_date", li.return_sign AS "returned_to"
+              FROM (SELECT instrument_code, price_rm, condition_grade
+                      FROM loan_agreement_item
+                     WHERE loan_id = v_a.loan_id
+                     UNION ALL
+                    SELECT i2.instrument_code, i2.price_rm, i2.condition_grade
+                      FROM loan_item l2
+                      JOIN instrument i2 ON i2.instrument_code = l2.instrument_code
+                     WHERE l2.loan_id = p_loan_id
+                       AND v_a.loan_id IS NULL) x
+              JOIN instrument i ON i.instrument_code = x.instrument_code
+              JOIN section s    ON s.section_id = i.section_id
+              LEFT JOIN loan_item li ON li.loan_id = p_loan_id AND li.instrument_code = x.instrument_code
+             ORDER BY x.instrument_code;
         apex_json.write('items', v_items);
     END write_slip;
 
@@ -333,7 +583,10 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
 
     FUNCTION api_request (p_token IN VARCHAR2, p_codes IN VARCHAR2, p_due_month IN VARCHAR2,
                           p_remark IN VARCHAR2, p_terms IN VARCHAR2, p_agree IN VARCHAR2,
-                          p_signature IN VARCHAR2, p_typed_name IN VARCHAR2) RETURN PLS_INTEGER IS
+                          p_signature IN VARCHAR2, p_typed_name IN VARCHAR2,
+                          p_parent IN VARCHAR2 DEFAULT NULL, p_parent_name IN VARCHAR2 DEFAULT NULL,
+                          p_parent_relation IN VARCHAR2 DEFAULT NULL, p_parent_signature IN VARCHAR2 DEFAULT NULL,
+                          p_parent_agree IN VARCHAR2 DEFAULT NULL) RETURN PLS_INTEGER IS
         v_member NUMBER;
     BEGIN
         reset_result('request');
@@ -342,7 +595,8 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             RETURN g_status;
         END IF;
         sign_request(v_member, p_codes, p_due_month, p_remark, p_terms, p_agree, p_signature, p_typed_name,
-                     g_loan, g_due, g_msg);
+                     g_loan, g_due, g_msg,
+                     p_parent, p_parent_name, p_parent_relation, p_parent_signature, p_parent_agree);
         IF g_msg IS NULL THEN
             COMMIT;
             g_status := 201;
@@ -370,11 +624,10 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         IF v_member IS NULL THEN
             RETURN g_status;
         END IF;
-        SELECT MAX(a.loan_id) INTO g_loan
-          FROM loan_agreement a
-          JOIN loan l ON l.loan_id = a.loan_id
-         WHERE a.loan_id = v_loan
-           AND l.member_id = v_member;
+        SELECT MAX(loan_id) INTO g_loan
+          FROM loan
+         WHERE loan_id = v_loan
+           AND member_id = v_member;
         g_status := CASE WHEN g_loan IS NULL THEN 404 ELSE 200 END;
         g_msg    := CASE WHEN g_loan IS NULL THEN c_not_here END;
         RETURN g_status;
@@ -383,6 +636,43 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             reset_result('signature');
             RETURN g_status;
     END api_signature;
+
+    FUNCTION api_parent (p_token IN VARCHAR2, p_loan_id IN VARCHAR2, p_terms IN VARCHAR2,
+                         p_name IN VARCHAR2, p_relation IN VARCHAR2, p_signature IN VARCHAR2,
+                         p_agree IN VARCHAR2) RETURN PLS_INTEGER IS
+        v_member NUMBER;
+        v_loan   NUMBER := TO_NUMBER(p_loan_id DEFAULT NULL ON CONVERSION ERROR);
+    BEGIN
+        reset_result('parent');
+        v_member := signed_in(p_token);
+        IF v_member IS NULL THEN
+            RETURN g_status;
+        END IF;
+        SELECT MAX(loan_id) INTO v_loan
+          FROM loan
+         WHERE loan_id = v_loan
+           AND member_id = v_member;
+        IF v_loan IS NULL THEN
+            g_status := 404;
+            g_msg    := c_not_here;
+            RETURN g_status;
+        END IF;
+        sign_as_parent(v_loan, p_terms, p_name, p_relation, p_signature, p_agree, g_msg);
+        IF g_msg IS NULL THEN
+            COMMIT;
+            g_status := 200;
+            g_loan   := v_loan;
+        ELSE
+            ROLLBACK;
+            g_status := 400;
+        END IF;
+        RETURN g_status;
+    EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK;
+            reset_result('parent');
+            RETURN g_status;
+    END api_parent;
 
     PROCEDURE write_result IS
     BEGIN
@@ -398,6 +688,8 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             END IF;
         ELSIF g_kind = 'signature' AND g_status = 200 THEN
             write_slip(g_loan);
+        ELSIF g_kind = 'parent' AND g_status IN (200, 400) THEN
+            apex_json.write('loan_id', g_loan);
         END IF;
         apex_json.write('message', g_msg);
         apex_json.close_object;
@@ -411,8 +703,6 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         v_job      VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_loan     NUMBER;
         v_n        PLS_INTEGER;
-        v_changed  PLS_INTEGER;
-        v_class    member.class_name%TYPE;
         v_items    SYS_REFCURSOR;
     BEGIN
         -- the same guard as stso_auth.teacher_ajax
@@ -427,9 +717,13 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             OPEN v_items FOR
                 SELECT a.loan_id AS "loan_id", a.signed_name AS "signed_name", a.signed_how AS "how",
                        TO_CHAR(a.signed_at, 'YYYY-MM-DD HH24:MI') AS "signed_at",
-                       a.signature_path AS "signature"
+                       a.signature_path AS "signature",
+                       CASE WHEN a.adult = 'Y' THEN 1 ELSE 0 END AS "adult",
+                       g.full_name AS "parent_name", g.relation AS "parent_relation",
+                       TO_CHAR(g.signed_at, 'YYYY-MM-DD HH24:MI') AS "parent_signed_at"
                   FROM loan_agreement a
                   JOIN loan l ON l.loan_id = a.loan_id
+                  LEFT JOIN loan_agreement_parent g ON g.loan_id = a.loan_id
                  WHERE l.status IN ('Pending', 'Approved')
                  ORDER BY a.loan_id;
             apex_json.open_object;
@@ -437,27 +731,13 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             apex_json.write('items', v_items);
             apex_json.close_object;
         ELSIF v_job = 'sign_view' THEN
-            SELECT COUNT(*) INTO v_n FROM loan_agreement WHERE loan_id = v_loan;
+            SELECT COUNT(*) INTO v_n FROM loan WHERE loan_id = v_loan;
             IF v_n = 0 THEN
-                RAISE_APPLICATION_ERROR(-20402, 'This request was not signed on the website.');
+                RAISE_APPLICATION_ERROR(-20402, 'That request no longer exists. Refresh the list.');
             END IF;
-            SELECT m.class_name,
-                   (SELECT COUNT(*) FROM loan_item li
-                     WHERE li.loan_id = l.loan_id
-                       AND NOT EXISTS (SELECT 1 FROM loan_agreement_item ai
-                                        WHERE ai.loan_id = li.loan_id
-                                          AND ai.instrument_code = li.instrument_code))
-                   + CASE WHEN l.due_date <> a.due_date THEN 1 ELSE 0 END
-              INTO v_class, v_changed
-              FROM loan l
-              JOIN member m         ON m.member_id = l.member_id
-              JOIN loan_agreement a ON a.loan_id = l.loan_id
-             WHERE l.loan_id = v_loan;
             apex_json.open_object;
             apex_json.write('ok', TRUE);
             write_slip(v_loan);
-            apex_json.write('class_name', v_class);
-            apex_json.write('changed', v_changed > 0);
             apex_json.close_object;
         ELSE
             RAISE_APPLICATION_ERROR(-20400, 'Unknown job.');
@@ -515,19 +795,30 @@ BEGIN
         RAISE_APPLICATION_ERROR(-20409, 'Run 13_student_login.sql first: it makes the API this belongs to.');
     END IF;
 
-    -- The borrowing form, now with the promise and the signature.
+    -- The borrowing form, now with the agreement and the signature.
     post_handler('me/request', q'[
 BEGIN
     :status_code := stso_sign.api_request(:token, :codes, :due_month, :remark,
-                                          :terms, :agree, :signature, :typed_name);
+                                          :terms, :agree, :signature, :typed_name,
+                                          :parent, :parent_name, :parent_relation,
+                                          :parent_signature, :parent_agree);
     OWA_UTIL.MIME_HEADER('application/json', TRUE);
     stso_sign.write_result;
 END;]');
 
-    -- What the signed-in student signed for one of their own requests.
+    -- The slip of one of the signed-in student's own requests.
     post_handler('me/signature', q'[
 BEGIN
     :status_code := stso_sign.api_signature(:token, :loan_id);
+    OWA_UTIL.MIME_HEADER('application/json', TRUE);
+    stso_sign.write_result;
+END;]');
+
+    -- A parent or guardian signs one of them later.
+    post_handler('me/parent-signature', q'[
+BEGIN
+    :status_code := stso_sign.api_parent(:token, :loan_id, :terms, :parent_name,
+                                         :parent_relation, :parent_signature, :parent_agree);
     OWA_UTIL.MIME_HEADER('application/json', TRUE);
     stso_sign.write_result;
 END;]');

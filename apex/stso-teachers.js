@@ -380,7 +380,8 @@
         return;
       }
       actBtn.dataset.stsoBusy = '1';
-      setTimeout(() => { delete actBtn.dataset.stsoBusy; }, 2500);
+      // A double-click takes half a second. Any longer, and the button seems dead after Cancel.
+      setTimeout(() => { delete actBtn.dataset.stsoBusy; }, 600);
     }, true);
 
     for (const paid of todo.querySelectorAll('[data-todo="paid"]')) paid.textContent = 'Mark paid…';
@@ -448,15 +449,34 @@
     return s ? dayName(s, true) + (s.time ? ', ' + s.time : '') : '';
   }
 
-  /** One line on a card: the signature, who and when, and the whole slip behind a button. */
-  function signedLine(item) {
-    const line = element('div', 'stso-signed');
-    if (item.signature) line.append(signature(item.signature, item.signed_name));
-    const words = element('p', '');
-    words.append(element('b', '', item.how === 'Typed' ? 'Signed by typing their name' : 'Signed on the website'),
-      ' ' + dateTime(item.signed_at));
-    line.append(words, button('t-Button stso-view-proof', 'See what they signed', () => showAgreement(item.loan_id)));
-    return line;
+  /**
+   * What is known about the signatures of one request, and its slip behind a button.
+   * item is a row of sign_list or the answer of sign_view, or null when nothing was signed
+   * on the website. where: 'decide', 'handover' or 'out'.
+   */
+  function signedLine(item, loanId, where) {
+    const box = element('div', 'stso-signed');
+    const words = element('div', 'stso-signed-words');
+    const say = (strong, rest, missing) => {
+      const line = element('p', missing ? 'is-missing' : '');
+      line.append(element('b', '', strong), ' ' + rest);
+      words.append(line);
+    };
+    const signed = !!item?.signed_at;
+    const parent = !!item?.parent_signed_at;
+    if (item?.signature) box.append(signature(item.signature, item.signed_name));
+    if (signed) say(item.how === 'Typed' ? 'Signed by typing their name' : 'Signed on the website', dateTime(item.signed_at));
+    if (parent) say(item.parent_relation + ' signed too.', item.parent_name + ', ' + dateTime(item.parent_signed_at));
+    else if (signed && item.adult) say('No parent needed.', 'They say they are 18 or older.');
+    // Once it is collected, a teacher has seen the signed paper.
+    else if (signed && where === 'handover') say('No parent or guardian has signed yet.', 'Print the slip and have one sign it before the instrument leaves.', true);
+    else if (signed && where === 'decide') say('No parent or guardian has signed yet.', 'They can still do it on the website, or on the printed slip.');
+    else if (where === 'handover') say('Not signed on the website.', 'Print the slip and have it signed before the instrument leaves.', true);
+    else if (where === 'decide') say('Not signed on the website.', 'They sign the printed slip when they collect it.');
+    if (words.childElementCount) box.append(words);
+    const toSign = where === 'handover' && !(parent || (signed && item.adult));
+    box.append(button('t-Button stso-view-proof', toSign ? 'Print the slip to sign' : 'See or print the slip', () => showSlip(loanId)));
+    return box;
   }
 
   async function attachSignatures(todo) {
@@ -468,74 +488,49 @@
     }
     if (!todo.isConnected || !Array.isArray(items)) return;
     const signed = new Map(items.map(item => [String(item.loan_id), item]));
-    for (const card of todo.querySelectorAll(':is(#todo-decide, #todo-handover) .todo-card')) {
-      const main = card.querySelector('.todo-main');
-      const item = signed.get(card.querySelector('[data-loan]')?.dataset.loan);
-      main?.append(item ? signedLine(item) : element('p', 'stso-unsigned', card.closest('#todo-handover')
-        ? 'Not signed on the website. Have them sign the paper form before they take it.'
-        : 'Not signed on the website.'));
+    for (const where of ['decide', 'handover', 'out']) {
+      for (const card of todo.querySelectorAll('#todo-' + where + ' .todo-card')) {
+        const id = card.querySelector('[data-loan]')?.dataset.loan;
+        if (id) card.querySelector('.todo-main')?.append(signedLine(signed.get(id) || null, id, where));
+      }
     }
   }
 
-  /** The slip as it was signed. Prints on its own, for the paper file. */
-  async function showAgreement(loanId) {
-    const dlg = element('dialog', 'stso-receipt-modal stso-agreement');
-    const title = element('h3', '', 'Signed slip for request ' + loanId);
-    title.id = 'stso-agreement-title';
-    dlg.setAttribute('aria-labelledby', title.id);
-    const status = element('p', 'todo-hint', 'Loading…');
-    status.setAttribute('role', 'status');
-    const body = element('div', 'stso-agreement-body');
-    const acts = element('div', 'todo-acts');
-    acts.append(button('t-Button', 'Close', () => dlg.close()));
-    dlg.append(title, status, body, acts);
-    dlg.addEventListener('close', () => dlg.remove(), { once: true });
-    document.body.append(dlg);
-    dlg.showModal();
-    let slip;
+  /** The pages STSO prints on its own paper: the same file as on the student website. */
+  const paper = () => import(new URL('stso-slip.js', here).href).catch(() => {
+    throw new Error('Could not open the page to print. Check the connection and try again.');
+  });
+  function complain(error) {
+    apex.message.clearErrors();
+    apex.message.showErrors([{ type: 'error', location: 'page', unsafe: false, message: error.message }]);
+  }
+
+  /** The loan slip on STSO's letterhead: first as it will look on paper, then to the printer. */
+  async function showSlip(loanId) {
     try {
-      slip = await ask('sign_view', { x02: String(loanId) });
+      const { showPaper, loanSlip } = await paper();
+      showPaper('Loan slip STSO' + loanId, async () => {
+        const slip = await ask('sign_view', { x02: String(loanId) });
+        const open = ['Pending', 'Approved'].includes(slip.status) && !slip.items.some(item => item.borrow_date);
+        const waits = [!slip.signed_at && 'the student', !slip.parent_signed_at && !slip.adult && 'a parent or guardian'].filter(Boolean);
+        return { pages: loanSlip(slip), note: open && waits.length ? 'Still to sign on paper: ' + waits.join(' and ') + '.' : '' };
+      });
     } catch (error) {
-      status.textContent = error.message;
-      return;
+      complain(error);
     }
-    status.remove();
-    if (slip.changed) {
-      body.append(element('p', 'stso-slip-warn',
-        'This request was changed after they signed. Check the instruments and the return date below.'));
+  }
+
+  /** A report on the letterhead, over as many sheets as it needs. */
+  async function printReport(title, content) {
+    try {
+      const { showPaper, letterhead } = await paper();
+      const page = element('article', 'paper stso-paper');
+      page.append(letterhead(), content);
+      showPaper(title, async () => ({ pages: [page] }),
+        { flowing: true, page: 'size: A4 portrait; margin: 12mm 0', css: '.paper-copy .stso-paper { min-height: 0; padding-block: 0; }' });
+    } catch (error) {
+      complain(error);
     }
-    const facts = element('dl', 'stso-facts');
-    const fact = (label, value) => {
-      const row = element('div', '');
-      row.append(element('dt', '', label), element('dd', '', value));
-      facts.append(row);
-    };
-    fact('Student', slip.signed_name + (slip.class_name ? ' (' + slip.class_name + ')' : ''));
-    for (const item of slip.items) fact(item.instrument_code, 'RM' + Number(item.price_rm).toLocaleString('en-MY') + ' if lost or damaged');
-    fact('Return by', dateTime(slip.due_date));
-    if (slip.fee_rm != null) fact('Fee', 'RM' + slip.fee_rm);
-    const promise = element('div', 'stso-promise');
-    const show = lang => {
-      const list = element('ol', '');
-      list.lang = lang;
-      for (const text of slip.terms[lang].split('\n').filter(Boolean)) list.append(element('li', '', text));
-      other.textContent = lang === 'en' ? 'Bahasa Malaysia' : 'English';
-      other.onclick = () => show(lang === 'en' ? 'ms' : 'en');
-      promise.replaceChildren(element('h4', '', 'What they promised'), list, other);
-    };
-    const other = element('button', 'stso-lbtn');
-    other.type = 'button';
-    show('en');
-    const by = element('div', 'stso-signed is-large');
-    if (slip.signature) by.append(signature(slip.signature, slip.signed_name));
-    by.append(element('p', '', (slip.how === 'Typed' ? 'Signed by typing their name, ' : 'Signed on the website, ') + dateTime(slip.signed_at)
-      + (slip.erased_on ? '. The drawing was deleted on ' + dateTime(slip.erased_on) + '.' : '')));
-    body.append(facts, promise, by);
-    acts.append(button('t-Button t-Button--hot', 'Print slip', () => {
-      const paper = element('article', 'stso-paper');
-      paper.append(element('h1', '', 'Sam Tet Symphony Orchestra: instrument loan ' + loanId), ...[...body.children].map(node => node.cloneNode(true)));
-      printSheet([paper]);
-    }));
   }
 
   // ---------- The label scanner (docs/SCANNER.md) ----------
@@ -549,7 +544,7 @@
       const { openScanner } = await import(new URL('stso-scan.js', here).href);
       // The phone's Back button closes the scanner, as it does Student logins.
       const onBack = () => { if (location.hash !== SCAN_HASH) scanner?.close?.(); };
-      scanner = openScanner({ element, button, ask, dateTime, signedLine, printSheet, choose: (...task) => openTask(...task) }, () => {
+      scanner = openScanner({ element, button, ask, dateTime, signedLine, printReport, choose: (...task) => openTask(...task) }, () => {
         scanner = null;
         window.removeEventListener('popstate', onBack);
         root.classList.remove('stso-modal-open');

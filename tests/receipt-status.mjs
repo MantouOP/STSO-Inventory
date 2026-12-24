@@ -26,12 +26,13 @@ test('one transfer per request, including correction and refresh', async (t) => 
     createElement: () => canvas,
     querySelector: () => ({ focus() {} })
   };
+  globalThis.location = { hash: '#/my-request' };
   globalThis.Image = class {
     width = 100;
     height = 200;
     set src(value) { queueMicrotask(() => this.onload()); }
   };
-  t.after(() => { delete globalThis.document; delete globalThis.Image; session.clear(); });
+  t.after(() => { delete globalThis.document; delete globalThis.location; delete globalThis.Image; session.clear(); });
 
   session.save({ token: TOKEN, until: Date.now() + 3600e3, remember: false, me: base.me });
 

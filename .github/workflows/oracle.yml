@@ -6,9 +6,9 @@ name: Database tests
 
 on:
   push:
-    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', '.github/workflows/oracle.yml']
+    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
   pull_request:
-    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', '.github/workflows/oracle.yml']
+    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
   workflow_dispatch:
 
 permissions:

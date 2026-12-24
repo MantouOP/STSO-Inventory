@@ -371,7 +371,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         -- 2. instruments to hand over
         add('<section class="todo-sec" id="todo-handover"><h2 class="todo-h">Instruments to hand over '
             || '<span class="todo-n' || CASE WHEN v_handover > 0 THEN ' is-due' END || '">' || v_handover || '</span></h2>'
-            || '<p class="todo-hint">Approved and waiting to be collected. Press Handed over when the member takes the instrument. If they did not sign on the website, have them sign the paper slip first.</p>');
+            || '<p class="todo-hint">Approved and waiting to be collected. Press Handed over when the member takes the instrument. If a signature is missing, have them sign the printed slip first.</p>');
         IF v_handover = 0 THEN
             add('<p class="todo-empty">Nothing to hand over.</p>');
         END IF;

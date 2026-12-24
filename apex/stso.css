@@ -649,25 +649,12 @@ html { scroll-padding-top: 6.5rem; }
 }
 @media print { .todo .t-Button, .todo-panel, .todo-who.is-choose { display: none; } }
 
-/* The signature a student gave on the website, on the cards and in the signed slip */
-.stso-signed { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .875rem; margin-top: .75rem; color: var(--stso-text); font-size: .9rem; line-height: 1.45; }
+/* Who signed for a loan, on the cards and in the scanner. The slip itself is drawn by stso-slip.js. */
+.stso-signed { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .875rem; margin-top: .75rem; color: var(--stso-text); font-size: .9rem; line-height: 1.45; }
+.stso-signed-words { max-width: 34rem; display: grid; gap: .25rem; min-width: 0; overflow-wrap: anywhere; }
 .stso-signed p { margin: 0; }
-.stso-signed p b { display: block; }
+.stso-signed .is-missing { padding: .5rem .75rem; border-radius: 8px; background: var(--ut-palette-warning-shade); color: var(--ut-palette-warning-text); }
 .stso-ink { width: 132px; height: auto; border-bottom: 2px solid var(--stso-border); fill: none; stroke: var(--stso-accent-ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-.stso-signed.is-large { display: grid; justify-items: start; }
-.stso-signed.is-large .stso-ink { width: min(100%, 320px); stroke-width: 5; }
-.stso-unsigned { margin: .75rem 0 0; color: var(--ut-palette-warning-text); font-size: .9rem; line-height: 1.45; }
-.stso-agreement { width: min(640px, 94vw); font: 500 1rem/1.5 var(--a-base-font-family); }
-.stso-agreement-body { display: grid; gap: 14px; margin: 10px 0 18px; }
-/* Close and Print stay in view while the slip scrolls behind them. */
-.stso-agreement > .todo-acts { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 14px 20px; border-top: 1px solid var(--stso-rule); background: var(--stso-surface); }
-.stso-facts { display: grid; gap: 6px; margin: 0; }
-.stso-facts div { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 10px; padding-top: 6px; border-top: 1px solid var(--stso-rule); }
-.stso-facts dt { color: var(--stso-muted); }
-.stso-facts dd { margin: 0; font-weight: 700; }
-.stso-promise { display: grid; justify-items: start; gap: 8px; }
-.stso-promise h4 { margin: 4px 0 0; font: 800 1.1rem/1.3 var(--stso-display); }
-.stso-promise ol { display: grid; gap: 6px; margin: 0; padding-left: 1.4em; }
 
 /* The scanner and Student logins (openScan, openStudentLogins in stso-teachers.js).
    Each is one modal over the home page. Sizes are in rem so Larger Text scales them. */
@@ -1085,13 +1072,12 @@ html.stso-modal-open { overflow: hidden; }
   .stso-slip-rows div:last-child { grid-template-columns: 1fr; gap: .5mm; }
   .stso-slip-code { font: 700 22pt/1.1 "Courier New", Courier, monospace; letter-spacing: 2pt; }
   .stso-slip-expiry { margin-top: auto !important; font-weight: 700; }
-  /* A signed slip or a stock report, one to a page */
-  .stso-paper { width: 100%; color: #000; font: 11pt/1.45 Arial, Helvetica, sans-serif; --stso-text: #000; --stso-muted: #000; --stso-rule: #999; --stso-border: #000; --stso-accent-ink: #000; --stso-surface: #fff; --ut-palette-warning-shade: #fff; --ut-palette-warning-text: #000; }
-  .stso-paper :is(h1, h3, h4) { margin: 0 0 3mm; font-family: inherit; font-stretch: normal; letter-spacing: 0; }
-  .stso-paper h1 { font-size: 15pt; }
-  .stso-paper :is(p, dl, ol, ul, table, section) { margin-bottom: 4mm; }
-  .stso-paper button { display: none; }
-  .stso-paper .stso-found { display: block; padding: 0; border: 0; }
+  /* A report on STSO's letterhead (printReport): stso-slip.js brings the paper and the letterhead */
+  .stso-paper { --stso-text: #000; --stso-muted: #000; --stso-rule: #999; --stso-border: #000; --stso-accent-ink: #000; --stso-surface: #fff; }
+  .stso-paper .stso-found { display: grid; gap: 1.2em; padding: 0; border: 0; color: #000; }
+  .stso-paper .stso-report :is(h3, h4) { font: 800 1.3em/1.25 inherit; font-size: 1.3em; font-weight: 800; }
+  .stso-paper .stso-report h3 { font-size: 1.9em; }
+  .stso-paper .stso-report :is(p, dt, dd, th, td, caption) { font-size: 1em; line-height: 1.4; }
   .stso-paper tr { break-inside: avoid; }
 }
 

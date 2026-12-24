@@ -213,14 +213,40 @@ BEGIN
     zt.show('me/signature');
     zt.same('the student sees the signature again', zt.val('$.signature'), zt.ink);
     zt.same('and the instrument on the slip', zt.val('$.items[0].instrument_code'), zt.code);
+    zt.same('nobody has decided yet', zt.val('$.status') || zt.val('$.decided_by') || zt.val('$.decision_date'), 'Pending');
 
     zt.field('token', zt.tok);
     zt.post('me/data', 200);
+    zt.show('me/data');
     zt.same('the request is in My request', zt.val('$.requests[0].status'), 'Pending');
+    zt.same('and a parent or guardian still has to sign', zt.val('$.requests[0].needs_parent'), '1');
 
     zt.field('loan_id', zt.loan);
     zt.post('me/signature', 401);
     zt.yes('signed out: no signature', INSTR(zt.j, zt.ink) = 0);
+
+    FOR k IN 1 .. 3 LOOP   -- without the tick, then as it should be, then again
+        zt.field('token', zt.tok);
+        zt.field('loan_id', zt.loan);
+        zt.field('terms', stso_sign.c_terms);
+        zt.field('parent_name', 'Raj Kumar a/l Suppiah');
+        zt.field('parent_relation', 'Father');
+        zt.field('parent_signature', zt.ink);
+        IF k > 1 THEN zt.field('parent_agree', '1'); END IF;
+        zt.post('me/parent-signature', CASE k WHEN 2 THEN 200 ELSE 400 END);
+        IF k = 2 THEN zt.show('me/parent-signature'); END IF;
+        zt.same('  with this message', zt.val('$.message'), CASE k WHEN 1 THEN 'The parent or guardian has to tick their box too.'
+                                                                   WHEN 3 THEN 'A parent or guardian has already signed this request.' END);
+    END LOOP;
+    zt.field('token', zt.tok);
+    zt.post('me/data', 200);
+    zt.same('now nobody has to sign any more', zt.val('$.requests[0].loan_id') || ' ' || zt.val('$.requests[0].needs_parent'), zt.loan || ' ');
+    zt.field('token', zt.tok);
+    zt.field('loan_id', zt.loan);
+    zt.post('me/signature', 200);
+    zt.show('me/signature');
+    zt.same('and the parent is on the slip', zt.val('$.parent_name') || ', ' || zt.val('$.parent_relation') || ', ' || zt.val('$.parent_signature'),
+            'Raj Kumar a/l Suppiah, Father, ' || zt.ink);
 EXCEPTION
     WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
 END;
@@ -232,6 +258,7 @@ BEGIN
     zt.show('sign_list');
     zt.same('one signed request is waiting', zt.val('$.items.size()'), '1');
     zt.same('with its drawing', zt.val('$.items[0].signature'), zt.ink);
+    zt.same('and who signed as the parent', zt.val('$.items[0].parent_name') || ', ' || zt.val('$.items[0].parent_relation') || ', ' || zt.val('$.items[0].adult'), 'Raj Kumar a/l Suppiah, Father, 0');
     zt.ajax('sign_view', zt.loan);
     zt.show('sign_view');
     zt.same('the slip has the class', zt.val('$.class_name'), '4 Amanah');
@@ -242,7 +269,12 @@ BEGIN
     UPDATE loan SET due_date = LAST_DAY(ADD_MONTHS(due_date, -1)) WHERE loan_id = zt.loan;
     COMMIT;
     zt.ajax('sign_view', '11');
-    zt.same('a request without a signature', zt.val('$.message'), 'This request was not signed on the website.');
+    zt.show('sign_view');
+    zt.same('a request that was not signed on the website: the slip to sign by hand, with the agreement of now',
+            zt.val('$.ok') || ', ' || zt.val('$.signed_at') || zt.val('$.signature') || zt.val('$.terms.version'), 'true, ' || stso_sign.c_terms);
+    zt.yes('with its instruments, their prices and the fee', zt.val('$.items[0].price_rm') > 0 AND zt.val('$.fee_rm') > 0 AND zt.val('$.name') IS NOT NULL);
+    zt.ajax('sign_view', '999999');
+    zt.same('a request that does not exist', zt.val('$.message'), 'That request no longer exists. Refresh the list.');
     zt.ajax('store_find', NULL, LOWER(zt.code));
     zt.show('store_find waiting');
     zt.same('the scanner says somebody asked for it', zt.val('$.item.state') || ', ' || zt.val('$.item.asked[0].name'), 'waiting, Priya a/p Raj Kumar');
@@ -274,12 +306,19 @@ BEGIN
     zt.ajax('paid', zt.loan);
     zt.same('cash waits while a receipt does', zt.val('$.message'), 'Review the submitted DuitNow receipt first.');
     zt.ajax('proof_list');
+    zt.show('proof_list');
     zt.same('the receipt is in the list', zt.val('$.items[0].loan_id') || ', ' || zt.val('$.items[0].status'), zt.loan || ', Submitted');
     zt.ajax('proof_image', zt.loan, zt.val('$.items[0].proof_id'), zt.val('$.items[0].revision'));
     zt.same('the picture comes back as it was sent', zt.val('$.image'), v_receipt);
     zt.ajax('proof_list');
     zt.ajax('proof_verify', zt.loan, zt.val('$.items[0].proof_id'), zt.val('$.items[0].revision'));
     zt.same('the teacher verifies it', zt.val('$.ok'), 'true');
+    zt.ajax('proof_list');
+    zt.show('proof_list');
+    zt.ajax('sign_view', zt.loan);
+    zt.show('sign_view');
+    zt.same('the slip says who approved it, and that the fee is paid', zt.val('$.decided_by') || ', RM' || zt.val('$.fee_rm') || ', ' || zt.val('$.paid_date'),
+            'Tan Mei Ling, RM10, ' || TO_CHAR(stso_auth.now_myt, 'YYYY-MM-DD'));
     SELECT COUNT(*) INTO v_n FROM payment WHERE loan_id = zt.loan;
     zt.same('the fee is paid', v_n, 1);
     zt.ajax('paid', zt.loan);
@@ -306,6 +345,8 @@ EXCEPTION
 END;
 /
 
+DECLARE
+    v_loan VARCHAR2(20);
 BEGIN
     zt.part('Another student');
     zt.student(4, 'zt.haziq@moe-dl.edu.my');
@@ -313,6 +354,31 @@ BEGIN
     zt.field('loan_id', zt.loan);
     zt.post('me/signature', 404);
     zt.yes('gets nothing of the slip', INSTR(zt.j, 'Priya') = 0 AND INSTR(zt.j, zt.ink) = 0);
+
+    -- He asks for one himself, with his mother next to him, and is turned down.
+    zt.field('token', zt.tok);
+    zt.field('codes', 'Trumpet-3');
+    zt.field('due_month', TO_CHAR(ADD_MONTHS(stso_auth.now_myt, 2), 'YYYY-MM'));
+    zt.field('terms', stso_sign.c_terms);
+    zt.field('agree', '1');
+    zt.field('typed_name', 'Muhammad Haziq bin Rahman');
+    zt.field('parent', 'now');
+    zt.field('parent_name', 'Aminah binti Yusof');
+    zt.field('parent_relation', 'Mother');
+    zt.field('parent_signature', zt.ink);
+    zt.field('parent_agree', '1');
+    zt.post('me/request', 201);
+    v_loan := zt.val('$.loan_id');
+    zt.ajax('sign_view', v_loan);
+    zt.show('sign_view');
+    zt.same('both signatures are on the slip', zt.val('$.how') || ', ' || zt.val('$.parent_how') || ', ' || zt.val('$.parent_name'), 'Typed, Drawn, Aminah binti Yusof');
+    zt.ajax('reject', v_loan, NULL, 'Return the first one first');
+    zt.same('the teacher turns it down', zt.val('$.ok'), 'true');
+    zt.field('token', zt.tok);
+    zt.field('loan_id', v_loan);
+    zt.post('me/signature', 200);
+    zt.same('the slip says so', zt.val('$.status') || ', ' || zt.val('$.decided_by'), 'Rejected, Tan Mei Ling');
+
     zt.field('token', zt.tok);
     zt.post('auth/logout', 200);
     zt.field('token', zt.tok);

@@ -47,6 +47,7 @@ DECLARE
     v      VARCHAR2(4000);
     j      CLOB;
     a      loan_agreement%ROWTYPE;
+    g      loan_agreement_parent%ROWTYPE;
     r      damage_report%ROWTYPE;
     i      instrument%ROWTYPE;
     s      stock_check_item%ROWTYPE;
@@ -112,6 +113,8 @@ DECLARE
         INSERT INTO loan_item (loan_id, instrument_code) VALUES (l, c);
         INSERT INTO loan_agreement (loan_id, terms_version, signed_name, signed_at, signed_how, signature_path, due_date, fee_rm)
         VALUES (l, stso_sign.c_terms, 'Priya a/p Raj Kumar', p_back - 40, 'Drawn', ink, LAST_DAY(p_back), 10);
+        INSERT INTO loan_agreement_parent (loan_id, full_name, relation, signed_at, signed_how, signature_path)
+        VALUES (l, 'Raj Kumar a/l Suppiah', 'Father', p_back - 40, 'Drawn', ink);
         UPDATE loan SET status = 'Approved', teacher_id = tea, decision_date = p_back - 39 WHERE loan_id = l;
         UPDATE loan_item SET borrow_date = p_back - 38, borrow_sign = 'Priya a/p Raj Kumar' WHERE loan_id = l;
         UPDATE loan_item SET return_date = p_back, return_sign = 'Test' WHERE loan_id = l;
@@ -206,12 +209,12 @@ BEGIN
                END IF;
            END;~');
 
-    expect_ok('S02 a signed request keeps the slip as the student saw it, also when a price changes later',
+    expect_ok('S02 a signed request keeps the slip as the student saw it, also when a price or a condition changes later',
         c_decl || q'~BEGIN
                c  := free_code;
                c2 := free_code(c);
                ask(c || ',' || c2);
-               UPDATE instrument SET price_rm = price_rm + 100 WHERE instrument_code = c;
+               UPDATE instrument SET price_rm = price_rm + 100, condition_grade = 'Fair' WHERE instrument_code = c;
                SELECT * INTO a FROM loan_agreement WHERE loan_id = l;
                IF a.terms_version <> stso_sign.c_terms OR a.signed_name <> 'Priya a/p Raj Kumar' OR a.signed_how <> 'Drawn'
                   OR a.signature_path <> ink OR a.erased_on IS NOT NULL OR ABS(a.signed_at - stso_auth.now_myt) > 2/1440 THEN
@@ -226,6 +229,8 @@ BEGIN
                  FROM loan_agreement_item x JOIN instrument p ON p.instrument_code = x.instrument_code
                 WHERE x.loan_id = l;
                IF n <> 2 OR n2 <> 2 THEN fail('wrong instruments or prices: ' || n || ' ' || n2); END IF;
+               SELECT COUNT(*) INTO n FROM loan_agreement_item WHERE loan_id = l AND condition_grade = 'Good';
+               IF n <> 2 THEN fail('the condition of that day is lost'); END IF;
                SELECT COUNT(*) INTO n FROM loan WHERE loan_id = l AND member_id = 8 AND status = 'Pending';
                IF n <> 1 THEN fail('the request itself is missing'); END IF;
            END;~');
@@ -241,7 +246,7 @@ BEGIN
                END IF;
            END;~');
 
-    expect_ok('S04 without the promise, the tick or a signature nothing is sent',
+    expect_ok('S04 without the agreement, the tick or a signature nothing is sent',
         c_decl || q'~
                PROCEDURE no (p_terms VARCHAR2, p_agree VARCHAR2, p_drawn VARCHAR2, p_typed VARCHAR2, p_says VARCHAR2) IS
                BEGIN
@@ -281,8 +286,11 @@ BEGIN
     expect_ok('S06 withdrawing a request deletes its slip',
         c_decl || q'~BEGIN
                ask(free_code);
+               stso_sign.sign_as_parent(l, stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'Father', ink, '1', err);
+               IF err IS NOT NULL THEN fail(err); END IF;
                DELETE FROM loan WHERE loan_id = l;
                SELECT (SELECT COUNT(*) FROM loan_agreement WHERE loan_id = l)
+                    + (SELECT COUNT(*) FROM loan_agreement_parent WHERE loan_id = l)
                     + (SELECT COUNT(*) FROM loan_agreement_item WHERE loan_id = l) INTO n FROM dual;
                IF n <> 0 THEN fail('the slip is still there'); END IF;
            END;~');
@@ -293,17 +301,20 @@ BEGIN
                UPDATE loan_agreement SET signature_path = NULL WHERE loan_id = l;
            END;~');
 
-    expect_ok('S08 a drawing is deleted 90 days after the loan is over, not sooner; the rest of the slip stays',
+    expect_ok('S08 the drawings are deleted 90 days after the loan is over, not sooner; the rest of the slip stays',
         c_decl || q'~
                FUNCTION drawing (p_loan NUMBER) RETURN VARCHAR2 IS
                    v_state VARCHAR2(40);
                BEGIN
-                   SELECT CASE WHEN signature_path IS NOT NULL THEN 'kept' WHEN erased_on = today THEN 'deleted' END
-                     INTO v_state FROM loan_agreement WHERE loan_id = p_loan;
+                   SELECT CASE WHEN x.signature_path IS NOT NULL AND (p.loan_id IS NULL OR p.signature_path IS NOT NULL) THEN 'kept'
+                               WHEN x.erased_on = today AND (p.loan_id IS NULL OR (p.erased_on = today AND p.signature_path IS NULL)) THEN 'deleted'
+                               ELSE 'only one of the two' END
+                     INTO v_state FROM loan_agreement x LEFT JOIN loan_agreement_parent p ON p.loan_id = x.loan_id
+                    WHERE x.loan_id = p_loan;
                    RETURN v_state;
                END drawing;
            BEGIN
-               IF stso_sign.c_keep_days <> 90 THEN fail('the promise on the website says 90 days'); END IF;
+               IF stso_sign.c_keep_days <> 90 THEN fail('the agreement says 90 days'); END IF;
                old_loan(today - 91); n  := l;
                old_loan(today - 90); n2 := l;
                INSERT INTO loan (member_id, request_date, due_date) VALUES (8, today - 100, LAST_DAY(today)) RETURNING loan_id INTO l2;
@@ -332,12 +343,24 @@ BEGIN
                       || ' ' || JSON_VALUE(j, '$.due_date') INTO v FROM dual;
                IF NVL(v, '-') <> c || ' Drawn true ' || TO_CHAR(d, 'YYYY-MM-DD') THEN fail('slip: ' || v); END IF;
                SELECT JSON_VALUE(j, '$.terms.en' RETURNING VARCHAR2(4000)) INTO v FROM dual;
-               IF NVL(v, '-') NOT LIKE '%If it is damaged or lost, I must pay for it%' THEN fail('promise: ' || v); END IF;
+               IF NVL(v, '-') NOT LIKE '%The borrower MUST pay the cost of repair%' THEN fail('agreement: ' || v); END IF;
+               SELECT JSON_VALUE(j, '$.name') || ', ' || JSON_VALUE(j, '$.class_name') || ', ' || JSON_VALUE(j, '$.status') || ', ' || JSON_VALUE(j, '$.changed')
+                      || ', ' || JSON_VALUE(j, '$.items[0].condition') || ', ' || JSON_VALUE(j, '$.request_date') INTO v FROM dual;
+               IF v <> 'Priya a/p Raj Kumar, 4 Amanah, Pending, false, Good, ' || TO_CHAR(today, 'YYYY-MM-DD') THEN fail('the rest of the slip: ' || v); END IF;
+               SELECT JSON_VALUE(j, '$.adult') || JSON_VALUE(j, '$.parent_name') || JSON_VALUE(j, '$.parent_signed_at') INTO v FROM dual;
+               IF NVL(v, '-') <> 'false' THEN fail('nobody has signed as the parent yet: ' || v); END IF;
+               stso_sign.sign_as_parent(l, stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'Father', ink, '1', err);
+               st := stso_sign.api_signature(tok, TO_CHAR(l));
+               j := last_json;
+               SELECT JSON_VALUE(j, '$.parent_name') || ', ' || JSON_VALUE(j, '$.parent_relation') || ', ' || JSON_VALUE(j, '$.parent_how') || ', '
+                      || SUBSTR(JSON_VALUE(j, '$.parent_signed_at'), 1, 10) || ', ' || JSON_VALUE(j, '$.parent_signature' RETURNING VARCHAR2(4000)) INTO v FROM dual;
+               IF NVL(v, '-') <> 'Raj Kumar a/l Suppiah, Father, Drawn, ' || TO_CHAR(today, 'YYYY-MM-DD') || ', ' || ink THEN fail('the parent on the slip: ' || v); END IF;
 
                sign_in(4, 'zt.haziq@moe-dl.edu.my');
                st := stso_sign.api_signature(tok, TO_CHAR(l));
                j := last_json;
                IF st <> 404 OR INSTR(j, 'Priya') > 0 OR INSTR(j, ink) > 0 THEN fail('another student got ' || st); END IF;
+               IF stso_sign.api_parent(tok, TO_CHAR(l), stso_sign.c_terms, 'Raj Kumar', 'Father', ink, '1') <> 404 THEN fail('another student can sign as the parent'); END IF;
                IF stso_sign.api_signature(tok, 'x'' OR 1=1 --') <> 404 OR stso_sign.api_signature(tok, NULL) <> 404 THEN
                    fail('a made-up number');
                END IF;
@@ -347,11 +370,13 @@ BEGIN
         c_decl || q'~BEGIN
                ask(free_code);
                IF stso_sign.api_signature(RPAD('A', 64, 'B'), TO_CHAR(l)) <> 401
+                  OR stso_sign.api_parent(RPAD('A', 64, 'B'), TO_CHAR(l), stso_sign.c_terms, 'Raj Kumar', 'Father', ink, '1') <> 401
                   OR stso_sign.api_request(NULL, free_code, mon, NULL, stso_sign.c_terms, '1', ink, NULL) <> 401 THEN
                    fail('a made-up token was accepted');
                END IF;
                sign_in(8, 'zt.priya@moe-dl.edu.my', TRUE);
                IF stso_sign.api_signature(tok, TO_CHAR(l)) <> 403
+                  OR stso_sign.api_parent(tok, TO_CHAR(l), stso_sign.c_terms, 'Raj Kumar', 'Father', ink, '1') <> 403
                   OR stso_sign.api_request(tok, free_code, mon, NULL, stso_sign.c_terms, '1', ink, NULL) <> 403 THEN
                    fail('the temporary password is enough');
                END IF;
@@ -360,11 +385,97 @@ BEGIN
                IF NVL(v, '-') <> 'true' THEN fail('must_change is missing'); END IF;
            END;~');
 
-    expect_ok('S11 the promise is here in English and in Malay, 5 lines each',
+    expect_ok('S11 the agreement is here in English and in Malay, with the same clauses',
         c_decl || q'~BEGIN
                SELECT REGEXP_COUNT(text_en, CHR(10)), REGEXP_COUNT(text_ms, CHR(10)) INTO n, n2
                  FROM loan_terms WHERE terms_version = stso_sign.c_terms;
-               IF n <> 4 OR n2 <> 4 THEN fail('lines: ' || (n + 1) || ' and ' || (n2 + 1)); END IF;
+               IF n < 5 OR n2 <> n THEN fail('clauses: ' || n || ' and ' || n2); END IF;
+               -- after the introduction every line is "Heading: text"
+               SELECT REGEXP_COUNT(text_en, CHR(10) || '[^:' || CHR(10) || ']{3,40}: '),
+                      REGEXP_COUNT(text_ms, CHR(10) || '[^:' || CHR(10) || ']{3,40}: ') INTO k, k2
+                 FROM loan_terms WHERE terms_version = stso_sign.c_terms;
+               IF k <> n OR k2 <> n THEN fail('headings: ' || k || ' and ' || k2 || ' of ' || n); END IF;
+           END;~');
+
+    expect_ok('S12 a parent or guardian signs on the same screen, drawn or typed; a student of 18 says so instead',
+        c_decl || q'~BEGIN
+               DELETE FROM loan WHERE member_id = 8 AND status = 'Pending';
+               stso_sign.sign_request(8, free_code, mon, NULL, stso_sign.c_terms, '1', ink, NULL, l, d, err,
+                                      'now', '  Raj  Kumar a/l Suppiah ', 'Father', ink, '1');
+               IF err IS NOT NULL THEN fail(err); END IF;
+               SELECT * INTO g FROM loan_agreement_parent WHERE loan_id = l;
+               IF g.full_name <> 'Raj Kumar a/l Suppiah' OR g.relation <> 'Father' OR g.signed_how <> 'Drawn' OR g.signature_path <> ink
+                  OR g.erased_on IS NOT NULL OR ABS(g.signed_at - stso_auth.now_myt) > 2/1440 THEN
+                   fail('kept as ' || g.full_name || ', ' || g.relation || ', ' || g.signed_how);
+               END IF;
+
+               DELETE FROM loan WHERE loan_id = l;
+               stso_sign.sign_request(8, free_code, mon, NULL, stso_sign.c_terms, '1', ink, NULL, l, d, err,
+                                      'now', 'Meena a/p Gopal', 'Guardian', NULL, '1');
+               IF err IS NOT NULL THEN fail(err); END IF;
+               SELECT * INTO g FROM loan_agreement_parent WHERE loan_id = l;
+               IF g.signed_how <> 'Typed' OR g.signature_path IS NOT NULL THEN fail('typed, kept as ' || g.signed_how); END IF;
+
+               DELETE FROM loan WHERE loan_id = l;
+               stso_sign.sign_request(8, free_code, mon, NULL, stso_sign.c_terms, '1', ink, NULL, l, d, err, 'adult');
+               IF err IS NOT NULL THEN fail(err); END IF;
+               SELECT * INTO a FROM loan_agreement WHERE loan_id = l;
+               SELECT COUNT(*) INTO n FROM loan_agreement_parent WHERE loan_id = l;
+               IF a.adult <> 'Y' OR n <> 0 THEN fail('18 or older, kept as ' || a.adult || ' with ' || n || ' parents'); END IF;
+           END;~');
+
+    expect_ok('S13 when something is wrong with the part of the parent, nothing is sent',
+        c_decl || q'~
+               PROCEDURE no (p_choice VARCHAR2, p_name VARCHAR2, p_relation VARCHAR2, p_drawn VARCHAR2, p_agree VARCHAR2, p_says VARCHAR2) IS
+               BEGIN
+                   stso_sign.sign_request(8, free_code, mon, NULL, stso_sign.c_terms, '1', ink, NULL, l, d, err,
+                                          p_choice, p_name, p_relation, p_drawn, p_agree);
+                   IF err IS NULL OR err NOT LIKE p_says OR l IS NOT NULL THEN fail('expected ' || p_says || ' got ' || err); END IF;
+                   SELECT COUNT(*) INTO n FROM loan WHERE member_id = 8 AND status = 'Pending';
+                   IF n <> 0 THEN fail('a request was stored: ' || p_says); END IF;
+               END no;
+           BEGIN
+               DELETE FROM loan WHERE member_id = 8 AND status = 'Pending';
+               no('now', NULL,                     'Father', ink,      '1',  'Type the full name%');
+               no('now', ' R ',                    'Father', ink,      '1',  'Type the full name%');
+               no('now', '012-345 6789',           'Father', ink,      '1',  'Type the full name%');
+               no('now', RPAD('Raj', 81, 'j'),     'Father', ink,      '1',  'Type the full name%');
+               no('now', '<b>Raj Kumar</b>',       'Father', ink,      '1',  'Type the full name%');
+               no('now', 'priya  A/P RAJ kumar',   'Mother', ink,      '1',  '%not your own.');
+               no('now', 'Raj Kumar a/l Suppiah',  'Friend', ink,      '1',  'Choose mother, father or guardian.');
+               no('now', 'Raj Kumar a/l Suppiah',  NULL,     ink,      '1',  'Choose mother, father or guardian.');
+               no('now', 'Raj Kumar a/l Suppiah',  'Father', 'M10 10', '1',  'That does not look like a signature%');
+               no('now', 'Raj Kumar a/l Suppiah',  'Father', ink,      NULL, 'The parent or guardian has to tick%');
+               no('soon', NULL, NULL, NULL, NULL, 'Choose if a parent or guardian signs%');
+           END;~');
+
+    expect_ok('S14 a parent signs later: under the same words, once, and only while the request is open',
+        c_decl || q'~
+               PROCEDURE no (p_terms VARCHAR2, p_name VARCHAR2, p_says VARCHAR2) IS
+               BEGIN
+                   stso_sign.sign_as_parent(l, p_terms, p_name, 'Father', ink, '1', err);
+                   IF err IS NULL OR err NOT LIKE p_says THEN fail('expected ' || p_says || ' got ' || err); END IF;
+               END no;
+           BEGIN
+               ask(free_code);
+               no('2020-1', 'Raj Kumar a/l Suppiah', 'This page is out of date%');
+               no(NULL, 'Raj Kumar a/l Suppiah', 'This page is out of date%');
+               no(stso_sign.c_terms, 'Priya a/p Raj Kumar', '%not your own.');
+               SELECT COUNT(*) INTO n FROM loan_agreement_parent WHERE loan_id = l;
+               IF n <> 0 THEN fail('something was kept'); END IF;
+               stso_sign.sign_as_parent(l, stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'Father', NULL, '1', err);
+               IF err IS NOT NULL THEN fail(err); END IF;
+               no(stso_sign.c_terms, 'Somebody Else', 'A parent or guardian has already signed%');
+
+               ask(free_code);
+               SELECT MIN(teacher_id) INTO tea FROM teacher;
+               UPDATE loan SET status = 'Rejected', teacher_id = tea, decision_date = today WHERE loan_id = l;
+               no(stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'This request is over%');
+
+               INSERT INTO loan (member_id, request_date, due_date) VALUES (8, today, LAST_DAY(ADD_MONTHS(today, 2))) RETURNING loan_id INTO l;
+               no(stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'This request was not signed on the website%');
+               l := 999999;
+               no(stso_sign.c_terms, 'Raj Kumar a/l Suppiah', 'This request was not signed on the website%');
            END;~');
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || '--- Damage and repairs (stso_store, trg_damage_log) ---');

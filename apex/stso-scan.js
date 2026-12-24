@@ -663,7 +663,7 @@ export function openScanner(t, onClosed) {
       } catch { light.hidden = true; }
     });
     light.hidden = true;
-    const again = lbtn('Try the camera again', 'stso-cam-again', () => start());
+    const again = lbtn('Try the camera again', 'stso-cam-again', () => start(onText, 700));
     again.hidden = true;
     node.append(video, svg, words, light, again);
 
@@ -725,7 +725,8 @@ export function openScanner(t, onClosed) {
             : 'The camera did not start. Another app may be using it. Try again, or type the code below.', 'bad');
       again.hidden = !navigator.mediaDevices;
     }
-    async function start(then = onText) {
+    /** wait: how long "Starting the camera…" stays at least. A no that comes at once looks as if nothing was tried. */
+    async function start(then = onText, wait = 0) {
       onText = then;
       clearTimeout(rest);
       node.classList.remove('is-off', 'is-found');
@@ -734,12 +735,16 @@ export function openScanner(t, onClosed) {
       const mine = ++run;
       if (!stream) {
         say('Starting the camera…');
+        const seen = new Promise(done => setTimeout(done, wait));
         let got;
         try {
           got = await navigator.mediaDevices.getUserMedia({ audio: false,
             video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } });
         } catch (error) {
-          if (mine === run && open) fail(error);
+          await seen;
+          if (mine !== run || !open) return;
+          fail(error);
+          if (wait) again.focus();
           return;
         }
         if (!open || mine !== run) { got.getTracks().forEach(one => one.stop()); return; } // closed, or a code was typed, while the phone was asking
@@ -1119,12 +1124,10 @@ export function openScanner(t, onClosed) {
     }
     return row;
   }
-  /** The signature for this loan, when there is one. */
+  /** Who signed for this loan, with its slip behind a button. Stays empty when the database has no signatures. */
   function slip(loan) {
     const place = el('div', 'stso-found-slip');
-    ask('sign_view', { x02: String(loan.loan_id) }).then(signed => place.replaceChildren(t.signedLine(signed)), error => {
-      if (!error.missing && !error.network) place.replaceChildren(line('stso-unsigned', 'Not signed on the website. Have them sign the paper form first.'));
-    });
+    ask('sign_view', { x02: String(loan.loan_id) }).then(signed => place.replaceChildren(t.signedLine(signed, loan.loan_id, loan.borrow_date ? 'out' : 'handover')), () => {});
     return place;
   }
   function damageForm(item) {
@@ -1463,11 +1466,7 @@ export function openScanner(t, onClosed) {
     page.append(lost, table('By section', ['Section', 'Total', 'Found', 'Not found', 'Lent'], ['total', 'seen', 'missing', 'lent']),
       table('By condition', ['Section', 'Good', 'Fair', 'Damaged'], ['Good', 'Fair', 'Damaged']));
     const acts = el('div', 'stso-login-acts');
-    acts.append(lbtn('Print the report', 'is-hot', () => {
-      const paper = el('article', 'stso-paper');
-      paper.append(el('h1', '', 'Sam Tet Symphony Orchestra'), page.cloneNode(true));
-      t.printSheet([paper]);
-    }), lbtn('Back to stock checks', '', () => showCheck()));
+    acts.append(lbtn('Print the report', 'is-hot', () => t.printReport('Stock check, ' + day(done.finished_at), page.cloneNode(true))), lbtn('Back to stock checks', '', () => showCheck()));
     body.replaceChildren(page, acts);
     dlg.scrollTop = 0;
     if (message) say([message, 'ok']);

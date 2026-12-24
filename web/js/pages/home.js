@@ -37,7 +37,8 @@ function mine(store) {
   return `<section class="mine" aria-labelledby="mine-h">
     <h2 class="sr-only" id="mine-h">Your instruments and requests</h2>
     <ul class="mine-list">${items.map((it) => {
-      const [tone, text] = PLAIN[it.item_state];
+      const [tone, plain] = PLAIN[it.item_state];
+      const text = it.needs_parent ? `${it.item_state === 'Approved' ? 'Approved. ' : ''}A parent or guardian has to sign` : plain;
       return `<li><a class="mine-item tone-${tone}" href="#/my-request">
         <span class="tile-icon">${sectionIcon(it.section_name)}</span>
         <span class="mine-words"><b>${esc(it.instrument_code)}</b><span class="mine-state">${text}</span></span>

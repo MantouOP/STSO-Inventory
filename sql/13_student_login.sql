@@ -1210,6 +1210,7 @@ END;]'
         v_committee BOOLEAN := is_committee(p_member_id) = 'Y';
         v_cur       SYS_REFCURSOR;
         v_proofs    PLS_INTEGER;
+        v_parents   PLS_INTEGER;
         v_sql       VARCHAR2(4000);
         v_instr     NUMBER;
         v_avail     NUMBER;
@@ -1299,8 +1300,10 @@ END;]'
         APEX_JSON.WRITE('instruments', v_cur);
 
         -- This member's requests, as POST status returns them. payment_proof
-        -- (12_payment_proofs.sql) is optional, so this query is dynamic.
+        -- (12_payment_proofs.sql) and the signatures (15_loan_signature.sql) are
+        -- optional, so this query is dynamic.
         SELECT COUNT(*) INTO v_proofs FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
+        SELECT COUNT(*) INTO v_parents FROM user_tables WHERE table_name = 'LOAN_AGREEMENT_PARENT';
         v_sql := q'[
 SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
        r.section_name AS "section_name", r.brand AS "brand", r.status AS "status",
@@ -1322,6 +1325,15 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
                       ELSE q'[
        CAST(NULL AS VARCHAR2(12))  AS "proof_status",
        CAST(NULL AS VARCHAR2(200)) AS "proof_reject_reason"
+]'
+                 END
+              || CASE WHEN v_parents > 0 THEN q'[
+     , (SELECT 1 FROM loan_agreement a
+         WHERE a.loan_id = r.loan_id AND a.adult = 'N' AND r.status IN ('Pending', 'Approved') AND r.borrow_date IS NULL
+           AND NOT EXISTS (SELECT 1 FROM loan_agreement_parent g WHERE g.loan_id = a.loan_id)) AS "needs_parent"
+]'
+                      ELSE q'[
+     , CAST(NULL AS NUMBER) AS "needs_parent"
 ]'
                  END
               || q'[

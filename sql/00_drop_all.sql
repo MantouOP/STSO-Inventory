@@ -32,6 +32,7 @@ BEGIN
     drop_if_exists('DROP TABLE stock_check      PURGE');
     drop_if_exists('DROP TABLE damage_report    PURGE');
     drop_if_exists('DROP PACKAGE stso_sign');
+    drop_if_exists('DROP TABLE loan_agreement_parent PURGE');
     drop_if_exists('DROP TABLE loan_agreement_item PURGE');
     drop_if_exists('DROP TABLE loan_agreement      PURGE');
     drop_if_exists('DROP TABLE loan_terms          PURGE');
