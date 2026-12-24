@@ -191,18 +191,26 @@ export function loanSlip(s) {
 
 /**
  * The slip of a loan to another club: the instruments and the signatures, then the conditions
- * on a page of their own, so both can be printed on one sheet. More than 8 instruments get
- * pages in between. s is what club_slip answers (docs/CLUB_LOANS.md).
+ * on a page of their own, so both can be printed on one sheet. More instruments than fit on
+ * the front get pages in between. s is what club_slip answers (docs/CLUB_LOANS.md).
  */
 export function clubSlip(s) {
   const ref = `CLUB${s.club_loan_id}`;
   const top = topOf(ref);
-  const parts = [s.items.slice(0, 8)];
-  for (let at = 8; at < s.items.length; at += 18) parts.push(s.items.slice(at, at + 18));
+  const words = (i) => [i.section, i.brand, i.remark, i.serial_no && `no. siri ${i.serial_no}`].filter(Boolean).join(', ');
+  const parts = [[]];
+  let room = 29; // em left in the table: 8 instruments with two lines each, and 18 on the pages after it
+  for (const i of s.items) {
+    const lines = Math.max(i.code.length / 14, words(i).length / 21, (i.returned_to || '').length / 11);
+    const height = 0.9 + 1.35 * Math.ceil(lines);
+    if (height > room && parts.at(-1).length) { parts.push([]); room = 65; }
+    parts.at(-1).push(i);
+    room -= height;
+  }
   const last = parts.length + 1;
   const foot = (page) => el('footer.paper-foot', el('span', `${ref}, muka surat / page ${page} of ${last}`), el('span', `Syarat / conditions ${s.terms.version}. Dicetak / printed ${now()}`));
   const items = (own, sum) => table('is-club', [['Kod', 'Code'], ['Instrumen', 'Instrument'], ['Keadaan', 'Condition'], ['Harga', 'Price', 'num'], ['Dipulangkan pada', 'Returned on'], ['Keadaan', 'Condition'], ['Diterima oleh', 'Received by']],
-    own.map((i) => [el('b', i.code), [i.section, i.brand, i.remark, i.serial_no && `no. siri ${i.serial_no}`].filter(Boolean).join(', '), i.condition_out, [rm(i.price_rm), 'num'],
+    own.map((i) => [el('b', i.code), words(i), i.condition_out, [rm(i.price_rm), 'num'],
       when(i.returned_on), i.condition_in || '', i.returned_on ? el('span.paper-gloss', i.returned_to || '') : '']), sum);
   const total = s.items.reduce((sum, i) => sum + Number(i.price_rm), 0);
 

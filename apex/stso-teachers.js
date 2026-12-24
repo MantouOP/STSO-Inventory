@@ -825,7 +825,7 @@
       const kit = await import(new URL(file, here).href);
       const onBack = () => {
         if (location.hash === hash) return;
-        const top = document.querySelector('.paper-view, .stso-sign');
+        const top = document.querySelector('.paper-view[open], .stso-sign[open]');
         if (top) top.close(); // Only the window on top
         else if (!screen?.back?.()) { screen?.close?.(); return; } // or one step back inside the screen
         history.pushState({ stsoScreen: true }, '', hash);

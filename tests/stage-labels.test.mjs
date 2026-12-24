@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { seatPlan, byFamily, STAGE } from '../web/js/seating.js';
+import { staysText } from '../web/js/stagebox.js';
 import { perMonth } from '../web/js/chart.js';
 import { qrMatrix } from '../web/js/qr.js';
 import { labelUrl } from '../web/js/labels.js';
@@ -35,6 +36,14 @@ test('every instrument gets one seat, on the stage, and no two overlap', () => {
   }
   assert.deepEqual(byFamily(make(STORES[2])).map((g) => g.family), ['Strings', 'Percussion'], 'an unknown section still shows');
   assert.deepEqual(seatPlan([]).wedges, []);
+});
+
+test('what stays at school is said in one sentence', () => {
+  const say = (...names) => staysText(names.map((name) => ({ name })));
+  assert.equal(say('Double Bass', 'Percussion', 'Tuba'), 'Double basses, percussion and tubas stay at school');
+  assert.equal(say('Tuba'), 'Tubas stay at school');
+  assert.equal(say('Percussion'), 'Percussion stays at school');
+  assert.equal(say(), '');
 });
 
 test('months are counted across a year end, and empty months stay in', () => {
