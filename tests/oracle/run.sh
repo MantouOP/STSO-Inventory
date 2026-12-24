@@ -90,15 +90,18 @@ run sql/10_committee_tests.sql       "Committee tests" tests
 run sql/12_payment_proofs.sql        "DuitNow receipts"
 run sql/13_student_login.sql         "Student logins"
 run sql/14_login_tests.sql           "Login tests" tests
-run tests/oracle/before_tests.sql    "The page without 15 and 16" tests
+run tests/oracle/before_tests.sql    "The page without 15, 16 and 18" tests
 run sql/15_loan_signature.sql        "Signatures"
 run sql/16_store_checks.sql          "Damage and stock checks"
 run sql/17_sign_and_store_tests.sql  "Signature and stock check tests" tests
+run sql/18_club_loans.sql            "Loans to clubs"
+run sql/19_club_tests.sql            "Club loan tests" tests
+run sql/17_sign_and_store_tests.sql  "Signature and stock check tests, with 18" tests
 run tests/oracle/ajax_tests.sql      "Every button and every form" tests
 answers=$last
 
 echo "The migrations again, as when a new version comes out:"
-for f in 09_rest_api 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks; do
+for f in 09_rest_api 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks 18_club_loans; do
   run "sql/$f.sql" "Again"
 done
 run tests/oracle/rerun_tests.sql     "Nothing was lost" tests
@@ -108,13 +111,14 @@ run tests/oracle/leftover_tests.sql  "Nothing is left" tests
 
 echo "From the start again, with the production-size data of 11:"
 run run_all.sql                      "The graded design, 00 to 07" tests
-for f in 09_rest_api 11_prod_seed_data 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks; do
+for f in 09_rest_api 11_prod_seed_data 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks 18_club_loans; do
   run "sql/$f.sql" "With more data"
 done
 run sql/07_tests.sql                 "Tests" tests
 run sql/10_committee_tests.sql       "Committee tests" tests
 run sql/14_login_tests.sql           "Login tests" tests
 run sql/17_sign_and_store_tests.sql  "Signature and stock check tests" tests
+run sql/19_club_tests.sql            "Club loan tests" tests
 
 if command -v node >/dev/null; then
   node tests/oracle/shapes.mjs "$answers" || bad=$((bad + 1))

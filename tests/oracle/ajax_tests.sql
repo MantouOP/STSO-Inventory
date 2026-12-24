@@ -33,9 +33,10 @@ CREATE OR REPLACE PACKAGE zt AS
 
     -- One value of the last answer, for example $.items[0].loan_id
     FUNCTION  val  (p_path IN VARCHAR2) RETURN VARCHAR2;
-    -- A button of the teachers' page: x01 to x07
+    -- A button of the teachers' page: x01 to x09
     PROCEDURE ajax (p1 IN VARCHAR2, p2 IN VARCHAR2 DEFAULT NULL, p3 IN VARCHAR2 DEFAULT NULL, p4 IN VARCHAR2 DEFAULT NULL,
-                    p5 IN VARCHAR2 DEFAULT NULL, p6 IN VARCHAR2 DEFAULT NULL, p7 IN VARCHAR2 DEFAULT NULL);
+                    p5 IN VARCHAR2 DEFAULT NULL, p6 IN VARCHAR2 DEFAULT NULL, p7 IN VARCHAR2 DEFAULT NULL,
+                    p8 IN VARCHAR2 DEFAULT NULL, p9 IN VARCHAR2 DEFAULT NULL);
     -- One field of the next form, and sending it
     PROCEDURE field (p_name IN VARCHAR2, p_value IN VARCHAR2);
     PROCEDURE post  (p_route IN VARCHAR2, p_status IN PLS_INTEGER);
@@ -89,7 +90,8 @@ CREATE OR REPLACE PACKAGE BODY zt AS
     END keep;
 
     PROCEDURE ajax (p1 IN VARCHAR2, p2 IN VARCHAR2 DEFAULT NULL, p3 IN VARCHAR2 DEFAULT NULL, p4 IN VARCHAR2 DEFAULT NULL,
-                    p5 IN VARCHAR2 DEFAULT NULL, p6 IN VARCHAR2 DEFAULT NULL, p7 IN VARCHAR2 DEFAULT NULL) IS
+                    p5 IN VARCHAR2 DEFAULT NULL, p6 IN VARCHAR2 DEFAULT NULL, p7 IN VARCHAR2 DEFAULT NULL,
+                    p8 IN VARCHAR2 DEFAULT NULL, p9 IN VARCHAR2 DEFAULT NULL) IS
     BEGIN
         apex_application.g_x01 := p1;
         apex_application.g_x02 := p2;
@@ -98,6 +100,8 @@ CREATE OR REPLACE PACKAGE BODY zt AS
         apex_application.g_x05 := p5;
         apex_application.g_x06 := p6;
         apex_application.g_x07 := p7;
+        apex_application.g_x08 := p8;
+        apex_application.g_x09 := p9;
         apex_json.initialize_clob_output;
         stso_todo.ajax;
         j := apex_json.get_clob_output;
@@ -153,7 +157,8 @@ BEGIN
     apex_application.g_flow_id := 166554;
     apex_application.g_flow_step_id := 1;
     FOR r IN (SELECT COLUMN_VALUE AS job
-                FROM sys.odcivarchar2list('proof_list', 'login_list', 'sign_list', 'sign_view', 'sign_approve', 'sign_find', 'store_codes', 'store_find', 'store_check')) LOOP
+                FROM sys.odcivarchar2list('proof_list', 'login_list', 'sign_list', 'sign_view', 'sign_approve', 'sign_find', 'store_codes', 'store_find', 'store_check',
+                                         'club_now', 'club_list', 'club_free', 'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections')) LOOP
         stub_session.sign_out;
         zt.ajax(r.job);
         zt.yes(r.job || ' is refused when signed out', zt.val('$.ok') = 'false' AND INSTR(zt.j, 'items') = 0);
@@ -167,6 +172,8 @@ BEGIN
     zt.same('a job that does not exist', zt.val('$.message'), 'Unknown job.');
     zt.ajax('sign_nothing');
     zt.same('another job that does not exist', zt.val('$.message'), 'Unknown job.');
+    zt.ajax('club_nothing');
+    zt.same('a third', zt.val('$.message'), 'Unknown job.');
     zt.ajax('nothing');
     zt.same('and one of the To do list', zt.val('$.message'), 'Unknown job.');
 EXCEPTION
@@ -180,7 +187,8 @@ BEGIN
     zt.field('token', zt.tok);
     zt.post('me/data', 200);
     zt.same('me/data knows the name', zt.val('$.me.name'), 'Priya a/p Raj Kumar');
-    zt.yes('and does not say who holds what', INSTR(zt.j, '"holder"') = 0 AND INSTR(zt.j, '"loans"') = 0);
+    zt.yes('and does not say who holds what', INSTR(zt.j, '"holder"') = 0 AND INSTR(zt.j, '"loans"') = 0 AND INSTR(zt.j, '"club_items"') = 0);
+    zt.same('the site knows what stays at school', zt.val('$.school_only[0]') || ', ' || zt.val('$.school_only[1]') || ', ' || zt.val('$.school_only.size()'), 'Double Bass, Percussion, 2');
 
     SELECT MIN(i.instrument_code) INTO zt.code
       FROM instrument i
@@ -195,6 +203,15 @@ BEGIN
     zt.field('due_month', TO_CHAR(ADD_MONTHS(stso_auth.now_myt, 2), 'YYYY-MM'));
     zt.post('me/request', 400);
     zt.yes('an old page is told to refresh', zt.val('$.message') LIKE 'This page is out of date. Refresh it%');
+
+    zt.field('token', zt.tok);
+    zt.field('codes', 'Percussion-1');
+    zt.field('due_month', TO_CHAR(ADD_MONTHS(stso_auth.now_myt, 2), 'YYYY-MM'));
+    zt.field('terms', stso_sign.c_terms);
+    zt.field('agree', '1');
+    zt.field('signature', zt.ink);
+    zt.post('me/request', 400);
+    zt.same('one that stays at school', zt.val('$.message'), 'Percussion-1 stays at school. Percussion is not lent to students.');
 
     zt.field('token', zt.tok);
     zt.field('codes', zt.code);
@@ -553,6 +570,126 @@ EXCEPTION
 END;
 /
 
+DECLARE
+    v_today  DATE := TRUNC(stso_auth.now_myt);
+    v_until  DATE := TRUNC(stso_auth.now_myt) + 14;
+    v_form   VARCHAR2(4000);
+    v_club   NUMBER;
+    v_choir  NUMBER;
+    v_ids    VARCHAR2(200);
+    v_n      PLS_INTEGER;
+
+    FUNCTION day (p_day IN DATE) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN TO_CHAR(p_day, 'FMDD Mon YYYY', 'NLS_DATE_LANGUAGE=ENGLISH');
+    END day;
+BEGIN
+    zt.part('Loans to other clubs');
+    zt.ajax('club_list');
+    zt.show('club_list empty');
+    zt.same('nothing is out yet', zt.val('$.open.size()') || ' ' || zt.val('$.past.size()') || ' ' || zt.val('$.clubs.size()'), '0 0 0');
+    zt.same('percussion stays at school, violins do not', zt.val('$.sections[*]?(@.section == "Percussion").school_only')
+            || zt.val('$.sections[*]?(@.section == "Violin").school_only'), '10');
+    zt.ajax('club_free');
+    zt.show('club_free');
+    zt.yes('the timpani can be lent, the snare drum of a student cannot',
+           INSTR(zt.j, '"code":"Percussion-1"') > 0 AND INSTR(zt.j, 'Timpani 29 inch') > 0 AND INSTR(zt.j, '"code":"Percussion-2"') = 0);
+
+    v_form := '{"club":"Brass \"Band\"","person":"Chong Wai Ling","purpose":"Annual concert","from":"' || TO_CHAR(v_today, 'YYYY-MM-DD')
+           || '","until":"' || TO_CHAR(v_until, 'YYYY-MM-DD') || '"}';
+    zt.ajax('club_lend', NULL, 'Percussion-1,DoubleBass-2', zt.ink2);
+    zt.same('without the form', zt.val('$.message'), 'This page is out of date. Refresh it and try again.');
+    zt.ajax('club_lend', NULL, 'Percussion-1,DoubleBass-2', zt.ink2, NULL, NULL, NULL, 'club=Brass Band');
+    zt.same('or with something else', zt.val('$.message'), 'This page is out of date. Refresh it and try again.');
+    zt.ajax('club_lend', NULL, 'Percussion-1,DoubleBass-2', NULL, NULL, NULL, NULL, v_form);
+    zt.same('without a signature', zt.val('$.message'), 'Sign in the box first.');
+    zt.ajax('club_lend', NULL, 'Percussion-1,DoubleBass-2', zt.ink2, NULL, NULL, NULL, v_form, zt.ink);
+    zt.show('club_lend');
+    zt.same('lent', zt.val('$.message'), 'Lent to Brass "Band" until ' || day(v_until) || '.');
+    v_club := zt.val('$.club_loan_id');
+    zt.ajax('club_lend', NULL, 'Percussion-1', zt.ink2, NULL, NULL, NULL, v_form);
+    zt.same('not twice', zt.val('$.message'), 'Percussion-1 is already with Brass "Band".');
+
+    -- an account that is not on the Teachers list has to say who it is
+    stub_session.sign_in('SOMEBODY@EXAMPLE.COM');
+    v_form := '{"club":"Choir","person":"Ho Mei Fong","purpose":"Practice","from":"' || TO_CHAR(v_today - 20, 'YYYY-MM-DD')
+           || '","until":"' || TO_CHAR(v_today, 'YYYY-MM-DD') || '"}';
+    zt.ajax('club_lend', NULL, 'Viola-2', zt.ink2, NULL, NULL, NULL, v_form);
+    zt.same('a name is needed', zt.val('$.message'), 'Choose which teacher you are first.');
+    zt.ajax('club_lend', NULL, 'viola-2', NULL, '2', NULL, 'wong kah hoe', v_form);
+    zt.same('lent with a typed name', zt.val('$.ok'), 'true');
+    v_choir := zt.val('$.club_loan_id');
+    stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');
+    zt.ajax('club_now');
+    zt.show('club_now');
+    zt.same('the one that is due first comes first', zt.val('$.open[0].club') || ', ' || zt.val('$.open[1].club') || ', ' || zt.val('$.open[1].out_now'), 'Choir, Brass "Band", 2');
+
+    zt.ajax('club_slip', v_club);
+    zt.show('club_slip');
+    zt.same('the slip has both signatures', zt.val('$.signature') || ' ' || zt.val('$.person_signature') || ' ' || zt.val('$.lent_by') || ' ' || zt.val('$.how'),
+            zt.ink2 || ' ' || zt.ink || ' Tan Mei Ling Drawn');
+    zt.yes('and the conditions in both languages', zt.val('$.terms.version') = stso_clubs.c_terms AND LENGTH(zt.val('$.terms.en')) > 1000 AND LENGTH(zt.val('$.terms.ms')) > 1000);
+    zt.ajax('club_slip', v_choir);
+    zt.show('club_slip typed');
+    zt.same('or a typed name, and a place to sign on paper', zt.val('$.lent_by') || ' ' || zt.val('$.how') || ' ' || zt.val('$.signature') || zt.val('$.person_signature') || zt.val('$.person_signed'), 'Wong Kah Hoe Typed false');
+    zt.ajax('club_slip', '999999');
+    zt.same('a slip that is not there', zt.val('$.message'), 'That club loan is not there. Refresh the list.');
+
+    -- the rest of the teachers' page knows it too
+    zt.ajax('store_find', NULL, 'percussion-1');
+    zt.show('store_find club');
+    zt.same('the scanner says which club', zt.val('$.item.state') || ', ' || zt.val('$.item.club[0].club') || ', ' || zt.val('$.item.club[0].person') || ', '
+            || zt.val('$.item.club[0].club_loan_id') || ', ' || zt.val('$.item.school_only') || ', ' || zt.val('$.item.loan.size()'),
+            'club, Brass "Band", Chong Wai Ling, ' || v_club || ', true, 0');
+    INSERT INTO loan (member_id, due_date) VALUES (9, LAST_DAY(ADD_MONTHS(v_today, 2))) RETURNING loan_id INTO v_n;
+    INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_n, 'Viola-2');
+    COMMIT;
+    zt.j := stso_todo.render;
+    zt.yes('the To do list says why a request cannot be approved', INSTR(zt.j, 'Viola-2 is with Choir.') > 0);
+    zt.ajax('approve', v_n);
+    zt.same('and the database refuses it', zt.val('$.message'), 'Viola-2 is with Choir until ' || day(v_today) || '.');
+    zt.ajax('reject', v_n, NULL, 'The choir has it');
+    zt.same('rejected', zt.val('$.ok'), 'true');
+
+    zt.ajax('club_until', v_club, NULL, NULL, NULL, TO_CHAR(v_until + 7, 'YYYY-MM-DD'));
+    zt.show('club_until');
+    zt.same('a later date', zt.val('$.message'), 'Brass "Band" may keep them until ' || day(v_until + 7) || '.');
+    zt.ajax('club_until', v_club, NULL, NULL, NULL, 'soon');
+    zt.same('has to be a date', zt.val('$.message'), 'Choose a return date between today and a year from now.');
+
+    zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[]');
+    zt.same('nothing ticked', zt.val('$.message'), 'Tick the instruments that are back.');
+    zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[{"code":"DoubleBass-2","condition":"Good","note":""},{"code":"Percussion-1","condition":"Damaged","note":""}]');
+    zt.same('damage needs a note', zt.val('$.message'), 'Write what is wrong with Percussion-1.');
+    zt.ajax('club_now');
+    zt.same('and then nothing was saved', zt.val('$.open[1].out_now'), '2');
+    zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[{"code":"DoubleBass-2","condition":"Good","note":""}]');
+    zt.show('club_back');
+    zt.same('one is back', zt.val('$.message'), 'DoubleBass-2 is back from Brass "Band". Still out: 1.');
+    zt.ajax('club_back', v_club, NULL, NULL, NULL, NULL, NULL, '[{"code":"Percussion-1","condition":"Damaged","note":"Cracked \"rim\""}]');
+    zt.same('and the other', zt.val('$.message'), 'Percussion-1 is back from Brass "Band". That was everything.');
+    zt.ajax('store_find', NULL, 'Percussion-1');
+    zt.show('store_find after a club');
+    zt.same('the damage names the club, and no student', zt.val('$.item.state') || '; ' || zt.val('$.item.damage[0].what') || '; ' || zt.val('$.item.damage[0].last_with')
+            || '; ' || zt.val('$.item.history[0].name') || '; ' || zt.val('$.item.history[0].class_name'),
+            'damaged; Cracked "rim" (came back from Brass "Band"); ; Brass "Band"; Chong Wai Ling');
+
+    SELECT LISTAGG(section_id, ',') WITHIN GROUP (ORDER BY section_id) INTO v_ids FROM section WHERE section_name IN ('Percussion', 'Cello');
+    zt.ajax('club_sections', NULL, v_ids);
+    zt.show('club_sections');
+    zt.same('another list of closed sections', zt.val('$.message'), 'Saved. These stay at school: Cello, Percussion.');
+    zt.ajax('club_sections');
+    zt.same('never by mistake', zt.val('$.message'), 'This page is out of date. Refresh it and try again.');
+    zt.ajax('club_list');
+    zt.show('club_list');
+    zt.same('one club still has something, one brought everything back', zt.val('$.open[0].club') || ', ' || zt.val('$.open.size()') || ', ' || zt.val('$.past[0].club') || ', '
+            || zt.val('$.past[0].items[0].returned_to') || ', ' || zt.val('$.past.size()') || ', ' || zt.val('$.clubs[0].person'),
+            'Choir, 1, Brass "Band", Tan Mei Ling, 1, Ho Mei Fong');
+EXCEPTION
+    WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
+END;
+/
+
 BEGIN
     zt.part('Logins, the committee and the old forms');
     zt.ajax('login_list');
@@ -564,6 +701,7 @@ BEGIN
     zt.post('me/data', 200);
     zt.yes('the President sees who holds what', zt.val('$.me.post') = 'President' AND INSTR(zt.j, '"holder"') > 0 AND zt.val('$.loans.size()') > 0);
     zt.show('me/data committee');
+    zt.same('and which club has what', zt.val('$.club_items[0].code') || ', ' || zt.val('$.club_items[0].club') || ', ' || zt.val('$.school_only.size()'), 'Viola-2, Choir, 2');
 
     stso_portal.set_committee_pin(1, '482913');
     COMMIT;

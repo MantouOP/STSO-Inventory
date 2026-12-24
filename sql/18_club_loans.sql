@@ -340,7 +340,7 @@ CREATE OR REPLACE PACKAGE stso_clubs AS
     -- The club may keep them longer, or has to bring them back earlier.
     PROCEDURE move_date (p_club_loan_id IN NUMBER, p_until IN VARCHAR2, p_by IN VARCHAR2);
 
-    -- The sections that stay at school from now on: their numbers with commas, or empty.
+    -- The sections that stay at school from now on: their numbers with commas, or 0 for none.
     PROCEDURE set_sections (p_ids IN VARCHAR2, p_by IN VARCHAR2);
 
     -- stso_todo.ajax passes every job starting with club_ here.
@@ -441,6 +441,7 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         TYPE t_rows IS TABLE OF instrument%ROWTYPE INDEX BY VARCHAR2(20);
         v_rows     t_rows;                       -- by code, so sorted: every lock is taken in that order
         v_i        instrument%ROWTYPE;
+        v_part     VARCHAR2(4000);
         v_code     VARCHAR2(20);
         v_why      VARCHAR2(400);
         v_club     VARCHAR2(400) := tidy(p_club);
@@ -465,15 +466,18 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
 
         -- the instruments, each one once
         LOOP
-            v_code := SUBSTR(TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, v_k)), 1, 20);
-            EXIT WHEN v_code IS NULL;
-            SELECT MAX(instrument_code) INTO v_i.instrument_code FROM instrument WHERE UPPER(instrument_code) = UPPER(v_code);
-            IF v_i.instrument_code IS NULL THEN
-                RAISE_APPLICATION_ERROR(-20605, v_code || ' is not in the instrument list.');
-            END IF;
-            v_rows(v_i.instrument_code) := v_i;
-            IF v_rows.COUNT > c_most THEN
-                RAISE_APPLICATION_ERROR(-20605, 'One slip holds at most ' || c_most || ' instruments. Record the others on a second one.');
+            v_part := REGEXP_SUBSTR(p_codes, '[^,]+', 1, v_k);
+            EXIT WHEN v_part IS NULL;
+            v_code := SUBSTR(TRIM(v_part), 1, 20);
+            IF v_code IS NOT NULL THEN
+                SELECT MAX(instrument_code) INTO v_i.instrument_code FROM instrument WHERE UPPER(instrument_code) = UPPER(v_code);
+                IF v_i.instrument_code IS NULL THEN
+                    RAISE_APPLICATION_ERROR(-20605, v_code || ' is not in the instrument list.');
+                END IF;
+                v_rows(v_i.instrument_code) := v_i;
+                IF v_rows.COUNT > c_most THEN
+                    RAISE_APPLICATION_ERROR(-20605, 'One slip holds at most ' || c_most || ' instruments. Record the others on a second one.');
+                END IF;
             END IF;
             v_k := v_k + 1;
         END LOOP;
@@ -580,6 +584,9 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         v_today  DATE := TRUNC(now_myt);
         v_ids    VARCHAR2(4000) := ',' || REPLACE(SUBSTR(p_ids, 1, 3900), ' ') || ',';
     BEGIN
+        IF p_ids IS NULL OR REGEXP_LIKE(p_ids, '[^0-9, ]') THEN   -- never open everything by mistake
+            RAISE_APPLICATION_ERROR(-20611, 'This page is out of date. Refresh it and try again.');
+        END IF;
         DELETE FROM school_only_section WHERE INSTR(v_ids, ',' || section_id || ',') = 0;
         INSERT INTO school_only_section (section_id, closed_on, closed_by)
         SELECT s.section_id, v_today, p_by

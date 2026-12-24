@@ -28,6 +28,13 @@ BEGIN
      WHERE i.condition_grade = 'Damaged'
        AND 1 <> (SELECT COUNT(*) FROM damage_report d WHERE d.instrument_code = i.instrument_code AND d.closed_on IS NULL);
     yes('every damaged instrument still has one open report', v_n = 0);
+    SELECT COUNT(*) INTO v_n FROM club_loan;
+    yes('the loans to clubs are still here', v_n = 2);
+    SELECT COUNT(*) + 10 * COUNT(CASE WHEN s.section_name = 'Percussion' OR (s.section_name = 'Cello' AND o.closed_by = 'Tan Mei Ling') THEN 1 END)
+      INTO v_n FROM school_only_section o JOIN section s ON s.section_id = o.section_id;
+    yes('the closed sections are the ones that a teacher chose, not the first list again', v_n = 22);
+    SELECT COUNT(*) INTO v_n FROM v_open_items WHERE loan_id IS NULL;
+    yes('what a club has still counts as out', v_n = 1);
     SELECT COUNT(*) INTO v_n FROM user_ords_handlers h JOIN user_ords_templates t ON t.id = h.template_id
      WHERE t.uri_template = 'me/request' AND h.source LIKE '%stso_sign.api_request%';
     yes('borrowing still needs a signature after 13 was run again', v_n = 1);
