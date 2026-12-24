@@ -188,6 +188,8 @@ describe("teachers' app (test page)", () => {
     await page.goto(`${url}#student-logins`); // a bookmark
     await page.waitForSelector('.stso-login-card');
     assert.equal(await page.locator('dialog.stso-logins[open]').count(), 1, 'the address opens it on load');
+    await page.click('button:text-is("Refresh list")');
+    await page.waitForSelector('.stso-logins-status:text-matches("^Updated [0-9]+:[0-9]{2} [ap]m$")');
     assert.deepEqual(page.problems, []);
   });
 

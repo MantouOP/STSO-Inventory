@@ -36,6 +36,7 @@ const scan = async (p, name) => { await press(p, '.stso-open-scan'); await p.wai
 const type = async (p, code) => { await p.fill('.stso-type input', code); await press(p, `.stso-type-list button:text-is("${code}")`); await p.waitForSelector('.stso-found .stso-signed'); };
 const TEACHERS = [
   ['approve', '', tab('Approve Requests')], ['hand over', '', tab('Hand Over')], ['returns', '', tab('Return Instrument')], ['payments', '', tab('Record Payment')],
+  ['stock report', '', async (p) => { await press(p, '.stso-live'); await p.waitForSelector('.stso-refresh:visible'); }],
   ['student logins', '', async (p) => { await press(p, '.stso-open-logins'); await p.waitForSelector('.stso-login-card'); }],
   ['scanner', '', (p) => scan(p)],
   ['scanner, an instrument', '', async (p) => { await scan(p); await type(p, 'Flute-2'); }],

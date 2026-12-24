@@ -449,6 +449,11 @@
     return s ? dayName(s, true) + (s.time ? ', ' + s.time : '') : '';
   }
 
+  /** "Updated 1:47 pm": what Refresh leaves behind, so nobody wonders if it worked. */
+  const updatedNow = () => 'Updated ' + new Date().toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', minute: '2-digit', hour12: true
+  });
+
   /**
    * What is known about the signatures of one request, and its slip behind a button.
    * item is a row of sign_list or the answer of sign_view, or null when nothing was signed
@@ -749,7 +754,9 @@
     const refresh = lbtn('Refresh list', '', async () => {
       if (running || refresh.disabled) return;
       pinned.clear();
-      if (await load()) renderAll();
+      if (!(await load())) return;
+      renderAll();
+      setStatus(updatedNow());
     });
     tools.append(field('Search', search), field('Class', classSelect), refresh);
 
@@ -1615,10 +1622,12 @@
     bar.append(status, details, refresh, printBtn);
     content.append(bar);
 
-    async function load() {
+    async function load(event) {
       if (refresh.disabled) return;
       refresh.disabled = true;
       status.textContent = 'Updating…';
+      // Within the same minute the words end up the same, so let a person see this for a moment.
+      const seen = new Promise(done => setTimeout(done, event?.type === 'click' ? 500 : 0));
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12000);
       try {
@@ -1627,6 +1636,7 @@
         });
         if (!response.ok) throw new Error('Summary unavailable');
         const [data] = (await response.json()).items;
+        await seen;
         const counts = ['instruments', 'available', 'on_loan', 'pending_requests', 'overdue'];
         if (!counts.every(key => Number.isInteger(data[key]) && data[key] >= 0)
             || data.available > data.instruments) throw new Error('Invalid counts');
@@ -1642,9 +1652,7 @@
           item.append(element('b', '', 'RM' + data[key].toLocaleString('en-MY')));
           details.append(item);
         }
-        status.textContent = 'Updated ' + new Date().toLocaleTimeString('en-GB', {
-          timeZone: 'Asia/Kuala_Lumpur', hour: 'numeric', minute: '2-digit', hour12: true
-        });
+        status.textContent = updatedNow();
       } catch {
         availability.classList.remove('is-ready');
         availability.textContent = 'View stock report';
