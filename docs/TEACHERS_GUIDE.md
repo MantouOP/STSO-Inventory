@@ -22,7 +22,7 @@ These are requests that members sent through the borrowing form on the website. 
 
 A yellow note warns you when an instrument is already lent or damaged, when the member would hold more than 2 instruments, or when the return month has already passed.
 
-Under the instruments you see the student's **signature** and when they signed. Press **See what they signed** for the whole slip: the promise in English and Malay, the instruments with their prices, and the return date. **Print slip** puts it on paper. If the request changed after it was signed, the slip says so. Requests from before this was added have no signature.
+Under the instruments you see who has **signed** the loan agreement and when: the student, and a parent or guardian if the student is under 18. Press **See or print the slip** for the whole slip on STSO's letterhead: the instruments with their prices, the return date, the fee and the signatures, with the agreement in Malay and English on the back. If the request changed after it was signed, the slip says so. Requests from before this was added have no signature.
 
 - **Approve**: the app asks you to confirm, then moves the instruments to *Instruments to hand over*.
 - Press **Reject…**, choose a reason or type your own, then press **Reject request**. The student can read the reason.
@@ -34,7 +34,7 @@ If a rule does not allow the approval (for example, the instrument is already le
 These are approved requests whose instruments have not been collected yet.
 
 - If the student pays now, check the amount and press **Mark paid**.
-- **Handed over**: press this when the member takes the instrument. Look at the signature on the card first. If there is none, let them sign the paper form.
+- **Handed over**: press this when the member takes the instrument. Look at the signatures on the card first. If one is missing, press **Print the slip to sign** and have it signed on paper before the instrument leaves. Keep the paper.
 
 ### 3. Return Instrument
 

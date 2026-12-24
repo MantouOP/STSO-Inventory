@@ -143,7 +143,6 @@ Call it as `apex.server.process('TODO_ACTION', { x01: job, x02: …, x03: … })
 | `login_email` | `x02` member_id, `x03` email | none (changes the email; sessions ended) |
 | `login_unlock` | `x02` member_id | none |
 | `login_off` | `x02` member_id | none (turns the login off and ends sessions) |
-
 | `sign_list` | none | `items`: `loan_id`, `how`, `signed_name`, `signed_at` (`YYYY-MM-DD HH24:MI`), `signature`, `adult` (1 or 0), `parent_name`, `parent_relation`, `parent_signed_at` for every waiting or open request that was signed on the website |
 | `sign_view` | `x02` loan_id | the same fields as `POST me/signature`, for any request |
 

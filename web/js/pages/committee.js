@@ -126,7 +126,7 @@ function registerRows(m) {
   return m.loans.filter((l) => (C.filter === 'all' || l.state === C.filter) && match(C.q, l.id, l.member, l.cls, l.code, l.section, l.brand, l.remark, l.bSign, l.rSign));
 }
 function register(m) {
-  return tools('q-reg', 'Search anything in the register', [['all', 'All'], ['Pending', 'Waiting'], ['Approved', 'To collect'], ['Out', 'Out'], ['Overdue', 'Overdue'], ['Returned', 'Returned'], ['Rejected', 'Rejected']], 'loan-register')
+  return tools('q-reg', 'Search the register', [['all', 'All'], ['Pending', 'Waiting'], ['Approved', 'To collect'], ['Out', 'Out'], ['Overdue', 'Overdue'], ['Returned', 'Returned'], ['Rejected', 'Rejected']], 'loan-register')
     + table(['Loan', 'Member', 'Instrument', 'Asked', 'Handed over', 'Return by', 'Returned', 'Status', 'Remark'], registerRows(m).map((l) => [
       esc(l.id), `<b>${esc(l.member)}</b><br><span class="quiet">${esc(l.cls)}</span>`, `<b>${esc(l.code)}</b><br><span class="quiet">${esc(l.brand)}</span>`,
       d(l.request), l.borrow ? `${d(l.borrow)}<br><span class="quiet">${esc(l.bSign)}</span>` : '<span class="quiet">–</span>', d(l.due),

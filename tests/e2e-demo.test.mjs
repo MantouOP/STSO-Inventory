@@ -432,7 +432,7 @@ describe('student website in demo mode', () => {
     assert.equal(await page.locator('.paper-view .paper-ink path').count(), 1);
     assert.ok((await page.pdf({ preferCSSPageSize: true })).toString('latin1').match(/\/Type\s*\/Page\b/g).length === 2, 'two pages of A4, however long the names are');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.paper-view, .paper-copy').count(), 0, 'and the page prints as itself again');
+    await page.waitForSelector('.paper-view, .paper-copy', { state: 'detached' }); // and the page prints as itself again
     clean(page);
   });
 
@@ -567,11 +567,22 @@ describe('student website in demo mode', () => {
       ['committee', 1, '#/committee'],
       ['case labels', 1, '#/committee/labels'],
       ['one instrument', 1, '#/i/Violin-7'],
+      ['its label', 1, '#/i/Violin-7', async (page) => {
+        await page.click('[data-action="label"]');
+        await page.waitForSelector('.label-view img[src]');
+      }],
       ['signing for a loan', 0, '#/borrow', async (page) => {
         await toSign(page);
         await page.check('#parent-when-now');
         await page.click('.wizard-nav button[type="submit"]'); // with every problem shown
         await page.waitForSelector('#parent-agree-err');
+      }],
+      ['a parent who signs later', 0, '#/borrow', async (page) => {
+        await toSign(page);
+        await signFor(page);
+        await page.click('.wizard-nav button[type="submit"]');
+        await page.click('a:text-is("They can sign here")');
+        await page.waitForSelector('#parent-pad');
       }],
       ['the printed slip', 0, '#/borrow', async (page) => {
         await toSign(page);
