@@ -346,6 +346,12 @@ describe("teachers' app (test page)", () => {
     assert.equal(new URL(page.url()).hash, '#scan');
     await page.waitForSelector('.stso-found .stso-ink');
     assert.deepEqual(await hot(page), ['Hand over to Wong Jia Le']);
+    await page.click('.stso-found .stso-view-proof');
+    await page.waitForSelector('.paper-view .paper');
+    await page.goBack(); // closes only the slip
+    await page.waitForSelector('.paper-view', { state: 'detached' });
+    assert.equal(await page.locator('dialog.stso-scan[open]').count(), 1, 'the scanner is still there');
+    assert.equal(new URL(page.url()).hash, '#scan');
     await page.click('text=Hand over to Wong Jia Le');
     await said(page, 'Flute-2 handed over.');
     assert.equal(await page.textContent('.stso-found .stso-login-badge'), 'On loan');

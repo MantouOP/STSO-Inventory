@@ -543,7 +543,13 @@
     try {
       const { openScanner } = await import(new URL('stso-scan.js', here).href);
       // The phone's Back button closes the scanner, as it does Student logins.
-      const onBack = () => { if (location.hash !== SCAN_HASH) scanner?.close?.(); };
+      const onBack = () => {
+        if (location.hash === SCAN_HASH) return;
+        const slip = document.querySelector('.paper-view');
+        if (!slip) { scanner?.close?.(); return; }
+        slip.close(); // Only the window on top
+        history.pushState({ stsoScan: true }, '', SCAN_HASH);
+      };
       scanner = openScanner({ element, button, ask, dateTime, signedLine, printReport, choose: (...task) => openTask(...task) }, () => {
         scanner = null;
         window.removeEventListener('popstate', onBack);

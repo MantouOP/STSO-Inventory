@@ -80,6 +80,7 @@ export function render({ scroll = false } = {}) {
 }
 
 function navigate() {
+  document.querySelectorAll('dialog[open]').forEach((d) => d.close()); // a slip or a label that was open belongs to the page before
   const next = pick().page;
   if (next.enter) next.enter();
   const go = () => {

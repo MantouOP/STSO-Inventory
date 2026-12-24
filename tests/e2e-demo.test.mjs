@@ -174,6 +174,11 @@ describe('student website in demo mode', () => {
     await page.click('[data-action="label"]');
     await page.waitForSelector('.label-view img[src]'); // tests/labels.test.mjs prints from it
     assert.equal(await page.textContent('.label-view h2'), 'Label for Violin-7');
+    await page.goBack(); // Back never leaves the window on top of another page
+    await page.waitForSelector('.label-view', { state: 'detached' });
+    await page.goForward();
+    await page.click('button:text-is("Print its label")');
+    await page.waitForSelector('.label-view img[src]');
     await page.click('.label-view a:text-is("All labels and A4 sticker sheets")');
     await page.waitForSelector('.roll-label');
     assert.equal(await page.locator('.roll-label').count(), 1, 'the page opens with the same one');
