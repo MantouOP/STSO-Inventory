@@ -158,7 +158,8 @@ BEGIN
     apex_application.g_flow_step_id := 1;
     FOR r IN (SELECT COLUMN_VALUE AS job
                 FROM sys.odcivarchar2list('proof_list', 'login_list', 'sign_list', 'sign_view', 'sign_approve', 'sign_find', 'store_codes', 'store_find', 'store_check',
-                                         'club_now', 'club_list', 'club_free', 'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections')) LOOP
+                                         'club_now', 'club_list', 'club_free', 'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections',
+                                         'asset_list', 'asset_note')) LOOP
         stub_session.sign_out;
         zt.ajax(r.job);
         zt.yes(r.job || ' is refused when signed out', zt.val('$.ok') = 'false' AND INSTR(zt.j, 'items') = 0);
@@ -174,6 +175,8 @@ BEGIN
     zt.same('another job that does not exist', zt.val('$.message'), 'Unknown job.');
     zt.ajax('club_nothing');
     zt.same('a third', zt.val('$.message'), 'Unknown job.');
+    zt.ajax('asset_nothing');
+    zt.same('a fourth', zt.val('$.message'), 'Unknown job.');
     zt.ajax('nothing');
     zt.same('and one of the To do list', zt.val('$.message'), 'Unknown job.');
 EXCEPTION
@@ -693,6 +696,54 @@ BEGIN
             'Choir, 1, Brass "Band", Tan Mei Ling, 1, Ho Mei Fong');
 EXCEPTION
     WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
+END;
+/
+
+DECLARE
+    v_n      NUMBER;
+    v_worth  NUMBER;
+    v_sum    NUMBER;
+    v_year   VARCHAR2(4) := TO_CHAR(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24, 'YYYY');
+BEGIN
+    zt.part('The instrument record');
+    SELECT COUNT(*), SUM(CASE WHEN condition_grade <> 'Written Off' THEN price_rm END) INTO v_n, v_worth FROM instrument;
+    zt.ajax('asset_list');
+    zt.same('every instrument is on it, also what is written off', zt.val('$.items.size()'), v_n);
+    SELECT SUM(price_rm) INTO v_sum
+      FROM JSON_TABLE(zt.j, '$.items[*]' COLUMNS (price_rm NUMBER PATH '$.price_rm', state VARCHAR2(12) PATH '$.condition'))
+     WHERE state <> 'Written Off';
+    zt.same('its prices add up to what STSO owns', v_sum, v_worth);
+    zt.yes('nobody has written down who paid', INSTR(zt.j, '"paid_by"') = 0 AND INSTR(zt.j, '"came_in"') = 0);
+
+    zt.ajax('asset_note', NULL, 'Cello-1,Cello-2', 'PIBG', NULL, '2019');
+    zt.show('asset_note');
+    zt.same('two cellos from the PIBG', zt.val('$.message'), 'Saved for 2 instruments.');
+    zt.ajax('asset_note', NULL, 'Violin-1', 'Gift');
+    zt.same('a violin that was a gift', zt.val('$.message'), 'Saved for Violin-1.');
+    zt.ajax('asset_list');
+    zt.show('asset_list');
+    zt.same('the list says so', zt.val('$.items[*]?(@.code == "Cello-2").paid_by') || ' ' || zt.val('$.items[*]?(@.code == "Cello-2").came_in') || ', '
+            || zt.val('$.items[*]?(@.code == "Violin-1").paid_by') || ' ' || zt.val('$.items[*]?(@.code == "Violin-1").came_in'), 'PIBG 2019, Gift ');
+    zt.ajax('asset_note', NULL, 'Violin-1', 'None');
+    zt.same('it was not a gift', zt.val('$.message'), 'Saved for Violin-1.');
+    zt.ajax('asset_note', NULL, 'Cello-3,Cello-9', 'STSO');
+    zt.same('one that does not exist', zt.val('$.message'), 'Cello-9 is not in the instrument list. Nothing was saved.');
+    zt.ajax('asset_note', NULL, 'Cello-3', 'STSO', NULL, '19');
+    zt.same('a year in two digits', zt.val('$.message'), 'Type the year with four digits, from 1950 to ' || v_year || '.');
+    zt.ajax('asset_note', NULL, 'Cello-3', 'Father Christmas');
+    zt.same('somebody who is not on the list', zt.val('$.message'), 'Choose who paid from the list.');
+    zt.ajax('asset_note', NULL, NULL, 'STSO');
+    zt.same('nothing ticked', zt.val('$.message'), 'Tick the instruments first.');
+    stub_session.sign_in('OFFICE@STSO.EXAMPLE.COM');
+    zt.ajax('asset_note', NULL, 'Cello-3', 'STSO');
+    zt.same('an account that is no teacher says who it is', zt.val('$.message'), 'Choose which teacher you are first.');
+    stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');
+    SELECT COUNT(*) INTO v_n FROM instrument_origin;
+    zt.same('and only the two cellos are written down', v_n, 2);
+EXCEPTION
+    WHEN OTHERS THEN
+        stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');
+        zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
 END;
 /
 

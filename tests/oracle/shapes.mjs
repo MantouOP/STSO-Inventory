@@ -77,6 +77,8 @@ ask('club_now');
 for (const x02 of [lent.club_loan_id, 3, 2]) ask('club_slip', { x02 }); // half back, signed with a typed name, all back
 ask('store_find', { x03: 'Percussion-1' });
 ask('club_sections', { x03: '1,2' });
+ask('asset_note', { x03: 'Violin-1', x04: 'Gift' });
+ask('asset_list');
 
 // The students' website: the demo, and the samples that the other tests use.
 const kept = new Map();

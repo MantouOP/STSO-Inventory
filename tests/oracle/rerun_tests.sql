@@ -35,6 +35,8 @@ BEGIN
     yes('the closed sections are the ones that a teacher chose, not the first list again', v_n = 22);
     SELECT COUNT(*) INTO v_n FROM v_open_items WHERE loan_id IS NULL;
     yes('what a club has still counts as out', v_n = 1);
+    SELECT COUNT(*) INTO v_n FROM instrument_origin WHERE paid_by = 'PIBG' AND came_in = 2019 AND noted_by = 'Tan Mei Ling';
+    yes('who paid for the cellos is still written down', v_n = 2);
     SELECT COUNT(*) INTO v_n FROM user_ords_handlers h JOIN user_ords_templates t ON t.id = h.template_id
      WHERE t.uri_template = 'me/request' AND h.source LIKE '%stso_sign.api_request%';
     yes('borrowing still needs a signature after 13 was run again', v_n = 1);

@@ -1,10 +1,10 @@
 /* The pretend database of the teachers' practice page (mock-apex.js asks it). It answers the
-   jobs of TODO_ACTION the way sql/10, 12, 15, 16 and 18 do, with the same rules and the same
+   jobs of TODO_ACTION the way sql/10, 12, 15, 16, 18 and 20 do, with the same rules and the same
    words, and it really changes: approve a request here and it moves on to Hand Over.
    The instruments are the ones of the student demo
    (web/js/demo-data.js), so any label printed from the demo can be scanned here.
-   Made-up names only. Contracts: docs/LOGIN_API.md (sign_*), docs/SCANNER.md (store_*) and
-   docs/CLUB_LOANS.md (club_*). */
+   Made-up names only. Contracts: docs/LOGIN_API.md (sign_*), docs/SCANNER.md (store_*),
+   docs/CLUB_LOANS.md (club_*) and docs/INSTRUMENT_RECORD.md (asset_*). */
 import { INSTRUMENTS, SCHOOL_ONLY } from '../../web/js/demo-data.js';
 import { FEE, LIMIT, MON, addMonths, daysBetween, lastDay, monthsBetween, pad } from '../../web/js/rules.js';
 import { TERMS } from '../../web/js/agreement.js';
@@ -73,7 +73,11 @@ const PROOFS = [
   { proof_id: 1, loan_id: 5, revision: 1, status: 'Verified', sent_at: '2026-03-01 18:03', verified_at: '2026-03-02 08:47', by: TEACHER },
 ];
 
-export const items = INSTRUMENTS.map(([code, section, brand, condition, price, remark]) => ({ code, section, brand, serial_no: null, price_rm: price, condition, remark: remark || null }));
+/* STSO's own serial numbers, as in the real list: STSO-V-009 */
+const LETTERS = { Violin: 'V', Viola: 'A', Cello: 'C', DoubleBass: 'D', Flute: 'F', Clarinet: 'N', BassClarinet: 'BN', Piccolo: 'P', Oboe: 'O', Bassoon: 'B', AltoSax: 'AS', TenorSax: 'TS', BariSax: 'BS',
+  FrenchHorn: 'H', Trumpet: 'T', Trombone: 'M', BassTrombone: 'BM', Euphonium: 'E', Tuba: 'U', Percussion: 'PC' };
+const serial = (code) => code.replace(/^(\w+)-(\d+)$/, (_, kind, n) => `STSO-${LETTERS[kind]}-${n.padStart(3, '0')}`);
+export const items = INSTRUMENTS.map(([code, section, brand, condition, price, remark]) => ({ code, section, brand, serial_no: serial(code), price_rm: price, condition, remark: remark || null }));
 const damage = items.filter((i) => i.condition === 'Damaged').map((i, k) => ({
   code: i.code, what: i.remark || 'No note was written.', reported_on: addDays(today(), -20 - k * 9), reported_by: TEACHER,
   last_with: before(i.code), closed_on: null, outcome: null, cost_rm: null, repair_note: null,
@@ -105,8 +109,29 @@ const [, version] = sql18.match(/c_terms\s+CONSTANT VARCHAR2\(12\) := '(\w+)'/);
 const [en, ms] = sql18.match(new RegExp(`SELECT '${version}',\\n'((?:[^']|'')*)',\\n'((?:[^']|'')*)'`)).slice(1).map((t) => t.replaceAll("''", "'"));
 const CLUB_TERMS = { version, en, ms };
 
+/* ---------- the instrument record (sql/20_instrument_record.sql) ---------- */
+/* Who paid, and the year: made up, for a few of them. The rest is for trying it out. */
+const ORIGIN = items.filter((i) => /^(Violin-([1-9]|1\d)|Cello-[1-4]|Flute-1)$/.test(i.code))
+  .map((i) => ({ code: i.code, paid_by: { Violin: 'STSO', Cello: 'PIBG', Flute: 'Gift' }[i.section], came_in: { Violin: 2014, Cello: 2019 }[i.section] || null }));
+const PAID = ['STSO', 'PIBG', 'School', 'Government', 'Gift', 'None'];
+function assetNote(d) {
+  if (!d.x04 && !d.x06) no('Choose who paid, or type the year.');
+  if (d.x04 && !PAID.includes(d.x04)) no('Choose who paid from the list.');
+  const last = Number(today().slice(0, 4));
+  if (d.x06 && d.x06 !== 'None' && !(/^\d{4}$/.test(d.x06) && d.x06 >= 1950 && d.x06 <= last)) no(`Type the year with four digits, from 1950 to ${last}.`);
+  const codes = (d.x03 || '').split(',').map((c) => c.trim()).filter(Boolean);
+  if (!codes.length) no('Tick the instruments first.');
+  const own = codes.map((code) => items.find((i) => i.code.toUpperCase() === code.toUpperCase()) || no(`${code} is not in the instrument list. Nothing was saved.`));
+  for (const { code } of own) {
+    const known = ORIGIN.find((o) => o.code === code) || ORIGIN[ORIGIN.push({ code, paid_by: null, came_in: null }) - 1];
+    if (d.x04) known.paid_by = d.x04 === 'None' ? null : d.x04;
+    if (d.x06) known.came_in = d.x06 === 'None' ? null : Number(d.x06);
+  }
+  return { ok: true, message: `Saved for ${own.length === 1 ? own[0].code : `${own.length} instruments`}.` };
+}
+
 /** Everything that can change, and putting it back: mock-apex.js keeps it when the page is left. */
-const ALL = { LOANS, PROOFS, items, damage, checks, CLOSED, CLUB_LOANS };
+const ALL = { LOANS, PROOFS, items, damage, checks, CLOSED, CLUB_LOANS, ORIGIN };
 export const keep = () => ALL;
 export const bringBack = (old) => {
   if (Object.keys(ALL).every((name) => old[name])) for (const [name, list] of Object.entries(ALL)) list.splice(0, list.length, ...old[name]);
@@ -414,6 +439,9 @@ export function store(d) {
         return say(CLOSED.length ? `Saved. These stay at school: ${CLOSED.join(', ')}.` : 'Saved. Students can ask for every instrument now.');
       }
       case 'store_check_view': return { ok: true, check: checkOf(checks.find((x) => x.check_id === Number(d.x02))) };
+      case 'asset_list': return { ok: true, items: [...items].sort((a, b) => a.section.localeCompare(b.section) || a.code.length - b.code.length || (a.code < b.code ? -1 : 1))
+        .map(({ code, section, brand, serial_no, price_rm, condition, remark }) => { const o = ORIGIN.find((x) => x.code === code); return filled({ code, section, brand, serial_no, price_rm, condition, remark, paid_by: o?.paid_by ?? null, came_in: o?.came_in ?? null }); }) };
+      case 'asset_note': return assetNote(d);
       default: return undefined;
     }
   } catch (error) {

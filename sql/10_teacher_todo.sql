@@ -583,7 +583,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
         END IF;
 
-        -- Jobs of the optional migrations (12, 13, 15, 16 and 18), which are installed after
+        -- Jobs of the optional migrations (12, 13, 15, 16, 18 and 20), which are installed after
         -- this package. Each one answers for itself. When its package is not there the
         -- job falls through to "Unknown job.", which the page shows as "not installed".
         v_other := CASE
@@ -592,6 +592,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                        WHEN v_job LIKE 'sign\_%'  ESCAPE '\' THEN 'STSO_SIGN.TEACHER_AJAX'
                        WHEN v_job LIKE 'store\_%' ESCAPE '\' THEN 'STSO_STORE.TEACHER_AJAX'
                        WHEN v_job LIKE 'club\_%'  ESCAPE '\' THEN 'STSO_CLUBS.TEACHER_AJAX'
+                       WHEN v_job LIKE 'asset\_%' ESCAPE '\' THEN 'STSO_ASSETS.TEACHER_AJAX'
                    END;
         IF v_other IS NOT NULL THEN
             SELECT COUNT(*) INTO v_closed FROM user_objects
