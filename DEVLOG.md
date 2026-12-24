@@ -34,13 +34,32 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | In `main` since 2026-12-25. Not installed yet. |
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
 | **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Not installed yet (branch `feat/instrument-record`, PR #9). |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 252 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
-| **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 289 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
+| **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
+| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-25 — Official website: Support us, a full footer, privacy notices and credits
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/official-site-support` on `feat/instrument-record` (PR #9), draft PR #10. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle — (no SQL changed) · APEX `stso-teachers.js` and `stso.css` [ ] · Vercel `web/` [ ] · Vercel `website/` [ ] (new project, not created yet)
+- **Files Changed:** `website/support.html`, `privacy.html` and `credits.html` (new, with their CSS and JS), every other page of `website/` (menu and footer), `website/js/words.js`, `content.js`, `site.js`, `stage.js`, `web/js/pages/privacy.js` (new), `web/js/main.js`, `shell.js`, `signform.js`, `pages/login.js`, `web/css/base.css`, `pages.css`, `web/sw.js`, `apex/stso-teachers.js`, `apex/stso.css`, `tests/**`, `README.md`, `AGENTS.md`
+- **Summary & Rationale:**
+  - **Support us**, a new page of the official website, for people who want to sponsor or donate. Three switches show what support pays for: instruments fill the empty chairs, scores make the orchestra play, competition trips bring an audience. With all three on, the hall lights up.
+  - Below it, a visitor says how they want to help (an advertisement, money, an instrument, something else) and gets the first message written for them, to send on Instagram or Facebook, or to call the school office. The site sends nothing, takes no payments and never shows a bank account: a teacher arranges that. Sponsors can be thanked by name once they agree (`sponsors` in `content.js`).
+  - **The footer** of every page now has the address, all pages, contacts, the link for members, who built it, the copyright line and links to the privacy notice and the credits.
+  - **Two privacy notices.** The official website's says that it keeps nothing but the chosen language. The loan website's (`#/privacy`, readable without signing in, English, Malay and Chinese) says what is kept about a member, why, who sees it, where, how long, and how to ask for a change. Links: the footer, the sign-in page and the place where a loan is signed.
+  - **Credits** for the team on both websites and in the teachers' app.
+- **Verification:**
+  - **Browser and offline tests:** 289 passed. New ones cover the three switches and their sound, the message for each way to help, copying, the sponsors' list, the footer and its year, both notices, and that the notices match the code: how long a sign-in lasts, what happens to a receipt that is turned down, and that the official website stores and sends nothing else. Every page is checked at 7 sizes in 3 languages.
+  - The new pages were also looked at in a real Firefox 162.
+  - **Not tried:** a real phone. Nothing is deployed.
+- **For Mantou:** nothing to run in Oracle. Upload `stso-teachers.js` and `stso.css` again with PR #9's files, and deploy `web/`. Your full name is on the Credits page, in both footers and in the teachers' app: say so if you want it changed or removed.
+- **For a teacher, before anything is published:** read both privacy notices (are the details, the reasons and the times right?) and the four ways to help on Support us (does the school give an official receipt, and who answers the messages?).
 
 ### 2026-12-25 — Instrument record: every instrument and the total worth, for the files of the school and the club
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
