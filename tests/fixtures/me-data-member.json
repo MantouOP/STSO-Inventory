@@ -114,7 +114,7 @@
    "price_rm": 3500,
    "remark": null,
    "state": "On loan",
-   "due_date": "2027-03-31T00:00:00Z"
+   "due_date": "2027-03-31"
   },
   {
    "code": "Cello-3",
@@ -194,7 +194,7 @@
    "price_rm": 2200,
    "remark": null,
    "state": "On loan",
-   "due_date": "2026-12-31T00:00:00Z"
+   "due_date": "2026-12-31"
   },
   {
    "code": "Flute-2",
@@ -234,7 +234,7 @@
    "price_rm": 1500,
    "remark": "Snare drum 14 inch",
    "state": "On loan",
-   "due_date": "2027-01-31T00:00:00Z"
+   "due_date": "2027-01-31"
   },
   {
    "code": "Percussion-3",
@@ -254,7 +254,7 @@
    "price_rm": 2400,
    "remark": null,
    "state": "Overdue",
-   "due_date": "2026-10-31T00:00:00Z"
+   "due_date": "2026-10-31"
   },
   {
    "code": "Trumpet-2",
@@ -284,7 +284,7 @@
    "price_rm": 900,
    "remark": null,
    "state": "On loan",
-   "due_date": "2027-06-30T00:00:00Z"
+   "due_date": "2027-06-30"
   },
   {
    "code": "Viola-2",
@@ -334,7 +334,7 @@
    "price_rm": 700,
    "remark": null,
    "state": "On loan",
-   "due_date": "2027-11-30T00:00:00Z"
+   "due_date": "2027-11-30"
   },
   {
    "code": "Violin-3",
@@ -384,7 +384,7 @@
    "price_rm": 1200,
    "remark": null,
    "state": "On loan",
-   "due_date": "2027-06-30T00:00:00Z"
+   "due_date": "2027-06-30"
   },
   {
    "code": "Violin-8",

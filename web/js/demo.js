@@ -15,9 +15,11 @@ import { FEE, LIMIT, TZ, addMonths, daysBetween, lastDay, monthsBetween, pad, to
 import { session, loadData, signOut } from './api.js';
 import { toast } from './ui.js';
 import { passwordProblem } from './password.js';
+import { TERMS } from './agreement.js';
+import { isSigned } from './sign.js';
 
 const KEY = 'stso-demo';
-const VERSION = 2;
+const VERSION = 6;
 const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
@@ -71,6 +73,9 @@ function fresh() {
     })),
     accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, fails: 0, lockedUntil: 0 }])),
     sessions: {},
+    signed: {}, // loan id: what was signed for it, and what was on the slip that day
+    approved: {}, // loan id: the teacher who signed when approving it
+    receipts: {}, // loan id: the DuitNow receipt that was sent for it
   };
 }
 
@@ -143,9 +148,39 @@ function requests(st, name, today) {
       loan_id: l.id, instrument_code: l.code, section_name: i.section, brand: i.brand, status: l.status, request_date: l.request, decision_date: l.decided,
       borrow_date: l.borrow, due_date: l.due, return_date: l.ret, remark: l.remark, item_state: itemState(l, today),
       fee_paid_rm: l.paid ? fee : null, fee_due_rm: l.status === 'Approved' || l.status === 'Closed' ? fee : null,
-      proof_status: l.proof, proof_reject_reason: null,
+      proof_status: l.proof, proof_reject_reason: null, needs_parent: needsParent(st, l) ? 1 : null,
     };
   });
+}
+
+/** A parent or guardian still has to sign before this one is collected (needs_parent in sql/13). */
+function needsParent(st, l) {
+  const a = st.signed[l.id];
+  return !!a && !a.adult && !a.parent && !l.borrow && (l.status === 'Pending' || l.status === 'Approved');
+}
+
+/** Everything on the printed slip of one request (write_slip in sql/15_loan_signature.sql). */
+function slipOf(st, id) {
+  const rows = st.loans.filter((l) => l.id === id).sort((a, b) => a.code.localeCompare(b.code));
+  const [l] = rows;
+  const a = st.signed[id];
+  const receipt = st.receipts[id];
+  const items = a ? a.items : rows.map((r) => ({ instrument_code: r.code, price_rm: byCode[r.code].price, condition: byCode[r.code].condition }));
+  return {
+    loan_id: id, name: l.member, class_name: CLASSES[l.member], status: l.status, request_date: l.request,
+    decided_by: l.by, decision_date: l.decided, paid_date: l.paid ? l.paidOn || l.decided : null,
+    signed_name: null, signed_at: null, how: null, signature: null, ...(a && a.by),
+    adult: !!(a && a.adult), parent_name: null, parent_relation: null, parent_signed_at: null, parent_how: null, parent_signature: null, ...(a && a.parent),
+    teacher_name: null, teacher_signed_at: null, teacher_how: null, teacher_signature: null, ...st.approved[id], // students never get that drawing
+    ...(receipt && { receipt: { ...receipt, image: receipt.status === 'Verified' ? receipt.image : null } }),
+    due_date: a ? a.due : l.due, fee_rm: feeOf(st, id), changed: !!a && (a.due !== l.due || rows.some((r) => !items.some((i) => i.instrument_code === r.code))),
+    terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
+    items: items.map((i) => {
+      const r = rows.find((x) => x.code === i.instrument_code) || {};
+      const { section, brand } = byCode[i.instrument_code];
+      return { ...i, section_name: section, brand, serial_no: null, borrow_date: r.borrow || null, return_date: r.ret || null, returned_to: r.ret ? TEACHER : null };
+    }),
+  };
 }
 
 function register(st, today) {
@@ -175,6 +210,19 @@ function openSession(st, name, remember, mustChange) {
   st.sessions[t] = { name, remember, mustChange, until: Date.now() + life };
   return { token: t, expires: stamp(Date.now() + life) };
 }
+
+const plain = (x) => String(x || '').trim().replace(/\s+/g, ' ');
+
+/** What is wrong with the part of the parent or guardian, or null (parent_problem in sql/15). */
+function parentProblem(f, student) {
+  const name = plain(f.parent_name);
+  if (name.length < 2 || name.length > 80 || /[0-9<>]/.test(name)) return 'Type the full name of the parent or guardian.';
+  if (name.toUpperCase() === student.toUpperCase()) return 'Type the name of the parent or guardian here, not your own.';
+  if (!['Mother', 'Father', 'Guardian'].includes(f.parent_relation)) return 'Choose mother, father or guardian.';
+  if (f.parent_signature && !isSigned(f.parent_signature)) return 'That does not look like a signature. Clear it and sign again.';
+  return f.parent_agree === '1' ? null : 'The parent or guardian has to tick their box too.';
+}
+const parentOf = (f) => ({ parent_name: plain(f.parent_name), parent_relation: f.parent_relation, parent_signed_at: stamp(), parent_how: f.parent_signature ? 'Drawn' : 'Typed', parent_signature: f.parent_signature || null });
 
 function handle(st, path, f) {
   const ok = (body, status = 200) => ({ status, body });
@@ -248,10 +296,45 @@ function handle(st, path, f) {
     }
     const due = /^\d{4}-\d{2}$/.test(f.due_month || '') ? monthEnd(`${f.due_month}-01`) : null;
     if (!due || due <= today || due > addMonths(today, 12)) return fail('Choose a return month within the next 12 months.');
+    // The agreement and the signature (stso_sign.sign_request in sql/15).
+    if (f.terms !== TERMS.version) return fail('This page is out of date. Refresh it, then sign and send your request again.');
+    if (f.agree !== '1') return fail('Tick the box to agree to the loan agreement first.');
+    if (f.signature ? !isSigned(f.signature) : plain(f.typed_name).toUpperCase() !== s.name.toUpperCase()) {
+      return fail(f.signature || !f.typed_name ? 'Sign in the box first.' : 'Type your full name exactly as it is on the slip.');
+    }
+    const wrong = f.parent === 'now' && parentProblem(f, s.name);
+    if (wrong) return fail(wrong);
     const id = Math.max(...st.loans.map((l) => l.id)) + 1;
     const remark = String(f.remark || '').trim().slice(0, 200) || null;
+    st.signed[id] = {
+      by: { signed_name: s.name, signed_at: stamp(), how: f.signature ? 'Drawn' : 'Typed', signature: f.signature || null }, due,
+      adult: f.parent === 'adult', parent: f.parent === 'now' ? parentOf(f) : null,
+      items: codes.map((c) => ({ instrument_code: c, price_rm: byCode[c].price, condition: byCode[c].condition })),
+    };
     for (const c of codes) st.loans.push({ id, member: s.name, code: c, status: 'Pending', request: today, decided: null, by: null, borrow: null, due, ret: null, remark, paid: false, proof: null });
-    return ok({ ok: true, loan_id: id, due_date: due, message: null }, 201);
+    return ok({ ok: true, loan_id: id, due_date: due, signed: true, message: null }, 201);
+  }
+
+  if (path === 'me/signature') {
+    const id = Number(f.loan_id);
+    if (!st.loans.some((l) => l.id === id && l.member === s.name)) return ok({ ok: false, message: 'You have no request with that number.' }, 404);
+    return ok({ ok: true, ...slipOf(st, id), message: null });
+  }
+
+  if (path === 'me/parent-signature') {
+    const id = Number(f.loan_id);
+    const l = st.loans.find((x) => x.id === id && x.member === s.name);
+    const no = (message, status = 400) => ok({ ok: false, loan_id: null, message }, status);
+    if (!l) return ok({ ok: false, message: 'You have no request with that number.' }, 404);
+    const a = st.signed[id];
+    if (!a) return no('This request was not signed on the website. Print the slip and sign it by hand.');
+    if (a.parent) return no('A parent or guardian has already signed this request.');
+    if (l.status !== 'Pending' && l.status !== 'Approved') return no('This request is over, so nobody has to sign it any more.');
+    if (f.terms !== TERMS.version) return no('This page is out of date. Refresh it, then sign again.');
+    const wrong = parentProblem(f, s.name);
+    if (wrong) return no(wrong);
+    a.parent = parentOf(f);
+    return ok({ ok: true, loan_id: id, message: null });
   }
 
   if (path === 'me/payment-proof') {
@@ -262,6 +345,7 @@ function handle(st, path, f) {
     if (items[0].proof === 'Submitted') return ok({ ok: false, message: 'A receipt for this request is already waiting for a teacher.' }, 400);
     if (!String(f.receipt_data || '').startsWith('data:image/jpeg;base64,')) return ok({ ok: false, message: 'Could not accept this receipt. Please choose a JPG or PNG screenshot.' }, 400);
     items.forEach((l) => { l.proof = 'Submitted'; });
+    st.receipts[id] = { status: 'Submitted', amount_rm: feeOf(st, id), reference: String(f.reference_note || '').trim() || null, sent_at: stamp().slice(0, 16).replace('T', ' '), image: f.receipt_data };
     return ok({ ok: true, message: 'Receipt sent for review.' });
   }
 
@@ -301,17 +385,20 @@ export function teacherStep() {
         said = `A teacher could not approve request ${id}: you would hold more than ${LIMIT} instruments.`;
       } else {
         items.forEach((l) => { l.status = 'Approved'; l.decided = today; l.by = TEACHER; });
-        said = `A teacher approved request ${id}.`;
+        st.approved[id] = { teacher_name: TEACHER, teacher_signed_at: stamp(), teacher_how: 'Drawn' };
+        said = `A teacher approved request ${id} and signed the slip.`;
       }
     } else if (first.proof === 'Submitted') {
-      items.forEach((l) => { l.paid = true; l.proof = 'Verified'; });
+      items.forEach((l) => { l.paid = true; l.paidOn = today; l.proof = 'Verified'; });
+      Object.assign(st.receipts[id], { status: 'Verified', checked_by: TEACHER, checked_at: stamp().slice(0, 16).replace('T', ' ') });
       said = `A teacher checked your receipt for request ${id}. The fee is paid.`;
     } else if (first.status === 'Approved') {
       const toGive = items.filter((l) => !l.borrow);
       const out = items.filter((l) => l.borrow && !l.ret);
       if (toGive.length) {
+        const paper = needsParent(st, toGive[0]) ? ' A parent or guardian had signed the printed slip.' : '';
         toGive.forEach((l) => { l.borrow = today; });
-        said = `You collected the ${plural(toGive.length, 'instrument')} for request ${id}.`;
+        said = `You collected the ${plural(toGive.length, 'instrument')} for request ${id}.${paper}`;
       } else if (out.length) {
         out.forEach((l) => { l.ret = today; });
         items.forEach((l) => { l.status = 'Closed'; });

@@ -37,7 +37,8 @@ function mine(store) {
   return `<section class="mine" aria-labelledby="mine-h">
     <h2 class="sr-only" id="mine-h">Your instruments and requests</h2>
     <ul class="mine-list">${items.map((it) => {
-      const [tone, text] = PLAIN[it.item_state];
+      const [tone, plain] = PLAIN[it.item_state];
+      const text = it.needs_parent ? `${it.item_state === 'Approved' ? 'Approved. ' : ''}A parent or guardian has to sign` : plain;
       return `<li><a class="mine-item tone-${tone}" href="#/my-request">
         <span class="tile-icon">${sectionIcon(it.section_name)}</span>
         <span class="mine-words"><b>${esc(it.instrument_code)}</b><span class="mine-state">${text}</span></span>
@@ -75,7 +76,7 @@ export default {
     <section class="journey" aria-labelledby="journey-h">
       <h2 class="section-title" id="journey-h">How borrowing works</h2>
       <ol class="journey-steps">
-        <li><b>Send a request</b><span>It takes about a minute on this site.</span></li>
+        <li><b>Send a request</b><span>Choose, sign with your finger, send. About a minute.</span></li>
         <li><b>A teacher approves it</b><span>Look in <a href="#/my-request">My Request</a> for the answer.</span></li>
         <li><b>Collect it and pay once</b><span>RM10 for up to 2 months, RM20 for longer.</span></li>
         <li><b>Bring it back on time</b><span>By the last day of the month you chose.</span></li>

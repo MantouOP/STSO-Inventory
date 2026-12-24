@@ -25,6 +25,19 @@ BEGIN
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
 
+    -- Signed slips from 15_loan_signature.sql (children of LOAN and INSTRUMENT),
+    -- damage reports and stock checks from 16_store_checks.sql
+    drop_if_exists('DROP PACKAGE stso_store');
+    drop_if_exists('DROP TABLE stock_check_item PURGE');
+    drop_if_exists('DROP TABLE stock_check      PURGE');
+    drop_if_exists('DROP TABLE damage_report    PURGE');
+    drop_if_exists('DROP PACKAGE stso_sign');
+    drop_if_exists('DROP TABLE loan_agreement_teacher PURGE');
+    drop_if_exists('DROP TABLE loan_agreement_parent PURGE');
+    drop_if_exists('DROP TABLE loan_agreement_item PURGE');
+    drop_if_exists('DROP TABLE loan_agreement      PURGE');
+    drop_if_exists('DROP TABLE loan_terms          PURGE');
+
     -- DuitNow receipt proofs from 12_payment_proofs.sql (child of LOAN, MEMBER, TEACHER)
     drop_if_exists('DROP PACKAGE stso_receipts');
     drop_if_exists('DROP TABLE payment_proof PURGE');

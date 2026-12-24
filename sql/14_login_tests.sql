@@ -490,7 +490,7 @@ BEGIN
                stso_auth.reset_password(8, tmp2, te);
                SELECT * INTO a FROM member_account WHERE member_id = 8;
                IF a.locked_until IS NOT NULL OR a.failed_count <> 0 OR a.lock_count <> 0 OR a.must_change <> 'Y'
-                  OR ABS(a.temp_expires - (now_d + 14)) > 2/1440 THEN
+                  OR ABS(a.temp_expires - (now_d + 7)) > 2/1440 THEN
                    fail('reset left the old state');
                END IF;
                IF stso_auth.session_status(t) <> 401 THEN fail('session survived the reset'); END IF;

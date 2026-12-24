@@ -1,7 +1,9 @@
 /* Building blocks used by several pages. */
 
-import { esc, ICON } from './ui.js';
+import { esc, ICON, money, $ } from './ui.js';
 import { TZ } from './rules.js';
+import { call } from './api.js';
+import { loanSlip, showPaper } from './slip.js';
 
 const stampFmt = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 
@@ -32,3 +34,51 @@ export const skeleton = (n = 3, cls = '') => `<div class="skeleton-row ${cls}" a
   + '<p class="sr-only" role="status">Loading…</p>';
 
 export const loading = (store) => !store.m && store.status !== 'error';
+
+/** A labelled text field (label and help are trusted HTML), with its problem under it. */
+export function field(id, name, label, help, input, err) {
+  return `<div class="field${err ? ' bad' : ''}">
+    <label for="${id}">${label}</label>
+    ${help ? `<p class="help" id="${id}-help">${help}</p>` : ''}
+    ${input.replace('<input', `<input type="text" id="${id}" name="${name}" aria-describedby="${help ? `${id}-help` : ''}${err ? ` ${id}-err` : ''}"${err ? ' aria-invalid="true"' : ''}`)}
+    ${err ? `<p class="field-err" id="${id}-err">${ICON.alert}${esc(err)}</p>` : ''}
+  </div>`;
+}
+
+/** Goes to the first problem on the page: its field, or the message when there is no field. */
+export function focusFirstProblem() {
+  const msg = $('#view .field-err');
+  if (!msg) return;
+  const at = msg.id && $(`#view [aria-describedby~="${msg.id}"]`);
+  const input = at && at.matches('fieldset') ? $('input', at) : at;
+  if (!input) msg.setAttribute('tabindex', '-1');
+  (input || msg).focus();
+}
+
+/** The borrowing slip on the screen. rows: [[label, value, change button], ...] (trusted HTML) */
+export const slipCard = (rows, fee) => `<div class="slip">
+    <div class="slip-head"><p class="slip-title">Borrowing slip</p><p class="slip-sub">Sam Tet Symphony Orchestra</p></div>
+    <dl>
+      ${rows.filter(Boolean).map(([label, value, change = '']) => `<div class="slip-row"><dt>${label}</dt><dd>${value}</dd><dd class="slip-edit">${change}</dd></div>`).join('')}
+    </dl>
+    <div class="slip-fee"><span>Rental fee, paid once after approval</span><b>${fee}</b></div>
+  </div>`;
+/** What each instrument costs when it is lost or damaged. items: [{ code, price }, ...] */
+export const slipPrices = (items) => ['If lost or damaged', items.map((i) => `<b>${money(i.price)}</b>${items.length > 1 ? ` <span class="quiet">${esc(i.code)}</span>` : ''}`).join('<br>')];
+
+/** A parent or guardian still has to sign this slip (docs/LOGIN_API.md, me/signature). */
+export const waitsForParent = (slip) => !!slip.signed_at && !slip.adult && !slip.parent_signed_at
+  && ['Pending', 'Approved'].includes(slip.status) && slip.items.some((i) => !i.borrow_date);
+
+/** Opens the printed slip of one of the student's own requests, with a Print button. */
+export function openSlip(loanId) {
+  return showPaper(`Loan slip STSO${loanId}`, async () => {
+    const slip = await call('me/signature', { loan_id: loanId }).catch((err) => {
+      throw err.auth ? err : new Error('Could not get your slip. Check your internet, then try again.');
+    });
+    if (!slip.ok) throw new Error(slip.message || 'Could not get your slip. Try again in a few minutes.');
+    const note = !slip.signed_at ? 'You did not sign this one on the website. Print it, sign it, and give it to a teacher.'
+      : waitsForParent(slip) ? 'A parent or guardian still has to sign, here or in My Request.' : '';
+    return { pages: loanSlip(slip), note };
+  });
+}

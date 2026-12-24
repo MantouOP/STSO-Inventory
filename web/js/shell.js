@@ -50,7 +50,7 @@ function footer() {
       <img src="assets/stso-mark.png" width="72" height="72" alt="">
       <div><p class="foot-name">Sam Tet<br>Symphony Orchestra</p><p class="foot-sub">SMJK Sam Tet, Ipoh, Perak</p></div>
     </div>
-    <p class="foot-note">You only ever see your own requests. Passwords are stored scrambled, and IC numbers, phone numbers and addresses never leave the school's database.</p>
+    <p class="foot-note">You only ever see your own requests. Passwords are stored scrambled, signatures are shown only to you and the teachers, and IC numbers, phone numbers and addresses never leave the school's database.</p>
     <div class="foot-links"><a href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' App ${ICON.out}</a></div>
   </div>`;
 }

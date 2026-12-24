@@ -1,0 +1,33 @@
+# Builds the whole database on a real, throw-away Oracle Database Free and runs
+# every SQL test, free on GitHub. It starts empty, uses only the made-up data in
+# sql/, needs no password from anybody and cannot reach oracleapex.com. APEX and
+# ORDS are stand-ins (tests/oracle/stubs.sql).
+name: Database tests
+
+on:
+  push:
+    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
+  pull_request:
+    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oracle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the database and run every SQL test
+        run: bash tests/oracle/run.sh

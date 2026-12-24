@@ -2,16 +2,20 @@
    POST me/data, docs/LOGIN_API.md), each with a plain-language status and a
    four-stage tracker with dates. DuitNow receipts go to POST me/payment-proof.
    The receipt picture is shrunk as soon as it is chosen and kept here (S.pic),
-   so a redraw never loses it; the student sees a thumbnail before sending. */
+   so a redraw never loses it; the student sees a thumbnail before sending.
+   #/my-request/137/sign is where a parent or guardian signs request 137 later
+   (POST me/parent-signature). */
 
-import { esc, ICON, money, sectionIcon, plural, $, toast } from '../ui.js';
+import { esc, ICON, money, listJoin, sectionIcon, plural, $, toast } from '../ui.js';
 import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween, returnEvent } from '../rules.js';
 import { store, call, loadData } from '../api.js';
 import { groupRequests } from '../model.js';
-import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
+import { pageHead, dataNotice, skeleton, loading, openSlip, slipCard, slipPrices, waitsForParent, focusFirstProblem } from '../pieces.js';
 import { redraw } from '../redraw.js';
+import { agreementBlock } from '../agreement.js';
+import { unsigned, parentForm, signPrivacy, checkSigned, parentFields, startPads, signInput, signAction } from '../signform.js';
 
-const S = { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {} };
+const S = { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {}, thanks: null };
 
 const STAGES = ['Sent', 'Approved', 'Collected', 'Returned'];
 const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
@@ -20,12 +24,85 @@ const short = (iso) => (iso ? dayFmt.format(new Date(`${iso.slice(0, 10)}T00:00:
 /** The reference to type in the bank app: letters and digits only, which every bank accepts. */
 export const payRef = (loanId) => `STSO${loanId}`;
 
+/* ---------------------------------------------------------------- a parent or guardian signs later */
+
+const P = { id: null, slip: null, error: null, lang: 'en', parent: unsigned(), sending: false, failed: null };
+const signingFor = () => (/^#\/my-request\/(\d+)\/sign$/.exec(location.hash) || [])[1] || null;
+
+async function openParent(id) {
+  Object.assign(P, { id, slip: null, error: null, parent: unsigned(), sending: false, failed: null });
+  try {
+    const slip = await call('me/signature', { loan_id: id });
+    if (P.id !== id) return;
+    if (slip.ok) P.slip = slip; else P.error = slip.message;
+  } catch (err) {
+    if (err.auth) return; // main.js shows Sign in
+    P.error = 'Could not get this request. Check your internet, then try again.';
+  }
+  redraw();
+}
+
+function parentView() {
+  const head = (lead) => `<a class="back-link" href="#/my-request">${ICON.back}My Request</a>${pageHead('A parent or guardian signs', lead)}`;
+  if (P.error) return `${head('')}<div class="notice bad" role="alert">${ICON.alert}<p>${esc(P.error)}</p><button class="btn small" type="button" data-action="parent-again">${ICON.refresh}Try again</button></div>`;
+  const { slip } = P;
+  if (!slip) return head('') + skeleton(2, 'tall');
+  if (!waitsForParent(slip)) return `${head('')}<div class="notice ok">${ICON.check}<p><b>Nothing to sign.</b> Request ${esc(slip.loan_id)} does not need a parent or guardian any more.</p></div>`;
+  const cost = listJoin(slip.items.map((i) => `${money(i.price_rm)} for ${i.instrument_code}`));
+  return `${head(`Please read this, then sign for <b>${esc(slip.name)}</b>.`)}
+    <form class="wizard-card" novalidate autocomplete="off">
+      <div class="wizard-body">
+        ${slipCard([
+          ['Name', `<b>${esc(slip.name)}</b>${slip.class_name ? `, ${esc(slip.class_name)}` : ''}`],
+          [slip.items.length > 1 ? 'Instruments' : 'Instrument', slip.items.map((i) => `<b>${esc(i.instrument_code)}</b> <span class="quiet">${esc(i.brand)}</span>`).join('<br>')],
+          ['Return by', `<b>${fmtDate(slip.due_date)}</b>`],
+          slipPrices(slip.items.map((i) => ({ code: i.instrument_code, price: i.price_rm }))),
+        ], money(slip.fee_rm))}
+        ${agreementBlock(P.lang, slip.terms)}
+        <section class="parent" aria-labelledby="parent-h"><h3 id="parent-h">Your signature</h3>${parentForm(P.parent, slip.name, cost)}</section>
+        ${signPrivacy()}
+        ${P.failed ? `<div class="notice bad" role="alert" tabindex="-1" id="send-error">${ICON.alert}<p>${esc(P.failed)}</p></div>` : ''}
+      </div>
+      <div class="wizard-nav"><a class="btn ghost lg" href="#/my-request">${ICON.back}Back</a>
+        <button type="submit" class="btn primary lg"${P.sending ? ' disabled aria-busy="true"' : ''}>${P.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Sign'}</button></div>
+    </form>`;
+}
+
+async function sendParent() {
+  const { id, slip, parent } = P;
+  if (!slip || P.sending) return;
+  if (!checkSigned('parent', parent, slip.name)) { redraw(); focusFirstProblem(); return; }
+  Object.assign(P, { sending: true, failed: null });
+  redraw();
+  try {
+    const j = await call('me/parent-signature', { loan_id: id, terms: slip.terms.version, ...parentFields(parent) });
+    if (j.ok) {
+      S.thanks = id;
+      Object.assign(P, { id: null, slip: null, parent: unsigned(), sending: false });
+      location.hash = '#/my-request';
+      return;
+    }
+    P.failed = j.message || 'The signature was not accepted.';
+  } catch (err) {
+    P.sending = false;
+    if (err.auth) return;
+    P.failed = "The school database didn't answer. Try again in a minute.";
+  }
+  P.sending = false;
+  redraw();
+  const el = $('#send-error');
+  if (el) el.focus();
+}
+
+/* ---------------------------------------------------------------- the list */
+
 /** What a loan item's state means for the student, in plain words. */
 function explain(it, fee) {
   const due = fmtDate(it.due_date);
   switch (it.item_state) {
-    case 'Pending': return { stage: 1, tone: 'wait', title: 'Waiting for a teacher', text: "A teacher will look at your request soon. You don't need to do anything yet." };
-    case 'Approved': return { stage: 2, tone: 'go', title: 'Approved! Go and collect it', text: `Collect it from the instrument store and sign for it. The fee is ${money(fee)} per request.` };
+    case 'Pending': return { stage: 1, tone: 'wait', title: 'Waiting for a teacher', text: `A teacher will look at your request soon.${it.needs_parent ? '' : " You don't need to do anything yet."}` };
+    case 'Approved': return { stage: 2, tone: 'go', title: it.needs_parent ? 'Approved! One more signature' : 'Approved! Go and collect it',
+      text: `${it.needs_parent ? 'When a parent or guardian has signed, collect it' : 'Collect it'} from the instrument store. The fee is ${money(fee)} per request.` };
     case 'Out': return { stage: 3, tone: 'have', title: 'You have this instrument', text: `Please bring it back by <b>${due}</b>.` };
     case 'Overdue': {
       const late = Math.max(1, daysBetween(it.due_date, todayMYT()));
@@ -137,6 +214,7 @@ function duitNowBox(first, fee) {
             <button class="btn primary" type="button" data-action="upload-proof" data-loan="${lid}" data-amount="${esc(fee)}"${busy || (S.pic[lid] && S.pic[lid].busy) ? ' disabled aria-busy="true"' : ''}>
               ${busy ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Send receipt to the teacher'}
             </button>
+            <p class="privacy">${ICON.lock}<span>Only you and the teachers can see this picture. STSO keeps it with your loan slip permanently.</span></p>
           </div>
         </div>
       </div>
@@ -148,6 +226,10 @@ function loanCard(items) {
   const first = items[0];
   const months = Math.floor(monthsBetween(first.due_date, first.decision_date || first.request_date));
   const fee = first.fee_paid_rm || first.fee_due_rm || FEE(months);
+  const lid = esc(first.loan_id);
+  const parent = items.some((it) => it.needs_parent)
+    ? `<div class="notice">${ICON.user}<p><b>A parent or guardian still has to sign.</b> They can sign here, or on the printed slip.</p><a class="btn" href="#/my-request/${lid}/sign">Sign here</a></div>`
+    : S.thanks === String(first.loan_id) ? `<div class="notice ok" role="status">${ICON.check}<p><b>Signed. Thank you!</b> The teachers can see it too.</p></div>` : '';
   return `<article class="req-card">
     <header class="req-head">
       <p class="req-id">Request ${esc(first.loan_id)}</p>
@@ -163,7 +245,9 @@ function loanCard(items) {
         ${['Approved', 'Out'].includes(it.item_state) ? `<button class="btn small cal-btn" type="button" data-action="calendar" data-loan="${esc(it.loan_id)}" data-code="${esc(it.instrument_code)}" data-due="${esc(it.due_date)}">${ICON.clock}Add return date to calendar</button>` : ''}
       </div>`;
     }).join('')}
-    ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}Rental fee of ${money(first.fee_paid_rm)} paid</p>` : duitNowBox(first, fee)}
+    ${parent}
+    ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}<span>Rental fee of ${money(first.fee_paid_rm)} paid${first.proof_status === 'Verified' ? '. Your receipt is on the slip.' : ''}</span></p>` : duitNowBox(first, fee)}
+    <div class="req-slip"><button class="btn small" type="button" data-action="slip" data-loan="${lid}">${ICON.print}See or print the slip</button></div>
   </article>`;
 }
 
@@ -172,26 +256,37 @@ function results() {
   if (store.at !== S.seen) { S.seen = store.at; S.uploadMsg = {}; }
   const { open, past } = groupRequests(store.requests);
   const busy = store.busy || S.uploading;
+  // Straight after sending a request the list is still the old one: never say "none" while asking.
+  const asking = store.busy && !open.length;
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
-      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : past.length ? 'Nothing open' : 'No requests yet'}</h2>
+      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : asking ? 'Checking your requests' : past.length ? 'Nothing open' : 'No requests yet'}</h2>
       <button class="link-btn" type="button" id="refresh-status" data-action="refresh-status"${busy ? ' disabled' : ''}>${store.busy ? 'Checking…' : 'Refresh status'}</button>
     </div>
-    ${!open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
+    ${asking ? skeleton(1, 'tall') : !open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
   </section>`;
 }
 
 export default {
-  title: () => 'My Request',
+  title: () => (signingFor() ? 'A parent or guardian signs' : 'My Request'),
   enter() {
+    const id = signingFor();
+    if (id) { S.thanks = null; openParent(id); return; }
+    P.id = null;
     if (store.m) loadData(); // show the latest status each visit
   },
-  reset() { Object.assign(S, { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {} }); },
+  reset() {
+    Object.assign(S, { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {}, thanks: null });
+    Object.assign(P, { id: null, slip: null, error: null, parent: unsigned(), sending: false, failed: null });
+  },
+  mount() { startPads(P); },
+  onSubmit() { sendParent(); },
   /* Choosing a picture: shrink it now and keep it, so redraws can't lose it. */
   async onChange(e) {
     const input = e.target;
+    if (signInput(input, P)) return;
     if (!input.matches('.proof-input')) return;
     const lid = input.dataset.loan;
     const file = input.files && input.files[0];
@@ -210,15 +305,20 @@ export default {
     if (next) next.focus();
   },
   onInput(e) {
+    if (signInput(e.target, P)) return;
     if (e.target.id && e.target.id.startsWith('proof-ref-')) S.ref[e.target.dataset.loan] = e.target.value;
   },
   render() {
+    if (signingFor()) return parentView();
     const head = pageHead('My Request', 'Everything you have asked to borrow, newest first.');
     if (loading(store)) return head + skeleton(1, 'tall');
     return `${head}${dataNotice(store)}${store.m ? results() : ''}`;
   },
   async onAction(action, el) {
     if (S.uploading) return;
+    signAction(action, el, P);
+    if (action === 'lang') { P.lang = el.dataset.lang; redraw(); $(`#view [data-lang="${P.lang}"]`).focus(); return; }
+    if (action === 'parent-again') { openParent(P.id); redraw(); return; }
     if (action === 'refresh-status') { if (store.busy) return; await loadData(); const b = $('#refresh-status'); if (b) b.focus(); return; }
     if (action === 'calendar' && el) {
       const { loan, code, due } = el.dataset;
@@ -231,6 +331,7 @@ export default {
       toast('Open the file to add it to your calendar');
       return;
     }
+    if (action === 'slip' && el) { openSlip(el.dataset.loan); return; }
     if (action === 'copy-ref' && el) {
       const ref = el.dataset.ref;
       try { await navigator.clipboard.writeText(ref); toast(`Copied ${ref}`); }

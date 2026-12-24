@@ -1,6 +1,6 @@
 // Static checks of the SQL rules in AGENTS.md, so they hold even when nobody
 // can run the scripts on Oracle. These read the files only; they do not
-// prove the SQL compiles. sql/07, 10_committee_tests and 14 do that on Oracle.
+// prove the SQL compiles. tests/oracle/run.sh does that on a real Oracle.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const DIR = new URL('../sql/', import.meta.url);
 const FILES = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\r\n/g, '\n');
-const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql'];
+const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql'];
 const CLOSE = { '[': ']', '{': '}', '(': ')', '<': '>' };
 
 /** The SQL with comments and string contents blanked out. Line numbers stay the same. */
@@ -43,6 +43,12 @@ function code(sql) {
 
 const where = (text, index) => text.slice(0, index).split('\n').length;
 
+/** The HTML that a piece of PL/SQL writes, with § for everything that is not fixed text. */
+function writes(sql) {
+  const fixed = [...sql.replace(/^\s*--.*$/gm, '').matchAll(/'((?:[^']|'')*)'|([^']+)/g)];
+  return fixed.map(([, text]) => (text === undefined ? '§' : text.replace(/''/g, "'"))).join('');
+}
+
 describe('SQL rules (AGENTS.md)', () => {
   it('dates use Malaysia time, never bare SYSDATE or CURRENT_DATE', () => {
     for (const f of FILES) {
@@ -51,6 +57,32 @@ describe('SQL rules (AGENTS.md)', () => {
         assert.fail(`${f}:${where(c, m.index)} uses ${m[1]}. Use TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) for today in MYT.`);
       }
     }
+  });
+
+  it('SQL inside a package calls no function that only the package body knows', () => {
+    // Oracle refuses to compile that (PLS-00231). Put the value in a variable first, or the function in the spec.
+    let seen = 0;
+    for (const f of FILES) {
+      const c = code(read(f));
+      for (const pack of c.matchAll(/CREATE OR REPLACE PACKAGE BODY (\w+) (?:AS|IS)\b([\s\S]*?)\nEND \1;/gi)) {
+        const [, name, body] = pack;
+        const spec = (c.match(new RegExp(`CREATE OR REPLACE PACKAGE ${name} (?:AS|IS)\\b([\\s\\S]*?)\\nEND ${name};`, 'i')) || [])[1];
+        assert.ok(spec, `${f}: the spec of ${name}`);
+        const own = [...body.matchAll(/\bFUNCTION\s+(\w+)(\s*\()?/gi)].filter(([, fn]) => !new RegExp(`\\bFUNCTION\\s+${fn}\\b`, 'i').test(spec));
+        seen += own.length;
+        let at = pack.index + pack[0].indexOf(body);
+        for (const statement of body.split(';')) {
+          const start = statement.search(/\b(SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO)\b/i);
+          const sql = start < 0 ? '' : statement.slice(start).split(/\)\s*LOOP\b/i)[0];
+          for (const [, fn, args] of own) {
+            const m = sql.match(new RegExp(`(?<![.\\w])${fn}${args ? '\\s*\\(' : '\\b'}`, 'i'));
+            assert.equal(m, null, `${f}:${m && where(c, at + start + m.index)} calls ${fn} inside SQL, but it is not in the spec of ${name}`);
+          }
+          at += statement.length + 1;
+        }
+      }
+    }
+    assert.ok(seen > 10, `${seen} functions checked`);
   });
 
   it('the test scripts make no ORDS calls', () => {
@@ -106,7 +138,7 @@ describe('SQL rules (AGENTS.md)', () => {
 
   it('the API and teacher packages never return IC, phone or address', () => {
     // They may compare them (the old IC-digits check) but never select them.
-    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql']) {
+    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql']) {
       const c = code(read(f));
       for (const m of c.matchAll(/\b(ic_no|phone_no|address)\b/gi)) {
         const line = c.split('\n')[where(c, m.index) - 1].trim();
@@ -114,7 +146,7 @@ describe('SQL rules (AGENTS.md)', () => {
       }
     }
     // Query text inside q'[...]' strings (ORDS handlers) is checked on the raw text.
-    for (const f of ['09_rest_api.sql', '12_payment_proofs.sql', '13_student_login.sql']) {
+    for (const f of ['09_rest_api.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql']) {
       const raw = read(f).split('\n');
       raw.forEach((l, i) => {
         if (/^\s*--/.test(l) || !/\b(ic_no|phone_no)\b|\bm\.address\b|\baddress\s+AS\b/i.test(l)) return;
@@ -130,5 +162,20 @@ describe('SQL rules (AGENTS.md)', () => {
       const line = c.split('\n')[where(c, m.index) - 1];
       assert.match(line, /SUBSTR\(\s*\w+\.(ic_no|phone_no)/i, `03_views.sql:${where(c, m.index)} shows ${m[1]} unmasked`);
     }
+  });
+  it("the practice page draws the teachers' To do list as sql/10 does", () => {
+    // tests/teachers/mock-todo.js is a copy of stso_todo.render: every word, style and button of the one is in the other.
+    const sql = read('10_teacher_todo.sql');
+    const html = writes(sql.slice(sql.lastIndexOf('PROCEDURE fee_line'), sql.indexOf('-- the buttons: one listener')));
+    const mock = readFileSync(new URL('teachers/mock-todo.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+    const copy = mock.slice(mock.indexOf('function feeLine'), mock.indexOf('function table'));
+    const flat = (s) => s.replace(/\s+/g, ' ');
+    const styles = (s) => [...new Set([...s.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].match(/[\w-]+/g)).filter((c) => /^(todo|is-|t-Button)/.test(c)))].sort();
+    const jobs = (s) => [...new Set([...s.matchAll(/data-todo="(\w+)"/g)].map((m) => m[1]))].sort();
+    assert.deepEqual(styles(copy), styles(html));
+    assert.deepEqual(jobs(copy), jobs(html));
+    const words = flat(html).replace(/placeholder="([^"§]*)"/g, '>$1<').split(/<[^<>]*>|§|[<>]/).map((w) => w.trim()).filter((w) => /[a-z]{2}/i.test(w) && !/^(APEX\$SESSION|APP_USER)$/.test(w));
+    assert.ok(words.length > 40, `${words.length} pieces of text`);
+    assert.deepEqual([...new Set(words)].filter((w) => !flat(copy).includes(w)), [], 'words in sql/10 that the practice page does not have');
   });
 });

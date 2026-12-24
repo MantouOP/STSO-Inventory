@@ -31,13 +31,81 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
 | **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml` | GitHub Actions on every push and pull request | 148 tests (both websites in a real browser, the student site on demo data, teachers' CSS/JS on a copy of page 1, labels, password and SQL rule checks). They read the SQL files but do not run them on Oracle. |
+| **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/sign-and-scan`). |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 220 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
 | **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-25 — Teachers sign when they approve, and the payment receipt is part of the slip
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/sign-and-scan`, draft PR #7. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle `12`, `15` [ ] (changed; `12` is live in its older version, `15` was never live) · APEX **new** `stso-sign.js` and `stso-records.js`, changed `stso-teachers.js`, `stso-slip.js` and `stso.css` [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/00`, `sql/12`, `sql/15`, `sql/17`, `web/js/slip.js` = `apex/stso-slip.js`, `apex/stso-sign.js` (a copy of `web/js/sign.js`), `apex/stso-records.js`, `apex/stso-teachers.js`, `apex/stso.css`, `web/js/agreement.js`, `web/js/demo.js`, `web/js/pages/status.js`, `tests/**`, `README.md`, `AGENTS.md`, `docs/*`
+- **Summary & Rationale:**
+  - **Approve opens a window to sign in.** The teacher draws their signature, uses the one they drew a moment ago, or types their name. It fills the teacher's box on the slip and is kept permanently like the others (`loan_agreement_teacher`, job `sign_approve`). Students see who approved and when. They never get the drawing, so nobody can copy it. Without `15` the old question "Approve request …?" comes back.
+  - **The payment is on the slip.** Paid in cash: the amount and the date. Paid by DuitNow: also the receipt on a page of its own behind the agreement, with the date it arrived and who checked it. Only a verified receipt is shown. That picture is kept permanently, a rejected one is still deleted.
+  - **Loan slips**, a new screen under **More** in the teachers' app: type a name, a request number or an instrument and open the slip of any loan, also of one that ended years ago.
+  - The agreement says that a teacher signs too. New words, so a new version: `2027-4`. Nobody had signed the one before.
+  - `12`: receipts can also be checked under an account that is not on the Teachers list. The name chosen at the top of the To do list counts, as for every other job.
+- **Verification:**
+  - **Browser and offline tests:** 220 passed. The slip prints to three pages with a receipt and to two without.
+  - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51623096019)):** core 40, committee 15, login 39, signature and stock check 33, all passed, also with the big data of `11`. 198 checks press every teacher button and send every website form, also with a receipt picture that is too long for a normal text field. APEX and ORDS are stand-ins there.
+  - **Not tried:** signing with a finger inside live APEX, paper from a real printer.
+- **For Mantou:** run `12` again, then `13`, `15`, `16`. Upload `stso-sign.js`, `stso-records.js` and `stso-slip.js` too (only upload them, only `stso-teachers.js` is in the File URLs). The order is in `README.md`.
+
+### 2026-12-24 — Signed slips are kept for good
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/sign-and-scan`, draft PR #7. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle `15` [ ] (changed, nothing of it was live) · APEX **new** `stso-slip.js` [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/15`, `sql/17`, `web/js/agreement.js`, `web/js/signform.js`, `web/js/slip.js` = `apex/stso-slip.js`, `web/js/demo.js`, `tests/**`, `AGENTS.md`, `docs/LOGIN_API.md`
+- **Summary & Rationale:**
+  - The drawings of the signatures were deleted 90 days after a loan. The orchestra wants them as a permanent record, so that is gone.
+  - Nobody can change or delete a signed slip any more, not even by hand in SQL Workshop (error `-20403`). Only a request that is withdrawn while it waits takes its slip with it.
+  - The agreement and the borrowing form now say that the signed slip is kept permanently. New words, so a new version: `2027-3`. Nobody had signed the one before.
+- **Verification:** `tests/sign`, `slip`, `sql-rules` and the browser tests pass. On Oracle: a slip of four years ago is still complete, and every change or deletion is refused (S07, S08).
+
+### 2026-12-24 — A proper loan slip and agreement, a parent's signature, label printing, and every button checked
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/sign-and-scan`, draft PR #7. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle `10`, `13`, `15`, `16` [ ] (`15` changed since the entry below, nothing of it was live) · ORDS **new** `me/parent-signature`, made by `15` [ ] · APEX `stso.css`, `stso-teachers.js`, `stso-scan.js` and **new** `stso-slip.js` [ ] · Vercel `web/` [ ]
+- **Files Changed:** `web/js/slip.js` = `apex/stso-slip.js`, `web/js/signform.js` (new), `web/js/promise.js` → `web/js/agreement.js`, `web/js/labels.js`, `ui.js`, `demo.js`, `pieces.js`, `pages/*.js`, `web/css/*`, `apex/stso-teachers.js`, `apex/stso-scan.js`, `apex/stso.css`, `sql/00`, `sql/10`, `sql/13`, `sql/15`, `sql/17`, `tests/**`, `.github/workflows/*`, `README.md`, `AGENTS.md`, `docs/LOGIN_API.md`, `docs/TEACHERS_GUIDE.md`
+- **Summary & Rationale:**
+  - **The slip** is now an official paper: STSO's letterhead with the crest and the office number, the request number, the borrower, the instruments with serial number, condition and price, the return date, the fee, places for the student, the parent or guardian and the teacher to sign, and a table to fill in when the instrument comes back. The agreement is on the back in Malay and English. Always two A4 pages, one sheet on both sides. Students open it from **My Request**, teachers from every card and from the scanner. The stock check report has the same letterhead.
+  - **The loan agreement** has 13 numbered clauses instead of a few lines: ownership, use, care, reporting and repairs, loss and damage, rental fee, return, early return, late return, personal data, electronic signature, parent or guardian, law and language. What the student pays is limited to the price on the slip. It keeps every rule of the paper form (Borang Peminjaman Instrumen). The other clauses are proposals.
+  - **A parent or guardian signs too** when the student is under 18: on the same screen, later in **My Request**, or on the printed slip. Students who are 18 say so. The teachers' cards show who has signed and what is still missing. Nothing is blocked: the teacher decides at the hand-over.
+  - **Labels print.** **Print its label** on an instrument opened the labels page and nothing more. It now shows that label with its size, ready to print, save as a picture or save as PDF. On the labels page there was no print button for a roll of stickers at all. The small thermal printer still prints only from its own phone app.
+  - **Buttons that did nothing.** In the teachers' app, Approve, Reject, Handed over and Record return stayed dead for 2.5 seconds after Cancel. The guard against double-clicks now lasts 0.6 seconds. In the scanner, **Try the camera again** gave no sign of trying, and neither did **Refresh** in the committee area and **Refresh list** in Student logins. If a browser opens no print window, both apps say so. The browser's Back button closes a slip or a label that is open, instead of leaving it on top of another page.
+  - **The practice page really works.** `tests/teachers/` was a picture of the To do list: Mark paid and the others changed nothing there. It now runs the button script of `sql/10` on made-up requests, so a request moves from Approve to Hand over to Return, and **Start again** puts everything back.
+- **Verification:**
+  - **Browser and offline tests:** 210 passed. New: `tests/buttons.test.mjs` presses every kind of button in both apps (183 presses) and fails when one does nothing a person could notice. `tests/slip.test.mjs` prints the slip to PDF: always two pages, readable, also with very long names.
+  - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51520162278)):** core 40, committee 15, login 39, signature and stock check 31, all passed, also with the big data of `11`. 171 checks that press every teacher button and send every website form passed, and the demo answers with the same fields as the real database. The first run found that `15` did not compile: SQL cannot call a function that only the package body knows. `tests/sql-rules.test.mjs` now finds that without an Oracle. APEX and ORDS are stand-ins there, so the real ones are **not** covered.
+  - **Not tried:** paper from a real printer, a real phone's camera inside live APEX, a printed label from the thermal printer.
+- **Before students use it:** a teacher has to approve the words of the agreement (`web/js/agreement.js`, the same in `sql/15`) and the rule that a parent signs before the instrument leaves. It was written with care, but not by a lawyer. Once somebody has signed, the words may only change under a new version.
+- **For Mantou:** nothing extra to run if you follow **Deploying the student login** in `README.md`: `10`, `13`, `15`, `16` on Oracle, then upload `stso.css`, `stso-teachers.js`, `stso-scan.js` and `stso-slip.js` to App 166554 (the last two are only uploaded, not added to the File URLs), then `web/`.
+
+### 2026-12-24 — Students sign for what they borrow. Teachers scan a case label. The SQL now runs on a real Oracle in GitHub
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/sign-and-scan`, stacked on PR #6 (`feat/production-upgrade`). Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle **new** `15`, `16`, and `10` + `13` again [ ] · ORDS `me/request` (replaced) and `me/signature` (new), both made by `15` [ ] · APEX `stso.css`, `stso-teachers.js` and **new** `stso-scan.js` [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/15_loan_signature.sql`, `sql/16_store_checks.sql`, `sql/17_sign_and_store_tests.sql` (new), `sql/00`, `sql/10`, `sql/13`, `sql/14`, `web/js/promise.js`, `web/js/sign.js` (new), `web/js/pages/borrow.js`, `web/js/pages/status.js`, `web/js/demo.js`, `apex/stso-scan.js` (new), `apex/stso-teachers.js`, `apex/stso.css`, `tests/oracle/**`, `.github/workflows/oracle.yml` (new), `tests/**`, `README.md`, `AGENTS.md`, `docs/LOGIN_API.md`, `docs/SCANNER.md` (new), `docs/TEACHERS_GUIDE.md`
+- **Summary & Rationale:**
+  - **Students sign.** Borrowing has a third step, **Sign**: the instruments with their prices, the return date and the fee, the promise from the paper form (in plain English, or in Malay as printed), a box to sign in with a finger, and a tick to agree. Who can't draw types their full name. The student sees what they signed under **My Request**. The teacher sees the signature on the card and can print the slip. A change after signing is marked.
+  - **What is kept:** the shape of the drawing, never how fast or hard it was drawn. It stays with the loan, like the words, the date, the instruments and the prices (first it was deleted 90 days after the loan, see the entry above).
+  - **Scan a label.** Teachers point their phone at the QR code on a case (or type `violin 9`) and hand the instrument over, take it back, report damage, or record a repair and its cost. **Stock check** counts the store: every scan is a tick, and several teachers can count together. Without a signal the ticks wait on the phone. At the end there is a list of what was not found, by section, to print. The QR reader is our own code, and the camera's picture never leaves the phone.
+  - **Outside the graded design.** `15` and `16` only add tables, like `12` and `13`. The 8-table design still builds and passes its tests without them, and the apps then work as before.
+  - **The SQL is tested for real.** Until now the tests only read the SQL files. `tests/oracle/run.sh` builds everything in a throw-away Oracle Database Free, runs all test scripts, presses every teacher button and sends every website form, installs every migration a second time (nothing may be lost), drops everything (nothing may stay behind), and does it again with the big data of `11`. It takes about 3 minutes and runs by itself when `sql/` changes. It found one real fault before anybody could hit it: `16` did not compile, because SQL cannot call a private function of a package.
+  - **Sample data written like the real thing.** The real answers write dates as `2026-12-24`. The samples used `2026-12-24T00:00:00Z`. Now a check compares every field of the sample data with the real database's answer.
+  - **My Request** no longer says "No requests yet" while it is still fetching the request that was just sent.
+- **Verification:**
+  - **Oracle Database Free 23ai, in GitHub Actions:** core 40, committee 15, login 39, signature and stock check 28, all passed, also with the big data. 143 more checks for the buttons and forms passed. APEX and ORDS are simple stand-ins there, so the real ones are **not** covered.
+  - **Browser and offline tests:** 187 passed (64 official website, 39 student site, 20 teachers' app, 64 offline), including axe WCAG 2.2 AA on the new screens in both themes.
+  - **Not tried:** a real phone's camera inside live APEX, a printed label from the thermal printer, two real phones counting at once.
+- **Before students use it:** a teacher should approve the words of the promise (`c_terms` in `sql/15`, `web/js/promise.js`). They are taken from the paper form. Most students are under 18, so the school should decide whether a parent signs too.
+- **For Mantou:** follow **Deploying the student login** in `README.md`. It now includes `15` and `16`. In short: `10`, `13`, `15`, `16` on Oracle, then `stso.css`, `stso-teachers.js` and `stso-scan.js` to App 166554 (`stso-scan.js` is only uploaded, not added to the File URLs), then `web/`. If a student site without the Sign step is already in use, deploy `web/` before `15`.
 
 ### 2026-12-23 — Official website: four pages in three languages. Labels for the small label printer
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

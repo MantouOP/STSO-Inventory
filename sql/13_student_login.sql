@@ -19,6 +19,7 @@
 -- (12_payment_proofs.sql, optional), then this file, then 14_login_tests.sql.
 -- Safe to re-run: the tables are created only when missing (logins are
 -- kept), the package is replaced, and the ORDS module is never redefined.
+-- After 15_loan_signature.sql is installed, a re-run leaves its me/request alone.
 --
 -- Dates are Malaysia time: CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24.
 -- IC numbers, phone numbers and addresses are never selected here.
@@ -1209,6 +1210,7 @@ END;]'
         v_committee BOOLEAN := is_committee(p_member_id) = 'Y';
         v_cur       SYS_REFCURSOR;
         v_proofs    PLS_INTEGER;
+        v_parents   PLS_INTEGER;
         v_sql       VARCHAR2(4000);
         v_instr     NUMBER;
         v_avail     NUMBER;
@@ -1298,8 +1300,10 @@ END;]'
         APEX_JSON.WRITE('instruments', v_cur);
 
         -- This member's requests, as POST status returns them. payment_proof
-        -- (12_payment_proofs.sql) is optional, so this query is dynamic.
+        -- (12_payment_proofs.sql) and the signatures (15_loan_signature.sql) are
+        -- optional, so this query is dynamic.
         SELECT COUNT(*) INTO v_proofs FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
+        SELECT COUNT(*) INTO v_parents FROM user_tables WHERE table_name = 'LOAN_AGREEMENT_PARENT';
         v_sql := q'[
 SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
        r.section_name AS "section_name", r.brand AS "brand", r.status AS "status",
@@ -1321,6 +1325,15 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
                       ELSE q'[
        CAST(NULL AS VARCHAR2(12))  AS "proof_status",
        CAST(NULL AS VARCHAR2(200)) AS "proof_reject_reason"
+]'
+                 END
+              || CASE WHEN v_parents > 0 THEN q'[
+     , (SELECT 1 FROM loan_agreement a
+         WHERE a.loan_id = r.loan_id AND a.adult = 'N' AND r.status IN ('Pending', 'Approved') AND r.borrow_date IS NULL
+           AND NOT EXISTS (SELECT 1 FROM loan_agreement_parent g WHERE g.loan_id = a.loan_id)) AS "needs_parent"
+]'
+                      ELSE q'[
+     , CAST(NULL AS NUMBER) AS "needs_parent"
 ]'
                  END
               || q'[
@@ -1609,12 +1622,18 @@ BEGIN
 END;]');
 
     -- The borrowing form for the signed-in member (same rules as POST request).
-    post_handler('me/request', q'[
+    -- 15_loan_signature.sql replaces this handler with one that needs the
+    -- student's signature, so re-running 13 must not put the old one back.
+    SELECT COUNT(*) INTO v_exists FROM user_objects
+     WHERE object_name = 'STSO_SIGN' AND object_type = 'PACKAGE BODY';
+    IF v_exists = 0 THEN
+        post_handler('me/request', q'[
 BEGIN
     :status_code := stso_auth.api_request(:token, :codes, :due_month, :remark);
     OWA_UTIL.MIME_HEADER('application/json', TRUE);
     stso_auth.write_result;
 END;]');
+    END IF;
 
     -- DuitNow receipt for the signed-in member (same as POST payment-proof).
     post_handler('me/payment-proof', q'[

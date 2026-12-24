@@ -1,19 +1,24 @@
 /* Borrow: a three-step wizard, one question per screen.
-   1 Which instrument   2 Until when   3 Check and send
+   1 Which instrument   2 Until when   3 Check, read the agreement and sign
    The name and class come from the signed-in account. Sends POST me/request
    (docs/LOGIN_API.md), which checks every rule again; nothing is lent until
-   a teacher approves. */
+   a teacher approves. A signature belongs to the slip it was made on, so
+   changing the slip clears it. Most students are under 18, so a parent or
+   guardian signs too: here on the same screen, or later (My Request). */
 
 import { esc, ICON, money, listJoin, $ } from '../ui.js';
 import { LIMIT, dueOptions, fmtDate } from '../rules.js';
 import { store, call, loadData } from '../api.js';
-import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
+import { pageHead, dataNotice, skeleton, loading, openSlip, field, focusFirstProblem, slipCard, slipPrices } from '../pieces.js';
 import { redraw } from '../redraw.js';
+import { TERMS, agreementBlock } from '../agreement.js';
+import { signatureSvg } from '../sign.js';
+import { unsigned, studentForm, parentForm, choices, signPrivacy, checkSigned, studentFields, parentFields, startPads, signInput, signAction } from '../signform.js';
 
-const STEPS = ['Instrument', 'Return date', 'Send'];
+const STEPS = ['Instrument', 'Return date', 'Sign'];
 const blank = () => ({ codes: [], due: '', remark: '' });
 
-const W = { step: 1, v: blank(), bad: {}, error: null, errorFix: null, sending: false, sent: null, sec: 'all', usedCode: null };
+const W = { step: 1, v: blank(), sign: unsigned(), parent: { ...unsigned(), when: '' }, lang: 'en', bad: {}, error: null, errorFix: null, sending: false, sent: null, sec: 'all', usedCode: null };
 
 /* ---------------------------------------------------------------- pieces */
 
@@ -25,14 +30,10 @@ function progress() {
   }).join('')}</ol>`;
 }
 
-function field(id, name, label, help, input) {
-  const err = W.bad[name];
-  return `<div class="field${err ? ' bad' : ''}">
-    <label for="${id}">${label}</label>
-    ${help ? `<p class="help" id="${id}-help">${help}</p>` : ''}
-    ${input.replace('<input', `<input id="${id}" name="${name}" aria-describedby="${help ? `${id}-help` : ''}${err ? ` ${id}-err` : ''}"${err ? ' aria-invalid="true"' : ''}`)}
-    ${err ? `<p class="field-err" id="${id}-err">${ICON.alert}${esc(err)}</p>` : ''}
-  </div>`;
+/** Another instrument or date is another slip: whoever signed has to sign again. */
+function newSlip() {
+  W.sign = unsigned();
+  W.parent = { ...W.parent, d: '', agree: false, bad: {} };
 }
 
 function stepWhat(m) {
@@ -79,23 +80,39 @@ function slip(m, draft = false) {
   const items = v.codes.map((c) => m.byCode[c]).filter(Boolean);
   const me = store.me || {};
   const blankLine = '<span class="slip-blank">Not chosen yet</span>';
-  const row = (label, value, step) => `<div class="slip-row"><dt>${label}</dt><dd>${value}</dd><dd class="slip-edit">${step ? `<button type="button" class="link-btn" data-action="goto" data-step="${step}">Change<span class="sr-only"> ${label}</span></button>` : ''}</dd></div>`;
-  return `<div class="slip">
-    <div class="slip-head"><p class="slip-title">Borrowing slip</p><p class="slip-sub">Sam Tet Symphony Orchestra</p></div>
-    <dl>
-      ${row('Name', `<b>${esc(me.name)}</b>${me.class_name ? `, ${esc(me.class_name)}` : ''}`, 0)}
-      ${row(items.length > 1 ? 'Instruments' : 'Instrument', items.map((i) => `<b>${esc(i.code)}</b> <span class="quiet">${esc(i.brand)}</span>`).join('<br>') || blankLine, draft ? 0 : 1)}
-      ${row('Return by', due ? `<b>${fmtDate(due.iso)}</b>` : blankLine, draft ? 0 : 2)}
-      ${v.remark && !draft ? row('Note', esc(v.remark), 2) : ''}
-    </dl>
-    <div class="slip-fee"><span>Rental fee, paid once after approval</span><b>${due ? money(due.fee) : '<span class="sr-only">not known yet</span>'}</b></div>
-  </div>`;
+  const change = (label, step) => (draft ? '' : `<button type="button" class="link-btn" data-action="goto" data-step="${step}">Change<span class="sr-only"> ${label}</span></button>`);
+  const what = items.length > 1 ? 'Instruments' : 'Instrument';
+  return slipCard([
+    ['Name', `<b>${esc(me.name)}</b>${me.class_name ? `, ${esc(me.class_name)}` : ''}`],
+    [what, items.map((i) => `<b>${esc(i.code)}</b> <span class="quiet">${esc(i.brand)}</span>`).join('<br>') || blankLine, change(what, 1)],
+    ['Return by', due ? `<b>${fmtDate(due.iso)}</b>` : blankLine, change('Return by', 2)],
+    v.remark && !draft && ['Note', esc(v.remark), change('Note', 2)],
+    items.length && slipPrices(items),
+  ], due ? money(due.fee) : '<span class="sr-only">not known yet</span>');
 }
 
-function stepSend(m) {
-  return `<h2 class="q">Check and send</h2>
-    <p class="q-help">Is everything right? Tap <b>Change</b> to fix anything.</p>
+const WHEN = [
+  ['now', 'They sign now', 'Hand them this screen.'],
+  ['later', 'They sign later', 'In My Request, or on the printed slip.'],
+  ['adult', 'I am 18 or older', 'Then only you sign.'],
+];
+
+function stepSign(m) {
+  const items = W.v.codes.map((c) => m.byCode[c]).filter(Boolean);
+  const cost = listJoin(items.map((i) => `${money(i.price)} for ${i.code}`));
+  const student = (store.me || {}).name;
+  return `<h2 class="q">Check it, then sign</h2>
+    <p class="q-help">Tap <b>Change</b> to fix anything on the slip.</p>
     ${slip(m)}
+    ${agreementBlock(W.lang)}
+    ${studentForm(W.sign, student, cost)}
+    <section class="parent" aria-labelledby="parent-h">
+      <h3 id="parent-h">Parent or guardian</h3>
+      <p>If you are under 18, one of them has to sign too before you collect the instrument.</p>
+      ${choices('parent', 'when', W.parent, '<span class="sr-only">When does a parent or guardian sign?</span>', WHEN)}
+      ${W.parent.when === 'now' ? parentForm(W.parent, student, cost) : ''}
+    </section>
+    ${signPrivacy()}
     ${W.error ? `<div class="notice bad" role="alert" tabindex="-1" id="send-error">${ICON.alert}<p>${esc(W.error)}</p>${W.errorFix ? `<button class="btn small" type="button" data-action="goto" data-step="${W.errorFix}">Fix it</button>` : ''}</div>` : ''}`;
 }
 
@@ -105,25 +122,29 @@ function nav() {
     ${W.step > 1 ? `<button type="button" class="btn ghost lg" data-action="back">${ICON.back}Back</button>`
     : `<span class="nav-picked" aria-hidden="true">${W.v.codes.length ? `${W.v.codes.length} chosen` : ''}</span>`}
     ${last
-      ? `<button type="submit" class="btn primary lg" ${W.sending ? 'disabled aria-busy="true"' : ''}>${W.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Send request'}</button>`
+      ? `<button type="submit" class="btn primary lg" ${W.sending ? 'disabled aria-busy="true"' : ''}>${W.sending ? '<span class="spinner" aria-hidden="true"></span>Sending…' : 'Sign and send'}</button>`
       : `<button type="submit" class="btn primary lg">Next</button>`}
   </div>`;
 }
 
 function sentView() {
   const s = W.sent;
+  const ink = (by, label) => `<div class="sent-sign">${by.d ? signatureSvg(by.d, { label, write: true }) : `<p class="sent-typed">${esc(by.name)}</p>`}
+      <p>Signed by ${esc(by.name)}, ${fmtDate(s.on)}</p></div>`;
   return `<section class="sent" id="sent" tabindex="-1" aria-labelledby="sent-h">
-    <div class="sent-mark" aria-hidden="true">${ICON.check}</div>
+    ${s.signed ? `<div class="sent-signs">${ink(s.signed, 'Your signature')}${s.parent ? ink(s.parent, 'Signature of your parent or guardian') : ''}</div>` : `<div class="sent-mark" aria-hidden="true">${ICON.check}</div>`}
     <h1 class="display" id="sent-h">Your request is in!</h1>
     <p class="lead">Request ${esc(s.id)}: you asked for <b>${esc(listJoin(s.codes))}</b> until <b>${fmtDate(s.due)}</b>.</p>
     <ol class="journey-steps">
+      ${s.later ? `<li><b>Let a parent or guardian sign</b><span><a href="#/my-request/${esc(s.id)}/sign">They can sign here</a>, or on the printed slip.</span></li>` : ''}
       <li><b>Wait for a teacher to approve it</b><span>Look in <a href="#/my-request">My Request</a> any time.</span></li>
-      <li><b>Collect it from the instrument store</b><span>You'll sign for it there.</span></li>
+      <li><b>Collect it from the instrument store</b><span>${s.signed ? 'The teacher already has your signature.' : "You'll sign for it there."}</span></li>
       <li><b>Pay ${money(s.fee)} once</b><span>No other charges.</span></li>
-      <li><b>Return it by ${fmtDate(s.due)}</b><span>You'll sign again when you bring it back.</span></li>
+      <li><b>Return it by ${fmtDate(s.due)}</b><span>A teacher checks it and signs it in.</span></li>
     </ol>
     <div class="sent-actions">
       <a class="btn primary lg" href="#/my-request" data-action="reset">Check my request</a>
+      ${s.signed ? `<button class="btn lg" type="button" data-action="slip" data-loan="${esc(s.id)}">${ICON.print}See or print your slip</button>` : ''}
       <a class="btn ghost lg" href="#/" data-action="reset">Back to home</a>
     </div>
   </section>`;
@@ -139,14 +160,14 @@ function check(step, m) {
     if (!v.codes.length) bad.codes = 'Tap an instrument to choose it.';
   }
   if (step === 2 && !dueOptions(m.today).some((o) => o.value === v.due)) bad.due = 'Tap a month.';
+  if (step === 3) {
+    const student = store.me && store.me.name;
+    if (!checkSigned('sign', W.sign, student)) bad.sign = true;
+    if (W.parent.when === 'now') { if (!checkSigned('parent', W.parent, student)) bad.parent = true; }
+    else W.parent.bad = W.parent.when ? {} : { when: 'Choose one of these.' };
+    if (!W.parent.when) bad.parent = true;
+  }
   return bad;
-}
-
-function focusFirstProblem() {
-  const input = $('#view [aria-invalid="true"]');
-  if (input) { input.focus(); return; }
-  const msg = $('#view .field-err');
-  if (msg) { msg.setAttribute('tabindex', '-1'); msg.focus(); }
 }
 
 function focusQuestion() {
@@ -169,15 +190,25 @@ async function send(m) {
   W.errorFix = null;
   redraw();
   const v = W.v;
+  const { sign: S, parent: P } = W;
   const due = dueOptions(m.today).find((o) => o.value === v.due);
   try {
-    const j = await call('me/request', { codes: v.codes.join(','), due_month: v.due, remark: v.remark.trim() });
+    const j = await call('me/request', {
+      codes: v.codes.join(','), due_month: v.due, remark: v.remark.trim(),
+      terms: TERMS.version, ...studentFields(S), parent: P.when, ...(P.when === 'now' && parentFields(P)),
+    });
     if (j.ok) {
-      W.sent = { id: j.loan_id, due: j.due_date || due.iso, codes: [...v.codes], fee: due.fee };
+      // Say "signed" only when the database says it kept the signature.
+      W.sent = {
+        id: j.loan_id, due: j.due_date || due.iso, codes: [...v.codes], fee: due.fee, on: m.today,
+        signed: j.signed ? { d: S.typing ? '' : S.d, name: store.me.name } : null,
+        parent: j.signed && P.when === 'now' ? { d: P.typing ? '' : P.d, name: P.name } : null,
+        later: j.signed && P.when === 'later',
+      };
       loadData();
     } else {
       W.error = j.message || 'The request was not accepted.';
-      W.errorFix = /instrument|out on loan|cannot be lent|hold/i.test(W.error) ? 1 : /month/i.test(W.error) ? 2 : null;
+      W.errorFix = /agree|sign|tick|parent/i.test(W.error) ? null : /instrument|out on loan|cannot be lent|hold/i.test(W.error) ? 1 : /month/i.test(W.error) ? 2 : null;
     }
   } catch (err) {
     W.sending = false;
@@ -187,11 +218,15 @@ async function send(m) {
   }
   W.sending = false;
   redraw();
-  if (W.sent) { const el = $('#sent'); if (el) el.focus(); } else { const el = $('#send-error'); if (el) el.focus(); }
+  if (W.sent) {
+    window.scrollTo({ top: 0, behavior: 'instant' }); // the signature is at the top
+    const el = $('#sent');
+    if (el) el.focus({ preventScroll: true });
+  } else { const el = $('#send-error'); if (el) el.focus(); }
 }
 
 function reset() {
-  Object.assign(W, { step: 1, v: blank(), bad: {}, error: null, errorFix: null, sent: null, sec: 'all', usedCode: null });
+  Object.assign(W, { step: 1, v: blank(), sign: unsigned(), parent: { ...unsigned(), when: '' }, bad: {}, error: null, errorFix: null, sent: null, sec: 'all', usedCode: null });
 }
 
 /* ---------------------------------------------------------------- page */
@@ -211,7 +246,7 @@ export default {
     }
     if (loading(store)) return pageHead('Borrow an instrument') + skeleton(3);
     if (!m) return pageHead('Borrow an instrument') + dataNotice(store);
-    const body = [stepWhat, stepWhen, stepSend][W.step - 1](m);
+    const body = [stepWhat, stepWhen, stepSign][W.step - 1](m);
     return `<div class="wizard${W.step < STEPS.length ? ' with-slip' : ''}">
       <div class="wizard-main">
       <h1 class="sr-only">Borrow an instrument, step ${W.step} of ${STEPS.length}: ${STEPS[W.step - 1]}</h1>
@@ -225,10 +260,16 @@ export default {
       ${W.step < STEPS.length ? `<aside class="wizard-aside" aria-label="Your slip so far">${slip(m, true)}</aside>` : ''}
     </div>`;
   },
+  mount() { startPads(W); },
   onInput(e) {
-    const { name, value } = e.target;
-    if (name !== 'remark') return;
-    W.v.remark = value;
+    if (e.target.name === 'remark') W.v.remark = e.target.value;
+    else signInput(e.target, W);
+  },
+  onChange(e) {
+    if (signInput(e.target, W) !== 'when') return;
+    redraw(); // the form for the parent comes or goes
+    const form = $('.parent-form');
+    if (form) form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   },
   reset,
   enter() {
@@ -239,23 +280,28 @@ export default {
     if (action === 'back') go(Math.max(1, W.step - 1));
     if (action === 'goto') go(Number(el.dataset.step));
     if (action === 'sec') { W.sec = el.dataset.sec; redraw(); }
+    if (action === 'lang') { W.lang = el.dataset.lang; redraw(); const b = $(`#view [data-lang="${W.lang}"]`); if (b) b.focus(); }
+    signAction(action, el, W);
     if (action === 'pick') {
       const c = el.dataset.code;
       const k = W.v.codes.indexOf(c);
       if (k >= 0) W.v.codes.splice(k, 1);
       else if (W.v.codes.length < LIMIT) W.v.codes.push(c);
       delete W.bad.codes;
+      newSlip();
       redraw();
       const again = $(`#view [data-code="${CSS.escape(c)}"]`);
       if (again) again.focus();
     }
     if (action === 'due') {
       W.v.due = el.dataset.due;
+      newSlip();
       delete W.bad.due;
       redraw();
       const again = $(`#view [data-due="${el.dataset.due}"]`);
       if (again) again.focus();
     }
+    if (action === 'slip') openSlip(el.dataset.loan);
     if (action === 'reset') reset();
   },
   onSubmit() {
