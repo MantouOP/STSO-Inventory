@@ -6,9 +6,9 @@ name: Database tests
 
 on:
   push:
-    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
+    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'tests/teachers/mock-guard.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
   pull_request:
-    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
+    paths: ['sql/**', 'run_all.sql', 'tests/oracle/**', 'tests/fixtures/me-data-*.json', 'tests/teachers/mock-store.js', 'tests/teachers/mock-guard.js', 'web/js/demo.js', 'web/js/agreement.js', '.github/workflows/oracle.yml']
   workflow_dispatch:
 
 permissions:
@@ -23,9 +23,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 22
 

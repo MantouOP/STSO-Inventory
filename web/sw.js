@@ -10,7 +10,7 @@ const CACHE = 'stso-pages-2';
 const FILES = [
   './', 'stso-theme.js', 'manifest.webmanifest',
   'css/tokens.css', 'css/base.css', 'css/components.css', 'css/pages.css', 'css/committee.css', 'css/print.css',
-  'js/main.js', 'js/shell.js', 'js/api.js', 'js/ui.js', 'js/stage.js', 'js/redraw.js', 'js/rules.js', 'js/model.js', 'js/pieces.js', 'js/password.js',
+  'js/main.js', 'js/shell.js', 'js/api.js', 'js/idle.js', 'js/ui.js', 'js/stage.js', 'js/redraw.js', 'js/rules.js', 'js/model.js', 'js/pieces.js', 'js/password.js',
   'js/plan.js', 'js/seating.js', 'js/stagebox.js', 'js/house.js', 'js/chart.js', 'js/qr.js', 'js/labels.js', 'js/roll.js', 'js/crest.js', 'js/files.js', 'js/app.js', 'js/demo-flag.js',
   'js/agreement.js', 'js/slip.js', 'js/sign.js', 'js/signform.js',
   'js/pages/home.js', 'js/pages/instruments.js', 'js/pages/instrument.js', 'js/pages/borrow.js', 'js/pages/status.js', 'js/pages/committee.js', 'js/pages/login.js', 'js/pages/privacy.js',

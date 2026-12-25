@@ -27,7 +27,7 @@ This is STSO's own record, not the government's asset register (KEW.PA). That on
 
 ## Jobs (APEX app 166554, page 1, Ajax process `TODO_ACTION`)
 
-`stso_todo.ajax` passes any job starting with `asset_` to `stso_assets.teacher_ajax`, which repeats the guard of the other packages: app 166554, page 1, signed in. Every answer is `{"ok":true|false,"message":"…"}` plus the extras.
+`stso_todo.ajax` passes any job starting with `asset_` to `stso_assets.teacher_ajax`, which repeats the guard of the other packages: app 166554, page 1, signed in. When `sql/22` is installed, `stso_todo.ajax` also asks for the second sign-in step first and writes the job into the activity log ([`TEACHER_SIGN_IN.md`](TEACHER_SIGN_IN.md)). Every answer is `{"ok":true|false,"message":"…"}` plus the extras.
 
 | `x01` | Inputs | Answer extras |
 |---|---|---|

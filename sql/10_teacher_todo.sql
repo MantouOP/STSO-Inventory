@@ -24,6 +24,9 @@
 --       stso_todo.ajax;
 -- A teacher's APEX username must match their email (or username) in
 -- TEACHER. Anyone else signed in picks which teacher they act for.
+-- With 22_teacher_sign_in.sql installed neither is enough any more: every
+-- account belongs to one teacher and types a code before anything here answers
+-- (docs/TEACHER_SIGN_IN.md).
 -- =====================================================================
 
 CREATE OR REPLACE PACKAGE stso_todo AS
@@ -39,8 +42,16 @@ CREATE OR REPLACE PACKAGE stso_todo AS
     PROCEDURE mark_returned (p_loan_id IN NUMBER, p_code IN VARCHAR2, p_teacher_id IN NUMBER,
                              p_condition IN VARCHAR2, p_note IN VARCHAR2);
 
-    -- a plain message for an Oracle error
+    -- A plain message for an Oracle error. What a rule says is shown as it is. Anything
+    -- else goes to the error log, and the page only gets its number.
     FUNCTION friendly (p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2) RETURN VARCHAR2;
+
+    -- From 22_teacher_sign_in.sql, which is optional: one line in the activity log, saved
+    -- together with the change it is about, and one in the error log, saved at once.
+    PROCEDURE note       (p_what IN VARCHAR2, p_member_id IN NUMBER DEFAULT NULL, p_detail IN VARCHAR2 DEFAULT NULL);
+    PROCEDURE note_error (p_place IN VARCHAR2, p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2);
+    -- Refuses to go on when this is the teachers' app and its second sign-in step was not done
+    PROCEDURE only_when_in;
 
     -- From 18_club_loans.sql, which is optional: the club that has this instrument now,
     -- or NULL, and 'Y' when its section is not lent to students
@@ -65,12 +76,71 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         RETURN apex_escape.html(p);
     END esc;
 
+    -- Is this package installed? A broken one counts as installed, so that calling it
+    -- fails and nothing opens by accident.
+    FUNCTION has (p_package IN VARCHAR2) RETURN BOOLEAN IS
+        v_n  PLS_INTEGER;
+    BEGIN
+        SELECT COUNT(*) INTO v_n FROM user_objects WHERE object_type = 'PACKAGE' AND object_name = p_package;
+        RETURN v_n > 0;
+    END has;
+
+    -- 22_teacher_sign_in.sql: 'in' when this account may go on, otherwise the step it has to do first
+    FUNCTION guard_state RETURN VARCHAR2 IS
+        v_state  VARCHAR2(10) := 'in';
+    BEGIN
+        IF has('STSO_GUARD') THEN
+            EXECUTE IMMEDIATE 'BEGIN :s := stso_guard.state; END;' USING OUT v_state;
+        END IF;
+        RETURN NVL(v_state, 'start');
+    END guard_state;
+
+    PROCEDURE only_when_in IS
+    BEGIN
+        IF SYS_CONTEXT('APEX$SESSION', 'APP_ID') = '166554' AND guard_state <> 'in' THEN
+            RAISE_APPLICATION_ERROR(-20107, 'Type your sign-in code on the first page of the app, then try again.');
+        END IF;
+    END only_when_in;
+
+    PROCEDURE note (p_what IN VARCHAR2, p_member_id IN NUMBER DEFAULT NULL, p_detail IN VARCHAR2 DEFAULT NULL) IS
+    BEGIN
+        IF has('STSO_LOG') THEN
+            EXECUTE IMMEDIATE 'BEGIN stso_log.note(p_what => :w, p_member_id => :m, p_detail => :d); END;'
+                USING p_what, p_member_id, p_detail;
+        END IF;
+    END note;
+
+    -- The number of the line in the error log, or NULL without 22. Never fails itself.
+    FUNCTION error_number (p_place IN VARCHAR2, p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2) RETURN NUMBER IS
+        v_id     NUMBER;
+        v_trace  VARCHAR2(2000) := SUBSTR(DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, 1, 1000);
+    BEGIN
+        IF has('STSO_LOG') THEN
+            EXECUTE IMMEDIATE 'BEGIN :i := stso_log.error(:p, :c, :e, :t); END;'
+                USING OUT v_id, IN p_place, IN p_sqlcode, IN SUBSTR(p_sqlerrm, 1, 2000), IN v_trace;
+        END IF;
+        RETURN v_id;
+    EXCEPTION
+        WHEN OTHERS THEN
+            RETURN NULL;
+    END error_number;
+
+    PROCEDURE note_error (p_place IN VARCHAR2, p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2) IS
+        v_id  NUMBER;
+    BEGIN
+        v_id := error_number(p_place, p_sqlcode, p_sqlerrm);
+    END note_error;
+
     FUNCTION current_teacher RETURN NUMBER IS
         v_user  VARCHAR2(255) := UPPER(SYS_CONTEXT('APEX$SESSION', 'APP_USER'));
         v_id    teacher.teacher_id%TYPE;
     BEGIN
         IF v_user IS NULL THEN
             RETURN NULL;
+        END IF;
+        IF has('STSO_GUARD') THEN   -- the teacher whose start code this account used, and nobody else
+            EXECUTE IMMEDIATE 'BEGIN :t := stso_guard.current_teacher; END;' USING OUT v_id;
+            RETURN v_id;
         END IF;
         SELECT MIN(teacher_id) INTO v_id
           FROM teacher
@@ -107,7 +177,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
 
     -- R2, BR7: Pending -> Rejected; the reason goes first in each item's remark
     PROCEDURE reject (p_loan_id IN NUMBER, p_teacher_id IN NUMBER, p_reason IN VARCHAR2) IS
-        v_reason  VARCHAR2(400) := TRIM(p_reason);
+        v_reason  VARCHAR2(600) := TRIM(p_reason);
     BEGIN
         need_teacher(p_teacher_id);
         UPDATE loan
@@ -166,7 +236,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     -- instrument on it is back (Approved -> Closed).
     PROCEDURE mark_returned (p_loan_id IN NUMBER, p_code IN VARCHAR2, p_teacher_id IN NUMBER,
                              p_condition IN VARCHAR2, p_note IN VARCHAR2) IS
-        v_note  VARCHAR2(400) := TRIM(p_note);
+        v_note  VARCHAR2(600) := TRIM(p_note);
         v_left  PLS_INTEGER;
     BEGIN
         need_teacher(p_teacher_id);
@@ -213,6 +283,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
 
     FUNCTION friendly (p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2) RETURN VARCHAR2 IS
         v_first  VARCHAR2(4000) := REGEXP_SUBSTR(p_sqlerrm, '[^' || CHR(10) || ']+');
+        v_id     NUMBER;
     BEGIN
         IF p_sqlcode BETWEEN -20999 AND -20000 THEN
             RETURN REGEXP_REPLACE(v_first, '^ORA-[0-9]+: ');
@@ -222,7 +293,10 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         ELSIF INSTR(UPPER(p_sqlerrm), UPPER('ck_item_return_after')) > 0 THEN
             RETURN 'The return date cannot be before the hand-over date.';
         END IF;
-        RETURN 'The database did not accept this: ' || v_first;
+        -- What Oracle says can hold the values of a row, so nobody gets to see it here.
+        v_id := error_number(SUBSTR(apex_application.g_x01, 1, 30), p_sqlcode, p_sqlerrm);
+        RETURN 'The database did not accept this, and nothing was saved. Try again. If it happens again, tell the person who looks after this app: '
+            || CASE WHEN v_id IS NULL THEN 'ORA-' || LPAD(ABS(p_sqlcode), 5, '0') ELSE 'error ' || v_id END || '.';
     END friendly;
 
     -- One value about one instrument. Without 18 there is no such table, and no answer.
@@ -266,6 +340,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         v_held      PLS_INTEGER;
         v_asked     PLS_INTEGER;
         v_n         PLS_INTEGER;
+        v_state     VARCHAR2(10) := guard_state;
 
         PROCEDURE add (p IN VARCHAR2) IS
         BEGIN
@@ -303,6 +378,12 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 || ' for request ' || p_loan_id || '">Paid</button></div>');
         END fee_line;
     BEGIN
+        -- Nothing about anybody leaves before the second sign-in step (apex/stso-guard.js asks for it).
+        IF v_state <> 'in' THEN
+            RETURN '<div class="todo is-locked" data-guard="' || esc(v_state) || '" data-out="' || esc(v('LOGOUT_URL')) || '"><p class="todo-empty">'
+                || 'One more step before the list opens. If nothing else appears here, refresh the page.</p></div>';
+        END IF;
+
         IF v_teacher IS NOT NULL THEN
             SELECT full_name INTO v_tname FROM teacher WHERE teacher_id = v_teacher;
         END IF;
@@ -564,21 +645,74 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         RETURN v_out;
     END render;
 
+    -- The totals above the list, for the job todo_summary. The same numbers as the old public
+    -- route api/summary, which 24_close_old_routes.sql closes.
+    PROCEDURE write_summary IS
+        v_today    DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
+        v_instr    NUMBER;
+        v_avail    NUMBER;
+        v_on_loan  NUMBER;
+        v_overdue  NUMBER;
+        v_pending  NUMBER;
+        v_worth    NUMBER;
+        v_fees     NUMBER;
+    BEGIN
+        SELECT (SELECT COUNT(*) FROM instrument WHERE condition_grade <> 'Written Off'),
+               (SELECT NVL(SUM(available), 0) FROM v_stock_dashboard),
+               (SELECT COUNT(*) FROM v_open_items),
+               (SELECT COUNT(*) FROM v_open_items WHERE borrow_date IS NOT NULL AND due_date < v_today),
+               (SELECT COUNT(*) FROM loan WHERE status = 'Pending'),
+               (SELECT NVL(SUM(price_rm), 0) FROM instrument WHERE condition_grade <> 'Written Off'),
+               (SELECT NVL(SUM(r.fee_rm), 0) FROM payment p JOIN rental_rate r ON r.rate_code = p.rate_code)
+          INTO v_instr, v_avail, v_on_loan, v_overdue, v_pending, v_worth, v_fees
+          FROM dual;
+        apex_json.open_object;
+        apex_json.write('ok', TRUE);
+        apex_json.write('instruments', v_instr);
+        apex_json.write('available', v_avail);
+        apex_json.write('on_loan', v_on_loan);
+        apex_json.write('overdue', v_overdue);
+        apex_json.write('pending_requests', v_pending);
+        apex_json.write('asset_value_rm', v_worth);
+        apex_json.write('fees_collected_rm', v_fees);
+        apex_json.close_object;
+    END write_summary;
+
     -- ------------------------------------------------------------------
     -- ajax
     -- ------------------------------------------------------------------
     PROCEDURE ajax IS
-        v_job      VARCHAR2(20)  := apex_application.g_x01;
+        v_job      VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_state    VARCHAR2(10);
         v_loan     NUMBER;
-        v_code     VARCHAR2(20)  := SUBSTR(apex_application.g_x03, 1, 20);
-        v_text     VARCHAR2(400) := SUBSTR(TRIM(apex_application.g_x04), 1, 150);
-        v_teacher  NUMBER        := current_teacher;
-        v_cond     VARCHAR2(12)  := SUBSTR(apex_application.g_x06, 1, 12);
+        v_code     VARCHAR2(80)  := SUBSTR(apex_application.g_x03, 1, 20);
+        v_text     VARCHAR2(600) := TRIM(SUBSTR(REGEXP_REPLACE(apex_application.g_x04, '[[:cntrl:][:space:]]+', ' '), 1, 150));
+        v_teacher  NUMBER;
+        v_cond     VARCHAR2(48)  := SUBSTR(apex_application.g_x06, 1, 12);
         v_msg      VARCHAR2(400);
         v_closed   PLS_INTEGER;
         v_other    VARCHAR2(60);
     BEGIN
+        -- 22_teacher_sign_in.sql, when it is installed: no job without the second sign-in
+        -- step, and every job that changes something is written in the activity log first.
+        IF has('STSO_GUARD') THEN
+            IF v_job LIKE 'guard\_%' ESCAPE '\' THEN
+                EXECUTE IMMEDIATE 'BEGIN stso_guard.teacher_ajax; END;';
+                RETURN;
+            END IF;
+            EXECUTE IMMEDIATE 'BEGIN stso_guard.before_job(:j, :s); END;' USING IN v_job, OUT v_state;
+            IF NVL(v_state, '-') <> 'in' THEN
+                apex_json.open_object;
+                apex_json.write('ok', FALSE);
+                apex_json.write('guard', NVL(v_state, 'start'));
+                apex_json.write('message', 'Type your sign-in code first.');
+                apex_json.close_object;
+                RETURN;
+            END IF;
+        END IF;
+
         v_loan := TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR);
+        v_teacher := current_teacher;
         IF v_teacher IS NULL THEN
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
         END IF;
@@ -603,6 +737,10 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 RETURN;
             END IF;
         END IF;
+        IF v_job = 'todo_summary' THEN
+            write_summary;
+            RETURN;
+        END IF;
         CASE v_job
             WHEN 'approve' THEN
                 approve(v_loan, v_teacher);
@@ -615,6 +753,10 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 v_msg := v_code || ' handed over.';
             WHEN 'paid' THEN
                 -- Serialize cash with uploads and review, including stale browser tabs.
+                SELECT MAX(loan_id) INTO v_closed FROM loan WHERE loan_id = v_loan;
+                IF v_closed IS NULL THEN
+                    RAISE_APPLICATION_ERROR(-20106, 'That request is not there any more. The list has been refreshed.');
+                END IF;
                 SELECT loan_id INTO v_closed FROM loan WHERE loan_id = v_loan FOR UPDATE;
                 SELECT COUNT(*) INTO v_closed FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
                 IF v_closed > 0 THEN
@@ -643,9 +785,10 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            v_msg := friendly(SQLCODE, SQLERRM);
             apex_json.open_object;
             apex_json.write('ok', FALSE);
-            apex_json.write('message', friendly(SQLCODE, SQLERRM));
+            apex_json.write('message', v_msg);
             apex_json.close_object;
     END ajax;
 

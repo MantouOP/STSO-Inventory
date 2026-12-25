@@ -4,7 +4,8 @@ SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 DECLARE
     g_pass  PLS_INTEGER := 0;
     g_fail  PLS_INTEGER := 0;
-    v_n     PLS_INTEGER;
+    v_n      PLS_INTEGER;
+    v_closed PLS_INTEGER;
 
     PROCEDURE yes (p_name IN VARCHAR2, p_true IN BOOLEAN) IS
     BEGIN
@@ -17,9 +18,9 @@ BEGIN
     SELECT COUNT(*) INTO v_n FROM loan_agreement_parent WHERE signature_path IS NOT NULL;
     yes('and the signatures of the parents', v_n = 2);
     SELECT COUNT(*) INTO v_n FROM loan_agreement_teacher;
-    yes('and of the teachers', v_n = 2);
+    yes('and of the teachers', v_n = 3);
     SELECT COUNT(*) INTO v_n FROM member_account;
-    yes('the logins are still here', v_n = 3);
+    yes('the logins are still here', v_n = 4);
     SELECT COUNT(*) INTO v_n FROM payment_proof;
     yes('the receipt is still here', v_n = 1);
     SELECT COUNT(*) INTO v_n FROM stock_check;
@@ -40,6 +41,23 @@ BEGIN
     SELECT COUNT(*) INTO v_n FROM user_ords_handlers h JOIN user_ords_templates t ON t.id = h.template_id
      WHERE t.uri_template = 'me/request' AND h.source LIKE '%stso_sign.api_request%';
     yes('borrowing still needs a signature after 13 was run again', v_n = 1);
+
+    SELECT COUNT(*) INTO v_n FROM teacher_access WHERE ready_at IS NOT NULL;
+    yes('the teacher who set up the second step does not have to do it again', v_n = 1);
+    SELECT COUNT(*) INTO v_n FROM teacher_code;
+    yes('the printed codes still work', v_n BETWEEN 10 AND 20);
+    SELECT COUNT(*) INTO v_n FROM teacher_pass;
+    yes('and nobody who is signed in is sent back to the start', v_n >= 1);
+    SELECT COUNT(DISTINCT what) INTO v_n FROM activity_log
+     WHERE what IN ('sign_approve', 'handover', 'paid', 'return', 'login_create', 'asset_note', 'in_code', 'turn_off');
+    yes('the activity log goes on where it was', v_n = 8);
+    SELECT COUNT(*) INTO v_n FROM user_triggers WHERE status = 'ENABLED' AND (trigger_name LIKE 'TRG\_LOG\_%' ESCAPE '\' OR trigger_name LIKE 'TRG\_IN\_%' ESCAPE '\');
+    yes('all its triggers are on', v_n = 16);
+    SELECT COUNT(*), COUNT(CASE WHEN DBMS_LOB.INSTR(h.source, 'closed by 24_close_old_routes.sql') > 0 THEN 1 END) INTO v_n, v_closed
+      FROM user_ords_handlers h JOIN user_ords_templates t ON t.id = h.template_id;
+    yes('the old routes stay closed when 09 and 12 are run again', v_n = 18 AND v_closed = 10);
+    SELECT COUNT(*) INTO v_n FROM hash_setting WHERE rounds >= CASE path WHEN 'CRYPTO' THEN 100000 ELSE 5000 END;
+    yes('the password hash is still as strong as this database can', v_n = 1);
     DBMS_OUTPUT.PUT_LINE(CHR(10) || 'Result: ' || g_pass || ' passed, ' || g_fail || ' failed');
 END;
 /

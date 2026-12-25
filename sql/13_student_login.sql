@@ -15,8 +15,9 @@
 --   auth/login  auth/change-password  auth/logout  me/data  me/request  me/payment-proof
 -- The old routes in 09 and 12 are not touched and keep working.
 --
--- Run order on oracleapex.com: 09_rest_api.sql, 10_teacher_todo.sql,
--- (12_payment_proofs.sql, optional), then this file, then 14_login_tests.sql.
+-- Run order on oracleapex.com: 09_rest_api.sql (random values and the limit on
+-- guessing, stso_secure), 10_teacher_todo.sql, (12_payment_proofs.sql, optional),
+-- then this file, then 14_login_tests.sql.
 -- Safe to re-run: the tables are created only when missing (logins are
 -- kept), the package is replaced, and the ORDS module is never redefined.
 -- After 15_loan_signature.sql is installed, a re-run leaves its me/request alone.
@@ -24,15 +25,11 @@
 -- Dates are Malaysia time: CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24.
 -- IC numbers, phone numbers and addresses are never selected here.
 --
--- BEFORE GO-LIVE, benchmark the password hash on oracleapex.com:
---   BEGIN
---       DBMS_OUTPUT.PUT_LINE('DBMS_CRYPTO usable: ' || stso_auth.crypto_available);
---       DBMS_OUTPUT.PUT_LINE('seconds per hash:   ' || stso_auth.benchmark);
---   END;
--- then change c_rounds_crypto / c_rounds_portable in the package spec so
--- one hash takes about 0.3 seconds, and re-run this file. Each login keeps
--- the rounds it was hashed with (pw_rounds) and moves up to the new default
--- the next time the student signs in with their own password.
+-- How strong the password hash is: this file measures the database it runs on and
+-- picks the rounds (stso_auth.tune), so that one hash takes about 0.3 seconds. Every
+-- run may raise them, never lower them. Each login keeps the rounds it was hashed
+-- with (pw_rounds) and moves up the next time the student signs in with their own
+-- password. If signing in ever feels slow, change the number in hash_setting.
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -98,6 +95,25 @@ CREATE TABLE member_session (
     IF v_count = 0 THEN
         EXECUTE IMMEDIATE 'CREATE INDEX ix_member_session_member ON member_session (member_id)';
     END IF;
+
+    -- Wrong tries since the last time it worked, to show at the next sign-in
+    SELECT COUNT(*) INTO v_count FROM user_tab_columns
+     WHERE table_name = 'MEMBER_ACCOUNT' AND column_name = 'WRONG_SINCE';
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE 'ALTER TABLE member_account ADD wrong_since NUMBER(6) DEFAULT 0 NOT NULL';
+    END IF;
+
+    -- How many rounds a new password hash gets on this database (stso_auth.tune)
+    create_if_missing('HASH_SETTING', q'~
+CREATE TABLE hash_setting (
+    path         VARCHAR2(8)  NOT NULL,
+    rounds       NUMBER(7)    NOT NULL,
+    seconds      NUMBER(6,3)  NOT NULL,
+    measured_at  DATE         NOT NULL,
+    CONSTRAINT pk_hash_setting        PRIMARY KEY (path),
+    CONSTRAINT ck_hash_setting_path   CHECK (path IN ('CRYPTO', 'PORTABLE')),
+    CONSTRAINT ck_hash_setting_rounds CHECK (rounds >= 1000)
+)~');
 END;
 /
 
@@ -106,19 +122,17 @@ CREATE OR REPLACE PACKAGE stso_auth AS
     -- Password hashing: PBKDF2-HMAC-SHA256, 32-byte key, stored as hex,
     -- with a random 16-byte salt per login and the rounds in pw_rounds.
     --
-    -- DEFAULT ROUNDS. These are starting values only. A teammate MUST
-    -- benchmark on oracleapex.com (see stso_auth.benchmark and the header
-    -- of 13_student_login.sql) and set them so one hash takes about
-    -- 0.3 seconds. c_rounds_crypto is used when DBMS_CRYPTO may be called
-    -- (fast HMAC in one dynamic block); c_rounds_portable is used when it
-    -- may not, and HMAC is built from STANDARD_HASH, which is much slower
-    -- per round. Both paths give the same hash for the same rounds.
+    -- ROUNDS. The least a new hash gets, until tune has measured this
+    -- database. c_rounds_crypto is used when DBMS_CRYPTO may be called (fast
+    -- HMAC in one dynamic block); c_rounds_portable is used when it may not,
+    -- and HMAC is built from STANDARD_HASH, which is much slower per round.
+    -- Both paths give the same hash for the same rounds.
+    -- 100 000 rounds follows the research (docs/research, "Now" list), and
+    -- 600 000 is what OWASP advises for PBKDF2-HMAC-SHA256: more is not needed.
     -- -----------------------------------------------------------------
-    -- 100 000 rounds follows the research (docs/research, "Now" list).
-    -- If the benchmark shows more than 0.5 seconds per hash, lower it; if
-    -- under 0.1 seconds, raise it. Logins move to the new value by themselves.
     c_rounds_crypto   CONSTANT PLS_INTEGER := 100000;
     c_rounds_portable CONSTANT PLS_INTEGER := 5000;
+    c_rounds_most     CONSTANT PLS_INTEGER := 600000;
 
     -- Test hooks for 14_login_tests.sql. Leave g_test_rounds NULL in normal use.
     g_test_rounds  PLS_INTEGER;            -- overrides the default rounds when set
@@ -136,8 +150,11 @@ CREATE OR REPLACE PACKAGE stso_auth AS
     FUNCTION crypto_available RETURN VARCHAR2;
     -- The rounds a new password hash uses now.
     FUNCTION default_rounds RETURN PLS_INTEGER;
-    -- Seconds one password hash takes (for choosing the rounds).
+    -- Seconds one password hash takes.
     FUNCTION benchmark (p_rounds IN PLS_INTEGER DEFAULT NULL, p_path IN VARCHAR2 DEFAULT NULL) RETURN NUMBER;
+    -- Measures this database and raises the rounds in hash_setting to about p_seconds
+    -- per hash. Gives the result in words. Does not commit.
+    FUNCTION tune (p_seconds IN NUMBER DEFAULT 0.3) RETURN VARCHAR2;
 
     -- -----------------------------------------------------------------
     -- Teachers (APEX app 166554). Each raises -2030x with a plain message.
@@ -174,7 +191,8 @@ CREATE OR REPLACE PACKAGE stso_auth AS
                                o_member  OUT NUMBER,
                                o_expires OUT DATE,
                                o_error   OUT VARCHAR2);
-    PROCEDURE logout (p_token IN VARCHAR2);
+    -- p_everywhere '1': every browser of this member, not only the one with this token
+    PROCEDURE logout (p_token IN VARCHAR2, p_everywhere IN VARCHAR2 DEFAULT NULL);
     -- 200 valid, 401 not signed in, 403 signed in but must change the password
     FUNCTION session_status (p_token IN VARCHAR2) RETURN PLS_INTEGER;
     -- The member a token belongs to, or NULL. While the member must change the
@@ -198,7 +216,7 @@ CREATE OR REPLACE PACKAGE stso_auth AS
     -- -----------------------------------------------------------------
     FUNCTION api_login           (p_email IN VARCHAR2, p_password IN VARCHAR2, p_remember IN VARCHAR2) RETURN PLS_INTEGER;
     FUNCTION api_change_password (p_token IN VARCHAR2, p_old IN VARCHAR2, p_new IN VARCHAR2) RETURN PLS_INTEGER;
-    FUNCTION api_logout          (p_token IN VARCHAR2) RETURN PLS_INTEGER;
+    FUNCTION api_logout          (p_token IN VARCHAR2, p_everywhere IN VARCHAR2 DEFAULT NULL) RETURN PLS_INTEGER;
     FUNCTION api_data            (p_token IN VARCHAR2) RETURN PLS_INTEGER;   -- read-only, no COMMIT
     FUNCTION api_request         (p_token IN VARCHAR2, p_codes IN VARCHAR2,
                                   p_due_month IN VARCHAR2, p_remark IN VARCHAR2) RETURN PLS_INTEGER;
@@ -214,6 +232,7 @@ CREATE OR REPLACE PACKAGE BODY stso_auth AS
     c_lock_mins_again CONSTANT PLS_INTEGER := 60;    -- locked again on the same MYT day
     c_session_hrs     CONSTANT PLS_INTEGER := 12;
     c_remember_days   CONSTANT PLS_INTEGER := 30;
+    c_max_sessions    CONSTANT PLS_INTEGER := 10;    -- browsers of one member; the oldest one signs out
     c_temp_days       CONSTANT PLS_INTEGER := 7;     -- a printed slip is risky; a teacher can reset it
     -- An own password: 12 to 64 characters, with letters, not an easy guess.
     -- The same rules and list are in web/js/password.js; tests/password.test.mjs
@@ -227,7 +246,6 @@ CREATE OR REPLACE PACKAGE BODY stso_auth AS
         || ',football,sayang,sayangku,student,students,school,samtet,smjksamtet,stso,orchestra,symphony'
         || ',samtetsymphony,samtetsymphonyorchestra,music,violin,ipoh,perak,malaysia,moedl,moedledumy,';
     c_max_input       CONSTANT PLS_INTEGER := 256;   -- longest password text that is hashed
-    c_alphabet        CONSTANT VARCHAR2(31) := 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     c_dummy_salt      CONSTANT VARCHAR2(32) := '5354534F2D6E6F2D7375636820757365';
 
     c_wrong    CONSTANT VARCHAR2(100) := 'Email or password is wrong.';
@@ -250,6 +268,9 @@ CREATE OR REPLACE PACKAGE BODY stso_auth AS
     g_locked   NUMBER;
     g_loan     NUMBER;
     g_due      DATE;
+    -- set by login: the last time it worked before this one, and the wrong tries since
+    g_last     DATE;
+    g_wrong    NUMBER;
 
     -- =================================================================
     -- Basics
@@ -273,22 +294,6 @@ CREATE OR REPLACE PACKAGE BODY stso_auth AS
         SELECT STANDARD_HASH(p_bytes, 'SHA256') INTO v_hash FROM dual;
         RETURN v_hash;
     END sha256_raw;
-
-    -- Random hex string (at most 32 bytes). Uses DBMS_CRYPTO when the schema
-    -- may call it, otherwise SYS_GUID and DBMS_RANDOM (as stso_portal does).
-    FUNCTION random_hex (p_bytes IN PLS_INTEGER) RETURN VARCHAR2 IS
-        v_hex VARCHAR2(200);
-    BEGIN
-        BEGIN
-            EXECUTE IMMEDIATE 'BEGIN :r := RAWTOHEX(DBMS_CRYPTO.RANDOMBYTES(:n)); END;'
-                USING OUT v_hex, IN p_bytes;
-        EXCEPTION
-            WHEN OTHERS THEN
-                v_hex := SUBSTR(sha256(RAWTOHEX(SYS_GUID()) || DBMS_RANDOM.STRING('X', 40)
-                                       || TO_CHAR(SYSTIMESTAMP, 'FF9')), 1, p_bytes * 2);
-        END;
-        RETURN v_hex;
-    END random_hex;
 
     -- =================================================================
     -- PBKDF2-HMAC-SHA256 (RFC 8018), one 32-byte block:
@@ -390,11 +395,15 @@ END;]'
     END crypto_available;
 
     FUNCTION default_rounds RETURN PLS_INTEGER IS
+        v_path   hash_setting.path%TYPE;
+        v_rounds PLS_INTEGER;
     BEGIN
         IF g_test_rounds IS NOT NULL THEN
             RETURN g_test_rounds;
         END IF;
-        RETURN CASE WHEN crypto_ok THEN c_rounds_crypto ELSE c_rounds_portable END;
+        v_path := CASE WHEN crypto_ok THEN 'CRYPTO' ELSE 'PORTABLE' END;
+        SELECT MAX(rounds) INTO v_rounds FROM hash_setting WHERE path = v_path;
+        RETURN NVL(v_rounds, CASE v_path WHEN 'CRYPTO' THEN c_rounds_crypto ELSE c_rounds_portable END);
     END default_rounds;
 
     FUNCTION pbkdf2_hex (p_password IN VARCHAR2, p_salt_hex IN VARCHAR2,
@@ -425,6 +434,34 @@ END;]'
         v_took := SYSTIMESTAMP - v_start;
         RETURN ROUND(EXTRACT(MINUTE FROM v_took) * 60 + EXTRACT(SECOND FROM v_took), 3);
     END benchmark;
+
+    FUNCTION tune (p_seconds IN NUMBER DEFAULT 0.3) RETURN VARCHAR2 IS
+        v_path   hash_setting.path%TYPE := CASE WHEN crypto_ok THEN 'CRYPTO' ELSE 'PORTABLE' END;
+        v_least  PLS_INTEGER := CASE v_path WHEN 'CRYPTO' THEN c_rounds_crypto ELSE c_rounds_portable END;
+        v_sample PLS_INTEGER := v_least;
+        v_took   NUMBER;
+        v_best   NUMBER;
+        v_rounds PLS_INTEGER;
+        v_now    DATE := now_myt;
+    BEGIN
+        FOR i IN 1 .. 3 LOOP   -- the fastest of three: the others waited for somebody else
+            v_took := benchmark(v_sample);
+            v_best := LEAST(NVL(v_best, v_took), v_took);
+        END LOOP;
+        v_rounds := ROUND(v_sample * p_seconds / GREATEST(v_best, 0.001) / 1000) * 1000;
+        v_rounds := LEAST(GREATEST(v_rounds, v_least), c_rounds_most);
+        MERGE INTO hash_setting h
+        USING (SELECT v_path AS path FROM dual) x
+           ON (h.path = x.path)
+         WHEN MATCHED THEN UPDATE
+              SET rounds = GREATEST(h.rounds, v_rounds), seconds = v_best * GREATEST(h.rounds, v_rounds) / v_sample,
+                  measured_at = v_now
+         WHEN NOT MATCHED THEN INSERT (path, rounds, seconds, measured_at)
+              VALUES (v_path, v_rounds, v_best * v_rounds / v_sample, v_now);
+        SELECT rounds, seconds INTO v_rounds, v_took FROM hash_setting WHERE path = v_path;
+        RETURN 'Password hash: ' || v_rounds || ' rounds, about ' || TO_CHAR(v_took, 'FM990.00') || ' seconds, '
+            || CASE v_path WHEN 'CRYPTO' THEN 'with DBMS_CRYPTO.' ELSE 'without DBMS_CRYPTO, which this account may not use.' END;
+    END tune;
 
     -- =================================================================
     -- Passwords, temporary passwords, sessions
@@ -467,29 +504,9 @@ END;]'
         RETURN NULL;
     END weak_reason;
 
-    -- 8 characters from c_alphabet, from random bytes (bytes 248-255 are
-    -- skipped so every character is equally likely).
-    FUNCTION new_temp RETURN VARCHAR2 IS
-        v_out  VARCHAR2(8);
-        v_hex  VARCHAR2(200);
-        v_byte PLS_INTEGER;
-    BEGIN
-        WHILE NVL(LENGTH(v_out), 0) < 8 LOOP
-            v_hex := random_hex(32);
-            FOR i IN 0 .. LENGTH(v_hex) / 2 - 1 LOOP
-                EXIT WHEN NVL(LENGTH(v_out), 0) = 8;
-                v_byte := TO_NUMBER(SUBSTR(v_hex, i * 2 + 1, 2), 'XX');
-                IF v_byte < 248 THEN
-                    v_out := v_out || SUBSTR(c_alphabet, MOD(v_byte, 31) + 1, 1);
-                END IF;
-            END LOOP;
-        END LOOP;
-        RETURN v_out;
-    END new_temp;
-
     PROCEDURE hash_new (p_password IN VARCHAR2, o_salt OUT VARCHAR2, o_hash OUT VARCHAR2, o_rounds OUT PLS_INTEGER) IS
     BEGIN
-        o_salt   := random_hex(16);
+        o_salt   := stso_secure.random_hex(16);
         o_rounds := default_rounds;
         o_hash   := pbkdf2_hex(p_password, o_salt, o_rounds);
     END hash_new;
@@ -501,13 +518,6 @@ END;]'
         v_hex := pbkdf2_hex('no such login', c_dummy_salt, default_rounds);
     END dummy_hash;
 
-    FUNCTION lock_message (p_secs IN NUMBER) RETURN VARCHAR2 IS
-        v_mins NUMBER := GREATEST(CEIL(p_secs / 60), 1);
-    BEGIN
-        RETURN 'Too many wrong tries. Try again in ' || v_mins
-            || CASE WHEN v_mins = 1 THEN ' minute.' ELSE ' minutes.' END;
-    END lock_message;
-
     FUNCTION remember_flag (p_remember IN VARCHAR2) RETURN VARCHAR2 IS
     BEGIN
         RETURN CASE WHEN LOWER(TRIM(p_remember)) IN ('1', 'y', 'yes', 'true', 'on') THEN 'Y' ELSE 'N' END;
@@ -516,7 +526,9 @@ END;]'
     -- Does the typed password match the stored hash? A temporary password
     -- is normalised first; an own password is checked exactly as typed.
     FUNCTION password_matches (p_acc IN member_account%ROWTYPE, p_password IN VARCHAR2) RETURN BOOLEAN IS
-        v_try VARCHAR2(32767) := SUBSTR(p_password, 1, c_max_input);
+        v_try  VARCHAR2(32767) := SUBSTR(p_password, 1, c_max_input);
+        v_more PLS_INTEGER := default_rounds - p_acc.pw_rounds;
+        v_hash VARCHAR2(64);
     BEGIN
         IF p_acc.must_change = 'Y' THEN
             v_try := norm_temp(v_try);
@@ -525,7 +537,13 @@ END;]'
             dummy_hash;
             RETURN FALSE;
         END IF;
-        RETURN pbkdf2_hex(v_try, p_acc.pw_salt, p_acc.pw_rounds) = p_acc.pw_hash;
+        IF pbkdf2_hex(v_try, p_acc.pw_salt, p_acc.pw_rounds) = p_acc.pw_hash THEN
+            RETURN TRUE;
+        END IF;
+        IF v_more > 0 THEN   -- an older hash is quicker: take as long as dummy_hash does
+            v_hash := pbkdf2_hex(v_try, c_dummy_salt, v_more);
+        END IF;
+        RETURN FALSE;
     END password_matches;
 
     -- Counts a wrong password. The 5th in a row locks for 15 minutes, or
@@ -544,12 +562,15 @@ END;]'
                SET failed_count = 0,
                    locked_until = p_now + v_mins / 1440,
                    lock_day     = v_today,
-                   lock_count   = v_count
+                   lock_count   = v_count,
+                   wrong_since  = LEAST(wrong_since + 1, 999999)
              WHERE member_id = p_acc.member_id;
             o_locked_secs := v_mins * 60;
+            stso_todo.note('student_locked', p_acc.member_id);
         ELSE
             UPDATE member_account
-               SET failed_count = failed_count + 1
+               SET failed_count = failed_count + 1,
+                   wrong_since  = LEAST(wrong_since + 1, 999999)
              WHERE member_id = p_acc.member_id;
         END IF;
     END wrong_try;
@@ -558,7 +579,10 @@ END;]'
                            o_token OUT VARCHAR2, o_expires OUT DATE) IS
         v_hash member_session.token_hash%TYPE;
     BEGIN
-        o_token   := random_hex(32);                 -- 64 upper-case hex characters
+        DELETE FROM member_session
+         WHERE token_hash IN (SELECT token_hash FROM member_session WHERE member_id = p_member
+                               ORDER BY created_at DESC OFFSET c_max_sessions - 1 ROWS);
+        o_token   := stso_secure.random_hex(32);     -- 64 upper-case hex characters
         v_hash    := sha256(o_token);
         o_expires := CASE WHEN p_remember = 'Y' THEN p_now + c_remember_days
                           ELSE p_now + c_session_hrs / 24 END;
@@ -639,9 +663,10 @@ END;]'
                      o_error       OUT VARCHAR2)
     IS
         v_now    DATE := now_myt;
-        v_email  VARCHAR2(200) := LOWER(TRIM(SUBSTR(p_email, 1, 200)));
+        v_email  VARCHAR2(800) := LOWER(TRIM(SUBSTR(p_email, 1, 200)));
         v_acc    member_account%ROWTYPE;
         v_found  BOOLEAN;
+        v_allowed BOOLEAN;
         v_salt   member_account.pw_salt%TYPE;
         v_hash   member_account.pw_hash%TYPE;
         v_rounds PLS_INTEGER;
@@ -657,17 +682,32 @@ END;]'
                 v_found := FALSE;
         END;
 
-        -- Unknown email, turned-off login or nothing typed: the same 401 as a
-        -- wrong password, after one hash so the answer takes as long.
-        IF NOT v_found OR v_acc.disabled_at IS NOT NULL OR p_password IS NULL THEN
+        IF p_password IS NULL OR v_email IS NULL THEN
             dummy_hash;
+            RETURN;
+        END IF;
+
+        -- Unknown email or turned-off login: the same 401 as a wrong password, after one
+        -- hash so the answer takes as long, and the same lock after 5 tries. So nobody can
+        -- find out which emails have a login.
+        IF NOT v_found OR v_acc.disabled_at IS NOT NULL THEN
+            stso_secure.take('login', v_email, c_lock_mins_again, v_allowed, o_locked_secs);
+            IF v_allowed THEN
+                dummy_hash;
+            END IF;
+            IF o_locked_secs > 0 THEN
+                o_status := 423;
+                o_error  := stso_secure.wait_words(o_locked_secs);
+            ELSE
+                o_locked_secs := NULL;
+            END IF;
             RETURN;
         END IF;
 
         IF v_acc.locked_until > v_now THEN
             o_status      := 423;
             o_locked_secs := ROUND((v_acc.locked_until - v_now) * 86400);   -- DATEs are whole seconds
-            o_error       := lock_message(o_locked_secs);
+            o_error       := stso_secure.wait_words(o_locked_secs);
             RETURN;
         END IF;
 
@@ -675,7 +715,7 @@ END;]'
             wrong_try(v_acc, v_now, o_locked_secs);
             IF o_locked_secs IS NOT NULL THEN
                 o_status := 423;
-                o_error  := lock_message(o_locked_secs);
+                o_error  := stso_secure.wait_words(o_locked_secs);
             END IF;
             RETURN;
         END IF;
@@ -688,8 +728,10 @@ END;]'
             RETURN;
         END IF;
 
+        g_last  := v_acc.last_login;
+        g_wrong := v_acc.wrong_since;
         UPDATE member_account
-           SET failed_count = 0, locked_until = NULL, last_login = v_now
+           SET failed_count = 0, locked_until = NULL, wrong_since = 0, last_login = v_now
          WHERE member_id = v_acc.member_id;
 
         -- The default rounds were raised since this password was hashed: hash it again.
@@ -738,7 +780,7 @@ END;]'
         SELECT * INTO v_acc FROM member_account WHERE member_id = v_member FOR UPDATE;
 
         IF v_acc.locked_until > v_now THEN
-            o_error := lock_message(ROUND((v_acc.locked_until - v_now) * 86400));
+            o_error := stso_secure.wait_words(ROUND((v_acc.locked_until - v_now) * 86400));
             RETURN;
         END IF;
         IF p_old IS NULL THEN
@@ -747,7 +789,7 @@ END;]'
         END IF;
         IF NOT password_matches(v_acc, p_old) THEN
             wrong_try(v_acc, v_now, v_secs);
-            o_error := CASE WHEN v_secs IS NOT NULL THEN lock_message(v_secs)
+            o_error := CASE WHEN v_secs IS NOT NULL THEN stso_secure.wait_words(v_secs)
                             ELSE 'Your current password is wrong.' END;
             RETURN;
         END IF;
@@ -789,10 +831,14 @@ END;]'
         o_error  := NULL;
     END change_password;
 
-    PROCEDURE logout (p_token IN VARCHAR2) IS
-        v_hash member_session.token_hash%TYPE;
+    PROCEDURE logout (p_token IN VARCHAR2, p_everywhere IN VARCHAR2 DEFAULT NULL) IS
+        v_hash   member_session.token_hash%TYPE;
+        v_member NUMBER;
     BEGIN
-        IF p_token IS NOT NULL AND LENGTH(p_token) = 64 AND REGEXP_LIKE(p_token, '^[0-9A-Fa-f]{64}$') THEN
+        IF p_everywhere = '1' THEN
+            v_member := session_member(p_token, 'Y');
+            DELETE FROM member_session WHERE member_id = v_member;
+        ELSIF p_token IS NOT NULL AND LENGTH(p_token) = 64 AND REGEXP_LIKE(p_token, '^[0-9A-Fa-f]{64}$') THEN
             v_hash := sha256(UPPER(p_token));
             DELETE FROM member_session WHERE token_hash = v_hash;
         END IF;
@@ -866,7 +912,7 @@ END;]'
         v_email := clean_email(p_email);
         email_free(v_email, p_member_id);
 
-        v_temp := new_temp;
+        v_temp := stso_secure.new_code;
         hash_new(v_temp, v_salt, v_hash, v_rounds);
         o_expires := v_now + c_temp_days;
         BEGIN
@@ -883,7 +929,7 @@ END;]'
 
     PROCEDURE reset_password (p_member_id IN NUMBER, o_temp OUT VARCHAR2, o_expires OUT DATE) IS
         v_name   member.full_name%TYPE := account_name(p_member_id);
-        v_temp   VARCHAR2(8) := new_temp;
+        v_temp   VARCHAR2(8) := stso_secure.new_code;
         v_salt   member_account.pw_salt%TYPE;
         v_hash   member_account.pw_hash%TYPE;
         v_rounds PLS_INTEGER;
@@ -931,18 +977,9 @@ END;]'
         DELETE FROM member_session WHERE member_id = p_member_id;
     END disable_login;
 
-    FUNCTION friendly (p_code IN NUMBER, p_errm IN VARCHAR2) RETURN VARCHAR2 IS
-        v_first VARCHAR2(4000) := REGEXP_SUBSTR(p_errm, '[^' || CHR(10) || ']+');
-    BEGIN
-        IF p_code BETWEEN -20999 AND -20000 THEN
-            RETURN REGEXP_REPLACE(v_first, '^ORA-[0-9]+: ');
-        END IF;
-        RETURN 'The database did not accept this: ' || v_first;
-    END friendly;
-
     PROCEDURE teacher_ajax IS
         v_user   VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION', 'APP_USER');
-        v_job    VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job    VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_member NUMBER;
         v_now    DATE := now_myt;
         v_temp   VARCHAR2(9);
@@ -1035,7 +1072,7 @@ END;]'
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
-            v_msg := friendly(SQLCODE, SQLERRM);
+            v_msg := stso_todo.friendly(SQLCODE, SQLERRM);
             apex_json.open_object;
             apex_json.write('ok', FALSE);
             apex_json.write('message', v_msg);
@@ -1101,9 +1138,9 @@ END;]'
         END;
 
         -- 2. what they ask for: 1 or 2 different instruments (BR6)
-        v_code1 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 1));
-        v_code2 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 2));
-        v_extra := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 3));
+        v_code1 := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 1), 25);
+        v_code2 := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 2), 25);
+        v_extra := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 3), 25);
         IF v_code1 IS NULL THEN
             o_error := 'Choose at least one instrument.';
             RETURN;
@@ -1155,7 +1192,7 @@ END;]'
         END IF;
 
         -- 5. the request: Pending until a teacher decides (BR7)
-        v_remark := SUBSTRB(TRIM(p_remark), 1, 200);
+        v_remark := SUBSTRB(stso_secure.plain_text(p_remark), 1, 200);
         INSERT INTO loan (member_id, request_date, status, due_date)
         VALUES (v_member, v_today, 'Pending', o_due)
         RETURNING loan_id INTO o_loan_id;
@@ -1170,10 +1207,15 @@ END;]'
         WHEN OTHERS THEN
             o_loan_id := NULL;
             o_due := NULL;
-            -- "DoubleBass-1 stays at school. ..." (18_club_loans.sql) says it all by itself.
-            o_error := CASE WHEN SQLCODE = -20601 THEN '' ELSE 'The database refused the request: ' END
-                    || REGEXP_REPLACE(REGEXP_SUBSTR(SQLERRM, '[^' || CHR(10) || ']+'),
-                                      '^ORA-[0-9]+: (BR[0-9]+: )?');
+            IF SQLCODE BETWEEN -20999 AND -20000 THEN
+                -- "DoubleBass-1 stays at school. ..." (18_club_loans.sql) says it all by itself.
+                o_error := CASE WHEN SQLCODE = -20601 THEN '' ELSE 'The database refused the request: ' END
+                        || REGEXP_REPLACE(REGEXP_SUBSTR(SQLERRM, '[^' || CHR(10) || ']+'),
+                                          '^ORA-[0-9]+: (BR[0-9]+: )?');
+            ELSE   -- what Oracle says can hold the values of a row, so it only goes to the error log
+                stso_todo.note_error('request', SQLCODE, SQLERRM);
+                o_error := 'Something went wrong on the server. Nothing was sent. Try again in a minute.';
+            END IF;
     END submit_request_for;
 
     -- =================================================================
@@ -1186,12 +1228,15 @@ END;]'
         v_class member.class_name%TYPE;
         v_post  member.committee_post%TYPE;
         v_email member_account.email%TYPE;
+        v_now   DATE := now_myt;
+        v_n     PLS_INTEGER;
     BEGIN
         SELECT m.full_name, m.class_name, m.committee_post, a.email
           INTO v_name, v_class, v_post, v_email
           FROM member m
           JOIN member_account a ON a.member_id = m.member_id
          WHERE m.member_id = p_member_id;
+        SELECT COUNT(*) INTO v_n FROM member_session WHERE member_id = p_member_id AND expires_at > v_now;
         APEX_JSON.OPEN_OBJECT('me');
         APEX_JSON.WRITE('member_id', p_member_id);
         APEX_JSON.WRITE('name', v_name);
@@ -1199,11 +1244,14 @@ END;]'
         APEX_JSON.WRITE('email', v_email);
         APEX_JSON.WRITE('committee', v_post IS NOT NULL);
         APEX_JSON.WRITE('post', v_post, p_write_null => TRUE);
+        APEX_JSON.WRITE('browsers', v_n);
         APEX_JSON.CLOSE_OBJECT;
     END write_me;
 
     -- me/data: the same shapes as GET summary, GET stock, GET instruments and
-    -- POST status, plus holders and the register (committee/data) for committee members.
+    -- POST status, plus holders, the register, every price, the total worth and the fees
+    -- (committee/data) for committee members. Others see the price of what they can borrow,
+    -- because it is in the agreement they sign, and of nothing else.
     -- APEX_JSON uses the cursor column names, so every alias is quoted.
     PROCEDURE write_data (p_member_id IN NUMBER) IS
         v_today     DATE := TRUNC(now_myt);
@@ -1250,8 +1298,10 @@ END;]'
         APEX_JSON.WRITE('damaged', v_damaged);
         APEX_JSON.WRITE('members', v_members);
         APEX_JSON.WRITE('pending_requests', v_pending);
-        APEX_JSON.WRITE('asset_value_rm', v_assets);
-        APEX_JSON.WRITE('fees_collected_rm', v_fees);
+        IF v_committee THEN
+            APEX_JSON.WRITE('asset_value_rm', v_assets);
+            APEX_JSON.WRITE('fees_collected_rm', v_fees);
+        END IF;
         APEX_JSON.WRITE('as_of', v_as_of);
         APEX_JSON.CLOSE_OBJECT;
 
@@ -1262,6 +1312,8 @@ END;]'
              ORDER BY no;
         APEX_JSON.WRITE('stock', v_cur);
 
+        -- 18_club_loans.sql is optional, so what needs its tables is dynamic
+        SELECT COUNT(*) INTO v_clubs FROM user_tables WHERE table_name = 'CLUB_LOAN_ITEM';
         IF v_committee THEN
             OPEN v_cur FOR
                 SELECT i.instrument_code AS "code", s.section_name AS "section", i.brand AS "brand",
@@ -1283,28 +1335,34 @@ END;]'
                   LEFT JOIN member m       ON m.member_id = o.member_id
                  ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code;
         ELSE
-            OPEN v_cur FOR
-                SELECT i.instrument_code AS "code", s.section_name AS "section", i.brand AS "brand",
-                       i.condition_grade AS "condition", i.price_rm AS "price_rm", i.remark AS "remark",
-                       CASE
-                           WHEN o.instrument_code IS NOT NULL AND o.borrow_date IS NOT NULL
-                                AND o.due_date < v_today            THEN 'Overdue'
-                           WHEN o.instrument_code IS NOT NULL     THEN 'On loan'
-                           WHEN i.condition_grade = 'Written Off' THEN 'Written off'
-                           WHEN i.condition_grade = 'Damaged'     THEN 'Damaged'
-                           ELSE 'Available'
-                       END AS "state",
-                       TO_CHAR(o.due_date, 'YYYY-MM-DD') AS "due_date"
-                  FROM instrument i
-                  JOIN section s           ON s.section_id = i.section_id
-                  LEFT JOIN v_open_items o ON o.instrument_code = i.instrument_code
-                 ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code;
+            v_sql := q'[
+SELECT i.instrument_code AS "code", s.section_name AS "section", i.brand AS "brand",
+       i.condition_grade AS "condition",
+       CASE WHEN o.instrument_code IS NULL AND i.condition_grade IN ('Good', 'Fair')
+]'
+                  || CASE WHEN v_clubs > 0 THEN q'[ AND NOT EXISTS (SELECT 1 FROM school_only_section x WHERE x.section_id = i.section_id)]' END
+                  || q'[
+            THEN i.price_rm END AS "price_rm",
+       i.remark AS "remark",
+       CASE
+           WHEN o.instrument_code IS NOT NULL AND o.borrow_date IS NOT NULL
+                AND o.due_date < :today            THEN 'Overdue'
+           WHEN o.instrument_code IS NOT NULL     THEN 'On loan'
+           WHEN i.condition_grade = 'Written Off' THEN 'Written off'
+           WHEN i.condition_grade = 'Damaged'     THEN 'Damaged'
+           ELSE 'Available'
+       END AS "state",
+       TO_CHAR(o.due_date, 'YYYY-MM-DD') AS "due_date"
+  FROM instrument i
+  JOIN section s           ON s.section_id = i.section_id
+  LEFT JOIN v_open_items o ON o.instrument_code = i.instrument_code
+ ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code]';
+            OPEN v_cur FOR v_sql USING v_today;
         END IF;
         APEX_JSON.WRITE('instruments', v_cur);
 
-        -- From 18_club_loans.sql, which is optional, so dynamic: the sections that are not
-        -- lent to students and, for the committee, which club has what.
-        SELECT COUNT(*) INTO v_clubs FROM user_tables WHERE table_name = 'CLUB_LOAN_ITEM';
+        -- From 18_club_loans.sql: the sections that are not lent to students and, for the
+        -- committee, which club has what.
         IF v_clubs > 0 THEN
             APEX_JSON.OPEN_ARRAY('school_only');
             OPEN v_cur FOR 'SELECT s.section_name FROM school_only_section o JOIN section s ON s.section_id = o.section_id ORDER BY s.section_name';
@@ -1399,6 +1457,8 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
         g_locked  := NULL;
         g_loan    := NULL;
         g_due     := NULL;
+        g_last    := NULL;
+        g_wrong   := NULL;
     END reset_result;
 
     -- Signed in with a usable session? If not, sets the 401 or 403 answer.
@@ -1425,6 +1485,7 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            stso_todo.note_error('auth/login', SQLCODE, SQLERRM);
             reset_result('login');
             RETURN g_status;
     END api_login;
@@ -1438,14 +1499,15 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            stso_todo.note_error('auth/change-password', SQLCODE, SQLERRM);
             reset_result('change');
             RETURN g_status;
     END api_change_password;
 
-    FUNCTION api_logout (p_token IN VARCHAR2) RETURN PLS_INTEGER IS
+    FUNCTION api_logout (p_token IN VARCHAR2, p_everywhere IN VARCHAR2 DEFAULT NULL) RETURN PLS_INTEGER IS
     BEGIN
         reset_result('logout');
-        logout(p_token);
+        logout(p_token, p_everywhere);
         COMMIT;
         g_status := 200;
         g_msg    := NULL;
@@ -1453,6 +1515,7 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            stso_todo.note_error('auth/logout', SQLCODE, SQLERRM);
             reset_result('logout');
             RETURN g_status;
     END api_logout;
@@ -1469,6 +1532,7 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
         RETURN g_status;
     EXCEPTION
         WHEN OTHERS THEN    -- read-only: nothing to roll back
+            stso_todo.note_error('me/data', SQLCODE, SQLERRM);
             reset_result('data');
             RETURN g_status;
     END api_data;
@@ -1493,6 +1557,7 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            stso_todo.note_error('me/request', SQLCODE, SQLERRM);
             reset_result('request');
             RETURN g_status;
     END api_request;
@@ -1525,6 +1590,9 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
         EXCEPTION
             WHEN OTHERS THEN
                 ROLLBACK;
+                IF SQLCODE NOT BETWEEN -20999 AND -20000 AND SQLCODE <> 100 THEN   -- 100: not their loan
+                    stso_todo.note_error('me/payment-proof', SQLCODE, SQLERRM);
+                END IF;
                 g_status := 400;
                 g_msg    := c_receipt;
         END;
@@ -1532,6 +1600,7 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            stso_todo.note_error('me/payment-proof', SQLCODE, SQLERRM);
             reset_result('proof');
             RETURN g_status;
     END api_payment_proof;
@@ -1546,6 +1615,8 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
             APEX_JSON.WRITE('token', g_token);
             IF g_kind = 'login' THEN
                 APEX_JSON.WRITE('must_change', g_must = 'Y');
+                APEX_JSON.WRITE('last_login', TO_CHAR(g_last, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"'), p_write_null => TRUE);
+                APEX_JSON.WRITE('wrong_tries', g_wrong);
             END IF;
             APEX_JSON.WRITE('expires', TO_CHAR(g_expires, 'YYYY-MM-DD"T"HH24:MI:SS"+08:00"'));
             write_me(g_member);
@@ -1561,6 +1632,13 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
         APEX_JSON.CLOSE_OBJECT;
     END write_result;
 END stso_auth;
+/
+
+-- The strongest hash that still takes only about 0.3 seconds here
+BEGIN
+    DBMS_OUTPUT.PUT_LINE(stso_auth.tune);
+    COMMIT;
+END;
 /
 
 -- ---------------------------------------------------------------------
@@ -1628,10 +1706,10 @@ BEGIN
     stso_auth.write_result;
 END;]');
 
-    -- Sign out: token. Always 200.
+    -- Sign out: token, and everywhere = 1 for every browser of this member. Always 200.
     post_handler('auth/logout', q'[
 BEGIN
-    :status_code := stso_auth.api_logout(:token);
+    :status_code := stso_auth.api_logout(:token, :everywhere);
     OWA_UTIL.MIME_HEADER('application/json', TRUE);
     stso_auth.write_result;
 END;]');

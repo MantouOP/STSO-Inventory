@@ -34,14 +34,38 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | In `main` since 2026-12-25. Not installed yet. |
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
 | **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Not installed yet (branch `feat/instrument-record`, PR #9). |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 290 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
+| **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (branch `feat/security`, PR #11). Needs a start code for every teacher at the same moment. |
+| **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` about a week after the new website works, `25` at any time. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 327 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
-| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10). A teacher should read it first. |
+| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-25 — A second sign-in step for teachers, a log of who did what, and stronger sign-ins
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/security` on `feat/official-site-support` (PR #10), draft PR #11. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle **new** `22`, `24`, `25`, changed `09`, `10`, `12`, `13`, `15`, `16`, `18`, `20` [ ] · APEX **new** `stso-guard.js` and `stso-qr.js`, changed `stso-teachers.js` and `stso.css`, and an authorization scheme [ ] · Vercel `web/` [ ] · Vercel `website/` [ ] (`vercel.json`)
+- **Files Changed:** `sql/00`, `09`, `10`, `12`–`16`, `18`, `20`, `22`–`25` (new), `apex/stso-guard.js` (new), `apex/stso-qr.js` (new) = `web/js/qr.js`, `apex/stso-teachers.js`, `apex/stso.css`, `web/js/idle.js` (new), `web/js/api.js`, `shell.js`, `demo.js`, `model.js`, `pages/home.js`, `pages/login.js`, `pages/privacy.js`, `web/sw.js`, both `vercel.json`, `.github/**`, `SECURITY.md` (new), `tests/**`, `README.md`, `AGENTS.md`, `docs/*`
+- **Summary & Rationale:**
+  - **Teachers type a code after their password**, from an app on their phone or from a printed page of 20 codes. A teacher can let the app remember a computer for 30 days. Without the code no list shows, no button works, and the database refuses every change from the app. A colleague who lost everything gets a new start code from another teacher.
+  - **Activity**, a new screen: every sign-in, every action and every changed record, with the name and the time, kept for two years. Nobody can edit it. Unexpected errors have a list of their own, and the apps now show a number instead of what the database said.
+  - **Teachers' sign-in**, a new screen: who has a second step, new start codes, remembered computers, and turning an account off.
+  - **Students** see at the next sign-in when somebody typed wrong passwords for their login. The menu shows the last sign-in and how many devices are signed in, and can sign all of them out. A shared computer signs out after 30 minutes without use. A login has at most 10 sessions.
+  - **`13` measures the database** and picks the number of password rounds by itself. Nobody has to run a benchmark any more.
+  - **The website's routes:** the same answer and the same wait for an email without a login, at most as many tries as a person needs, plain text only, and prices only where the agreement needs them. The total worth and the fees are for the committee.
+  - **Browser rules** (`vercel.json`): both websites run only their own files, and the students' one talks only to its own database address.
+  - **`24` closes the routes of the first website** once students use the new one. **`25` checks the whole installation** and names what still has to be done, also settings that only an account owner can change.
+  - **Documents:** the README has one list for putting everything live and a part about keeping it safe. `LOGIN_PLAN`, `AGENTS`, the research page and the smaller guides describe what is really built.
+- **Verification:**
+  - **Browser and offline tests:** 327 passed. New ones go through the second step in every way (first time, code, phone app, printed page, waiting, blocked), read both new screens in both themes, on a phone and with Bigger Text, and check the browser rules in a real browser.
+  - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51746630881)):** core 40, committee 19, login 43, signature and stock check 33, club loans 19, instrument record 18, second step 82, all passed, also with the big data of `11`. 269 checks press every teacher button and send every website form, 79 do the same for the second step, and 133 try to get in. APEX and ORDS are stand-ins there.
+  - **Not tried:** the window inside live APEX, a real phone with a code app, and how long a password hash takes on oracleapex.com (`13` prints it).
+- **For Mantou:** the order is in `README.md` > *Putting the new version live*. Do `22`, the start codes and the authorization scheme in one go, at a moment when no teacher is working. Then make the settings under *Keeping it safe*: some are in APEX, some on GitHub, where only you as the owner can change them.
+- **For a teacher:** read the part about signing in at the top of `docs/TEACHERS_GUIDE.md` before the day it goes live, and keep the printed page of codes where only you can open it.
 
 ### 2026-12-25 — Official website: Support us, a full footer, privacy notices and credits
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
@@ -259,7 +283,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Summary & Rationale:**
   - Every student now signs in before using the website. Accounts are MOE emails (`@moe-dl.edu.my`) only. Teachers create logins on a new **Student logins** panel on page 1, one by one or a whole class at once, and print cut-out slips with an 8-character temporary password that lasts 14 days. The first sign-in forces the student to choose their own password.
   - 5 wrong passwords lock the login for 15 minutes (60 for a second lock the same day), with an on-screen countdown. Teachers can unlock, reset or turn off a login.
-  - Replaces the guessable name + class + IC4 check and the separate committee PIN. Committee members use the same login; the Committee page appears only while they hold a post.
+  - Replaces the name + class form and the separate committee PIN. Committee members use the same login; the Committee page appears only while they hold a post.
   - Passwords use PBKDF2-HMAC-SHA256 (DBMS_CRYPTO when available, else a portable `STANDARD_HASH` HMAC with identical output). Only token hashes are stored. Sessions last 30 days with "Keep me signed in", otherwise 12 hours.
   - The website calls only `auth/*` and `me/*`. Borrow lost its "who are you" step; My Request shows the member's requests straight away. The offline saved copy was removed because every page needs a session.
   - The old routes stay installed until the cutover, so the live site keeps working.

@@ -50,6 +50,8 @@ The same look, with the stage as the whole page. Each past concert lights the Co
 
 Royal blue (`#2563eb`) is the floor behind the title and the four task tabs, and the colour of main actions. The open tab takes the colour of the page, so it runs into its list. Dark mode uses navy. Same font as the websites. Its variables are prefixed `--stso-` and feed the Universal Theme `--ut-*` / `--a-*` variables.
 
+The second sign-in step is a concert ticket on the blue floor. Its stub comes off when the code is right. That window is the only place with a ticket: everything after it is plain.
+
 ---
 
 ## 3. Assets (`web/assets/`)

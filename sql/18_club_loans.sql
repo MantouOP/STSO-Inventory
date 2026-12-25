@@ -364,7 +364,7 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
 
     FUNCTION tidy (p_text IN VARCHAR2) RETURN VARCHAR2 IS
     BEGIN
-        RETURN TRIM(REGEXP_REPLACE(SUBSTR(p_text, 1, 400), '[[:space:]]+', ' '));
+        RETURN stso_secure.plain_text(p_text, 400);
     END tidy;
 
     -- The same test as stso_sign.drawing_ok (15), which may not be installed.
@@ -444,9 +444,9 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         v_part     VARCHAR2(4000);
         v_code     VARCHAR2(20);
         v_why      VARCHAR2(400);
-        v_club     VARCHAR2(400) := tidy(p_club);
-        v_person   VARCHAR2(400) := tidy(p_person);
-        v_purpose  VARCHAR2(400) := tidy(p_purpose);
+        v_club     VARCHAR2(1600) := tidy(p_club);
+        v_person   VARCHAR2(1600) := tidy(p_person);
+        v_purpose  VARCHAR2(1600) := tidy(p_purpose);
         v_from     DATE := as_day(p_from);
         v_until    DATE;
         v_now      DATE := now_myt;
@@ -699,7 +699,7 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
 
     PROCEDURE teacher_ajax IS
         v_user  VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION', 'APP_USER');
-        v_job   VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job   VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_id    NUMBER;
         v_by    teacher.full_name%TYPE;
         v_msg   VARCHAR2(400);
@@ -714,6 +714,7 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
         v_loan  club_loan%ROWTYPE;
         v_t     club_terms%ROWTYPE;
         v_cur   SYS_REFCURSOR;
+        c_old_page CONSTANT VARCHAR2(60) := 'This page is out of date. Refresh it and try again.';
 
         -- The teacher's name goes on every record, as on the To do list.
         PROCEDURE need_name IS
@@ -787,7 +788,7 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
                                     day_until VARCHAR2(40)   PATH '$.until')) f;
             EXCEPTION
                 WHEN NO_DATA_FOUND THEN   -- not JSON
-                    RAISE_APPLICATION_ERROR(-20611, 'This page is out of date. Refresh it and try again.');
+                    RAISE_APPLICATION_ERROR(-20611, c_old_page);
             END;
             lend(v_club, v_person, v_purpose, SUBSTR(apex_application.g_x03, 1, 4000), v_from, v_until,
                  v_by, apex_application.g_x04, SUBSTR(apex_application.g_x07, 1, 400), apex_application.g_x09, v_id);
@@ -861,7 +862,8 @@ CREATE OR REPLACE PACKAGE BODY stso_clubs AS
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
-            v_msg := stso_todo.friendly(SQLCODE, SQLERRM);
+            v_msg := CASE WHEN SQLCODE BETWEEN -40999 AND -40400 THEN c_old_page   -- the form is not JSON
+                          ELSE stso_todo.friendly(SQLCODE, SQLERRM) END;
             apex_json.open_object;
             apex_json.write('ok', FALSE);
             apex_json.write('message', v_msg);
