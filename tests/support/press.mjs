@@ -35,9 +35,10 @@ const look = () => {
 const list = ([controls, around]) => {
   const kinds = {};
   const out = [];
+  const top = [...document.querySelectorAll('dialog[open]')].pop();
   [...document.querySelectorAll(controls)].forEach((e, at) => {
     if (!e.checkVisibility({ visibilityProperty: true }) || e.closest('[inert], [aria-hidden="true"], .skip-link')) return; // the skip link is only there for the Tab key
-    if (document.querySelector('dialog[open]') && !e.closest('dialog[open]')) return; // behind a window
+    if (top && !top.contains(e)) return; // behind a window
     const text = (e.getAttribute('aria-label') || e.innerText || e.title || '').trim().replace(/\s+/g, ' ').slice(0, 70);
     const job = e.dataset.action || e.dataset.todo || e.dataset.demo || '';
     const kind = [e.tagName, job, String(e.getAttribute('class'))].join();

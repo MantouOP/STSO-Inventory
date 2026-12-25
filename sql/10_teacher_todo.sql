@@ -380,7 +380,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     BEGIN
         -- Nothing about anybody leaves before the second sign-in step (apex/stso-guard.js asks for it).
         IF v_state <> 'in' THEN
-            RETURN '<div class="todo is-locked" data-guard="' || esc(v_state) || '"><p class="todo-empty">'
+            RETURN '<div class="todo is-locked" data-guard="' || esc(v_state) || '" data-out="' || esc(v('LOGOUT_URL')) || '"><p class="todo-empty">'
                 || 'One more step before the list opens. If nothing else appears here, refresh the page.</p></div>';
         END IF;
 

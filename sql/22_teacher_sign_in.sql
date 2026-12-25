@@ -272,6 +272,7 @@ CREATE OR REPLACE PACKAGE BODY stso_log AS
 
     PROCEDURE row_changed (p_table IN VARCHAR2, p_key IN VARCHAR2, p_what IN VARCHAR2, p_columns IN VARCHAR2) IS
         v_detail VARCHAR2(400) := SUBSTR(p_table || ' ' || p_key || CASE WHEN p_columns IS NOT NULL THEN ': ' || p_columns END, 1, 400);
+        v_id     NUMBER := TO_NUMBER(REGEXP_SUBSTR(p_key, '^[0-9]{1,9}') DEFAULT NULL ON CONVERSION ERROR);   -- whose record it is
     BEGIN
         IF g_job_tx = DBMS_TRANSACTION.LOCAL_TRANSACTION_ID THEN
             RETURN;   -- a button of the To do list: its job is in the log already
@@ -280,7 +281,10 @@ CREATE OR REPLACE PACKAGE BODY stso_log AS
             -- Oracle does not let this trigger read the table that is being changed.
             write_line(p_what, 'record', NULL, UPPER(SYS_CONTEXT('APEX$SESSION', 'APP_USER')), NULL, NULL, NULL, v_detail);
         ELSE
-            note(p_what, 'record', p_detail => v_detail);
+            note(p_what, 'record',
+                 p_loan_id   => CASE WHEN p_table IN ('loan', 'loan_item') THEN v_id END,
+                 p_member_id => CASE WHEN p_table = 'member' THEN v_id END,
+                 p_detail    => v_detail);
         END IF;
     END row_changed;
 

@@ -70,7 +70,7 @@ function out(own) {
 
 /** What 22_teacher_sign_in.sql leaves of the list until the second sign-in step is done. */
 export function lockedList(state) {
-  return `<div class="todo is-locked" data-guard="${esc(state)}"><p class="todo-empty">One more step before the list opens. If nothing else appears here, refresh the page.</p></div>`;
+  return `<div class="todo is-locked" data-guard="${esc(state)}" data-out="./"><p class="todo-empty">One more step before the list opens. If nothing else appears here, refresh the page.</p></div>`;
 }
 
 /** The whole list. known: false draws it for an account that is not one of the teachers. */

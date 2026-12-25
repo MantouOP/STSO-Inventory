@@ -14,6 +14,7 @@
 --                        oracleapex.com it can deadlock (AGENTS.md invariant 4).
 --   stub_http            sends a form to a handler, or asks one, the way ORDS does
 --   apex_applications    one line about app 166554, for 25_security_check.sql
+--   v                    the address to sign out
 -- =====================================================================
 
 CREATE OR REPLACE PACKAGE stub_session AS
@@ -36,6 +37,13 @@ CREATE OR REPLACE PACKAGE BODY stub_session AS
         DBMS_SESSION.CLEAR_CONTEXT('APEX$SESSION', attribute => 'APP_ID');
     END sign_out;
 END stub_session;
+/
+
+-- The built-in values of a page. Only the address to sign out is asked for.
+CREATE OR REPLACE FUNCTION v (p_item IN VARCHAR2) RETURN VARCHAR2 IS
+BEGIN
+    RETURN CASE p_item WHEN 'LOGOUT_URL' THEN '/ords/apex_authentication.logout?p_app_id=166554' END;
+END v;
 /
 
 CREATE OR REPLACE PACKAGE apex_application AS
@@ -134,7 +142,7 @@ CREATE OR REPLACE PACKAGE BODY apex_json AS
             DBMS_LOB.CREATETEMPORARY(g_out, TRUE);
         END IF;
         IF p IS NOT NULL THEN
-            DBMS_LOB.WRITEAPPEND(g_out, LENGTH(p), p);
+            DBMS_LOB.WRITEAPPEND(g_out, LENGTH2(p), p);   -- a CLOB counts an emoji as two
         END IF;
     END put;
 

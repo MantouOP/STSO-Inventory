@@ -83,7 +83,7 @@ function past() {
   }
   lines.push([ago(12, '09:01'), 'sign', 'in_start'], [ago(12, '09:02'), 'sign', 'codes_new'], [ago(12, '09:02'), 'sign', 'in_code', { detail: 'Firefox on Windows' }],
     [ago(9, '16:40'), 'sign', 'in_code', { detail: 'Chrome on Android' }], [ago(8, '08:55'), 'sign', 'give_start', { detail: TEACHERS[2] }],
-    [ago(7, '12:10'), 'sign', 'app_set', { who: TEACHERS[2] }], [ago(3, '11:12'), 'record', 'row_change', { detail: 'member 6: class_name' }],
+    [ago(7, '12:10'), 'sign', 'app_set', { who: TEACHERS[2] }], [ago(3, '11:12'), 'record', 'row_change', { detail: 'member 6: class_name, phone_no', person: 'Koh Jun Wei' }],
     [ago(2, '21:47'), 'sign', 'locked', { who: TEACHERS[2] }], [ago(2, '13:05'), 'sign', 'in_device', { who: TEACHERS[2], detail: 'Chrome on Windows' }],
     [ago(1, '08:15'), 'sign', 'in_device', { detail: 'Firefox on Windows' }], [ago(1, '15:30'), 'sign', 'student_locked', { who: null, person: 'Koh Jun Wei' }]);
   lines.filter(([at]) => at < stamp()).sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach((l) => line(...l));

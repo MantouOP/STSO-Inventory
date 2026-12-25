@@ -175,6 +175,9 @@ BEGIN
     zt.ajax('guard_me');
     zt.show('guard_me');
     zt.same('this account', zt.val('$.account') || ' ' || zt.val('$.devices.size()'), gt.wong || ' 0');
+    zt.ajax('guard_people');
+    zt.show('guard_people');
+    zt.same('and everybody sees who has a phone', zt.val('$.items[*]?(@.teacher_id == 2).app'), '1');
 
     zt.part('A remembered computer');
     stub_session.sign_in(gt.mei, '2003');
@@ -202,7 +205,7 @@ BEGIN
     zt.show('guard_device');
     zt.same('and the key does not work any more', zt.val('$.ok') || ' ' || zt.val('$.state') || ' ' || zt.val('$.message'), 'false code This computer is not remembered any more. Type a code.');
     zt.ajax('guard_code', NULL, NULL, 'WRONG-111');
-    zt.ajax('guard_code', NULL, NULL, gt.code);
+    zt.ajax('guard_code', NULL, NULL, gt.code, NULL, NULL, 'Edge on Windows');
     zt.show('guard_code');
     zt.same('a code does, and says that there was a wrong one', zt.val('$.state') || ' ' || zt.val('$.wrong') || zt.val('$.device'), 'in 1');
 
@@ -286,7 +289,7 @@ BEGIN
     zt.part('The record pages of the app');
     gt.mark;
     UPDATE member SET class_name = '5 Amanah', phone_no = '012-3999999' WHERE member_id = 9;
-    zt.same('a change is noted, without the new values', gt.logged, 'row_change Tan Mei Ling (member 9: class_name, phone_no)');
+    zt.same('a change is noted, without the new values', gt.logged, 'row_change Tan Mei Ling member 9 (member 9: class_name, phone_no)');
     ROLLBACK;
     gt.mark;
     UPDATE member SET class_name = class_name WHERE member_id = 9;
@@ -316,7 +319,7 @@ BEGIN
     stub_session.sign_in('DEVELOPER@EXAMPLE.COM', '1', '4500');
     gt.mark;
     UPDATE member SET class_name = '1 A' WHERE member_id = 9;
-    zt.same('SQL Workshop can, and it is noted', gt.logged, 'row_change DEVELOPER@EXAMPLE.COM (member 9: class_name)');
+    zt.same('SQL Workshop can, and it is noted', gt.logged, 'row_change DEVELOPER@EXAMPLE.COM member 9 (member 9: class_name)');
     ROLLBACK;
     stub_session.sign_in(gt.mei, '2001');
 

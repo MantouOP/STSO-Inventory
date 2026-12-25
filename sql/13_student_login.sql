@@ -663,7 +663,7 @@ END;]'
                      o_error       OUT VARCHAR2)
     IS
         v_now    DATE := now_myt;
-        v_email  VARCHAR2(200) := LOWER(TRIM(SUBSTR(p_email, 1, 200)));
+        v_email  VARCHAR2(800) := LOWER(TRIM(SUBSTR(p_email, 1, 200)));
         v_acc    member_account%ROWTYPE;
         v_found  BOOLEAN;
         v_allowed BOOLEAN;
