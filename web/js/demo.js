@@ -267,7 +267,8 @@ function handle(st, path, f) {
   // Only what is really in the list counts: a token like "constructor" is not a session.
   const s = Object.hasOwn(st.sessions, String(f.token)) ? st.sessions[f.token] : null;
   if (path === 'auth/logout') {
-    for (const t of Object.keys(st.sessions)) if (t === f.token || (s && f.everywhere === '1' && st.sessions[t].name === s.name)) delete st.sessions[t];
+    const whose = f.everywhere === '1' && s ? s.name : null;
+    st.sessions = Object.fromEntries(Object.entries(st.sessions).filter(([token, one]) => token !== f.token && one.name !== whose));
     return ok({ ok: true });
   }
 
