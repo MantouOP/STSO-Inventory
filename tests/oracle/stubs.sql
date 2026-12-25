@@ -13,7 +13,10 @@
 --                        Defining a module twice is an error here, because on
 --                        oracleapex.com it can deadlock (AGENTS.md invariant 4).
 --   stub_http            sends a form to a handler, or asks one, the way ORDS does
---   apex_applications    one line about app 166554, for 25_security_check.sql
+--   apex_applications    one line about app 166554, for 25_security_check.sql and 26_emails.sql
+--   apex_mail, apex_util keeps an email in STUB_MAIL instead of sending it. Like the real one it
+--                        refuses when it does not know the workspace. apex_mail_queue and
+--                        apex_mail_log are what a test says about the way of an email.
 --   v                    the address to sign out
 -- =====================================================================
 
@@ -426,11 +429,83 @@ CREATE TABLE apex_applications (
     maximum_session_idle_seconds  NUMBER,
     browser_cache                 VARCHAR2(255),
     browser_frame                 VARCHAR2(255),
-    session_state_protection      VARCHAR2(255)
+    session_state_protection      VARCHAR2(255),
+    workspace_id                  NUMBER
 );
 INSERT INTO apex_applications
-VALUES (166554, 'STSO Inventory', 'Second sign-in step', 'Disabled', 'Disabled', 28800, 3600, 'Disabled', 'Deny', 'Enabled');
+VALUES (166554, 'STSO Inventory', 'Second sign-in step', 'Disabled', 'Disabled', 28800, 3600, 'Disabled', 'Deny', 'Enabled', 4200);
 COMMIT;
+
+CREATE TABLE stub_mail (
+    mail_id    NUMBER GENERATED ALWAYS AS IDENTITY,
+    workspace  NUMBER,
+    mail_to    VARCHAR2(4000),
+    mail_from  VARCHAR2(4000),
+    reply_to   VARCHAR2(4000),
+    subject    VARCHAR2(4000),
+    body       CLOB,
+    html       CLOB
+);
+CREATE TABLE apex_mail_queue (id NUMBER, mail_send_error VARCHAR2(4000));
+CREATE TABLE apex_mail_log   (mail_id NUMBER, mail_send_error VARCHAR2(4000));
+
+CREATE OR REPLACE PACKAGE apex_util AS
+    g_workspace NUMBER;
+    PROCEDURE set_security_group_id (p_security_group_id IN NUMBER);
+    FUNCTION  get_email (p_username IN VARCHAR2) RETURN VARCHAR2;
+END apex_util;
+/
+CREATE OR REPLACE PACKAGE BODY apex_util AS
+    PROCEDURE set_security_group_id (p_security_group_id IN NUMBER) IS
+    BEGIN
+        g_workspace := p_security_group_id;
+    END set_security_group_id;
+
+    FUNCTION get_email (p_username IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN CASE WHEN p_username LIKE '%@%' THEN LOWER(p_username) END;
+    END get_email;
+END apex_util;
+/
+
+CREATE OR REPLACE PACKAGE apex_mail AS
+    g_refuse VARCHAR2(400);   -- what the next emails meet instead of being taken, or NULL
+    FUNCTION send (p_to IN VARCHAR2, p_from IN VARCHAR2, p_body IN VARCHAR2, p_body_html IN VARCHAR2 DEFAULT NULL, p_subj IN VARCHAR2 DEFAULT NULL,
+                   p_cc IN VARCHAR2 DEFAULT NULL, p_bcc IN VARCHAR2 DEFAULT NULL, p_replyto IN VARCHAR2 DEFAULT NULL) RETURN NUMBER;
+    FUNCTION send (p_to IN VARCHAR2, p_from IN VARCHAR2, p_body IN CLOB, p_body_html IN CLOB DEFAULT NULL, p_subj IN VARCHAR2 DEFAULT NULL,
+                   p_cc IN VARCHAR2 DEFAULT NULL, p_bcc IN VARCHAR2 DEFAULT NULL, p_replyto IN VARCHAR2 DEFAULT NULL) RETURN NUMBER;
+END apex_mail;
+/
+CREATE OR REPLACE PACKAGE BODY apex_mail AS
+    FUNCTION send (p_to IN VARCHAR2, p_from IN VARCHAR2, p_body IN CLOB, p_body_html IN CLOB DEFAULT NULL, p_subj IN VARCHAR2 DEFAULT NULL,
+                   p_cc IN VARCHAR2 DEFAULT NULL, p_bcc IN VARCHAR2 DEFAULT NULL, p_replyto IN VARCHAR2 DEFAULT NULL) RETURN NUMBER IS
+        v_id NUMBER;
+    BEGIN
+        IF SYS_CONTEXT('APEX$SESSION', 'APP_SESSION') IS NULL AND apex_util.g_workspace IS NULL THEN
+            RAISE_APPLICATION_ERROR(-20001, 'This procedure must be invoked from within an application session.');
+        ELSIF g_refuse IS NOT NULL THEN
+            RAISE_APPLICATION_ERROR(-20022, g_refuse);
+        ELSIF p_to IS NULL OR p_from IS NULL OR p_body IS NULL OR p_cc IS NOT NULL OR p_bcc IS NOT NULL THEN
+            RAISE_APPLICATION_ERROR(-20901, 'apex_mail: to, from and body are needed, and nobody else gets a copy');
+        ELSIF REGEXP_LIKE(p_to || p_from || p_subj || p_replyto, '[[:cntrl:]]') THEN
+            RAISE_APPLICATION_ERROR(-20901, 'apex_mail: a new line in the head of an email');
+        END IF;
+        INSERT INTO stub_mail (workspace, mail_to, mail_from, reply_to, subject, body, html)
+        VALUES (CASE WHEN SYS_CONTEXT('APEX$SESSION', 'APP_SESSION') IS NULL THEN apex_util.g_workspace ELSE 4200 END,
+                p_to, p_from, p_replyto, p_subj, p_body, p_body_html)
+        RETURNING mail_id INTO v_id;
+        INSERT INTO apex_mail_queue (id) VALUES (v_id);
+        RETURN v_id;
+    END send;
+
+    FUNCTION send (p_to IN VARCHAR2, p_from IN VARCHAR2, p_body IN VARCHAR2, p_body_html IN VARCHAR2 DEFAULT NULL, p_subj IN VARCHAR2 DEFAULT NULL,
+                   p_cc IN VARCHAR2 DEFAULT NULL, p_bcc IN VARCHAR2 DEFAULT NULL, p_replyto IN VARCHAR2 DEFAULT NULL) RETURN NUMBER IS
+    BEGIN
+        RETURN send(p_to => p_to, p_from => p_from, p_body => TO_CLOB(p_body), p_body_html => TO_CLOB(p_body_html), p_subj => p_subj,
+                    p_cc => p_cc, p_bcc => p_bcc, p_replyto => p_replyto);
+    END send;
+END apex_mail;
+/
 
 CREATE OR REPLACE PACKAGE stub_http AS
     TYPE t_form IS TABLE OF VARCHAR2(32767) INDEX BY VARCHAR2(60);

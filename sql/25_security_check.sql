@@ -210,6 +210,22 @@ BEGIN
     END IF;
 
     -- -----------------------------------------------------------------
+    head('Emails to students');
+    IF has('MAIL_SETTING') THEN
+        v_text := ask('SELECT is_on FROM mail_setting WHERE setting_id = 1');
+        say(CASE v_text WHEN 'Y' THEN 'OK' ELSE 'NOTE' END,
+            CASE v_text WHEN 'Y' THEN 'switched on' ELSE 'switched off. Teachers switch them on in their app: All Records, Emails.' END);
+        v_n := ask('SELECT COUNT(*) FROM mail_out WHERE state = ''failed'' AND made_on > CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24 - 30');
+        yes(v_n = 0, 'none failed in the last 30 days', v_n || ' could not be sent in the last 30 days. The reasons are in the teachers'' app: Emails, under "What went out".');
+        v_n := ask('SELECT COUNT(*) FROM user_scheduler_jobs WHERE job_name = ''STSO_MAIL_JOB'' AND enabled = ''TRUE''');
+        IF v_n = 0 THEN
+            say('NOTE', 'no hourly job here: emails and reminders go out when somebody uses the website or the teachers'' app.');
+        END IF;
+    ELSE
+        say('NOTE', 'none: 26_emails.sql was not run. Everything else works without it.');
+    END IF;
+
+    -- -----------------------------------------------------------------
     head('Errors');
     IF has('ERROR_LOG') THEN
         v_n := ask('SELECT COUNT(*) FROM error_log WHERE at_time > CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24 - 7');

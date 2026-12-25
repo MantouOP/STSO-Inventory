@@ -54,7 +54,7 @@ const byCode = Object.fromEntries(INSTRUMENTS.map(([code, section, brand, condit
 
 function me(st, name) {
   const browsers = Object.values(st.sessions).filter((s) => s.name === name && s.until > Date.now()).length;
-  return { member_id: MEMBERS.indexOf(name) + 1, name, class_name: CLASSES[name], email: emailOf(name), committee: !!POSTS[name], post: POSTS[name] || null, browsers };
+  return { member_id: MEMBERS.indexOf(name) + 1, name, class_name: CLASSES[name], email: emailOf(name), committee: !!POSTS[name], post: POSTS[name] || null, browsers, emails: true };
 }
 
 /* MYT "now" as the API writes it: 2026-12-18T14:03:22+08:00. */

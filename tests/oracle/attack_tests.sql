@@ -126,6 +126,7 @@ BEGIN
                                          'sign_find', 'store_codes', 'store_find', 'store_repairs', 'store_damage', 'store_fixed', 'store_check', 'store_check_start',
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view', 'club_now', 'club_list', 'club_free',
                                          'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections', 'asset_list', 'asset_note',
+                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again',
                                          -- and other ways to write a job
                                          'LOGIN_LIST', 'login_list ', ' login_list', 'guard_state;login_list', 'login%', NULL)) LOOP
         zt.ajax(r.job, '8', 'Violin-1', 'x', '1');
@@ -135,7 +136,7 @@ BEGIN
             zt.yes('"' || r.job || '" gives the thief nothing', FALSE);
         END IF;
     END LOOP;
-    zt.same('47 ways to ask for something, and nothing comes back', v_n, 47);
+    zt.same('54 ways to ask for something, and nothing comes back', v_n, 54);
     v_html := stso_todo.render;
     zt.yes('the page has no name on it', INSTR(v_html, 'data-guard="code"') > 0 AND DBMS_LOB.GETLENGTH(v_html) < 250);
     zt.yes('the other pages stay shut', NOT stso_guard.page_allowed(2) AND NOT stso_guard.page_allowed(0));
@@ -494,6 +495,7 @@ BEGIN
                                          'sign_find', 'store_codes', 'store_find', 'store_repairs', 'store_damage', 'store_fixed', 'store_check', 'store_check_start',
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view', 'club_now', 'club_list', 'club_free',
                                          'club_lend', 'club_back', 'club_until', 'club_slip', 'asset_list', 'asset_note',
+                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again',
                                          'guard_state', 'guard_start', 'guard_device', 'guard_code', 'guard_app_ok', 'guard_me', 'guard_people', 'guard_log', 'guard_errors')) LOOP
         FOR k IN 2 .. 9 LOOP
             FOR e IN 1 .. att.evil.COUNT LOOP

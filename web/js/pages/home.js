@@ -90,7 +90,7 @@ export default {
       <h2 class="section-title" id="journey-h">How borrowing works</h2>
       <ol class="journey-steps">
         <li><b>Send a request</b><span>Choose, sign with your finger, send. About a minute.</span></li>
-        <li><b>A teacher approves it</b><span>Look in <a href="#/my-request">My Request</a> for the answer.</span></li>
+        <li><b>A teacher approves it</b><span>${store.me && store.me.emails ? 'We email you the answer, and it is in <a href="#/my-request">My Request</a>.' : 'Look in <a href="#/my-request">My Request</a> for the answer.'}</span></li>
         <li><b>Collect it and pay once</b><span>RM10 for up to 2 months, RM20 for longer.</span></li>
         <li><b>Bring it back on time</b><span>By the last day of the month you chose.</span></li>
       </ol>

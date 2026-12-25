@@ -16,12 +16,11 @@ const WEB = fileURLToPath(new URL('../../web/', import.meta.url));
 export const WEBSITE = fileURLToPath(new URL('../../website/', import.meta.url));
 /** The whole repository: the teachers' practice page (tests/teachers/) uses apex/, sql/ and web/. */
 export const REPO = fileURLToPath(new URL('../../', import.meta.url));
-/** The headers Vercel adds to every file (vercel.json), so tests run under the same rules. */
-async function headersOf(root) {
-  try {
-    const { headers } = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8'));
-    return Object.fromEntries(headers.find((h) => h.source === '/(.*)').headers.map((h) => [h.key.toLowerCase(), h.value]));
-  } catch { return {}; }
+/** The headers Vercel adds to a file (vercel.json), so tests run under the same rules. */
+export async function headersOf(root) {
+  let rules = [];
+  try { rules = JSON.parse(await readFile(join(root, 'vercel.json'), 'utf8')).headers; } catch { /* the whole repository has none */ }
+  return (path) => Object.fromEntries(rules.filter((r) => new RegExp(`^${r.source}$`).test(path)).flatMap((r) => r.headers.map((h) => [h.key.toLowerCase(), h.value])));
 }
 const dir = (d) => (d.endsWith(sep) ? d : d + sep);
 const TYPES = {
@@ -32,7 +31,7 @@ const TYPES = {
 /** Starts the server; resolves with it once it listens. Port 0 picks a free one. */
 export async function serve(port = 0, host = '127.0.0.1', root = WEB) {
   const ROOT = dir(root);
-  const HEADERS = await headersOf(root);
+  const headers = await headersOf(root);
   const server = createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     // For the teachers' practice page: in APEX the crest and the font are static files next to stso.css.
@@ -42,11 +41,11 @@ export async function serve(port = 0, host = '127.0.0.1', root = WEB) {
     if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
     try {
       const body = await readFile(file);
-      res.writeHead(200, { ...HEADERS, 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+      res.writeHead(200, { ...headers(path), 'content-type': TYPES[extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
       res.end(body);
     } catch {
       const lost = await readFile(join(ROOT, '404.html')).catch(() => null); // Vercel shows this page too
-      res.writeHead(404, lost ? { ...HEADERS, 'content-type': TYPES['.html'] } : {});
+      res.writeHead(404, lost ? { ...headers(path), 'content-type': TYPES['.html'] } : {});
       res.end(lost || 'not found');
     }
   });

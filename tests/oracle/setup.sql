@@ -8,7 +8,7 @@ CREATE USER stso IDENTIFIED BY "&1" DEFAULT TABLESPACE users QUOTA UNLIMITED ON 
 
 -- What a workspace schema on oracleapex.com may do, no more.
 GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE SEQUENCE,
-      CREATE PROCEDURE, CREATE TRIGGER, CREATE TYPE TO stso;
+      CREATE PROCEDURE, CREATE TRIGGER, CREATE TYPE, CREATE JOB TO stso;
 GRANT EXECUTE ON sys.dbms_crypto TO stso;
 
 -- APEX keeps the signed-in user in this context. stubs.sql fills it.

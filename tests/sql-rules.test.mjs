@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const DIR = new URL('../sql/', import.meta.url);
 const FILES = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\r\n/g, '\n');
-const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql', '19_club_tests.sql', '21_instrument_record_tests.sql', '23_teacher_sign_in_tests.sql'];
+const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql', '19_club_tests.sql', '21_instrument_record_tests.sql', '23_teacher_sign_in_tests.sql', '27_email_tests.sql'];
 const CLOSE = { '[': ']', '{': '}', '(': ')', '<': '>' };
 
 /** The SQL with comments and string contents blanked out. Line numbers stay the same. */
@@ -116,6 +116,11 @@ describe('SQL rules (AGENTS.md)', () => {
         if (!drops.has(m[2].toLowerCase())) missing.push(`${f}: ${m[1]} ${m[2]}`);
       }
     }
+    for (const f of FILES) {
+      for (const [, job] of read(f).matchAll(/DBMS_SCHEDULER\.CREATE_JOB\(\s*job_name\s*=>\s*'(\w+)'/gi)) {
+        if (!read('00_drop_all.sql').includes(`DBMS_SCHEDULER.DROP_JOB(''${job}''`)) missing.push(`${f}: job ${job}`);
+      }
+    }
     assert.deepEqual(missing, [], 'add these to sql/00_drop_all.sql (indexes and triggers go with their tables)');
   });
 
@@ -138,7 +143,7 @@ describe('SQL rules (AGENTS.md)', () => {
 
   it('the API and teacher packages never return IC, phone or address', () => {
     // They may compare them (the old IC-digits check) but never select them.
-    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql', '18_club_loans.sql', '20_instrument_record.sql', '22_teacher_sign_in.sql', '24_close_old_routes.sql', '25_security_check.sql']) {
+    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql', '18_club_loans.sql', '20_instrument_record.sql', '22_teacher_sign_in.sql', '24_close_old_routes.sql', '25_security_check.sql', '26_emails.sql']) {
       const c = code(read(f));
       for (const m of c.matchAll(/\b(ic_no|phone_no|address)\b/gi)) {
         const line = c.split('\n')[where(c, m.index) - 1].trim();
@@ -187,9 +192,15 @@ it('the privacy notice says what the database does', () => {
   const [days, hours] = [number('c_remember_days'), number('c_session_hrs')];
   for (const words of [`${days} days`, `${hours} hours`, `${days} hari`, `${hours} jam`, `${days} 天`, `${hours} 小时`]) assert.ok(notice.includes(words), `how long a sign-in lasts: ${words}`);
   // The logs of the teachers' app, and the sign-out of a page that nobody uses
-  const kept = (name, path) => Number(file(path).match(new RegExp(`${name}\\s+CONSTANT PLS_INTEGER := (\\d+)`))[1]);
+  const kept = (name, path) => Number(file(path).match(new RegExp(`${name}\\s+CONSTANT PLS_INTEGER\\s+:= (\\d+)`))[1]);
   assert.equal(kept('c_keep_days', 'sql/22_teacher_sign_in.sql'), 730, 'two years, as the notice says');
   for (const words of ['two years', 'dua tahun', '两年']) assert.ok(notice.includes(words), words);
+  // Emails (sql/26): what the list keeps, for how long, and that it has no address and no text
+  assert.equal(kept('c_keep_days', 'sql/26_emails.sql'), 365, 'one year, as the notice says');
+  for (const words of ['the list of emails after one year', 'senarai e-mel selepas satu tahun', '电邮记录在一年后删除']) assert.ok(notice.includes(words), words);
+  const [, columns] = file('sql/26_emails.sql').replace(/\r/g, '').match(/CREATE TABLE mail_out \(([\s\S]*?)\n\)/);
+  assert.deepEqual([...columns.matchAll(/^ {4}([a-z]\w*)/gm)].map((m) => m[1]),
+    ['mail_id', 'kind', 'member_id', 'loan_id', 'for_date', 'once_key', 'made_on', 'state', 'next_try', 'tries', 'given_on', 'apex_id', 'problem'], 'the list of emails');
   const [errors, computer] = [kept('c_error_days', 'sql/22_teacher_sign_in.sql'), kept('c_device_days', 'sql/22_teacher_sign_in.sql')];
   for (const words of [`errors after ${errors} days`, `ralat selepas ${errors} hari`, `错误记录在 ${errors} 天后`, `computer for ${computer} days`, `komputer selama ${computer} hari`, `电脑 ${computer} 天`]) assert.ok(notice.includes(words), words);
   const idle = Number(file('web/js/idle.js').match(/IDLE_MINUTES = (\d+)/)[1]);
