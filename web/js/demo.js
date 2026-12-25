@@ -240,6 +240,7 @@ function handle(st, path, f) {
 
   if (path === 'auth/login') {
     const email = String(f.email || '').trim().toLowerCase();
+    if (!email.includes('@')) return ok({ ok: false, message: 'Email or password is wrong.' }, 401); // so that a key of the lists below is always an email
     const a = st.accounts[email];
     const t = (st.tries[email] ||= { fails: 0, lockedUntil: 0 });
     if (t.lockedUntil > Date.now()) {
@@ -263,10 +264,10 @@ function handle(st, path, f) {
     return ok({ ok: true, ...s, must_change: !!a.temp, ...before, me: me(st, a.name) });
   }
 
-  const s = st.sessions[f.token];
+  // Only what is really in the list counts: a token like "constructor" is not a session.
+  const s = Object.hasOwn(st.sessions, String(f.token)) ? st.sessions[f.token] : null;
   if (path === 'auth/logout') {
-    if (s && f.everywhere === '1') for (const t of Object.keys(st.sessions)) if (st.sessions[t].name === s.name) delete st.sessions[t];
-    delete st.sessions[f.token];
+    for (const t of Object.keys(st.sessions)) if (t === f.token || (s && f.everywhere === '1' && st.sessions[t].name === s.name)) delete st.sessions[t];
     return ok({ ok: true });
   }
 
