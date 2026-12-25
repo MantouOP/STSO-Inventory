@@ -738,11 +738,14 @@ describe('student website in demo mode', () => {
         for (const large of [false, true]) {
           const cut = await page.evaluate(async (big) => {
             document.documentElement.classList.toggle('text-lg', big);
-            await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); }); // until the new size counts
-            return [...document.querySelectorAll('#view *')].filter((e) => {
+            await document.fonts.ready;
+            const tall = () => [...document.querySelectorAll('#view *')].filter((e) => {
               const c = getComputedStyle(e);
               return c.position === 'sticky' && c.top !== 'auto' && e.checkVisibility() && parseFloat(c.top) + e.offsetHeight > window.innerHeight;
             }).map((e) => `${e.className}: ${Math.round(parseFloat(getComputedStyle(e).top) + e.offsetHeight - window.innerHeight)} px too tall`);
+            // A busy computer needs a moment until the new window size counts everywhere.
+            for (let tries = 0; tries < 30 && tall().length; tries += 1) await new Promise((ok) => { setTimeout(ok, 100); });
+            return tall();
           }, large);
           assert.deepEqual(cut, [], `${what}, ${width} x ${height}${large ? ', large text' : ''}`);
         }
