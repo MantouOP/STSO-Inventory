@@ -73,7 +73,10 @@ SQL
 # The complete output, folded away on GitHub, and the verdict
 finish() {
   if [ -n "${GITHUB_ACTIONS:-}" ]; then
-    for log in "$LOGS"/*.log; do echo "::group::$(basename "$log")"; cut -c1-2000 "$log"; echo '::endgroup::'; done
+    # The emails stay whole: tests/oracle/emails.mjs --write reads them from here.
+    for log in "$LOGS"/*.log; do
+      echo "::group::$(basename "$log")"; awk '{ print (/^JSON mail_look / ? $0 : substr($0, 1, 2000)) }' "$log"; echo '::endgroup::'
+    done
   else
     echo "The complete output is in $LOGS"
   fi
@@ -90,7 +93,7 @@ run sql/10_committee_tests.sql       "Committee tests" tests
 run sql/12_payment_proofs.sql        "DuitNow receipts"
 run sql/13_student_login.sql         "Student logins"
 run sql/14_login_tests.sql           "Login tests" tests
-run tests/oracle/before_tests.sql    "The page without 15, 16, 18, 20 and 22" tests
+run tests/oracle/before_tests.sql    "The page without 15, 16, 18, 20, 22 and 26" tests
 run sql/15_loan_signature.sql        "Signatures"
 run sql/16_store_checks.sql          "Damage and stock checks"
 run sql/17_sign_and_store_tests.sql  "Signature and stock check tests" tests
@@ -106,12 +109,16 @@ run sql/22_teacher_sign_in.sql       "The teachers' second sign-in step"
 run sql/23_teacher_sign_in_tests.sql "Second sign-in step tests" tests
 run tests/oracle/guard_tests.sql     "The second step, button by button" tests
 guard_answers=$last
+run sql/26_emails.sql                "Emails to students"
+run sql/27_email_tests.sql           "Email tests" tests
+run tests/oracle/mail_tests.sql      "Emails, from the click to the mailbox" tests
+mail_answers=$last
 run sql/25_security_check.sql        "The security check, before 24"
 run sql/24_close_old_routes.sql      "The old routes closed"
 
 echo "The migrations again, as when a new version comes out:"
 for f in 09_rest_api 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks 18_club_loans 20_instrument_record \
-         22_teacher_sign_in 24_close_old_routes; do
+         22_teacher_sign_in 24_close_old_routes 26_emails; do
   run "sql/$f.sql" "Again"
 done
 run tests/oracle/rerun_tests.sql     "Nothing was lost" tests
@@ -121,10 +128,11 @@ run sql/25_security_check.sql        "The security check"
 run sql/00_drop_all.sql              "Removing everything"
 run tests/oracle/leftover_tests.sql  "Nothing is left" tests
 
-echo "From the start again, with the production-size data of 11:"
+echo "From the start again, with the production-size data of 11, and without the right to have a job:"
+docker exec -i "$BOX" sqlplus -S -L "/ as sysdba" <<< $'ALTER SESSION SET CONTAINER = FREEPDB1;\nREVOKE CREATE JOB FROM stso;\nEXIT'
 run run_all.sql                      "The graded design, 00 to 07" tests
 for f in 09_rest_api 11_prod_seed_data 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks 18_club_loans 20_instrument_record \
-         22_teacher_sign_in; do
+         22_teacher_sign_in 26_emails; do
   run "sql/$f.sql" "With more data"
 done
 run sql/07_tests.sql                 "Tests" tests
@@ -134,9 +142,11 @@ run sql/17_sign_and_store_tests.sql  "Signature and stock check tests" tests
 run sql/19_club_tests.sql            "Club loan tests" tests
 run sql/21_instrument_record_tests.sql "Instrument record tests" tests
 run sql/23_teacher_sign_in_tests.sql "Second sign-in step tests" tests
+run sql/27_email_tests.sql           "Email tests" tests
 run sql/25_security_check.sql        "The security check"
 
 if command -v node >/dev/null; then
-  node tests/oracle/shapes.mjs "$answers" "$guard_answers" || bad=$((bad + 1))
+  node tests/oracle/shapes.mjs "$answers" "$guard_answers" "$mail_answers" || bad=$((bad + 1))
+  node tests/oracle/emails.mjs "$mail_answers" || bad=$((bad + 1))
 fi
 finish

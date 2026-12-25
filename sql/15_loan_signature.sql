@@ -696,6 +696,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
                      p_parent, p_parent_name, p_parent_relation, p_parent_signature, p_parent_agree);
         IF g_msg IS NULL THEN
             COMMIT;
+            stso_todo.mail_work;
             g_status := 201;
         ELSE
             ROLLBACK;

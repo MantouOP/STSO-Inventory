@@ -1,4 +1,4 @@
--- Run by tests/oracle/run.sh when 15, 16, 18, 20 and 22 are not installed yet: the teachers'
+-- Run by tests/oracle/run.sh when 15, 16, 18, 20, 22 and 26 are not installed yet: the teachers'
 -- page asks for their jobs anyway, and has to hear that they are not there.
 SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 DECLARE
@@ -9,7 +9,7 @@ BEGIN
     stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');
     apex_application.g_flow_id := 166554;
     apex_application.g_flow_step_id := 1;
-    FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('sign_list', 'sign_approve', 'sign_find', 'store_codes', 'club_now', 'asset_list', 'guard_state', 'guard_code')) LOOP
+    FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('sign_list', 'sign_approve', 'sign_find', 'store_codes', 'club_now', 'asset_list', 'guard_state', 'guard_code', 'mail_list')) LOOP
         apex_application.g_x01 := r.job;
         apex_json.initialize_clob_output;
         stso_todo.ajax;

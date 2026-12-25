@@ -13,8 +13,9 @@ DECLARE
         EXECUTE IMMEDIATE p_sql;
     EXCEPTION
         WHEN OTHERS THEN
-            -- -942: table/view does not exist, -4043: object does not exist, -2289: nor the sequence
-            IF SQLCODE NOT IN (-942, -4043, -2289) THEN
+            -- -942: table/view does not exist, -4043: object does not exist, -2289: nor the sequence,
+            -- -27475: nor the job
+            IF SQLCODE NOT IN (-942, -4043, -2289, -27475) THEN
                 RAISE;
             END IF;
     END;
@@ -24,6 +25,12 @@ BEGIN
     drop_if_exists('DROP VIEW v_loan_register');
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
+
+    -- Emails to students, from 26_emails.sql (children of MEMBER and LOAN)
+    drop_if_exists('BEGIN DBMS_SCHEDULER.DROP_JOB(''STSO_MAIL_JOB'', force => TRUE); END;');
+    drop_if_exists('DROP PACKAGE stso_mail');
+    drop_if_exists('DROP TABLE mail_out     PURGE');
+    drop_if_exists('DROP TABLE mail_setting PURGE');
 
     -- The second sign-in step of the teachers and the two logs, from
     -- 22_teacher_sign_in.sql (children of TEACHER)

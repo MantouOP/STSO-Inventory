@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const DIR = new URL('../sql/', import.meta.url);
 const FILES = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\r\n/g, '\n');
-const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql', '19_club_tests.sql', '21_instrument_record_tests.sql', '23_teacher_sign_in_tests.sql'];
+const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql', '19_club_tests.sql', '21_instrument_record_tests.sql', '23_teacher_sign_in_tests.sql', '27_email_tests.sql'];
 const CLOSE = { '[': ']', '{': '}', '(': ')', '<': '>' };
 
 /** The SQL with comments and string contents blanked out. Line numbers stay the same. */
@@ -116,6 +116,11 @@ describe('SQL rules (AGENTS.md)', () => {
         if (!drops.has(m[2].toLowerCase())) missing.push(`${f}: ${m[1]} ${m[2]}`);
       }
     }
+    for (const f of FILES) {
+      for (const [, job] of read(f).matchAll(/DBMS_SCHEDULER\.CREATE_JOB\(\s*job_name\s*=>\s*'(\w+)'/gi)) {
+        if (!read('00_drop_all.sql').includes(`DBMS_SCHEDULER.DROP_JOB(''${job}''`)) missing.push(`${f}: job ${job}`);
+      }
+    }
     assert.deepEqual(missing, [], 'add these to sql/00_drop_all.sql (indexes and triggers go with their tables)');
   });
 
@@ -138,7 +143,7 @@ describe('SQL rules (AGENTS.md)', () => {
 
   it('the API and teacher packages never return IC, phone or address', () => {
     // They may compare them (the old IC-digits check) but never select them.
-    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql', '18_club_loans.sql', '20_instrument_record.sql', '22_teacher_sign_in.sql', '24_close_old_routes.sql', '25_security_check.sql']) {
+    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql', '18_club_loans.sql', '20_instrument_record.sql', '22_teacher_sign_in.sql', '24_close_old_routes.sql', '25_security_check.sql', '26_emails.sql']) {
       const c = code(read(f));
       for (const m of c.matchAll(/\b(ic_no|phone_no|address)\b/gi)) {
         const line = c.split('\n')[where(c, m.index) - 1].trim();
