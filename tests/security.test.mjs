@@ -37,9 +37,9 @@ describe('what the browser is told', () => {
     it(`${site}: no script and no handler is written into a page`, () => {
       for (const path of files(site, '.html')) {
         const html = read(path);
-        for (const [, attributes, code] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) assert.ok(/\bsrc=/.test(attributes) && !code.trim(), `${path}: a script of its own file`);
+        for (const [, attributes, code] of html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script[^>]*>/gi)) assert.ok(/\bsrc=/i.test(attributes) && !code.trim(), `${path}: a script of its own file`);
         assert.doesNotMatch(html, /\son[a-z]+\s*=\s*["']/i, path);
-        for (const [, src] of html.matchAll(/<(?:script|link)[^>]*?\b(?:src|href)="(https?:[^"]+)"/g)) assert.match(src, /^https:\/\/oracleapex\.com$|^https:\/\/stso/, `${path} loads ${src}`);
+        for (const [, src] of html.matchAll(/<(?:script|link)[^>]*?\b(?:src|href)="(https?:[^"]+)"/gi)) assert.match(src, /^https:\/\/oracleapex\.com$|^https:\/\/stso/, `${path} loads ${src}`);
       }
       for (const path of files(`${site}/js`, '.js')) {
         const js = read(path);
