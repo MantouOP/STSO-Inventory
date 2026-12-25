@@ -12,7 +12,7 @@ let chromium;
 let axe;
 try { ({ chromium } = require('playwright')); axe = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch { /* reported below */ }
 
-const PAGES = ['index', 'story', 'concerts', 'join', '404'];
+const PAGES = ['index', 'story', 'concerts', 'join', 'support', 'privacy', 'credits', '404'];
 
 describe('the official website', { skip: !chromium && 'playwright is not installed (npm install)', concurrency: 3 }, () => {
   let browser;
@@ -75,6 +75,11 @@ describe('the official website', { skip: !chromium && 'playwright is not install
             await page.waitForTimeout(60);
             assert.deepEqual(await problems(page), [], `${lang}, in a chair`);
           }
+          if (p === 'support') {
+            for (const lamp of ['chairs', 'scores', 'trips']) await page.click(`[data-lamp="${lamp}"]`);
+            await page.waitForSelector('#give.is-lit');
+            assert.deepEqual(await problems(page), [], `${lang}, with the lights on`);
+          }
           clean();
           await page.close();
         }
@@ -87,6 +92,9 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     story: [['#grow', 0], ['[data-year="2009"]', -0.2], ['#awards', 0], ['.since', 0]],
     concerts: [['#open', 0], ['#speranza', 0], ['#reverie', 0], ['#memoire', 0], ['#istanbul', 0], ['#listen', 0], ['#programme', 0], ['#visit', 0], ['.visit-how', 0]],
     join: [['#chairs', 0], ['#how', 0], ['.borrow', 0], ['#help', 0]],
+    support: [['#give', 0], ['#talk', 0], ['.letter', 0], ['.pay', 0], ['.whom', 0], ['footer', 0]],
+    privacy: [['.opening', 0], ['#notice', 0], ['footer', 0]],
+    credits: [['.opening', 0], ['#more', 0]],
     404: [['.lost', 0]],
   };
   for (const [name, width, height] of [['phone', 390, 844], ['desktop', 1440, 900]]) {
@@ -436,11 +444,106 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     for (const [n, x] of Object.entries(peak.alone)) assert.ok(x > 0.02 && x < 0.99, `${n} alone: ${x}`);
   });
 
+  it('support: each switch changes the hall, and all three bring up the lights', async (t) => {
+    const spy = 'window.sound = []; { const A = AudioContext; window.AudioContext = class extends A { constructor(...a) { super(...a); window.sound.push(this); } }; }';
+    const { page, clean } = await open(t, { width: 1280, height: 800, path: '/support.html', before: spy });
+    /** How many small bright spots (players) there are, and the colour of the floor in a corner. */
+    const look = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => {
+      const c = document.querySelector('#stage'); const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 150 && d[i + 2] < 120) n += 1;
+      done([n, d[0]]);
+    })); }));
+    const state = () => page.evaluate(() => [...document.querySelectorAll('[data-lamp]')].map((e) => e.getAttribute('aria-pressed')).join());
+    const lead = await page.textContent('#give-lead');
+    const [few, dark] = await look();
+    assert.ok(few > 20 && dark < 40, `a few players in a dark hall: ${few}, ${dark}`);
+    await page.click('[data-lamp="chairs"]');
+    const [many] = await look();
+    assert.ok(many > few * 3, `the chairs fill up: ${few}, ${many}`);
+    assert.equal(await page.evaluate(() => window.sound.length), 0, 'no sound before anybody asks for it');
+    await page.click('[data-lamp="scores"]');
+    await page.waitForFunction(() => window.sound.at(-1)?.state === 'running');
+    assert.equal(await state(), 'true,true,false');
+    await page.click('[data-lamp="trips"]');
+    assert.ok((await look())[1] > 200, 'the lights are up');
+    assert.equal(await page.textContent('#give-lead'), 'All three are on. This is what support makes possible.');
+    assert.deepEqual(await page.evaluate(() => [document.querySelector('#give').classList.contains('is-lit'), document.body.classList.contains('lights-up')]), [true, true]);
+    // The music stops with its switch, and when the hall is out of sight.
+    await page.click('[data-lamp="scores"]');
+    await page.waitForFunction(() => window.sound.every((a) => a.state !== 'running'));
+    assert.deepEqual([(await look())[1] < 40, await page.textContent('#give-lead'), await state()], [true, lead, 'true,false,true']);
+    await page.click('[data-lamp="scores"]');
+    await page.waitForFunction(() => window.sound.at(-1).state === 'running');
+    await go(page, '.whom');
+    await page.waitForFunction(() => window.sound.every((a) => a.state !== 'running'));
+    clean();
+  });
+
+  it('support: the message fits the way to help, keeps what was written and can be copied', async (t) => {
+    const copies = 'window.copied = []; Object.defineProperty(navigator, "clipboard", { value: { writeText: (w) => (window.refuse ? Promise.reject(new Error("no")) : (window.copied.push(w), Promise.resolve())) } });';
+    const { page, clean } = await open(t, { path: '/support.html', before: copies });
+    const text = () => page.inputValue('#message');
+    assert.match(await text(), /^Hello STSO,\n\nI’d like to advertise in the programme book/);
+    await page.fill('#message', 'My own words');
+    const starts = { money: 'I’d like to give to the orchestra', instrument: 'I have an instrument', other: 'I’d like to support the orchestra' };
+    for (const [k, words] of Object.entries(starts)) { await page.check(`[name="how"][value="${k}"]`); assert.ok((await text()).includes(words), k); }
+    assert.ok(await page.evaluate(() => { const m = document.querySelector('#message'); return m.scrollHeight <= m.clientHeight; }), 'the whole message can be seen');
+    await page.check('[name="how"][value="ad"]');
+    assert.equal(await text(), 'My own words', 'what a visitor wrote is still there');
+    await page.click('#copy');
+    await page.waitForFunction(() => document.querySelector('#copied').textContent.startsWith('Copied.'));
+    assert.deepEqual(await page.evaluate(() => window.copied), ['My own words']);
+    await page.evaluate(() => { window.refuse = true; });
+    await page.click('#copy');
+    await page.waitForFunction(() => /doesn’t allow that/.test(document.querySelector('#copied').textContent));
+    assert.equal(await page.evaluate(() => { const m = document.querySelector('#message'); return m.value.slice(m.selectionStart, m.selectionEnd); }), 'My own words', 'it is marked, ready to copy');
+    const links = (p) => p.evaluate(() => [...document.querySelectorAll('#send a, #call a')].map((a) => a.href));
+    const ours = await page.evaluate(async () => { const { CONTENT } = await import('/js/content.js'); return [CONTENT.instagram, CONTENT.facebook, 'tel:+6052545457']; });
+    assert.deepEqual(await links(page), ours);
+    clean();
+    const post = await open(t, { path: '/support.html?lang=ms', content: { email: 'stso@example.com' } });
+    await post.page.check('[name="how"][value="money"]');
+    const mail = new URL((await links(post.page))[2]);
+    assert.deepEqual([mail.protocol, mail.pathname, mail.searchParams.get('body')], ['mailto:', 'stso@example.com', await post.page.inputValue('#message')]);
+    post.clean();
+  });
+
+  it('support: thanks the sponsors only when there are some', async (t) => {
+    const { page } = await open(t, { path: '/support.html' });
+    assert.equal(await page.isVisible('#thanks'), false);
+    const sponsors = [{ name: 'A shop in Ipoh', link: 'https://example.com/' }, { name: { en: 'Old members', zh: '校友', ms: 'Bekas ahli' } }, { name: 'Odd <b>one</b>', link: 'javascript:alert(1)' }];
+    const some = await open(t, { path: '/support.html?lang=zh', content: { sponsors } });
+    assert.deepEqual(await some.page.evaluate(() => [...document.querySelectorAll('#thanks li')].map((e) => [e.textContent, e.querySelector('a')?.href || ''])), [['A shop in Ipoh', 'https://example.com/'], ['校友', ''], ['Odd <b>one</b>', '']]);
+    assert.deepEqual(await problems(some.page), []);
+    some.clean();
+  });
+
+  it('the end of every page: who, where, whose it is and who built it', async (t) => {
+    const later = '{ const D = Date; const now = D.parse("2031-12-31T17:00:00Z"); window.Date = class extends D { constructor(...a) { super(...(a.length ? a : [now])); } static now() { return now; } }; }'; // 1 January 2032 in Malaysia
+    const { page, clean } = await open(t, { path: '/privacy.html', before: later });
+    assert.equal(await page.textContent('.foot-end p'), '© 2032 Sam Tet Symphony Orchestra. All rights reserved.');
+    assert.match(await page.textContent('.foot-made'), /^Built free of charge by a team of Universiti Malaya undergraduates: Chew Wei Jian, .* and Emmanuel Heng Zi Teng\.$/);
+    await page.click('.foot-end a[href="credits.html"]');
+    await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Behind the curtain');
+    assert.deepEqual(await page.locator('.names b').allTextContents(), ['Chew Wei Jian', 'Emmanuel Heng Zi Teng', 'Ku Jian Cheng', 'Lee Zi Ying', 'Ammar Rusyaidi', 'Samio Ayman']);
+    const rows = () => page.evaluate(() => new Set([...document.querySelectorAll('.names ul b')].map((e) => Math.round(e.getBoundingClientRect().top))).size);
+    const lines = [];
+    for (const width of [1920, 1280, 1100, 1099, 820, 600, 390, 320]) { await page.setViewportSize({ width, height: 800 }); lines.push(await rows()); }
+    assert.deepEqual(lines, [1, 1, 1, 2, 2, 2, 4, 4], 'no name of the course group is left alone on a line');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.click('.foot-end a[href="privacy.html"]');
+    await page.waitForFunction(() => document.querySelector('#notice'));
+    assert.equal(await page.getAttribute('[data-w="privacy.loans.p"] a', 'href'), 'https://stso-inventory.vercel.app/#/privacy');
+    clean();
+    const old = await open(t, { path: '/credits.html', before: later.replace('2031', '2019') });
+    assert.match(await old.page.textContent('.foot-end p'), /^© 2026 /, 'a computer with a wrong clock');
+  });
+
   it('remembers the language, and the menu works on a phone', async (t) => {
     const { page, clean } = await open(t, { path: '/index.html?lang=zh' });
     assert.deepEqual(await page.evaluate(() => [document.documentElement.lang, document.title]), ['zh-Hans', '三德交响乐团']);
     await page.click('#menu-btn');
-    assert.equal(await page.locator('.menu a').count(), 6);
+    assert.equal(await page.locator('.menu a').count(), 7);
     await page.keyboard.press('Escape');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'menu-btn');
     await page.click('#menu-btn');

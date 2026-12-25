@@ -70,8 +70,12 @@ menu.addEventListener('click', (e) => { if (e.target === menu || e.target.closes
 /* ---- the end of the page */
 export const contact = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['email', 'Email'], ['phone', '']]
   .filter(([k]) => CONTENT[k] && (k === 'email' || k === 'phone' || safe(CONTENT[k])))
-  .map(([k, w]) => (k === 'phone' ? { k, w: say('phone', { n: CONTENT.phone }), href: `tel:+60${CONTENT.phone.replace(/\D/g, '').slice(1)}` } : { k, w, href: k === 'email' ? `mailto:${CONTENT[k]}` : CONTENT[k] }));
+  .map(([k, w]) => (k === 'phone' ? { k, w: say('phone', { n: `<span class="tel">${esc(CONTENT.phone)}</span>` }), href: `tel:+60${CONTENT.phone.replace(/\D/g, '').slice(1)}` } : { k, w, href: k === 'email' ? `mailto:${CONTENT[k]}` : CONTENT[k] }));
 $('#contact').innerHTML = contact.map(({ href, w }) => `<li><a href="${esc(href)}">${w}</a></li>`).join('');
+
+// The year in the copyright line. It is a year in Malaysia, and never one before the site began.
+const year = Math.max(2026, Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kuala_Lumpur', year: 'numeric' }).format(new Date())));
+$$('.this-year').forEach((e) => { e.textContent = year; });
 
 if (asked.has('draft')) {
   const missing = WANTED.filter(([k]) => !CONTENT[k] || CONTENT[k].length === 0);

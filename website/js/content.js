@@ -124,6 +124,11 @@ export const CONTENT = {
   /* The school's office, as on the school's own website. The case labels carry the same number (web/js/rules.js). */
   phone: '05-254 5457',
 
+  /* People and businesses that support the orchestra, with their permission. As long as
+     the list is empty, the page about support leaves it out. link is optional. Example:
+     { name: 'A shop in Ipoh', link: 'https://…' } */
+  sponsors: [],
+
   /* Photos the committee has approved, saved in website/assets/photos/. They appear on the story page.
      { src: 'assets/photos/hall.webp', alt: 'What the photo shows', width: 1600, height: 1067, caption: 'Where and when' } */
   photos: [],
@@ -191,6 +196,8 @@ export const TO_CHECK = [
   'Before you come: the doors, dress, parking and RM50 come from the orchestra’s guides for its 2025 and 2026 concerts. It would help to know which gate the audience uses.',
   'The names of the four teachers and coaches in Our Story.',
   'Showing how many instruments the orchestra owns.',
+  'Support us: the four ways to help (an advertisement, money, an instrument, something else), that the school gives an official receipt, and which teacher answers these messages.',
+  'The privacy notice, the copyright line at the end of every page, and the Credits page.',
   'The Chinese and Malay text, by someone who speaks each well.',
   'The nine pictures in website/assets/photos/. They come from the draft and the orchestra’s Instagram, and the players’ faces are blurred. The school still has to agree to them.',
 ];

@@ -249,6 +249,39 @@ describe('student website in demo mode', () => {
     assert.deepEqual([...new Set(kept)], [new URL(base).host], 'only this site\'s own files are kept');
   });
 
+  it('anybody can read the privacy notice, in three languages, and comes back to where they were', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.goto(`${base}/?demo#/`);
+    await page.click('.login-card a[href="#/privacy"]');
+    await page.waitForSelector('.notice-page');
+    assert.equal(await page.textContent('#view h1'), 'What we keep about you');
+    assert.deepEqual([await page.isVisible('#top-nav'), await page.isVisible('#tab-bar'), await page.isVisible('#site-footer')], [false, false, true], 'no menus before somebody signs in');
+    const parts = () => page.evaluate(() => [...document.querySelectorAll('.notice-page section')].map((s) => s.querySelectorAll('p').length));
+    const english = await parts();
+    for (const [lang, words] of [['ms', 'Apa yang kami simpan tentang anda'], ['zh', '我们保存了哪些关于你的资料']]) {
+      await page.click(`[data-lang="${lang}"]`);
+      assert.equal(await page.textContent('#view h1'), words);
+      assert.deepEqual(await parts(), english, `${lang} says as much as the English`);
+      assert.equal(await page.evaluate(() => document.activeElement.dataset.lang), lang, 'the keyboard stays on the language');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${lang} fits on a phone`);
+    }
+    await page.click('.back-link');
+    await page.waitForSelector('#login-h');
+    // Reading it in the middle of a form loses nothing.
+    await signInAs(page, 0);
+    const code = await toSign(page);
+    await sign(page);
+    await page.click('.wizard-body .privacy a[href="#/privacy"]');
+    await page.waitForSelector('.notice-page');
+    assert.equal(await page.isVisible('#tab-bar'), true);
+    await page.goBack();
+    await page.waitForSelector('#sign-pad.has-ink');
+    assert.ok((await page.textContent('#view')).includes(code));
+    assert.match(await page.textContent('.foot-end'), /Universiti Malaya undergraduates: Chew Wei Jian, .* and Emmanuel Heng Zi Teng\.\s+© 20\d\d Sam Tet Symphony Orchestra\. All rights reserved\./);
+    clean(page);
+  });
+
   it('never turns on at the real site address', async (t) => {
     const page = await open(t);
     if (!page) return;
@@ -470,8 +503,11 @@ describe('student website in demo mode', () => {
     await signFor(page, 'adult');
     await send();
     await page.waitForSelector('.sent-sign .ink');
-    const ink = await page.locator('.sent-sign').boundingBox();
-    assert.ok(ink.y >= 0 && ink.y + ink.height < 844, 'the signature is on the first screen');
+    const ink = await (await page.waitForFunction(() => { // in one go: the page is drawn again when the new data arrives
+      const r = document.querySelector('.sent-sign')?.getBoundingClientRect();
+      return r?.height ? { top: r.top, bottom: r.bottom } : null;
+    })).jsonValue();
+    assert.ok(ink.top >= 0 && ink.bottom < 844, 'the signature is on the first screen');
     assert.match(await page.textContent('.sent-sign'), /Signed by Muhammad Haziq bin Rahman/);
 
     const slip = await openSlip(page);
@@ -609,6 +645,7 @@ describe('student website in demo mode', () => {
   describe('accessibility (axe-core, WCAG 2.2 AA)', { concurrency: 4 }, () => {
     const PAGES = [
       ['sign in', null, '#/'],
+      ['privacy notice', null, '#/privacy'],
       ['home', 0, '#/'],
       ['instruments', 0, '#/instruments'],
       ['borrow', 0, '#/borrow'],
