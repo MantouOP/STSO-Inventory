@@ -189,7 +189,8 @@ DECLARE
     v_mail    stub_mail%ROWTYPE;
     v_day     DATE;
     v_first   VARCHAR2(4000);
-    c_receipt CONSTANT VARCHAR2(200) := 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+    c_receipt CONSTANT VARCHAR2(400) := 'data:image/jpeg;base64,' || TRANSLATE(UTL_RAW.CAST_TO_VARCHAR2(UTL_ENCODE.BASE64_ENCODE(
+                                            HEXTORAW('FFD8FF' || RPAD('E0', 180, '01') || 'FFD9'))), 'A' || CHR(10) || CHR(13), 'A');
 
     PROCEDURE newest IS
     BEGIN
@@ -277,6 +278,7 @@ BEGIN
     zt.ajax('return', mt.loan, mt.code, NULL, NULL, 'Good');
     zt.same('it is back', mt.came, mt.kai || ': STSO: ' || mt.code || ' is back, thank you');
     zt.ajax('mail_list', NULL, NULL, ' kai WEN');
+    zt.show('mail_list');
     zt.same('found by a part of the name', zt.val('$.items.size()') || ' ' || zt.val('$.items[0].name') || ' ' || zt.val('$.items[0].kind'), '6 Lee Kai Wen returned');
     zt.ajax('mail_list', NULL, NULL, '%');
     zt.same('and only by that', zt.val('$.items.size()'), '0');
@@ -347,7 +349,7 @@ BEGIN
     DELETE FROM apex_mail_queue;
     mt.later('given');
     zt.ajax('mail_list');
-    zt.same('APEX gave up, with a very long reason', zt.val('$.items[0].state') || ' ' || SUBSTR(zt.val('$.items[0].problem'), 1, 54), 'failed The mail server said: SMTP permanent error: 550 no no');
+    zt.same('APEX gave up, with a very long reason', zt.val('$.items[0].state') || ' ' || SUBSTR(zt.val('$.items[0].problem'), 1, 53), 'failed The mail server said: SMTP permanent error: 550 no no');
 
     zt.part('Only what is still true goes out');
     zt.ajax('reject', mt.loan);
@@ -409,6 +411,8 @@ BEGIN
     zt.ajax('mail_save', NULL, ' STSO@School.example.com ', 'STSO "Sam Tet"' || CHR(13) || CHR(10) || 'Bcc: x@example.com', NULL, 'orchestra@school.example.com');
     zt.show('mail_save');
     zt.same('saved', zt.val('$.message'), 'Saved. Send yourself a test to see whether it still arrives.');
+    zt.ajax('mail_list', NULL, NULL, 'kai wen');
+    zt.show('mail_list');
     zt.ajax('mail_test', NULL, 'late');
     SELECT * INTO v_mail FROM stub_mail ORDER BY mail_id DESC FETCH FIRST 1 ROW ONLY;
     zt.same('one line, one address, no quotes inside', v_mail.mail_from || ' ' || v_mail.reply_to,

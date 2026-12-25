@@ -12,6 +12,7 @@
 import { store, summary, keep, bringBack } from './mock-store.js';
 import { todoList, lockedList, stockReport, PAGES } from './mock-todo.js';
 import { guard, guardState, noted, resetGuard, keepGuard, bringGuardBack, totp, stepNow, PRACTICE } from './mock-guard.js';
+import { mail, mailed, keepMail, bringMailBack } from './mock-mail.js';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -80,9 +81,9 @@ const KEPT = `stso-practice${location.search.includes('allnone') ? '-none' : ''}
 resetGuard(location.search);
 try {
   const old = JSON.parse(sessionStorage.getItem(KEPT));
-  if (old && old.today === today) { bringBack(old.store); db.splice(0, db.length, ...old.db); bringGuardBack(old.guard); }
+  if (old && old.today === today) { bringBack(old.store); db.splice(0, db.length, ...old.db); bringGuardBack(old.guard); bringMailBack(old.mail); }
 } catch { /* start with the usual people */ }
-const save = () => { try { sessionStorage.setItem(KEPT, JSON.stringify({ today, store: keep(), db, guard: keepGuard() })); } catch { /* only for this page then */ } };
+const save = () => { try { sessionStorage.setItem(KEPT, JSON.stringify({ today, store: keep(), db, guard: keepGuard(), mail: keepMail() })); } catch { /* only for this page then */ } };
 
 /* ---------- APEX ---------- */
 const $ = (sel) => document.querySelector(sel);
@@ -125,8 +126,8 @@ window.apex = {
         let next = window.mockNext;
         if (typeof next === 'function') next = next(data); else window.mockNext = null;
         if (next === 'network') { reject(new Error('net')); return; }
-        const answer = next || guard(data) || store(data) || handle(data);
-        if (!next) noted(data, answer, data.x01.startsWith('login_') ? db.find((r) => r.member_id === Number(data.x02))?.name : null);
+        const answer = next || guard(data) || mail(data) || store(data) || handle(data);
+        if (!next) { noted(data, answer, data.x01.startsWith('login_') ? db.find((r) => r.member_id === Number(data.x02))?.name : null); mailed(data, answer); }
         save();
         resolve(JSON.parse(JSON.stringify(answer)));
       }, 120);

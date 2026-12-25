@@ -73,6 +73,7 @@ const SIGN_IN = [
   ['a start code for somebody', '', async (p) => { await signInPage(p); await press(p, 'button:text-is("Give a start code") >> nth=0'); }],
   ['a new page of codes', '', async (p) => { await signInPage(p); await press(p, 'text=New page of codes'); await p.fill('.stso-small .stso-code', 'PAGE-A234'); await press(p, 'text=Make the page'); await p.waitForSelector('.stso-small .stso-codes li'); }],
   ['activity', '', async (p) => { await p.evaluate(() => { location.hash = '#activity'; }); await p.waitForSelector('.stso-log-row'); }],
+  ['emails', '#emails', async (p) => { await press(p, 'summary:has-text("Sender, for the person")'); await p.waitForSelector('.stso-mail-letter iframe[style]'); }],
 ];
 
 describe('every button does something', { concurrency: 3 }, () => {
@@ -151,5 +152,5 @@ describe('every button does something', { concurrency: 3 }, () => {
   it('student website, as a student', async (t) => all(t, 0, STUDENT, onSite));
   it('student website, as a committee member', async (t) => all(t, 1, COMMITTEE, onSite));
   it("teachers' practice page", async (t) => all(t, null, TEACHERS, onTeachers, '.t-Body-contentInner, dialog'));
-  it("teachers' sign-in and activity", async (t) => all(t, null, SIGN_IN, onTeachers, '.t-Body-contentInner, dialog'));
+  it("teachers' sign-in, activity and emails", async (t) => all(t, null, SIGN_IN, onTeachers, '.t-Body-contentInner, dialog'));
 });

@@ -348,8 +348,8 @@ export function welcome(t, { last_in, last_from, wrong, codes_left, app } = {}) 
   return lines;
 }
 
-/* ---------- the head that every screen has ---------- */
-function screen(t, name, titleText, note, onClosed) {
+/* ---------- the head that every screen has, also Emails (stso-mail.js) ---------- */
+export function screen(t, name, titleText, note, onClosed) {
   const { element: el, button } = t;
   const dlg = el('dialog', 'stso-logins ' + name);
   dlg.setAttribute('aria-labelledby', name + '-title');
@@ -589,6 +589,11 @@ const SENTENCES = {
   club_until: () => 'gave another club a later date',
   club_sections: () => 'changed which sections stay at school',
   asset_note: l => 'noted who paid for ' + plural(l.codes || 'an instrument'),
+  mail_on: () => 'switched the emails to students on',
+  mail_off: () => 'switched the emails to students off',
+  mail_save: () => 'changed the sender of the emails',
+  mail_test: () => 'sent a test email',
+  mail_again: () => 'let an email go out again',
   row_add: l => 'added ' + record(l),
   row_change: l => 'changed ' + record(l),
   row_remove: l => 'deleted ' + record(l)
