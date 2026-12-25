@@ -525,7 +525,12 @@ describe('the official website', { skip: !chromium && 'playwright is not install
     assert.match(await page.textContent('.foot-made'), /^Built free of charge by a team of Universiti Malaya undergraduates: Chew Wei Jian, .* and Emmanuel Heng Zi Teng\.$/);
     await page.click('.foot-end a[href="credits.html"]');
     await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Behind the curtain');
-    assert.deepEqual(await page.locator('.names b').allTextContents(), ['Chew Wei Jian', 'Emmanuel Heng Zi Teng']);
+    assert.deepEqual(await page.locator('.names b').allTextContents(), ['Chew Wei Jian', 'Emmanuel Heng Zi Teng', 'Ku Jian Cheng', 'Lee Zi Ying', 'Ammar Rusyaidi', 'Samio Ayman']);
+    const rows = () => page.evaluate(() => new Set([...document.querySelectorAll('.names ul b')].map((e) => Math.round(e.getBoundingClientRect().top))).size);
+    const lines = [];
+    for (const width of [1920, 1280, 1100, 1099, 820, 600, 390, 320]) { await page.setViewportSize({ width, height: 800 }); lines.push(await rows()); }
+    assert.deepEqual(lines, [1, 1, 1, 2, 2, 2, 4, 4], 'no name of the course group is left alone on a line');
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.click('.foot-end a[href="privacy.html"]');
     await page.waitForFunction(() => document.querySelector('#notice'));
     assert.equal(await page.getAttribute('[data-w="privacy.loans.p"] a', 'href'), 'https://stso-inventory.vercel.app/#/privacy');

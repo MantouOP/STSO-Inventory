@@ -503,8 +503,11 @@ describe('student website in demo mode', () => {
     await signFor(page, 'adult');
     await send();
     await page.waitForSelector('.sent-sign .ink');
-    const ink = await page.locator('.sent-sign').boundingBox();
-    assert.ok(ink.y >= 0 && ink.y + ink.height < 844, 'the signature is on the first screen');
+    const ink = await (await page.waitForFunction(() => { // in one go: the page is drawn again when the new data arrives
+      const r = document.querySelector('.sent-sign')?.getBoundingClientRect();
+      return r?.height ? { top: r.top, bottom: r.bottom } : null;
+    })).jsonValue();
+    assert.ok(ink.top >= 0 && ink.bottom < 844, 'the signature is on the first screen');
     assert.match(await page.textContent('.sent-sign'), /Signed by Muhammad Haziq bin Rahman/);
 
     const slip = await openSlip(page);

@@ -428,7 +428,7 @@ The name, crest, photos, posters and recordings belong to the orchestra, to SMJK
 
 ### The course project
 
-It began as the WIA2001 Database project of this group:
+It began as the WIA2001 Database project of this group. The Credits page names all six (a test compares the two lists):
 
 - Emmanuel Heng Zi Teng
 - Chew Wei Jian

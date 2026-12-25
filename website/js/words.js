@@ -168,6 +168,7 @@ export const PAGE = {
   'credits.lead': ['本网站、团员借用网站和老师使用的应用程序，都由马来亚大学的本科生团队制作。他们以义工身份完成，分文不取。', 'Laman ini, laman pinjaman untuk ahli dan aplikasi guru dibina oleh pasukan prasiswazah Universiti Malaya. Mereka melakukannya sebagai sukarelawan, secara percuma.'],
   'credits.chew': ['乐团校友，发起了这个项目。', 'Bekas ahli orkestra ini, dan yang memulakan projek.'],
   'credits.heng': ['与 Wei Jian 一起完成制作。', 'Membinanya bersama Wei Jian.'],
+  'credits.group': ['最初那份小组作业的组员。', 'Ahli kumpulan projek kursus yang menjadi permulaan semua ini.'],
   'credits.began': ['2026 年，它原本只是一门数据库课程的小组作业。乐团需要更好的方式出借乐器，团队便继续做了下去。', 'Ia bermula pada 2026 sebagai projek kumpulan untuk kursus pangkalan data. Orkestra memerlukan cara yang lebih baik untuk meminjamkan alat muziknya, jadi pasukan ini meneruskannya.'],
   'credits.rights': ['版权', 'Hak cipta'],
   'credits.rights.p': ['乐团的名称、徽章、照片、海报和录音，属于乐团、三德国中或其创作者。使用前请先询问我们。', 'Nama, lambang, foto, poster dan rakaman orkestra adalah milik orkestra, SMJK Sam Tet atau penciptanya. Sila tanya sebelum menggunakannya.'],

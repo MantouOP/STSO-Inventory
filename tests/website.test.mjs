@@ -124,3 +124,11 @@ it('both websites and the teachers’ app name the people who built them', () =>
     assert.ok(members.includes(`<b>${name}</b>`) && teachers.includes(`'${name}'`), name);
   }
 });
+
+it('the credits name everybody in the course group', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const group = [...readme.split('### The course project')[1].matchAll(/^- (.+)$/gm)].map((m) => m[1].trim());
+  const named = [...html['credits.html'].match(/<ul class="names">[\s\S]*?<p /)[0].matchAll(/<b>([^<]+)<\/b>/g)].map((m) => m[1]);
+  assert.equal(group.length, 6);
+  assert.deepEqual(named.toSorted(), group.toSorted());
+});

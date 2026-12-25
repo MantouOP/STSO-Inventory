@@ -4,8 +4,13 @@
 .opening .big { margin-top: 30px; }
 
 .names { list-style: none; padding: 0; margin: clamp(40px, 6vw, 88px) 0; display: grid; gap: clamp(28px, 4vw, 56px); }
-.names b { display: block; margin-bottom: 14px; color: var(--gold); font-stretch: 125%; font-weight: 900; font-size: clamp(2.25rem, 0.6rem + 6.4vw, 7.5rem); letter-spacing: -0.05em; line-height: 0.92; text-wrap: balance; }
+.names b { display: block; margin-bottom: 14px; color: var(--gold); font-stretch: 125%; font-weight: 900; font-size: clamp(min(2.25rem, 11.25vw), 0.6rem + 6.4vw, 7.5rem); letter-spacing: -0.05em; line-height: 0.92; text-wrap: balance; }
 .names span { font-size: clamp(1.1875rem, 1rem + 0.7vw, 1.5rem); }
+/* Four names: below each other on a phone, two and two on a tablet, one line on a computer. */
+.names ul { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 12px 1.2em; max-width: 15em; font-size: clamp(1.5rem, 1.1rem + 1vw, 1.75rem); }
+.names ul b { margin: 0; font-size: inherit; letter-spacing: -0.035em; line-height: 1; }
+@media (min-width: 600px) { .names ul { max-width: 24em; } }
+@media (min-width: 1100px) { .names ul { max-width: none; font-size: clamp(1.5rem, 2.3vw, 2.75rem); } }
 .made > p:last-child { max-width: 38em; }
 
 .notice { padding: clamp(28px, 4vw, 64px) var(--pad) var(--gap); background: #fff; color: #000; }
@@ -16,4 +21,4 @@
 .notice a { font-weight: 700; }
 @media (max-width: 899px) { .notice section { grid-template-columns: minmax(0, 1fr); } }
 
-@media print { .top, .skip, footer { display: none; } .opening, .notice { padding: 0 0 12px; background: none; color: #000; } .opening h1 { font-size: 20pt; } .names b { color: #000; font-size: 18pt; } .notice section { grid-template-columns: 1fr; padding: 8px 0; break-inside: avoid; } .notice h2 { font-size: 13pt; } body { font-size: 11pt; background: none; color: #000; } }
+@media print { .top, .skip, footer { display: none; } .opening, .notice { padding: 0 0 12px; background: none; color: #000; } .opening h1 { font-size: 20pt; } .names b { color: #000; font-size: 18pt; } .names ul { max-width: none; font-size: 13pt; } .notice section { grid-template-columns: 1fr; padding: 8px 0; break-inside: avoid; } .notice h2 { font-size: 13pt; } body { font-size: 11pt; background: none; color: #000; } }
