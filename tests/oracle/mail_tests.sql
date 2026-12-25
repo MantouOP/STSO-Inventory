@@ -14,7 +14,7 @@ SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 CREATE OR REPLACE PACKAGE mt AS
     mei   CONSTANT VARCHAR2(40) := 'TAN.MEILING@STSO.EXAMPLE.COM';
     yee   CONSTANT VARCHAR2(40) := 'zt.yee@moe-dl.edu.my';    -- member 3, Chong Yee Ling
-    hui   CONSTANT VARCHAR2(40) := 'zt.hui@moe-dl.edu.my';    -- member 16, Foo Hui Min
+    kai   CONSTANT VARCHAR2(40) := 'zt.kai@moe-dl.edu.my';    -- member 6, Lee Kai Wen
     since NUMBER := 0;
     loan  NUMBER;
     code  VARCHAR2(20);
@@ -155,10 +155,15 @@ BEGIN
     zt.show('mail_test');
     zt.same('it says where it goes', zt.val('$.message'), 'The test is on its way to ' || v_me || '. It can take 10 minutes. Look under Spam, too.');
     zt.same('and goes there, also while emails are off', mt.came, v_me || ': Test. STSO: Cello-2 and Violin-7 are approved until 31 March 2027');
+    zt.ajax('mail_test', NULL, 'due', ' M-1234567@moe-dl.edu.my');
+    zt.same('or to a school mailbox like the ones of the students', mt.came, 'm-1234567@moe-dl.edu.my: Test. STSO: Violin-7 goes back in 7 days');
+    zt.ajax('mail_test', NULL, 'due', 'somebody.else@example.com');
+    zt.same('and to nobody else', zt.val('$.ok') || ' ' || zt.val('$.message') || ' ' || mt.came,
+            'false A test can go to your own address, or to one that ends in @moe-dl.edu.my. nothing');
     zt.ajax('mail_list');
-    zt.same('it is in the list', zt.val('$.items[0].kind') || ' ' || zt.val('$.items[0].state'), 'test given');
+    zt.same('it is in the list', zt.val('$.items[0].kind') || ' ' || zt.val('$.items[0].state') || ' ' || zt.val('$.items.size()'), 'test given 2');
     DELETE FROM apex_mail_queue;
-    INSERT INTO apex_mail_log (mail_id) SELECT MAX(mail_id) FROM stub_mail;
+    INSERT INTO apex_mail_log (mail_id) SELECT mail_id FROM stub_mail;
     mt.later('given');
     zt.ajax('mail_list');
     zt.show('mail_list');
@@ -166,7 +171,7 @@ BEGIN
     apex_mail.g_refuse := 'ORA-20987: APEX - The sender ' || v_me || ' is not allowed.';
     zt.ajax('mail_test', NULL, 'due');
     zt.same('a refusal is said at once', zt.val('$.ok') || ' ' || zt.val('$.message'),
-            'false The hosting did not take the email (ORA-20022). Check the sender address, or ask the person who looks after this app.');
+            'false The hosting did not take the email (error 20022). Check the sender address, or ask the person who looks after this app.');
     SELECT COUNT(*) INTO v_n FROM error_log WHERE INSTR(words, '(address)') > 0 AND INSTR(words, '@') = 0;
     zt.yes('and noted without an address', v_n >= 1);
     apex_mail.g_refuse := NULL;
@@ -204,17 +209,18 @@ BEGIN
     stso_mail.work(50);
     v_first := mt.came;   -- at the end of some months the sample loans get a reminder now
 
-    zt.ajax('login_create', 16, mt.hui);
+    zt.ajax('login_create', 6, mt.kai);
+    zt.same('a login for another student', zt.val('$.ok'), 'true');
     v_temp := zt.val('$.slip.temp_password');
     zt.same('a login that nobody has used gets nothing', mt.came, 'nothing');
     mt.website;
-    zt.tok := mt.token(mt.hui, v_temp);
+    zt.tok := mt.token(mt.kai, v_temp);
     zt.field('token', zt.tok);
     zt.field('old', v_temp);
     zt.field('new', 'cello strings 9');
     zt.post('auth/change-password', 200);
     zt.tok := zt.val('$.token');
-    zt.same('the first password', mt.came, mt.hui || ': STSO: your login is ready');
+    zt.same('the first password', mt.came, mt.kai || ': STSO: your login is ready');
     newest;
     zt.same('sent for the workspace of the app, although nobody is signed in to APEX', v_mail.workspace, 4200);
     zt.same('from the orchestra, by the address of the hosting', v_mail.mail_from || v_mail.reply_to,
@@ -224,23 +230,23 @@ BEGIN
     zt.same('now the website says that emails come', zt.val('$.me.emails'), 'true');
 
     mt.ask_for_one(zt.tok);
-    zt.same('a request', mt.came, mt.hui || ': STSO: we have your request for ' || mt.code);
+    zt.same('a request', mt.came, mt.kai || ': STSO: we have your request for ' || mt.code);
     newest;
     zt.yes('by name, with the signature that is missing, in both parts',
-           DBMS_LOB.INSTR(v_mail.html, 'Hi Hui Min, ') > 0 AND DBMS_LOB.INSTR(v_mail.body, 'Hi Hui Min, ') > 0
+           DBMS_LOB.INSTR(v_mail.html, 'Hi Kai Wen, ') > 0 AND DBMS_LOB.INSTR(v_mail.body, 'Hi Kai Wen, ') > 0
            AND DBMS_LOB.INSTR(v_mail.html, 'One signature is missing.') > 0 AND DBMS_LOB.INSTR(v_mail.body, 'Request: ' || mt.loan || ', sent on ') > 0);
     zt.same('and nothing private', zt.private_in(v_mail.html || v_mail.body), NULL);
 
     mt.teacher;
     zt.ajax('sign_approve', mt.loan, NULL, zt.ink2);
     SELECT due_date INTO v_due FROM loan WHERE loan_id = mt.loan;
-    zt.same('approved', mt.came, mt.hui || ': STSO: ' || mt.code || ' is approved until ' || TO_CHAR(v_due, 'FMDD Month YYYY', 'NLS_DATE_LANGUAGE=ENGLISH'));
+    zt.same('approved', mt.came, mt.kai || ': STSO: ' || mt.code || ' is approved until ' || TO_CHAR(v_due, 'FMDD Month YYYY', 'NLS_DATE_LANGUAGE=ENGLISH'));
 
     mt.website;
     zt.field('token', zt.tok);
     zt.field('loan_id', mt.loan);
     zt.field('amount_rm', '10');
-    zt.field('reference_note', 'Hui Min');
+    zt.field('reference_note', 'Kai Wen');
     zt.field('receipt_data', c_receipt);
     zt.post('me/payment-proof', 200);
     mt.teacher;
@@ -248,7 +254,7 @@ BEGIN
     SELECT MAX(proof_id), MAX(revision) INTO v_proof, v_rev FROM payment_proof WHERE loan_id = mt.loan;
     zt.ajax('proof_reject', mt.loan, v_proof, v_rev, NULL, 'Too dark <to read>');
     zt.same('the teacher cannot read the receipt', zt.val('$.ok'), 'true');
-    zt.same('please send it again', mt.came, mt.hui || ': STSO: please send your receipt again (request ' || mt.loan || ')');
+    zt.same('please send it again', mt.came, mt.kai || ': STSO: please send your receipt again (request ' || mt.loan || ')');
     newest;
     zt.yes('with what the teacher wrote', DBMS_LOB.INSTR(v_mail.html, 'Too dark &lt;to read&gt;') > 0 AND DBMS_LOB.INSTR(v_mail.body, '"Too dark <to read>"') > 0);
 
@@ -265,21 +271,25 @@ BEGIN
     COMMIT;
     stso_mail.work;
     zt.same('one reminder a week before', mt.came,
-            mt.hui || ': STSO: ' || mt.code || ' goes back in ' || (v_last - TRUNC(stso_auth.now_myt)) || ' days');
+            mt.kai || ': STSO: ' || mt.code || ' goes back in ' || (v_last - TRUNC(stso_auth.now_myt)) || ' days');
 
     mt.teacher;
     zt.ajax('return', mt.loan, mt.code, NULL, NULL, 'Good');
-    zt.same('it is back', mt.came, mt.hui || ': STSO: ' || mt.code || ' is back, thank you');
+    zt.same('it is back', mt.came, mt.kai || ': STSO: ' || mt.code || ' is back, thank you');
+    zt.ajax('mail_list', NULL, NULL, ' kai WEN');
+    zt.same('found by a part of the name', zt.val('$.items.size()') || ' ' || zt.val('$.items[0].name') || ' ' || zt.val('$.items[0].kind'), '6 Lee Kai Wen returned');
+    zt.ajax('mail_list', NULL, NULL, '%');
+    zt.same('and only by that', zt.val('$.items.size()'), '0');
     zt.same('every email about this loan', mt.states, 'received given, approved given, receipt given, returned given');
 
     zt.part('A request that a teacher cannot approve, and a new password');
     mt.ask_for_one(zt.tok);
     mt.teacher;
     zt.ajax('reject', mt.loan, NULL, 'We need it for the concert');
-    zt.same('both emails', mt.came, mt.hui || ': STSO: we have your request for ' || mt.code || '; '
-                                    || mt.hui || ': STSO: your request for ' || mt.code || ' was not approved');
+    zt.same('both emails', mt.came, mt.kai || ': STSO: we have your request for ' || mt.code || '; '
+                                    || mt.kai || ': STSO: your request for ' || mt.code || ' was not approved');
     mt.ask_for_one(zt.tok);
-    zt.same('the 8th email of this day about a loan', mt.came, mt.hui || ': STSO: we have your request for ' || mt.code);
+    zt.same('the 8th email of this day about a loan', mt.came, mt.kai || ': STSO: we have your request for ' || mt.code);
     mt.teacher;
     zt.ajax('reject', mt.loan, NULL, 'One at a time');
     zt.same('then no more', zt.val('$.ok') || ' ' || mt.came, 'true nothing');
@@ -288,7 +298,7 @@ BEGIN
     zt.field('old', 'cello strings 9');
     zt.field('new', 'viola strings 9');
     zt.post('auth/change-password', 200);
-    zt.same('except about a password', mt.came, mt.hui || ': STSO: your password was changed');
+    zt.same('except about a password', mt.came, mt.kai || ': STSO: your password was changed');
 EXCEPTION
     WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
 END;
@@ -318,7 +328,7 @@ BEGIN
     zt.show('mail_list');
     zt.same('the teachers see it, with the student and why',
             zt.val('$.items[0].state') || ', ' || zt.val('$.items[0].name') || ', ' || zt.val('$.items[0].problem'),
-            'failed, Chong Yee Ling, The hosting did not take it (ORA-20022).');
+            'failed, Chong Yee Ling, The hosting did not take it (error 20022).');
     v_id := zt.val('$.items[0].mail_id');
     apex_mail.g_refuse := NULL;
     zt.ajax('mail_again', v_id);
@@ -332,7 +342,7 @@ BEGIN
     mt.later('given');
     zt.ajax('mail_list');
     zt.same('APEX has it and tries by itself: still on its way, and nobody''s address in the reason',
-            zt.val('$.items[0].state') || ' ' || zt.val('$.items[0].problem'), 'given ORA-29278: SMTP transient error: 421 try later <(address)>');
+            zt.val('$.items[0].state') || ' ' || zt.val('$.items[0].problem'), 'given The mail server said: SMTP transient error: 421 try later <(address)>');
     INSERT INTO apex_mail_log SELECT id, mail_send_error FROM apex_mail_queue WHERE id = (SELECT apex_id FROM mail_out WHERE mail_id = v_id);
     DELETE FROM apex_mail_queue;
     mt.later('given');

@@ -73,7 +73,7 @@ DECLARE
         LOOP
             v_end := INSTR(p_text, CHR(13) || CHR(10), v_at);
             EXIT WHEN v_end = 0;
-            v_max := GREATEST(v_max, LENGTHB(SUBSTR(p_text, v_at, v_end - v_at)));
+            v_max := GREATEST(v_max, NVL(LENGTHB(SUBSTR(p_text, v_at, v_end - v_at)), 0));
             v_at  := v_end + 2;
         END LOOP;
         RETURN GREATEST(v_max, NVL(LENGTHB(SUBSTR(p_text, v_at)), 0));

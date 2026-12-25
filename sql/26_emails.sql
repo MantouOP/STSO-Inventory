@@ -12,7 +12,7 @@
 --   trg_mail_proof the same when a teacher cannot accept a DuitNow receipt
 --   STSO_MAIL_JOB  sends what waits, every hour, where this schema may have jobs
 --
--- NOTHING IS SENT UNTIL A TEACHER SWITCHES IT ON: teachers' app > More > Emails.
+-- NOTHING IS SENT UNTIL A TEACHER SWITCHES IT ON: teachers' app, All Records, Emails.
 -- An email never stops what it is about. A loan is saved also when its email fails.
 --
 -- Outside the 8-table design, and optional. No ORDS calls. Run after
@@ -843,9 +843,9 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                             WHEN v_n > 0 THEN 'failed'
                             WHEN r.given_on < p_now - 2 THEN 'sent'        -- on neither list: no bad news
                             ELSE 'given' END;
-            v_error := no_address(NVL(v_now, v_error));
+            v_error := REGEXP_REPLACE(no_address(NVL(v_now, v_error)), 'ORA-[0-9]+: *');
             UPDATE mail_out
-               SET state = v_state, next_try = p_now + 5/1440, problem = CASE WHEN v_state <> 'sent' THEN v_error END
+               SET state = v_state, next_try = p_now + 5/1440, problem = CASE WHEN v_state <> 'sent' AND v_error IS NOT NULL THEN 'The mail server said: ' || v_error END
              WHERE mail_id = r.mail_id;
         END LOOP;
         COMMIT;
@@ -889,7 +889,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                SET tries    = tries + 1,
                    state    = CASE WHEN tries + 1 >= c_tries THEN 'failed' ELSE 'waiting' END,
                    next_try = p_now + CASE tries WHEN 0 THEN 10/1440 WHEN 1 THEN 1/24 WHEN 2 THEN 4/24 ELSE 12/24 END,
-                   problem  = 'The hosting did not take it (ORA-' || LPAD(ABS(v_code), 5, '0') || ').'
+                   problem  = 'The hosting did not take it (error ' || ABS(v_code) || ').'
              WHERE mail_id = p_mail_id;
             COMMIT;
     END send_one;
@@ -934,6 +934,8 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
         v_teacher NUMBER;
         v_by      VARCHAR2(80);
         v_mine    VARCHAR2(200);
+        v_to      VARCHAR2(200);
+        v_find    VARCHAR2(80);
         v_id      NUMBER;
         v_n       PLS_INTEGER;
         v_msg     VARCHAR2(400);
@@ -966,7 +968,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             RAISE_APPLICATION_ERROR(-20859, 'Teachers app sign-in required.');
         END IF;
 
-        -- A test only ever goes to the person who asks for it.
+        -- where a test goes when nobody types another address
         v_teacher := stso_todo.current_teacher;
         SELECT MAX(full_name), MAX(email) INTO v_by, v_mine FROM teacher WHERE teacher_id = v_teacher;
         IF v_mine IS NULL THEN
@@ -976,6 +978,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
 
         IF v_job = 'mail_list' THEN
             work(20);   -- so that the list shows what is true now
+            v_find := LOWER(stso_secure.plain_text(apex_application.g_x04, 80));
             -- How many would get a reminder now, for the question before switching it on
             SAVEPOINT before_counting;
             queue_reminders(TRUNC(v_now));
@@ -1000,6 +1003,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                        TO_CHAR(o.made_on, 'YYYY-MM-DD HH24:MI') AS "made_on", o.state AS "state", o.problem AS "problem"
                   FROM mail_out o
                   LEFT JOIN member m ON m.member_id = o.member_id
+                 WHERE v_find IS NULL OR INSTR(LOWER(m.full_name), v_find) > 0
                  ORDER BY o.mail_id DESC
                  FETCH FIRST 60 ROWS ONLY;
             apex_json.write('items', v_cur);
@@ -1034,8 +1038,13 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             done('Saved. Send yourself a test to see whether it still arrives.');
 
         ELSIF v_job = 'mail_test' THEN
-            IF v_mine IS NULL THEN
-                RAISE_APPLICATION_ERROR(-20853, 'Your account has no email address here, so there is nowhere to send a test to.');
+            -- To this teacher, or to a school mailbox like the ones of the students. It says "Test."
+            -- and is about somebody made up, so nobody can be fooled with it.
+            v_to := CASE WHEN TRIM(apex_application.g_x04) IS NULL THEN LOWER(v_mine) ELSE one_mailbox(apex_application.g_x04, 'address for the test') END;
+            IF v_to IS NULL THEN
+                RAISE_APPLICATION_ERROR(-20853, 'Type the address that the test should go to.');
+            ELSIF v_to <> NVL(LOWER(v_mine), '-') AND v_to NOT LIKE '%@moe-dl.edu.my' THEN
+                RAISE_APPLICATION_ERROR(-20852, 'A test can go to your own address, or to one that ends in @moe-dl.edu.my.');
             END IF;
             SELECT COUNT(*) INTO v_n FROM mail_out WHERE kind = 'test' AND made_on >= TRUNC(v_now);
             IF v_n >= c_tests THEN
@@ -1043,16 +1052,16 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             END IF;
             sample(SUBSTR(apex_application.g_x03, 1, 10), v_subject, v_text, v_html);
             BEGIN
-                v_id := hand_over(v_mine, 'Test. ' || v_subject, v_text, v_html);
+                v_id := hand_over(v_to, 'Test. ' || v_subject, v_text, v_html);
             EXCEPTION
                 WHEN OTHERS THEN
                     stso_todo.note_error('sending a test email', SQLCODE, no_address(SQLERRM));
-                    RAISE_APPLICATION_ERROR(-20856, 'The hosting did not take the email (ORA-' || LPAD(ABS(SQLCODE), 5, '0')
+                    RAISE_APPLICATION_ERROR(-20856, 'The hosting did not take the email (error ' || ABS(SQLCODE)
                         || '). Check the sender address, or ask the person who looks after this app.');
             END;
             INSERT INTO mail_out (kind, once_key, made_on, state, given_on, next_try, tries, apex_id)
             VALUES ('test', 'test:' || v_id || ':' || TO_CHAR(v_now, 'YYYYMMDDHH24MISS'), v_now, 'given', v_now, v_now + 5/1440, 1, v_id);
-            done('The test is on its way to ' || v_mine || '. It can take 10 minutes. Look under Spam, too.');
+            done('The test is on its way to ' || v_to || '. It can take 10 minutes. Look under Spam, too.');
 
         ELSIF v_job = 'mail_again' THEN
             UPDATE mail_out
@@ -1142,6 +1151,6 @@ END;
 DECLARE
     v_on mail_setting.is_on%TYPE := stso_mail.is_on;
 BEGIN
-    DBMS_OUTPUT.PUT_LINE(CASE v_on WHEN 'Y' THEN 'Emails are ON.' ELSE 'Emails are OFF. Switch them on in the teachers'' app: More > Emails.' END);
+    DBMS_OUTPUT.PUT_LINE(CASE v_on WHEN 'Y' THEN 'Emails are ON.' ELSE 'Emails are OFF. Switch them on in the teachers'' app: All Records, Emails.' END);
 END;
 /
