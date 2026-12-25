@@ -400,6 +400,115 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
+  const wrongPassword = async (page, email, words = '#l-status:has-text("wrong")') => {
+    await page.fill('#l-email', email);
+    await page.fill('#l-pw', 'not-the-password');
+    await page.click('#l-submit');
+    await page.waitForSelector(words);
+  };
+
+  it('an email without a login is answered and locked like any other', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.goto(`${base}/?demo#/`);
+    for (let k = 1; k <= 5; k += 1) await wrongPassword(page, 'nobody-here', k < 5 ? '#l-status:has-text("Email or password is wrong.")' : '#lock-time');
+    clean(page);
+  });
+
+  it('home says when somebody else typed wrong passwords, and the menu when you last signed in', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.goto(`${base}/?demo#/`);
+    // Your own slip is nothing to worry about.
+    await wrongPassword(page, 'm-1004');
+    await page.click('[data-action="demo-fill"][data-i="0"]');
+    await page.click('#l-submit');
+    await page.waitForSelector('.mine-item');
+    assert.equal(await page.locator('#others').count(), 0);
+    await page.click('#display-btn');
+    assert.match(await page.textContent('.account'), /Last sign-in: \d+ \w{3} \d{4}, \d\d:\d\d/);
+    assert.equal(await page.locator('#sign-out-all').count(), 0, 'only this browser is signed in');
+    await page.click('#sign-out');
+    await page.waitForSelector('#l-email');
+    // Two that were typed elsewhere: this page does not remember them.
+    await wrongPassword(page, 'm-1004');
+    await wrongPassword(page, 'm-1004');
+    await page.reload();
+    await signInAs(page, 0);
+    await page.waitForSelector('#others');
+    assert.match(await page.textContent('#others'), /2 wrong passwords were typed for your login since you signed in on \d+ \w{3} \d{4}, \d\d:\d\d\. If that was not you, change your password\./);
+    await page.reload();
+    await page.waitForSelector('#others a[href="#/password"]');
+    await page.click('#others button:text-is("It was me")');
+    assert.equal(await page.locator('#others').count(), 0);
+    await page.reload();
+    await page.waitForSelector('.mine-item');
+    assert.equal(await page.locator('#others').count(), 0);
+    clean(page);
+  });
+
+  it('signs out on every device at once', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    const shared = async (p) => { // not remembered: this tab only
+      await p.goto(`${base}/?demo#/`);
+      await p.click('[data-action="demo-fill"][data-i="0"]');
+      await p.uncheck('#l-remember', { force: true });
+      await p.click('#l-submit');
+      await p.waitForSelector('.mine-item');
+    };
+    await shared(page);
+    const other = await page.context().newPage();
+    await shared(other);
+    await other.click('#display-btn');
+    assert.match(await other.textContent('.account'), /Signed in on 2 devices now/);
+    await other.click('#sign-out-all');
+    await other.waitForSelector('.notice:has-text("You are signed out on every device.")');
+    await page.goto(`${base}/?demo#/my-request`);
+    await page.reload();
+    await page.waitForSelector('.notice:has-text("Please sign in again.")');
+    clean(page);
+  });
+
+  it('a shared computer signs out after 30 minutes without use, a phone of your own does not', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.clock.install();
+    const start = async (keep) => {
+      await page.goto(`${base}/?demo#/`);
+      await page.click('[data-action="demo-fill"][data-i="0"]');
+      if (!keep) await page.uncheck('#l-remember', { force: true });
+      await page.click('#l-submit');
+      await page.clock.runFor(1000);
+      await page.waitForSelector('.mine-item');
+    };
+    await start(true);
+    await page.clock.fastForward('02:00:00');
+    assert.equal(await page.locator('.mine-item').count() > 0, true);
+    await page.click('#display-btn');
+    await page.click('#sign-out');
+    await page.clock.runFor(1000);
+    await start(false);
+    await page.clock.fastForward('20:00');
+    await page.keyboard.press('Tab'); // still here
+    await page.clock.fastForward('29:20');
+    await page.waitForSelector('#toast:has-text("Are you still there?")');
+    await page.keyboard.press('Tab');
+    await page.clock.fastForward('15:00');
+    assert.equal(await page.locator('.mine-item').count() > 0, true);
+    await page.clock.fastForward('16:00');
+    await page.waitForSelector('.notice:has-text("because nobody used this page for 30 minutes")');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('stso-demo-session')), null);
+    // The browser brings the tab back the next day: nothing of the student shows.
+    await start(false);
+    await page.evaluate(() => localStorage.setItem('stso-seen', String(Date.now() - 31 * 60e3)));
+    await page.reload();
+    await page.clock.runFor(1000);
+    await page.waitForSelector('.notice:has-text("because nobody used this page for 30 minutes")');
+    assert.equal(await page.locator('.mine-item').count(), 0);
+    clean(page);
+  });
+
   it('an expired temporary password says what to do', async (t) => {
     const page = await open(t);
     if (!page) return;
@@ -647,6 +756,12 @@ describe('student website in demo mode', () => {
       ['sign in', null, '#/'],
       ['privacy notice', null, '#/privacy'],
       ['home', 0, '#/'],
+      ['home after wrong passwords, with the menu open', 0, '#/', async (page) => {
+        await page.evaluate(() => { const k = 'stso-demo-session'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), others: 3 })); });
+        await page.reload();
+        await page.waitForSelector('#others');
+        await page.click('#display-btn');
+      }],
       ['instruments', 0, '#/instruments'],
       ['borrow', 0, '#/borrow'],
       ['my request', 0, '#/my-request'],

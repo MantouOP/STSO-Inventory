@@ -5,8 +5,8 @@
    and the Stage effects switch (js/stage.js), which is off unless turned on. */
 
 import { ICON, esc, $, $$, readPref, savePref, toast } from './ui.js';
-import { TEACHER_APP, signOut } from './api.js';
-import { todayMYT } from './rules.js';
+import { TEACHER_APP, session, signOut, signOutEverywhere } from './api.js';
+import { fmtStamp, todayMYT } from './rules.js';
 import { setStage, stageOn } from './stage.js';
 
 export const NAV = [
@@ -62,21 +62,26 @@ function footer() {
 
 function account(me) {
   if (!me) return '';
+  const last = session.current && session.current.last;
+  const more = me.browsers > 1;
   return `<div class="account">
       <p class="panel-label">Signed in as</p>
       <p class="account-name">${esc(me.name)}</p>
       <p class="account-sub">${esc([me.class_name, me.post].filter(Boolean).join(', '))}</p>
+      ${last ? `<p class="account-sub">Last sign-in: ${esc(fmtStamp(last))}</p>` : ''}
+      ${more ? `<p class="account-sub">Signed in on ${Number(me.browsers)} devices now</p>` : ''}
     </div>
     <div class="account-actions">
       <a class="btn wide" href="#/password" id="change-pw">${ICON.key}Change password</a>
       <button class="btn ghost wide" type="button" id="sign-out">${ICON.logout}Sign out</button>
+      ${more ? `<button class="btn ghost wide" type="button" id="sign-out-all">${ICON.logout}Sign out on every device</button>` : ''}
     </div>`;
 }
 
 /** Draws the parts of the frame that depend on who is signed in. */
 let drawnFor;
 export function updateShell(me) {
-  const key = me ? JSON.stringify([me.member_id, me.name, me.class_name, me.post, me.committee]) : '';
+  const key = me ? JSON.stringify([me.member_id, me.name, me.class_name, me.post, me.committee, me.browsers > 1 && me.browsers, session.current && session.current.last]) : '';
   if (key === drawnFor) return;
   drawnFor = key;
   $('#top-nav').innerHTML = shown(me).filter((n) => !n.tabOnly).map((n) => `<a href="${n.href}" data-route="${n.route}">${esc(n.label)}</a>`).join('');
@@ -136,6 +141,14 @@ export function mountShell() {
   panel.addEventListener('click', (e) => {
     if (e.target.closest('#change-pw')) close();
     if (e.target.closest('#sign-out')) { close(); signOut(); }
+    const all = e.target.closest('#sign-out-all');
+    if (all && !all.disabled) {
+      all.disabled = true;
+      signOutEverywhere().then(close, (err) => {
+        all.disabled = false;
+        if (!err.auth) toast('We can’t reach the school’s system right now. You are still signed in everywhere.');
+      });
+    }
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !panel.hidden) { close(); btn.focus(); } });
 }

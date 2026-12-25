@@ -40,12 +40,15 @@ function cleanMe(me) {
 }
 
 /* ---------------------------------------------------------------- session
-   { token, expires, until, remember, me } in localStorage "stso-session" when
+   { token, expires, until, remember, me, last, others } in localStorage "stso-session" when
    "Keep me signed in" is ticked, otherwise in sessionStorage, so a shared
    computer forgets it when the tab closes. Kept in memory too, in case
    the browser blocks storage. `until` is measured on this device's own
    clock (30 days or 12 hours from sign-in), because many phones have the
-   wrong time; the server's 401 is what really ends a session. */
+   wrong time; the server's 401 is what really ends a session. `last` is the
+   sign-in before this one, and `others` how many wrong passwords were typed
+   for this login since then that were not typed on this page. idle.js signs
+   out a browser that nobody uses. */
 
 const LIFE = { true: 30 * 864e5, false: 12 * 36e5 };
 
@@ -186,16 +189,24 @@ const LOGIN_FAIL = {
   410: 'Your temporary password has expired. Ask an orchestra teacher for a new one.',
 };
 
+let slips = { email: '', n: 0, wait: false }; // wrong passwords typed on this page
+
 /** Returns { ok } or { ok: false, status, message, lockedSeconds }. Throws if the database did not answer. */
 export async function signIn(email, password, remember) {
   const j = await postForm('auth/login', { email, password, remember: remember ? '1' : '0' });
+  if (slips.email !== email) slips = { email, n: 0, wait: false };
   if (!j.ok || !j.token) {
+    const wait = j.httpStatus === 423;
+    if (j.httpStatus === 401 || (wait && !slips.wait)) slips.n += 1; // a try during the wait is not checked
+    slips.wait = wait;
     return { ok: false, status: j.httpStatus, message: j.message || LOGIN_FAIL[j.httpStatus] || 'Sign-in did not work. Please try again.', lockedSeconds: Number(j.locked_seconds) || 0 };
   }
   const me = cleanMe(j.me);
   const newMember = !me || me.member_id !== lastMember;
   lastMember = me && me.member_id;
-  session.save({ token: j.token, expires: j.expires || null, until: Date.now() + LIFE[!!remember], remember: !!remember, me });
+  session.save({ token: j.token, expires: j.expires || null, until: Date.now() + LIFE[!!remember], remember: !!remember, me,
+    last: j.last_login || null, others: Math.max(0, (Number(j.wrong_tries) || 0) - slips.n) });
+  slips = { email: '', n: 0, wait: false };
   forgetData();
   store.me = me;
   store.mustChange = yes(j.must_change);
@@ -210,7 +221,7 @@ export async function changePassword(oldPw, newPw) {
   const j = await call('auth/change-password', { old: oldPw, new: newPw });
   if (j.ok && j.token) {
     const me = cleanMe(j.me) || s.me;
-    session.save({ token: j.token, expires: j.expires || null, until: s.until, remember: s.remember, me });
+    session.save({ token: j.token, expires: j.expires || null, until: s.until, remember: s.remember, me, last: s.last || null, others: 0 });
     store.me = me;
     store.mustChange = false;
     authChanged({ reason: 'password-changed' });
@@ -219,16 +230,33 @@ export async function changePassword(oldPw, newPw) {
   return j;
 }
 
-/** Signs out everywhere this token is used: ends it on the server, then forgets it here. */
-export async function signOut() {
-  const s = session.current;
+function leave(words) {
   session.clear();
   forgetData();
-  notice = 'You are signed out.';
+  notice = words;
   lastMember = null;
   session.lastEmail = null;
   authChanged({ reason: 'signed-out' });
+}
+
+/** Signs out here at once, then ends the session on the server. */
+export async function signOut(words = 'You are signed out.') {
+  const s = session.current;
+  leave(words);
   if (s) { try { await postForm('auth/logout', { token: s.token }, 8000); } catch { /* signed out here anyway */ } }
+}
+
+/** Ends every session of this member, for example on a lost phone. Throws when the database did not answer: then nothing changed. */
+export async function signOutEverywhere() {
+  const j = await call('auth/logout', { everywhere: '1' }, 12000);
+  if (!j.ok) throw new Error(j.message || `HTTP ${j.httpStatus}`);
+  leave('You are signed out on every device.');
+}
+
+/** "It was me": the first page stops asking about the wrong passwords. */
+export function forgetOthers() {
+  const s = session.current;
+  if (s) session.save({ ...s, others: 0 });
 }
 
 /** At start-up: picks up a saved session. Returns true when someone is signed in. */

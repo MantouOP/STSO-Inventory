@@ -9,6 +9,7 @@ import { store, session, signIn, signOut, changePassword, takeNotice } from '../
 import { redraw } from '../redraw.js';
 import { DEMO, DEMO_ACCOUNTS } from '../demo-flag.js';
 import { houseSeats } from '../house.js';
+import { IDLE_MINUTES } from '../idle.js';
 import { PW_MIN, PW_MAX, pwLength, sameAsTemp, hasEmail, easyReason, passwordProblem } from '../password.js';
 
 const EMAIL = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
@@ -111,7 +112,7 @@ function loginView() {
       <label class="check" for="l-remember">
         <input type="checkbox" id="l-remember" name="remember"${L.remember ? ' checked' : ''}>
         <span class="check-box" aria-hidden="true">${ICON.check}</span>
-        <span class="check-text">Keep me signed in on this phone<small>Untick this on a shared computer.</small></span>
+        <span class="check-text">Keep me signed in on this phone<small>Untick this on a shared computer. It then signs you out after ${IDLE_MINUTES} minutes without use.</small></span>
       </label>
       ${statusBox()}
       <button class="btn primary lg wide" id="l-submit" type="submit"${L.busy || locked ? ' disabled' : ''}${L.busy ? ' aria-busy="true"' : ''}>${L.busy ? '<span class="spinner" aria-hidden="true"></span>Signing in…' : locked ? `${ICON.lock}Sign in` : 'Sign in'}</button>

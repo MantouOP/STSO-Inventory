@@ -20,7 +20,7 @@ The QR holds `https://stso-inventory.vercel.app/#/i/Violin-9` (`labelUrl` in `we
 
 ## Jobs (APEX app 166554, page 1, Ajax process `TODO_ACTION`)
 
-`stso_todo.ajax` passes any job starting with `store_` to `stso_store.teacher_ajax`, which repeats the guard of the other packages: app 166554, page 1, signed in. Every answer is `{"ok":true|false,"message":"…"}` plus the extras. Handing over, taking back and payment use the jobs of the To do list (`handover`, `return`, `paid`).
+`stso_todo.ajax` passes any job starting with `store_` to `stso_store.teacher_ajax`, which repeats the guard of the other packages: app 166554, page 1, signed in. When `sql/22` is installed, `stso_todo.ajax` also asks for the second sign-in step first and writes the job into the activity log ([`TEACHER_SIGN_IN.md`](TEACHER_SIGN_IN.md)). Every answer is `{"ok":true|false,"message":"…"}` plus the extras. Handing over, taking back and payment use the jobs of the To do list (`handover`, `return`, `paid`).
 
 `x05` is the teacher chosen on the To do list, for accounts that are not on the Teachers list.
 

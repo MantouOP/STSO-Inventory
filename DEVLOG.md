@@ -259,7 +259,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Summary & Rationale:**
   - Every student now signs in before using the website. Accounts are MOE emails (`@moe-dl.edu.my`) only. Teachers create logins on a new **Student logins** panel on page 1, one by one or a whole class at once, and print cut-out slips with an 8-character temporary password that lasts 14 days. The first sign-in forces the student to choose their own password.
   - 5 wrong passwords lock the login for 15 minutes (60 for a second lock the same day), with an on-screen countdown. Teachers can unlock, reset or turn off a login.
-  - Replaces the guessable name + class + IC4 check and the separate committee PIN. Committee members use the same login; the Committee page appears only while they hold a post.
+  - Replaces the name + class form and the separate committee PIN. Committee members use the same login; the Committee page appears only while they hold a post.
   - Passwords use PBKDF2-HMAC-SHA256 (DBMS_CRYPTO when available, else a portable `STANDARD_HASH` HMAC with identical output). Only token hashes are stored. Sessions last 30 days with "Keep me signed in", otherwise 12 hours.
   - The website calls only `auth/*` and `me/*`. Borrow lost its "who are you" step; My Request shows the member's requests straight away. The offline saved copy was removed because every page needs a session.
   - The old routes stay installed until the cutover, so the live site keeps working.

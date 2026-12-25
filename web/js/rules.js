@@ -21,6 +21,9 @@ export function fmtDate(iso) {
   return `${d} ${MON[m - 1]} ${y}`;
 }
 
+/** "2026-12-20T14:03:22+08:00", as the API writes a moment → "20 Dec 2026, 14:03". */
+export const fmtStamp = (s) => (s ? `${fmtDate(day(s))}, ${String(s).slice(11, 16)}` : '');
+
 export const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 864e5);
 
 /** Today's date in Malaysia, whatever the device's time zone is. */

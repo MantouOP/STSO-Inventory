@@ -6,7 +6,7 @@ DECLARE
 BEGIN
     FOR r IN (SELECT object_type, object_name FROM user_objects
                WHERE object_name NOT LIKE 'APEX\_%' ESCAPE '\' AND object_name NOT LIKE 'STUB\_%' ESCAPE '\'
-                 AND object_name NOT IN ('OWA_UTIL', 'ORDS') AND object_name NOT LIKE 'USER\_ORDS\_%' ESCAPE '\'
+                 AND object_name NOT IN ('OWA_UTIL', 'ORDS', 'V') AND object_name NOT LIKE 'USER\_ORDS\_%' ESCAPE '\'
                  AND object_type NOT IN ('INDEX', 'SEQUENCE', 'LOB')
               UNION ALL
               SELECT 'INDEX', index_name FROM user_indexes WHERE table_name NOT LIKE 'USER\_ORDS\_%' ESCAPE '\'

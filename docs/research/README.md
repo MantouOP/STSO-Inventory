@@ -2,7 +2,7 @@
 
 **Date:** 16 December 2026 · **Full report:** [LESSONS_FROM_PRODUCTION_SYSTEMS.md](LESSONS_FROM_PRODUCTION_SYSTEMS.md) (about 7,600 words, every claim linked to its source) · **Raw notes:** [notes/](notes/)
 
-This page is the short version for the team. Read it first, then open the full report for the evidence behind any item.
+This page is the short version for the team. Read it first, then open the full report for the evidence behind any item. It describes the system of 16 December 2026: [what was done with it](#what-was-done-with-it) is further down.
 
 ## What we researched
 
@@ -47,11 +47,29 @@ We compared STSO-Inventory with production systems that do the same job, to find
 
 The full report sorts all 29 items into **Now** (before the login goes live), **Next** (first term after go-live) and **Later**, with an effort size for each.
 
+## What was done with it
+
+State of 25 December 2026. "Built" means in the repository and tested, not that it is live: see the table at the top of [`DEVLOG.md`](../../DEVLOG.md). The numbers are those of the roadmap in the full report.
+
+| Built | Partly built | Not built |
+|---|---|---|
+| 1 Calm screens, light and dark theme | 9 Privacy notices in three languages and the parent's signature are there, the school's approvals are not | 6 Moving off oracleapex.com, and 7 nightly copies: the team decided to wait |
+| 2 Home starts with the student's own instruments | 11 Student logins has a window of its own, not a page | 25 Messages from the website on a phone |
+| 3 Paying by DuitNow, with the QR as a picture and the error beside its field | 12 Malay words on the slips and in the record, not on the teachers' screens | 27 Signing in with a DELIMa Google account |
+| 4 Clearer words and tables | 14 Two teachers cannot approve the same instrument. "Not collected" and a later return date for students are missing | 28 A payment gateway |
+| 5 Bigger text and buttons for teachers | 15 Repairs with a log of damage. The condition is not written down at every hand-over | |
+| 8 The student login, now measured on the database itself | 18 A reminder text to copy into WhatsApp. Nothing is sent by itself | |
+| 10 Borrow with a bar that stays in view | 20 Tests, code scanning, pinned actions and an error log are there, uptime monitoring and a test copy of the database are not | |
+| 13 The website as an app on the phone | 21 Receipts are kept again. No import of a class list | |
+| 16 Activity log | 22 Teachers' guide, `SECURITY.md`, a plan for leaks and practice versions of both apps. No guide for students | |
+| 17 Loan slips, club loan slips and the instrument record on paper | 26 Stock check with the scanner. No waiting list | |
+| 19 Browser rules, own fonts, 30 idle minutes, sign out on every device | | |
+| 24 Labels with a QR code, for sheets and a label printer | | |
+| 29 Parents sign the agreement, teachers have a second sign-in step | | |
+
 ## Decisions the team needs to make
 
 - **Who owns the hosting move?** It needs someone with an Oracle Cloud account. Until then, store no more personal data than we need.
-- **Hold PR #4** until the login hardening is in and the hosting plan is agreed.
-- **Stage effects off by default** partly reverses the concert-stage overhaul. Agree on it before anyone starts the UI clean-up.
 - **Three conversations at school:**
   - the GPICT (school ICT coordinator): can under-18 DELIMa accounts sign in to outside apps, and how is the class roster handed over each year?
   - the bursar: whose account should receive the rental fees?

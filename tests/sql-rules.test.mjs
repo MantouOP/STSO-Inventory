@@ -186,6 +186,14 @@ it('the privacy notice says what the database does', () => {
   const number = (name) => Number(file('sql/13_student_login.sql').match(new RegExp(`${name}\\s+CONSTANT PLS_INTEGER := (\\d+)`))[1]);
   const [days, hours] = [number('c_remember_days'), number('c_session_hrs')];
   for (const words of [`${days} days`, `${hours} hours`, `${days} hari`, `${hours} jam`, `${days} 天`, `${hours} 小时`]) assert.ok(notice.includes(words), `how long a sign-in lasts: ${words}`);
+  // The logs of the teachers' app, and the sign-out of a page that nobody uses
+  const kept = (name, path) => Number(file(path).match(new RegExp(`${name}\\s+CONSTANT PLS_INTEGER := (\\d+)`))[1]);
+  assert.equal(kept('c_keep_days', 'sql/22_teacher_sign_in.sql'), 730, 'two years, as the notice says');
+  for (const words of ['two years', 'dua tahun', '两年']) assert.ok(notice.includes(words), words);
+  const [errors, computer] = [kept('c_error_days', 'sql/22_teacher_sign_in.sql'), kept('c_device_days', 'sql/22_teacher_sign_in.sql')];
+  for (const words of [`errors after ${errors} days`, `ralat selepas ${errors} hari`, `错误记录在 ${errors} 天后`, `computer for ${computer} days`, `komputer selama ${computer} hari`, `电脑 ${computer} 天`]) assert.ok(notice.includes(words), words);
+  const idle = Number(file('web/js/idle.js').match(/IDLE_MINUTES = (\d+)/)[1]);
+  for (const words of [`${idle} minutes`, `${idle} minit`, `${idle} 分钟`]) assert.ok(notice.includes(words), `when a page that nobody uses signs out: ${words}`);
   assert.match(file('sql/12_payment_proofs.sql'), /receipt_data = CASE WHEN v_job = 'proof_verify' THEN receipt_data END/, 'the picture of a receipt that was turned down is deleted, as the notice says');
   const dates = [...notice.matchAll(/25 December 2026|25 Disember 2026|2026 年 12 月 25 日|(\d+ \w+ 20\d\d)\./g)];
   assert.equal(dates.length, 3, 'one date in each language');

@@ -23,7 +23,7 @@ Without `sql/22` the app works as before, with the password only.
 
 Do these in one go, when no teacher is working: from step 1 on, nobody gets in without a start code.
 
-1. SQL Workshop > SQL Scripts: run `sql/22_teacher_sign_in.sql`, then `sql/23_teacher_sign_in_tests.sql`.
+1. SQL Workshop > SQL Scripts: run `sql/22_teacher_sign_in.sql`. Its tests (`23`) are for a test schema with the sample data, not for the live database.
 2. SQL Workshop > SQL Commands: `BEGIN stso_guard.print_start_codes; END;` prints one start code for every teacher on the Teachers list. Give each teacher only their own, by hand. A code works once, for 7 days. Do not put them on Discord, in an e-mail or in a WhatsApp group.
 3. App Builder > application 166554 > Shared Components > Static Application Files: upload `stso-guard.js`, `stso-qr.js`, `stso-teachers.js` and `stso.css`.
 4. App Builder > Shared Components > **Authorization Schemes** > Create > From scratch:
