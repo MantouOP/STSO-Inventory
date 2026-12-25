@@ -78,14 +78,24 @@ CREATE TABLE mail_out (
     problem    VARCHAR2(400),
     CONSTRAINT pk_mail_out        PRIMARY KEY (mail_id),
     CONSTRAINT uq_mail_out_once   UNIQUE (once_key),
-    CONSTRAINT ck_mail_out_kind   CHECK (kind IN ('welcome', 'password', 'received', 'approved', 'declined', 'receipt',
-                                                  'due', 'late', 'returned', 'test')),
+    CONSTRAINT ck_mail_out_kind   CHECK (kind IN ('welcome', 'password', 'received', 'approved', 'declined', 'lapsed',
+                                                  'receipt', 'due', 'late', 'returned', 'test')),
     CONSTRAINT ck_mail_out_state  CHECK (state IN ('waiting', 'given', 'sent', 'failed', 'dropped')),
     CONSTRAINT ck_mail_out_member CHECK (member_id IS NOT NULL OR kind = 'test'),
     CONSTRAINT fk_mail_out_member FOREIGN KEY (member_id) REFERENCES member (member_id) ON DELETE CASCADE,
     CONSTRAINT fk_mail_out_loan   FOREIGN KEY (loan_id)   REFERENCES loan (loan_id)     ON DELETE CASCADE
 )~';
         EXECUTE IMMEDIATE 'CREATE INDEX ix_mail_out_state ON mail_out (state, next_try)';
+    END IF;
+
+    -- An outbox from before 'lapsed' was one of the kinds
+    SELECT COUNT(*) INTO v_n FROM user_constraints
+     WHERE constraint_name = 'CK_MAIL_OUT_KIND' AND search_condition_vc LIKE '%''lapsed''%';
+    IF v_n = 0 THEN
+        EXECUTE IMMEDIATE 'ALTER TABLE mail_out DROP CONSTRAINT ck_mail_out_kind';
+        EXECUTE IMMEDIATE q'~
+ALTER TABLE mail_out ADD CONSTRAINT ck_mail_out_kind
+    CHECK (kind IN ('welcome', 'password', 'received', 'approved', 'declined', 'lapsed', 'receipt', 'due', 'late', 'returned', 'test'))~';
     END IF;
 END;
 /
@@ -321,9 +331,9 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
     -- The case label of an instrument: its name and its number, as big as on the case.
     -- Behind a single one are the seats of the orchestra, seen from above.
     PROCEDURE case_label (p_kind IN VARCHAR2, p_code1 IN VARCHAR2, p_code2 IN VARCHAR2) IS
-        v_paper VARCHAR2(7)  := CASE p_kind WHEN 'late' THEN '#ad1218' WHEN 'declined' THEN '#ecece7' WHEN 'returned' THEN '#1a1202' ELSE '#ffc629' END;
+        v_paper VARCHAR2(7)  := CASE WHEN p_kind = 'late' THEN '#ad1218' WHEN p_kind IN ('declined', 'lapsed') THEN '#ecece7' WHEN p_kind = 'returned' THEN '#1a1202' ELSE '#ffc629' END;
         v_ink   VARCHAR2(7)  := CASE p_kind WHEN 'late' THEN '#ffffff' WHEN 'returned' THEN '#ffc629' ELSE '#000000' END;
-        v_seats VARCHAR2(20) := CASE WHEN p_kind IN ('late', 'declined') THEN 'seats' WHEN p_kind = 'returned' THEN 'dark' ELSE 'gold' END;
+        v_seats VARCHAR2(20) := CASE WHEN p_kind IN ('late', 'declined', 'lapsed') THEN 'seats' WHEN p_kind = 'returned' THEN 'dark' ELSE 'gold' END;
 
         PROCEDURE cell (p_code IN VARCHAR2, p_second IN BOOLEAN) IS
             v_no   VARCHAR2(20) := REGEXP_SUBSTR(p_code, '[0-9]+$');
@@ -502,7 +512,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             fact('Request', p.loan_id || ', sent on ' || long_date(p.asked_on));
             rows_end;
             button('Open My Request', '#/my-request');
-            small('Changed your mind? Tell an orchestra teacher, so that somebody else can have ' || v_it || '.');
+            small('Changed your mind? Withdraw the request under My Request, so that somebody else can have ' || v_it || '.');
 
         WHEN 'approved' THEN
             begin_with(v_what || v_is || 'approved until ' || long_date(p.due),
@@ -518,6 +528,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             step(CASE WHEN p.paid_on IS NULL THEN 3 ELSE 2 END, 'Bring ' || v_it || ' back by ' || long_date(p.due), 'We remind you a week before.');
             rows_end;
             button('Open My Request', '#/my-request');
+            small('You do not need ' || v_it || ' any more? Tell an orchestra teacher, so that somebody else can have ' || v_it || '.');
 
         WHEN 'declined' THEN
             begin_with('your request for ' || v_what || ' was not approved', 'You can ask for another instrument at any time.');
@@ -528,6 +539,17 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                 quote(p.reason);
             END IF;
             para('You can ask for another instrument at any time.');
+            button('See what is free', '#/instruments');
+
+        WHEN 'lapsed' THEN
+            begin_with(v_what || v_is || 'no longer reserved for you', 'Your request is closed, because ' || CASE WHEN v_two THEN 'they were' ELSE 'it was' END || ' not collected.');
+            headline(v_what || v_is || 'no longer reserved for you.');
+            para(v_hi || 'a teacher approved your request ' || p.loan_id || ', but ' || v_what || CASE WHEN v_two THEN ' were' ELSE ' was' END
+                 || ' not collected. Your request is closed now.' || CASE WHEN p.paid_on IS NULL THEN ' There is nothing to pay.' END);
+            IF p.paid_on IS NOT NULL THEN
+                notice('You have paid already.', 'Talk to an orchestra teacher about ' || CASE WHEN p.fee IS NULL THEN 'the fee' ELSE 'the ' || rm(p.fee) END || '.');
+            END IF;
+            para('Do you still want ' || v_it || '? Send a new request while ' || CASE WHEN v_two THEN 'they are' ELSE 'it is' END || ' free.');
             button('See what is free', '#/instruments');
 
         WHEN 'receipt' THEN
@@ -602,6 +624,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             WHEN 'received' THEN v.needs_parent := TRUE;
             WHEN 'approved' THEN v.code1 := 'Cello-2'; v.code2 := 'Violin-7';
             WHEN 'declined' THEN v.reason := 'This violin is needed for the concert in March. Please choose another one.';
+            WHEN 'lapsed'   THEN NULL;
             WHEN 'receipt'  THEN v.reason := 'The picture is too dark to read the amount.';
             WHEN 'due'      THEN v.today := v.due - 7;
             WHEN 'late'     THEN v.today := v.due + 3;
@@ -639,8 +662,15 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                                           WHEN p_old = 'Pending' AND p_new = 'Approved'  THEN 'approved'
                                           WHEN p_old = 'Pending' AND p_new = 'Rejected'  THEN 'declined'
                                           WHEN p_old = 'Approved' AND p_new = 'Closed'   THEN 'returned' END;
+        v_n    PLS_INTEGER;
     BEGIN
         IF v_kind IS NOT NULL AND is_on = 'Y' THEN
+            IF v_kind = 'returned' THEN
+                SELECT COUNT(borrow_date) INTO v_n FROM loan_item WHERE loan_id = p_loan_id;
+                IF v_n = 0 THEN   -- closed without anybody coming for it
+                    v_kind := 'lapsed';
+                END IF;
+            END IF;
             add_line(v_kind, p_member_id, p_loan_id, NULL, v_kind || ':' || p_loan_id);
         END IF;
     EXCEPTION
@@ -766,6 +796,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
            AND CASE p_out.kind WHEN 'received' THEN v_loan.status = 'Pending'
                                WHEN 'approved' THEN v_loan.status = 'Approved' AND v_n > 0
                                WHEN 'declined' THEN v_loan.status = 'Rejected'
+                               WHEN 'lapsed'   THEN v_loan.status = 'Closed' AND o_mail.taken_on IS NULL
                                WHEN 'returned' THEN v_loan.status = 'Closed' AND o_mail.back_on IS NOT NULL END;
     END facts;
 

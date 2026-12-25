@@ -13,7 +13,7 @@
    stay at school, and other clubs have some of them (sql/18_club_loans.sql). */
 
 import { CLUBS, EXTRA, INSTRUMENTS, LOANS, SCHOOL_ONLY } from './demo-data.js';
-import { FEE, LIMIT, TZ, addMonths, daysBetween, lastDay, monthsBetween, pad, todayMYT } from './rules.js';
+import { FEE, LIMIT, TZ, addMonths, daysBetween, fmtDate, lastDay, monthsBetween, pad, todayMYT } from './rules.js';
 import { session, loadData, signOut } from './api.js';
 import { toast } from './ui.js';
 import { passwordProblem } from './password.js';
@@ -21,12 +21,13 @@ import { TERMS } from './agreement.js';
 import { isSigned } from './sign.js';
 
 const KEY = 'stso-demo';
-const VERSION = 8;
+const VERSION = 9;
 const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
 const MAX_TRIES = 5;
 const MAX_SESSIONS = 10;
+const MAX_WITHDRAWALS = 5; // on one day
 
 const CLASSES = {
   'Hafiz bin Osman': '1 Dedikasi', 'Siti Aisyah binti Kamal': '3 Dedikasi', 'Low Pei Shan': '2 Amanah', 'Lim Jia Hui': '5 Bestari',
@@ -73,7 +74,8 @@ function fresh() {
   return {
     v: VERSION,
     loans: LOANS.map(([id, member, code, status, req, dec, by, bor, due, ret, remark, paid]) => ({
-      id, member, code, status, request: mv(req), decided: mv(dec), by, borrow: mv(bor), due: monthEnd(mv(due)), ret: mv(ret), remark, paid, proof: null,
+      id, member, code, status, request: mv(req), decided: mv(dec), by, borrow: mv(bor), due: monthEnd(mv(due)), ret: mv(ret),
+      remark: remark && remark.replace(/\d{4}-\d\d-\d\d/, (iso) => fmtDate(mv(iso))), paid, proof: null,
     })),
     clubs: CLUBS.map(([code, club, from, until]) => ({ code, club, borrow: mv(from), due: mv(until) })),
     accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, last: a.password ? stamp(Date.now() - 2 * 864e5) : null, wrong: 0 }])),
@@ -104,7 +106,7 @@ function itemState(l, today) {
   if (l.status === 'Rejected') return 'Rejected';
   if (l.ret) return 'Returned';
   if (l.borrow) return l.due < today ? 'Overdue' : 'Out';
-  return 'Approved';
+  return l.status === 'Closed' ? 'Closed' : 'Approved'; // Closed: approved, and nobody came for it
 }
 
 const openLoanFor = (st, code) => st.loans.find((l) => l.code === code && l.status === 'Approved' && !l.ret);
@@ -114,12 +116,14 @@ function feeOf(st, id) {
   return FEE(Math.floor(monthsBetween(l.due, l.decided || l.request)));
 }
 
-function instruments(st, today, full) {
+/** name: who looks at the list. What others have asked for is counted without them. */
+function instruments(st, today, full, name) {
   return INSTRUMENTS.map(([code, section, brand, condition, price, remark, fixed]) => {
     const club = st.clubs.find((c) => c.code === code);
     const open = fixed ? null : club || openLoanFor(st, code);
     const state = fixed || (open ? (open.borrow && open.due < today ? 'Overdue' : 'On loan') : 'Available');
-    const row = { code, section, brand, condition, price_rm: price, remark, state, due_date: open ? open.due : null };
+    const asked = new Set(st.loans.filter((l) => l.code === code && l.status === 'Pending' && l.member !== name).map((l) => l.member)).size;
+    const row = { code, section, brand, condition, price_rm: price, remark, state, due_date: open ? open.due : null, ...(asked && { asked }) };
     if (!full) return { ...row, price_rm: state === 'Available' && !SCHOOL_ONLY.includes(section) ? price : null }; // only of what can be borrowed
     const loan = club ? null : open;
     return { ...row, holder: loan ? loan.member : null, holder_class: loan ? CLASSES[loan.member] : null, loan_id: loan ? loan.id : null, borrow_date: open ? open.borrow : null };
@@ -155,7 +159,7 @@ function requests(st, name, today) {
     return {
       loan_id: l.id, instrument_code: l.code, section_name: i.section, brand: i.brand, status: l.status, request_date: l.request, decision_date: l.decided,
       borrow_date: l.borrow, due_date: l.due, return_date: l.ret, remark: l.remark, item_state: itemState(l, today),
-      fee_paid_rm: l.paid ? fee : null, fee_due_rm: l.status === 'Approved' || l.status === 'Closed' ? fee : null,
+      fee_paid_rm: l.paid ? fee : null, fee_due_rm: l.status === 'Approved' || (l.status === 'Closed' && l.borrow) ? fee : null,
       proof_status: l.proof, proof_reject_reason: null, needs_parent: needsParent(st, l) ? 1 : null,
     };
   });
@@ -186,7 +190,8 @@ function slipOf(st, id) {
     items: items.map((i) => {
       const r = rows.find((x) => x.code === i.instrument_code) || {};
       const { section, brand } = byCode[i.instrument_code];
-      return { ...i, section_name: section, brand, serial_no: null, borrow_date: r.borrow || null, return_date: r.ret || null, returned_to: r.ret ? TEACHER : null };
+      return { ...i, section_name: section, brand, serial_no: null, borrow_date: r.borrow || null, return_date: r.ret || null, returned_to: r.ret ? TEACHER : null,
+        not_collected: l.status === 'Closed' && !r.borrow ? 1 : null };
     }),
   };
 }
@@ -294,7 +299,7 @@ function handle(st, path, f) {
 
   if (path === 'me/data') {
     const m = me(st, s.name);
-    const inst = instruments(st, today, m.committee);
+    const inst = instruments(st, today, m.committee, s.name);
     const body = { ok: true, me: m, summary: summary(st, inst, m.committee), stock: stock(inst), instruments: inst, school_only: SCHOOL_ONLY, requests: requests(st, s.name, today) };
     if (m.committee) Object.assign(body, { club_items: st.clubs.map(({ code, club }) => ({ code, club })), loans: register(st, today) });
     return ok(body);
@@ -305,13 +310,15 @@ function handle(st, path, f) {
     const fail = (message) => ok({ ok: false, loan_id: null, due_date: null, message }, 400);
     if (!codes.length) return fail('Choose at least one instrument.');
     if (codes.length > LIMIT) return fail(`One request can cover at most ${LIMIT} instruments.`);
-    const inst = instruments(st, today, false);
+    const inst = instruments(st, today, false, s.name);
     for (const c of codes) {
       const i = inst.find((x) => x.code === c);
       if (!i) return fail(`We don't have an instrument called ${c}.`);
       if (i.state !== 'Available') return fail(`${c} is not free right now. Choose another one.`);
       if (SCHOOL_ONLY.includes(i.section)) return fail(`${c} stays at school. ${i.section} is not lent to students.`);
     }
+    const waits = st.loans.find((l) => l.member === s.name && l.status === 'Pending');
+    if (waits) return fail(`Your request ${waits.id} is still waiting for a teacher. To ask for something else, withdraw it under My Request first.`);
     const due = /^\d{4}-\d{2}$/.test(f.due_month || '') ? monthEnd(`${f.due_month}-01`) : null;
     if (!due || due <= today || due > addMonths(today, 12)) return fail('Choose a return month within the next 12 months.');
     // The agreement and the signature (stso_sign.sign_request in sql/15).
@@ -331,6 +338,24 @@ function handle(st, path, f) {
     };
     for (const c of codes) st.loans.push({ id, member: s.name, code: c, status: 'Pending', request: today, decided: null, by: null, borrow: null, due, ret: null, remark, paid: false, proof: null });
     return ok({ ok: true, loan_id: id, due_date: due, signed: true, message: null }, 201);
+  }
+
+  if (path === 'me/withdraw') {
+    const id = Number(f.loan_id);
+    const l = st.loans.find((x) => x.id === id && x.member === s.name);
+    if (!l) return ok({ ok: false, message: 'You have no request with that number.' }, 404);
+    if (l.status !== 'Pending') {
+      return ok({ ok: false, message: l.status === 'Approved' ? `A teacher has already approved request ${id}. If you do not need it any more, tell an orchestra teacher.`
+        : l.status === 'Rejected' ? `A teacher has already turned down request ${id}, so there is nothing to withdraw.` : `Request ${id} is closed, so there is nothing to withdraw.` }, 400);
+    }
+    const day = (st.withdrawn ||= {})[s.name];
+    if (day && day.on === today && day.n >= MAX_WITHDRAWALS) {
+      return ok({ ok: false, message: `You have withdrawn ${MAX_WITHDRAWALS} requests today, and that is the most for one day. Ask an orchestra teacher to turn this one down.` }, 400);
+    }
+    st.withdrawn[s.name] = { on: today, n: day && day.on === today ? day.n + 1 : 1 };
+    st.loans = st.loans.filter((x) => x.id !== id);
+    delete st.signed[id];
+    return ok({ ok: true });
   }
 
   if (path === 'me/signature') {
@@ -398,7 +423,11 @@ export function teacherStep() {
     let said = null;
     if (first.status === 'Pending') {
       const holding = st.loans.filter((l) => l.member === name && l.status === 'Approved' && !l.ret).length;
-      if (holding + items.length > LIMIT) {
+      const gone = items.find((l) => openLoanFor(st, l.code));
+      if (gone) {
+        items.forEach((l) => { l.status = 'Rejected'; l.decided = today; l.by = TEACHER; l.remark = `${gone.code} went to somebody else who asked for it.`; });
+        said = `A teacher could not approve request ${id}: somebody else has ${gone.code} now.`;
+      } else if (holding + items.length > LIMIT) {
         items.forEach((l) => { l.status = 'Rejected'; l.decided = today; l.by = TEACHER; l.remark = `You would hold more than ${LIMIT} instruments. Return one first.`; });
         said = `A teacher could not approve request ${id}: you would hold more than ${LIMIT} instruments.`;
       } else {

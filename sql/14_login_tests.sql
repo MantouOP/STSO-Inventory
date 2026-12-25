@@ -690,7 +690,7 @@ BEGIN
                IF n <> 1 THEN fail('item not stored'); END IF;
            END;~');
 
-    expect_ok('L35 one waiting request at a time (same message as POST request)',
+    expect_ok('L35 one waiting request at a time, and the message says how to get out of it',
         c_decl || q'~BEGIN
                DELETE FROM loan WHERE member_id = 8 AND status = 'Pending';
                c := free_code;
@@ -698,9 +698,69 @@ BEGIN
                IF err IS NOT NULL THEN fail('first request refused: ' || err); END IF;
                stso_auth.submit_request_for(8, c, TO_CHAR(ADD_MONTHS(now_d, 3), 'YYYY-MM'), NULL, n, d, err);
                IF err IS NULL OR err <> 'Your request ' || l || ' is still waiting for a teacher. '
-                                        || 'Ask the teacher to decide it before you send another.' THEN
+                                        || 'To ask for something else, withdraw it under My Request first.' THEN
                    fail('second request: ' || err);
                END IF;
+           END;~');
+
+    expect_ok('L35b a waiting request can be withdrawn: it is gone, and the next one can go out at once',
+        c_decl || q'~BEGIN
+               active_login;
+               DELETE FROM loan WHERE member_id = 8 AND status = 'Pending';
+               c := free_code;
+               stso_auth.submit_request_for(8, c, TO_CHAR(ADD_MONTHS(now_d, 2), 'YYYY-MM'), NULL, l, d, err);
+               stso_auth.withdraw_request(8, l, st, err);
+               IF st <> 200 OR err IS NOT NULL THEN fail(st || ' ' || err); END IF;
+               SELECT (SELECT COUNT(*) FROM loan WHERE loan_id = l) + (SELECT COUNT(*) FROM loan_item WHERE loan_id = l) INTO n FROM dual;
+               IF n <> 0 THEN fail('still there'); END IF;
+               stso_auth.withdraw_request(8, l, st, err);
+               IF st <> 404 OR NVL(err, '-') <> 'You have no request with that number.' THEN fail('again: ' || st || ' ' || err); END IF;
+               stso_auth.submit_request_for(8, c, TO_CHAR(ADD_MONTHS(now_d, 2), 'YYYY-MM'), NULL, l, d, err);
+               IF err IS NOT NULL THEN fail('the next one: ' || err); END IF;
+           END;~');
+
+    expect_ok('L35c nobody withdraws what belongs to somebody else, or what a teacher has decided',
+        c_decl || q'~BEGIN
+               active_login;
+               SELECT MIN(loan_id) INTO l FROM loan WHERE status = 'Pending' AND member_id <> 8;
+               IF l IS NULL THEN fail('sample data changed: nobody else is waiting'); END IF;
+               stso_auth.withdraw_request(8, l, st, err);
+               IF st <> 404 THEN fail('the request of somebody else: ' || st); END IF;
+               stso_auth.withdraw_request(8, NULL, st, err);
+               IF st <> 404 THEN fail('no number: ' || st); END IF;
+               DELETE FROM loan WHERE member_id = 8 AND status = 'Pending';
+               c := free_code;
+               INSERT INTO loan (member_id, due_date) VALUES (8, LAST_DAY(ADD_MONTHS(TRUNC(now_d), 2))) RETURNING loan_id INTO l;
+               INSERT INTO loan_item (loan_id, instrument_code) VALUES (l, c);
+               UPDATE loan SET status = 'Approved', teacher_id = 1 WHERE loan_id = l;
+               stso_auth.withdraw_request(8, l, st, err);
+               IF st <> 400 OR NVL(err, '-') NOT LIKE 'A teacher has already approved request ' || l || '.%' THEN fail('approved: ' || st || ' ' || err); END IF;
+               UPDATE loan SET status = 'Closed' WHERE loan_id = l;
+               stso_auth.withdraw_request(8, l, st, err);
+               IF st <> 400 OR NVL(err, '-') <> 'Request ' || l || ' is closed, so there is nothing to withdraw.' THEN fail('closed: ' || st || ' ' || err); END IF;
+               SELECT COUNT(*) INTO n FROM loan WHERE loan_id = l;
+               IF n <> 1 THEN fail('a decided request is gone'); END IF;
+           END;~');
+
+    expect_ok('L35d five withdrawals on one day, then a teacher has to answer, and the next day it starts again',
+        c_decl || q'~BEGIN
+               active_login;
+               DELETE FROM loan WHERE member_id = 8 AND status = 'Pending';
+               c := free_code;
+               FOR k IN 1 .. 6 LOOP
+                   stso_auth.submit_request_for(8, c, TO_CHAR(ADD_MONTHS(now_d, 2), 'YYYY-MM'), NULL, l, d, err);
+                   IF err IS NOT NULL THEN fail('request ' || k || ': ' || err); END IF;
+                   stso_auth.withdraw_request(8, l, st, err);
+                   IF st <> CASE WHEN k < 6 THEN 200 ELSE 400 END THEN fail('number ' || k || ': ' || st || ' ' || err); END IF;
+               END LOOP;
+               IF NVL(err, '-') NOT LIKE 'You have withdrawn 5 requests today%' THEN fail(err); END IF;
+               SELECT COUNT(*) INTO n FROM loan WHERE loan_id = l AND status = 'Pending';
+               IF n <> 1 THEN fail('the sixth is gone'); END IF;
+               UPDATE member_account SET withdrawn_day = withdrawn_day - 1 WHERE member_id = 8;
+               stso_auth.withdraw_request(8, l, st, err);
+               IF st <> 200 THEN fail('the next day: ' || st || ' ' || err); END IF;
+               SELECT withdrawn_count INTO n FROM member_account WHERE member_id = 8;
+               IF n <> 1 THEN fail('counted ' || n); END IF;
            END;~');
 
     expect_ok('L36 nobody holds more than 2 instruments (member 1 already holds 2)',

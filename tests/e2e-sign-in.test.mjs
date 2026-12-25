@@ -55,10 +55,13 @@ describe('the numbers of a phone app, and the words of the log', () => {
     assert.equal(say('row_change', { detail: 'member 9: class_name, phone_no', person: 'Lee Wen Xin' }), 'changed the record of Lee Wen Xin: class, phone number');
     assert.equal(say('row_change', { detail: 'instrument Violin-7: price_rm' }), 'changed instrument Violin-7: price');
     assert.equal(say('row_remove', { detail: 'section 99' }), 'deleted section 99');
+    assert.equal(say('uncollected', { codes: 'Cello-2,Violin-7', loan_id: 7, person: 'Lee Wen Xin' }), 'freed Cello-2 and Violin-7, not collected, from request 7 of Lee Wen Xin');
+    assert.equal(say('withdraw', { codes: 'Violin-7', loan_id: 7, person: 'Lee Wen Xin' }), 'Lee Wen Xin withdrew request 7 for Violin-7');
     // Every job of the app and every word that the database writes down has its sentence.
     const sql = readFileSync(new URL('../sql/22_teacher_sign_in.sql', import.meta.url), 'utf8') + readFileSync(new URL('../sql/13_student_login.sql', import.meta.url), 'utf8');
-    const words = new Set([...sql.matchAll(/stso_log\.note\((?:p_what *=> *)?'([a-z_]+)'/g)].map((m) => m[1]));
-    const jobs = ['approve', 'reject', 'handover', 'paid', 'return', 'sign_approve', 'proof_verify', 'proof_reject', 'login_create', 'login_reset', 'login_email', 'login_unlock', 'login_off',
+    const words = new Set([...sql.matchAll(/(?:stso_log|stso_todo)\.note\((?:p_what *=> *)?'([a-z_]+)'/g)].map((m) => m[1]));
+    assert.ok(words.has('withdraw'));
+    const jobs = ['approve', 'reject', 'handover', 'uncollected', 'paid', 'return', 'sign_approve', 'proof_verify', 'proof_reject', 'login_create', 'login_reset', 'login_email', 'login_unlock', 'login_off',
       'store_damage', 'store_fixed', 'store_check_start', 'store_check_finish', 'store_check_cancel', 'club_lend', 'club_back', 'club_until', 'club_sections', 'asset_note', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again'];
     assert.ok(words.size > 8, 'the words of the database were found');
     for (const what of [...words, ...jobs]) assert.notEqual(say(what, { loan_id: 7, codes: 'Violin-1', person: 'Lee Wen Xin', detail: 'x' }), what.replaceAll('_', ' '), what);

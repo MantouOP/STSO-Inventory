@@ -47,6 +47,7 @@ export function resetMail() {
   for (const [first] of Object.values(Object.groupBy(LOANS, (l) => l.loan))) {
     if (first.request >= addDays(today(), -14)) past.push([`${first.request} 19:05`, 'received', about(first.loan)]);
     if (first.decided >= addDays(today(), -14)) past.push([`${first.decided} 10:06`, 'approved', about(first.loan)]);
+    if (first.status === 'Closed' && !first.borrow) past.push([`${addDays(today(), -4)} 12:26`, 'lapsed', about(first.loan)]);
   }
   for (const l of LOANS.filter((x) => x.status === 'Approved' && x.borrow && !x.ret && x.due < today())) {
     for (const after of [1, 8, 15, 22]) past.push([`${addDays(l.due, after)} 08:07`, 'late', { name: l.name, class_name: l.class_name, for_date: l.due }]);
@@ -114,8 +115,10 @@ export function mail(d) {
 
 /** What goes out after a job of a teacher. */
 export function mailed(d, given) {
-  const kind = { approve: 'approved', sign_approve: 'approved', reject: 'declined', proof_reject: 'receipt', return: 'returned' }[d.x01];
   const loan = Number(d.x02);
-  if (!now.on || !given?.ok || !kind || !own(loan).length || (kind === 'returned' && own(loan).some((l) => !l.ret))) return;
+  const all = own(loan);
+  const over = all[0]?.status === 'Closed' && (all.some((l) => l.borrow) ? 'returned' : 'lapsed');
+  const kind = { approve: 'approved', sign_approve: 'approved', reject: 'declined', proof_reject: 'receipt', return: over, uncollected: over }[d.x01];
+  if (!now.on || !given?.ok || !kind || !all.length) return;
   line(kind, about(loan));
 }

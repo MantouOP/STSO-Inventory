@@ -297,6 +297,24 @@ BEGIN
                IF n <> 0 THEN fail('the slip is still there'); END IF;
            END;~');
 
+    expect_ok('S06b nobody came for one of two: the slip keeps both, and says which one was not collected',
+        c_decl || q'~BEGIN
+               SELECT MIN(teacher_id) INTO tea FROM teacher;
+               c  := free_code;
+               c2 := free_code(c);
+               ask(c || ',' || c2);
+               stso_todo.approve(l, tea);
+               stso_todo.hand_over(l, c);
+               stso_todo.not_collected(l, v);
+               IF v <> c2 THEN fail('free again: ' || v); END IF;
+               sign_in(8, 'zt.priya@moe-dl.edu.my');
+               st := stso_sign.api_signature(tok, TO_CHAR(l));
+               j := last_json;
+               SELECT COUNT(*), SUM(CASE WHEN x.code = c2 AND x.gone = 1 THEN 1 WHEN x.code = c AND x.gone IS NULL THEN 10 END) INTO n, n2
+                 FROM JSON_TABLE(j, '$.items[*]' COLUMNS (code VARCHAR2(20) PATH '$.instrument_code', gone NUMBER PATH '$.not_collected')) x;
+               IF n <> 2 OR n2 <> 11 THEN fail(n || ' lines, ' || n2); END IF;
+           END;~');
+
     expect_ok('S07 a signed slip cannot be changed or deleted, not even by hand',
         c_decl || q'~BEGIN
                ask(free_code);

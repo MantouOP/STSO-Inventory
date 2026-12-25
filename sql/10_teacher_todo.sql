@@ -6,7 +6,8 @@
 -- teacher, each with its own button, so nobody has to edit records:
 --   requests to decide        -> Approve / Reject (with a reason)
 --   instruments to hand over  -> Handed over (the member signed on the website,
---                                or signs the paper slip now)
+--                                or signs the paper slip now), or Not collected
+--                                (nobody came: the instrument is free again)
 --   fees not paid yet         -> Paid
 --   instruments out on loan   -> Returned (the teacher signs it in,
 --                                notes its condition; the loan closes
@@ -38,6 +39,8 @@ CREATE OR REPLACE PACKAGE stso_todo AS
     PROCEDURE approve       (p_loan_id IN NUMBER, p_teacher_id IN NUMBER);
     PROCEDURE reject        (p_loan_id IN NUMBER, p_teacher_id IN NUMBER, p_reason IN VARCHAR2);
     PROCEDURE hand_over     (p_loan_id IN NUMBER, p_code IN VARCHAR2);
+    -- Nobody came for what is still waiting on this loan. o_codes: what is free again.
+    PROCEDURE not_collected (p_loan_id IN NUMBER, o_codes OUT VARCHAR2);
     PROCEDURE mark_paid     (p_loan_id IN NUMBER);
     PROCEDURE mark_returned (p_loan_id IN NUMBER, p_code IN VARCHAR2, p_teacher_id IN NUMBER,
                              p_condition IN VARCHAR2, p_note IN VARCHAR2);
@@ -48,7 +51,8 @@ CREATE OR REPLACE PACKAGE stso_todo AS
 
     -- From 22_teacher_sign_in.sql, which is optional: one line in the activity log, saved
     -- together with the change it is about, and one in the error log, saved at once.
-    PROCEDURE note       (p_what IN VARCHAR2, p_member_id IN NUMBER DEFAULT NULL, p_detail IN VARCHAR2 DEFAULT NULL);
+    PROCEDURE note       (p_what IN VARCHAR2, p_member_id IN NUMBER DEFAULT NULL, p_detail IN VARCHAR2 DEFAULT NULL,
+                          p_kind IN VARCHAR2 DEFAULT 'sign', p_loan_id IN NUMBER DEFAULT NULL, p_codes IN VARCHAR2 DEFAULT NULL);
     PROCEDURE note_error (p_place IN VARCHAR2, p_sqlcode IN NUMBER, p_sqlerrm IN VARCHAR2);
     -- Refuses to go on when this is the teachers' app and its second sign-in step was not done
     PROCEDURE only_when_in;
@@ -108,11 +112,12 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         END IF;
     END only_when_in;
 
-    PROCEDURE note (p_what IN VARCHAR2, p_member_id IN NUMBER DEFAULT NULL, p_detail IN VARCHAR2 DEFAULT NULL) IS
+    PROCEDURE note (p_what IN VARCHAR2, p_member_id IN NUMBER DEFAULT NULL, p_detail IN VARCHAR2 DEFAULT NULL,
+                    p_kind IN VARCHAR2 DEFAULT 'sign', p_loan_id IN NUMBER DEFAULT NULL, p_codes IN VARCHAR2 DEFAULT NULL) IS
     BEGIN
         IF has('STSO_LOG') THEN
-            EXECUTE IMMEDIATE 'BEGIN stso_log.note(p_what => :w, p_member_id => :m, p_detail => :d); END;'
-                USING p_what, p_member_id, p_detail;
+            EXECUTE IMMEDIATE 'BEGIN stso_log.note(p_what => :w, p_kind => :k, p_loan_id => :l, p_member_id => :m, p_codes => :c, p_detail => :d); END;'
+                USING p_what, p_kind, p_loan_id, p_member_id, p_codes, p_detail;
         END IF;
     END note;
 
@@ -198,6 +203,16 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         END IF;
     END need_teacher;
 
+    -- Another teacher was quicker, or the student withdrew it on the website (me/withdraw)
+    PROCEDURE not_waiting (p_loan_id IN NUMBER) IS
+        v_n  PLS_INTEGER;
+    BEGIN
+        SELECT COUNT(*) INTO v_n FROM loan WHERE loan_id = p_loan_id;
+        RAISE_APPLICATION_ERROR(-20102, 'Request ' || p_loan_id
+            || CASE WHEN v_n = 0 THEN ' is not there any more. The student may have withdrawn it.' ELSE ' has already been decided.' END
+            || ' The list has been refreshed.');
+    END not_waiting;
+
     -- R2, BR7: Pending -> Approved. The triggers check BR6 and BR8.
     PROCEDURE approve (p_loan_id IN NUMBER, p_teacher_id IN NUMBER) IS
     BEGIN
@@ -209,8 +224,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
          WHERE loan_id = p_loan_id
            AND status  = 'Pending';
         IF SQL%ROWCOUNT = 0 THEN
-            RAISE_APPLICATION_ERROR(-20102,
-                'Request ' || p_loan_id || ' has already been decided. The list has been refreshed.');
+            not_waiting(p_loan_id);
         END IF;
     END approve;
 
@@ -226,8 +240,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
          WHERE loan_id = p_loan_id
            AND status  = 'Pending';
         IF SQL%ROWCOUNT = 0 THEN
-            RAISE_APPLICATION_ERROR(-20102,
-                'Request ' || p_loan_id || ' has already been decided. The list has been refreshed.');
+            not_waiting(p_loan_id);
         END IF;
         IF v_reason IS NOT NULL THEN
             UPDATE loan_item
@@ -239,7 +252,20 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
 
     -- R4, BR10: the member takes the instrument and signs for it
     PROCEDURE hand_over (p_loan_id IN NUMBER, p_code IN VARCHAR2) IS
+        v_bad  instrument.condition_grade%TYPE;
     BEGIN
+        -- Broken since the approval. (BR8 looks after the hand-over, at what still waits, so this one is not in its list.)
+        SELECT MAX(ins.condition_grade) INTO v_bad
+          FROM loan_item li
+          JOIN instrument ins ON ins.instrument_code = li.instrument_code
+         WHERE li.loan_id = p_loan_id
+           AND li.instrument_code = p_code
+           AND li.borrow_date IS NULL
+           AND ins.condition_grade NOT IN ('Good', 'Fair');
+        IF v_bad IS NOT NULL THEN
+            RAISE_APPLICATION_ERROR(-20109,
+                p_code || ' is ' || LOWER(v_bad) || ', so it stays here. Have it repaired first, or press Not collected.');
+        END IF;
         UPDATE loan_item li
            SET borrow_date = TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24),
                borrow_sign = (SELECT m.full_name
@@ -258,6 +284,72 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 || ' is not waiting to be handed over. The list has been refreshed.');
         END IF;
     END hand_over;
+
+    -- Holds the loan until the end of this transaction, so that two teachers, or a teacher and
+    -- a receipt that is just being sent, never work on it at the same moment. A receipt that
+    -- waits for a teacher comes first. (12_payment_proofs.sql is optional.)
+    PROCEDURE hold_loan (p_loan_id IN NUMBER) IS
+        v_n  PLS_INTEGER;
+    BEGIN
+        SELECT MAX(loan_id) INTO v_n FROM loan WHERE loan_id = p_loan_id;
+        IF v_n IS NULL THEN
+            RAISE_APPLICATION_ERROR(-20106, 'That request is not there any more. The list has been refreshed.');
+        END IF;
+        SELECT loan_id INTO v_n FROM loan WHERE loan_id = p_loan_id FOR UPDATE;
+        SELECT COUNT(*) INTO v_n FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
+        IF v_n > 0 THEN
+            EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM payment_proof WHERE loan_id = :id AND status = ''Submitted'''
+                INTO v_n USING p_loan_id;
+            IF v_n > 0 THEN
+                RAISE_APPLICATION_ERROR(-20105, 'Review the submitted DuitNow receipt first.');
+            END IF;
+        END IF;
+    END hold_loan;
+
+    -- Nobody came, or it is not needed any more. When nothing on the loan was collected it ends
+    -- (Approved -> Closed) and stays in the records without a hand-over date, which v_loan_register
+    -- shows as Closed. When a part was collected, only the rest comes off it, because a loan has
+    -- one status for all its instruments; it ends when what was collected is back already.
+    PROCEDURE not_collected (p_loan_id IN NUMBER, o_codes OUT VARCHAR2) IS
+        v_today  DATE := TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24);
+        v_by     VARCHAR2(60) := 'ot collected by ' || TO_CHAR(v_today, 'FMDD Mon YYYY', 'NLS_DATE_LANGUAGE=ENGLISH');
+        v_note   VARCHAR2(120);
+        v_taken  PLS_INTEGER;
+        v_out    PLS_INTEGER;
+    BEGIN
+        hold_loan(p_loan_id);
+        FOR i IN (SELECT li.instrument_code
+                    FROM loan_item li
+                    JOIN loan l ON l.loan_id = li.loan_id
+                   WHERE li.loan_id = p_loan_id
+                     AND li.borrow_date IS NULL
+                     AND l.status = 'Approved'
+                   ORDER BY li.instrument_code
+                     FOR UPDATE OF li.borrow_date) LOOP
+            o_codes := o_codes || CASE WHEN o_codes IS NOT NULL THEN ' and ' END || i.instrument_code;
+        END LOOP;
+        IF o_codes IS NULL THEN
+            RAISE_APPLICATION_ERROR(-20108,
+                'Nothing on request ' || p_loan_id || ' is waiting to be collected. The list has been refreshed.');
+        END IF;
+
+        SELECT COUNT(borrow_date), COUNT(CASE WHEN borrow_date IS NOT NULL AND return_date IS NULL THEN 1 END)
+          INTO v_taken, v_out
+          FROM loan_item
+         WHERE loan_id = p_loan_id;
+        IF v_taken > 0 THEN
+            DELETE FROM loan_item WHERE loan_id = p_loan_id AND borrow_date IS NULL;
+            v_note := o_codes || ' n' || v_by;
+        ELSE
+            v_note := 'N' || v_by;
+        END IF;
+        IF v_out = 0 THEN   -- before the note: BR8 lets nobody touch an open loan whose instrument broke in the meantime
+            UPDATE loan SET status = 'Closed' WHERE loan_id = p_loan_id;
+        END IF;
+        UPDATE loan_item
+           SET remark = SUBSTRB(v_note || CASE WHEN remark IS NULL THEN NULL ELSE ' | ' || remark END, 1, 200)
+         WHERE loan_id = p_loan_id;
+    END not_collected;
 
     -- R6, BR11: the fee is paid once; the trigger picks the rate from the loan length
     PROCEDURE mark_paid (p_loan_id IN NUMBER) IS
@@ -379,6 +471,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         v_held      PLS_INTEGER;
         v_asked     PLS_INTEGER;
         v_n         PLS_INTEGER;
+        v_open      VARCHAR2(80);
         v_state     VARCHAR2(10) := guard_state;
 
         PROCEDURE add (p IN VARCHAR2) IS
@@ -508,6 +601,27 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             IF v_warn IS NOT NULL THEN
                 add('<ul class="todo-warn">' || v_warn || '</ul>');
             END IF;
+            -- who else waits for the same instrument, and who asked first
+            v_n := 0;
+            FOR o IN (SELECT li.instrument_code, l.loan_id, l.request_date, m.full_name, m.class_name
+                        FROM loan_item own
+                        JOIN loan_item li ON li.instrument_code = own.instrument_code AND li.loan_id <> own.loan_id
+                        JOIN loan l       ON l.loan_id = li.loan_id
+                        JOIN member m     ON m.member_id = l.member_id
+                       WHERE own.loan_id = r.loan_id
+                         AND l.status = 'Pending'
+                         AND NOT EXISTS (SELECT 1 FROM v_open_items x WHERE x.instrument_code = li.instrument_code)
+                       ORDER BY li.instrument_code, l.request_date, l.loan_id) LOOP
+                v_n := v_n + 1;
+                add(CASE WHEN v_n = 1 THEN '<ul class="todo-also">' END
+                    || '<li>' || esc(o.full_name) || ', ' || esc(o.class_name) || ', asked for ' || esc(o.instrument_code)
+                    || CASE WHEN o.request_date < r.request_date OR (o.request_date = r.request_date AND o.loan_id < r.loan_id)
+                            THEN ' earlier' ELSE ' later' END
+                    || ': request ' || o.loan_id || ', sent ' || d(o.request_date) || '.</li>');
+            END LOOP;
+            IF v_n > 0 THEN
+                add('</ul>');
+            END IF;
             add('</div><div class="todo-acts">'
                 || '<button type="button" class="t-Button t-Button--hot" data-todo="approve" data-loan="' || r.loan_id
                 || '" data-what="request ' || r.loan_id || ' from ' || esc(r.full_name) || '">Approve</button>'
@@ -530,7 +644,9 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         IF v_handover = 0 THEN
             add('<p class="todo-empty">Nothing to hand over.</p>');
         END IF;
-        FOR r IN (SELECT l.loan_id, l.decision_date, l.due_date, m.full_name, m.class_name
+        FOR r IN (SELECT l.loan_id, l.decision_date, l.due_date, m.full_name, m.class_name,
+                         (SELECT COUNT(*) FROM loan_item c WHERE c.loan_id = l.loan_id AND c.borrow_date IS NOT NULL) AS taken,
+                         (SELECT COUNT(*) FROM payment p WHERE p.loan_id = l.loan_id) AS paid
                     FROM loan l
                     JOIN member m ON m.member_id = l.member_id
                    WHERE l.status = 'Approved'
@@ -540,20 +656,35 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             add('<article class="todo-card"><div class="todo-main">'
                 || '<h3 class="todo-name">' || esc(r.full_name) || '</h3>'
                 || '<p class="todo-meta">' || esc(r.class_name) || ' &middot; request ' || r.loan_id
-                || ', approved ' || d(r.decision_date) || ' &middot; until the end of ' || month_of(r.due_date) || '</p>');
+                || ', approved ' || d(r.decision_date) || ' &middot; until the end of ' || month_of(r.due_date) || '</p>'
+                || CASE WHEN v_today - r.decision_date >= 14
+                        THEN '<p class="todo-wait">Waiting to be collected for ' || (v_today - r.decision_date) || ' days.</p>' END);
             fee_line(r.loan_id);
             add('</div><ul class="todo-rows">');
-            FOR i IN (SELECT li.instrument_code, ins.brand
+            v_open := NULL;
+            v_n := 0;
+            FOR i IN (SELECT li.instrument_code, ins.brand || CASE WHEN ins.condition_grade NOT IN ('Good', 'Fair')
+                                                                   THEN ', ' || LOWER(ins.condition_grade) END AS brand
                         FROM loan_item li
                         JOIN instrument ins ON ins.instrument_code = li.instrument_code
                        WHERE li.loan_id = r.loan_id AND li.borrow_date IS NULL
                        ORDER BY li.instrument_code) LOOP
+                v_open := v_open || CASE WHEN v_open IS NOT NULL THEN ' and ' END || i.instrument_code;
+                v_n := v_n + 1;
                 add('<li><span><b>' || esc(i.instrument_code) || '</b> ' || esc(i.brand) || '</span>'
                     || '<button type="button" class="t-Button t-Button--hot" data-todo="handover" data-loan="' || r.loan_id
                     || '" data-code="' || esc(i.instrument_code) || '" data-what="' || esc(i.instrument_code)
                     || ' to ' || esc(r.full_name) || '">Handed over</button></li>');
             END LOOP;
-            add('</ul></article>');
+            add('</ul><div class="todo-acts is-last"><button type="button" class="t-Button" data-todo="open">Not collected&hellip;</button></div>'
+                || '<div class="todo-panel" tabindex="-1" hidden><p class="todo-ask">Did nobody come for <b>' || esc(v_open) || '</b>, or '
+                || CASE WHEN v_n > 1 THEN 'are they not needed any more? They become' ELSE 'is it not needed any more? It becomes' END || ' free for others'
+                || CASE WHEN r.taken > 0 THEN ' and ' || CASE WHEN v_n > 1 THEN 'come' ELSE 'comes' END || ' off request ' || r.loan_id || '.'
+                        ELSE ', and request ' || r.loan_id || ' ends as not collected.' END
+                || CASE WHEN r.paid > 0 THEN ' The fee is already paid. That stays in the records.' END || '</p>'
+                || '<div class="todo-panel-acts"><button type="button" class="t-Button t-Button--danger" data-todo="uncollected" data-loan="'
+                || r.loan_id || '">Not collected</button>'
+                || '<button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div></article>');
         END LOOP;
         add('</section>');
 
@@ -632,7 +763,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     if (r && r.refresh) { r.refresh(); } else { location.reload(); }
   }
   function send(btn, job, extra) {
-    if (document.getElementById('todo-teacher') && !teacher() && job !== 'paid' && job !== 'handover') {
+    if (document.getElementById('todo-teacher') && !teacher() && job !== 'paid' && job !== 'handover' && job !== 'uncollected') {
       apex.message.showErrors([{ type: 'error', location: 'page', message: 'Choose which teacher you are, at the top of the list, first.', unsafe: false }]);
       return;
     }
@@ -660,8 +791,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     if (job === 'open') {
       btn.closest('.todo').querySelectorAll('.todo-panel').forEach(function (p) { p.hidden = true; });
       panel.hidden = false;
-      var first = panel.querySelector('select, input');
-      if (first) { first.focus(); }
+      (panel.querySelector('select, input') || panel).focus();
       return;
     }
     if (job === 'close') { btn.closest('.todo-panel').hidden = true; return; }
@@ -669,6 +799,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
       send(btn, job, { text: btn.closest('.todo-panel').querySelector('input').value });
       return;
     }
+    if (job === 'uncollected') { send(btn, job); return; }
     if (job === 'return') {
       var p = btn.closest('.todo-panel');
       send(btn, job, { cond: p.querySelector('select').value, text: p.querySelector('input').value });
@@ -729,6 +860,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
         v_teacher  NUMBER;
         v_cond     VARCHAR2(48)  := SUBSTR(apex_application.g_x06, 1, 12);
         v_msg      VARCHAR2(400);
+        v_free     VARCHAR2(80);
         v_closed   PLS_INTEGER;
         v_other    VARCHAR2(60);
     BEGIN
@@ -791,21 +923,13 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             WHEN 'handover' THEN
                 hand_over(v_loan, v_code);
                 v_msg := v_code || ' handed over.';
+            WHEN 'uncollected' THEN
+                not_collected(v_loan, v_free);
+                SELECT COUNT(*) INTO v_closed FROM loan WHERE loan_id = v_loan AND status = 'Closed';
+                v_msg := v_free || CASE WHEN INSTR(v_free, ' and ') > 0 THEN ' are' ELSE ' is' END || ' no longer reserved. '
+                      || CASE WHEN v_closed > 0 THEN 'Request ' || v_loan || ' is closed.' ELSE 'The rest of request ' || v_loan || ' stays on loan.' END;
             WHEN 'paid' THEN
-                -- Serialize cash with uploads and review, including stale browser tabs.
-                SELECT MAX(loan_id) INTO v_closed FROM loan WHERE loan_id = v_loan;
-                IF v_closed IS NULL THEN
-                    RAISE_APPLICATION_ERROR(-20106, 'That request is not there any more. The list has been refreshed.');
-                END IF;
-                SELECT loan_id INTO v_closed FROM loan WHERE loan_id = v_loan FOR UPDATE;
-                SELECT COUNT(*) INTO v_closed FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
-                IF v_closed > 0 THEN
-                    EXECUTE IMMEDIATE 'SELECT COUNT(*) FROM payment_proof WHERE loan_id = :id AND status = ''Submitted'''
-                        INTO v_closed USING v_loan;
-                    IF v_closed > 0 THEN
-                        raise_application_error(-20105,'Review the submitted DuitNow receipt first.');
-                    END IF;
-                END IF;
+                hold_loan(v_loan);
                 mark_paid(v_loan);
                 v_msg := 'Fee for request ' || v_loan || ' recorded as paid.';
             WHEN 'return' THEN

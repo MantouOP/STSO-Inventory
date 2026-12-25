@@ -420,7 +420,7 @@
     }
     // Guard against accidental double-clicks by older users on action buttons.
     todo.addEventListener('click', event => {
-      const actBtn = event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"], [data-todo="handover"]');
+      const actBtn = event.target.closest('[data-todo="approve"], [data-todo="reject"], [data-todo="return"], [data-todo="handover"], [data-todo="uncollected"]');
       if (!actBtn || actBtn.dataset.stsoPlain) return;
       if (actBtn.dataset.stsoBusy === '1') {
         event.preventDefault();
@@ -593,7 +593,7 @@
     const loan = approve.dataset.loan;
     signWindow(kit, {
       title: 'Approve request ' + loan,
-      facts: [...approve.closest('.todo-card').querySelectorAll('.todo-main > :is(.todo-name, .todo-meta, .todo-items)')]
+      facts: [...approve.closest('.todo-card').querySelectorAll('.todo-main > :is(.todo-name, .todo-meta, .todo-items, .todo-also)')]
         .map(node => node.cloneNode(true)),
       go: 'Sign and approve',
       note: 'STSO keeps your signature with the loan slip for good. Students see your name there, but not your signature.',

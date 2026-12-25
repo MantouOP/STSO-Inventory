@@ -25,7 +25,7 @@ const TEXT = {
         'The picture of your DuitNow receipt, if you send one.',
         'If the orchestra sends you emails: which one, about which loan, and whether it went out. That list has neither your address nor the words of the email.',
         'When you last signed in, how many wrong passwords were typed for your login since then, and on how many devices you’re signed in. Your password is stored scrambled, so nobody can read it, not even a teacher.',
-        'A log of what is done in the teachers’ app: who changed a loan or a record, and when. It also has the teachers’ own sign-ins.',
+        'A log of what is done in the teachers’ app: who changed a loan or a record, and when. It also has the teachers’ own sign-ins, and each request that a student withdrew.',
         'For teachers, also what their second sign-in step needs: the key of the code app on their phone or their printed codes, and the computers they asked us to remember.']],
       ['Why we keep it', [
         'To lend you an instrument, to collect the fee, to reach you or your family about the loan, and to know where every instrument is. We use it for nothing else, and we never sell it. Emails are only about your loans and your password.',
@@ -34,11 +34,11 @@ const TEXT = {
         '<b>You</b> see your own requests, slips and receipts.',
         '<b>The orchestra’s teachers</b> see all of it, except passwords and sign-in codes.',
         '<b>The committee</b> sees who has which instrument, their class, the dates and the notes about the loan. It doesn’t see IC numbers, phone numbers, addresses, signatures or receipts.',
-        '<b>Other members</b> see only whether an instrument is free and when it’s due back, without a name.']],
+        '<b>Other members</b> see only whether an instrument is free, when it’s due back and how many students have asked for it, without a name.']],
       ['Where it is', [
         'The records are in an Oracle database on the internet (oracleapex.com). The pages of this website come from Vercel, which sees your IP address and the kind of browser you use. Both companies may keep their computers outside Malaysia. Emails leave from Oracle’s computers and go to your MOE mailbox. We don’t see whether you open them.']],
       ['How long we keep it', [
-        'Loans, signed slips and accepted receipts are kept permanently, as the orchestra’s record. If a teacher turns a receipt down, its picture is deleted.',
+        'Loans, signed slips and accepted receipts are kept permanently, as the orchestra’s record. If a teacher turns a receipt down, its picture is deleted. If you withdraw a request, it is deleted with its signatures.',
         'The log of the teachers’ app is deleted after two years, the list of emails after one year, and notes about errors after 90 days.',
         'Your other details stay until we are asked to remove them. You can ask for that when you leave the orchestra.']],
       ['On your phone or computer', [
@@ -62,7 +62,7 @@ const TEXT = {
         'Gambar resit DuitNow anda, jika anda menghantarnya.',
         'Jika orkestra menghantar e-mel kepada anda: e-mel yang mana, tentang pinjaman yang mana, dan sama ada ia telah dihantar. Senarai itu tidak mengandungi alamat anda atau isi e-mel.',
         'Kali terakhir anda log masuk, berapa kali kata laluan yang salah ditaip untuk akaun anda sejak itu, dan pada berapa peranti anda sedang log masuk. Kata laluan anda disimpan dalam bentuk yang tidak boleh dibaca oleh sesiapa, termasuk guru.',
-        'Log tentang apa yang dilakukan dalam aplikasi guru: siapa yang mengubah sesuatu pinjaman atau rekod, dan bila. Log masuk guru sendiri juga dicatat di situ.',
+        'Log tentang apa yang dilakukan dalam aplikasi guru: siapa yang mengubah sesuatu pinjaman atau rekod, dan bila. Log masuk guru sendiri dan setiap permohonan yang ditarik balik oleh pelajar juga dicatat di situ.',
         'Bagi guru, juga apa yang diperlukan untuk langkah kedua log masuk: kunci aplikasi kod pada telefon mereka atau kod bercetak mereka, dan komputer yang mereka minta kami ingati.']],
       ['Mengapa kami menyimpannya', [
         'Untuk meminjamkan instrumen kepada anda, mengutip bayaran, menghubungi anda atau keluarga anda tentang pinjaman itu, dan mengetahui di mana setiap instrumen berada. Kami tidak menggunakannya untuk perkara lain, dan tidak akan menjualnya. E-mel hanya tentang pinjaman dan kata laluan anda.',
@@ -71,11 +71,11 @@ const TEXT = {
         '<b>Anda</b> melihat permohonan, slip dan resit anda sendiri.',
         '<b>Guru orkestra</b> melihat semuanya, kecuali kata laluan dan kod log masuk.',
         '<b>Jawatankuasa</b> melihat siapa yang memegang instrumen yang mana, kelas mereka, tarikh dan catatan tentang pinjaman. Mereka tidak melihat nombor kad pengenalan, nombor telefon, alamat, tandatangan atau resit.',
-        '<b>Ahli lain</b> hanya melihat sama ada sesuatu instrumen boleh dipinjam dan bila ia perlu dipulangkan, tanpa nama.']],
+        '<b>Ahli lain</b> hanya melihat sama ada sesuatu instrumen boleh dipinjam, bila ia perlu dipulangkan dan berapa orang pelajar telah memohonnya, tanpa nama.']],
       ['Di mana ia disimpan', [
         'Rekod berada dalam pangkalan data Oracle di internet (oracleapex.com). Halaman laman ini datang daripada Vercel, yang melihat alamat IP anda dan jenis pelayar yang anda gunakan. Komputer kedua-dua syarikat itu mungkin berada di luar Malaysia. E-mel dihantar dari komputer Oracle ke peti mel KPM anda. Kami tidak dapat melihat sama ada anda membukanya.']],
       ['Berapa lama kami menyimpannya', [
-        'Pinjaman, slip yang ditandatangani dan resit yang diterima disimpan secara kekal sebagai rekod orkestra. Jika guru menolak sesuatu resit, gambarnya dipadam.',
+        'Pinjaman, slip yang ditandatangani dan resit yang diterima disimpan secara kekal sebagai rekod orkestra. Jika guru menolak sesuatu resit, gambarnya dipadam. Jika anda menarik balik sesuatu permohonan, permohonan itu dipadam bersama tandatangannya.',
         'Log aplikasi guru dipadam selepas dua tahun, senarai e-mel selepas satu tahun, dan catatan tentang ralat selepas 90 hari.',
         'Butiran anda yang lain kekal sehingga kami diminta membuangnya. Anda boleh memintanya apabila anda meninggalkan orkestra.']],
       ['Pada telefon atau komputer anda', [
@@ -99,7 +99,7 @@ const TEXT = {
         '你上传的 DuitNow 收据图片（如有）。',
         '如果乐团给你发电邮：是哪一封、关于哪一次借用，以及是否已发出。这份记录不含你的电邮地址和电邮内容。',
         '你上次登录的时间、此后有人为你的账号输错密码的次数，以及你目前在几台设备上登录。密码以打乱的形式保存，任何人都无法读取，老师也不例外。',
-        '老师应用程序的操作日志：谁在什么时候更改了借用记录或资料。老师自己的登录也记在其中。',
+        '老师应用程序的操作日志：谁在什么时候更改了借用记录或资料。老师自己的登录，以及学生撤回的每个申请，也记在其中。',
         '关于老师，还包括第二步登录所需的资料：手机验证码应用程序的密钥或打印的验证码，以及他们要求记住的电脑。']],
       ['为什么保存', [
         '用来把乐器借给你、收取费用、就借用的事联系你或你的家人，以及掌握每件乐器在哪里。我们不作其他用途，也绝不出售。电邮只涉及你的借用和密码。',
@@ -108,11 +108,11 @@ const TEXT = {
         '<b>你</b>能看到自己的申请、借用单和收据。',
         '<b>乐团的老师</b>能看到全部资料，密码和登录验证码除外。',
         '<b>理事</b>能看到谁借了哪件乐器、他们的班级、日期和借用备注，但看不到身份证号码、电话号码、地址、签名或收据。',
-        '<b>其他团员</b>只能看到乐器能不能借、什么时候归还，看不到姓名。']],
+        '<b>其他团员</b>只能看到乐器能不能借、什么时候归还，以及有多少名学生申请了它，看不到姓名。']],
       ['存放在哪里', [
         '记录存放在互联网上的 Oracle 数据库（oracleapex.com）。本网站的页面由 Vercel 提供，它能看到你的 IP 地址和浏览器类型。这两家公司的电脑可能不在马来西亚境内。电邮由 Oracle 的电脑发送到你的教育部邮箱。我们看不到你是否打开过。']],
       ['保存多久', [
-        '借用记录、已签名的借用单和已接受的收据会永久保存，作为乐团的记录。如果老师退回收据，图片就会被删除。',
+        '借用记录、已签名的借用单和已接受的收据会永久保存，作为乐团的记录。如果老师退回收据，图片就会被删除。如果你撤回申请，申请会连同签名一起删除。',
         '老师应用程序的日志在两年后删除，电邮记录在一年后删除，错误记录在 90 天后删除。',
         '你的其他资料会一直保留，直到有人要求我们删除。离开乐团时，你可以提出这个要求。']],
       ['在你的手机或电脑上', [

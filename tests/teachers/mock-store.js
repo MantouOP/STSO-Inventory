@@ -53,8 +53,10 @@ export const LOANS = [
   [42, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet', 'Trumpet-2', 'Pending', '2026-12-13', null, null, '2027-03-31', null, 'Typed', null],
   [42, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet', 'Trumpet-3', 'Pending', '2026-12-13', null, null, '2027-03-31', null, 'Typed', null],
   [43, 'Alicia Tan', '5 Dinamik', 'Cello', 'Cello-4', 'Pending', '2026-12-13', null, null, '2027-06-30', null, 'Drawn', null, 'adult'],
-  [38, 'Ong Kai Jie', '4 Cemerlang', 'Viola', 'Viola-1', 'Approved', '2026-12-07', '2026-12-09', null, '2027-05-31', null, null, null],
+  [44, 'Daniel Raj', '4 Cemerlang', 'Violin', 'Violin-7', 'Pending', '2026-12-14', null, null, '2027-05-31', null, 'Drawn', null, ['Drawn', 'Mother', 'Anitha Raj']],
+  [38, 'Ong Kai Jie', '4 Cemerlang', 'Viola', 'Viola-1', 'Approved', '2026-11-26', '2026-11-28', null, '2027-05-31', null, null, null],
   [39, 'Wong Jia Le', '2 Amanah', 'Flute', 'Flute-2', 'Approved', '2026-12-08', '2026-12-10', null, '2027-01-31', null, 'Drawn', null],
+  [37, 'Kavitha Devi', '5 Bestari', 'Violin', 'Violin-3', 'Closed', '2026-11-10', '2026-11-12', null, '2027-01-31', null, 'Drawn', null, ['Drawn', 'Father', 'Ravi a/l Kumaran']],
   [7, 'Muhammad Haziq bin Rahman', '4 Dedikasi', 'Trumpet', 'Trumpet-1', 'Approved', '2026-09-01', '2026-09-04', '2026-09-05', '2026-11-30', null, null, null],
   [30, 'Lim Jia Hui', '5 Bestari', 'Violin', 'Viola-2', 'Approved', '2026-10-28', '2026-10-31', '2026-11-02', '2027-01-31', '2026-11-03', null, null],
   [36, 'Vanessa Lim', '4 Cemerlang', 'Flute', 'Flute-1', 'Approved', '2026-11-12', '2026-11-14', '2026-11-16', '2027-03-31', null, 'Drawn', null, ['Typed', 'Father', 'Lim Boon Huat']],
@@ -62,6 +64,8 @@ export const LOANS = [
   request: moved(request), decided: moved(decided), by: decided ? TEACHER : null, borrow: moved(borrow), due: dueBy(due), paid: moved(paid), how, remark, ret: null, returned_to: null, seed: i * 1.7,
   adult: parent === 'adult', parent: Array.isArray(parent) ? { how: parent[0], relation: parent[1], name: parent[2] } : null,
   signed: decided > '2026-09-30' ? { how: 'Drawn', ink: scribble(9.3), at: `${moved(decided)}T10:05:12+08:00` } : null }));
+/* What came off a loan because nobody collected it, when something else on it was. */
+const LEFT = [];
 PAST.forEach(([name, cls, section, code, borrow, ret, relation, parent], i) => LOANS.push({ loan: i + 1, name, class_name: cls, section, code, status: 'Closed',
   request: addDays(borrow, -4), decided: addDays(borrow, -2), by: TEACHER, borrow, due: monthEnd(ret), paid: borrow, how: relation ? 'Drawn' : null, remark: null, ret, returned_to: TEACHER, seed: 20 + i * 2.3,
   adult: false, parent: relation ? { how: 'Drawn', relation, name: parent } : null, signed: relation ? { how: 'Drawn', ink: scribble(9.3), at: `${addDays(borrow, -2)}T10:05:12+08:00` } : null }));
@@ -131,7 +135,7 @@ function assetNote(d) {
 }
 
 /** Everything that can change, and putting it back: mock-apex.js keeps it when the page is left. */
-const ALL = { LOANS, PROOFS, items, damage, checks, CLOSED, CLUB_LOANS, ORIGIN };
+const ALL = { LOANS, LEFT, PROOFS, items, damage, checks, CLOSED, CLUB_LOANS, ORIGIN };
 export const keep = () => ALL;
 export const bringBack = (old) => {
   if (Object.keys(ALL).every((name) => old[name])) for (const [name, list] of Object.entries(ALL)) list.splice(0, list.length, ...old[name]);
@@ -139,6 +143,8 @@ export const bringBack = (old) => {
 
 class Refused extends Error {}
 const no = (text) => { throw new Refused(text); };
+/** Good or fair: only these are lent (BR8). */
+export const usable = (code) => ['Good', 'Fair'].includes(find(code).condition);
 const find = (code) => items.find((i) => i.code.toUpperCase() === String(code || '').trim().toUpperCase()) || no(`${code || 'That'} is not in the instrument list.`);
 /** The approved loan an instrument is on, until it is back (v_open_items). */
 export const openLoan = (code) => LOANS.find((l) => l.code === code && l.status === 'Approved' && !l.ret);
@@ -224,7 +230,7 @@ function clubLend(d, teacher) {
   for (const i of own) {
     if (clubWith(i.code)) no(`${i.code} is already with ${clubWith(i.code).club}.`);
     if (openLoan(i.code)) no(`${i.code} is on loan to a student.`);
-    if (!['Good', 'Fair'].includes(i.condition)) no(`${i.code} is ${i.condition.toLowerCase()} and cannot be lent.`);
+    if (!usable(i.code)) no(`${i.code} is ${i.condition.toLowerCase()} and cannot be lent.`);
   }
   const c = { club_loan_id: CLUB_LOANS.length + 1, club, person, purpose, lent_on: form.from, due_date: until, first_due: until, moved_on: null, moved_by: null, lent_by: teacher,
     person_signature: d.x09 || null, signed_at: `${myt(true).replace(' ', 'T')}:00+08:00`, how: d.x04 ? 'Drawn' : 'Typed', signature: d.x04 || null,
@@ -257,14 +263,16 @@ function slipOf(id) {
   const [l] = own;
   if (!l) no('That request no longer exists. Refresh the list.');
   const p = PROOFS.find((x) => x.loan_id === id && x.status !== 'Rejected');
-  return { loan_id: l.loan, name: l.name, class_name: l.class_name, status: own.every((x) => x.ret) ? 'Closed' : l.status,
+  const signedFor = l.how ? [...own, ...LEFT.filter((x) => x.loan === id)].sort((a, b) => (a.code < b.code ? -1 : 1)) : own;
+  return { loan_id: l.loan, name: l.name, class_name: l.class_name, status: l.status,
     request_date: l.request, decided_by: l.by, decision_date: l.decided, paid_date: l.paid,
     signed_name: l.how && l.name, signed_at: l.how && `${l.request}T16:20:05+08:00`, how: l.how, signature: l.how === 'Drawn' ? scribble(l.seed) : null,
     parent_name: l.parent && l.parent.name, parent_signed_at: l.parent && `${l.request}T16:24:40+08:00`, parent_how: l.parent && l.parent.how,
     parent_signature: l.parent?.how === 'Drawn' ? scribble(l.seed + 2.6) : null, parent_relation: l.parent && l.parent.relation, adult: l.adult,
     teacher_name: l.signed && l.by, teacher_signed_at: l.signed && l.signed.at, teacher_how: l.signed && l.signed.how, teacher_signature: l.signed && l.signed.ink,
     due_date: l.due, fee_rm: feeOf(l), terms: { version: TERMS.version, en: TERMS.en.join('\n'), ms: TERMS.ms.join('\n') },
-    items: own.map((x) => { const i = find(x.code); return { instrument_code: x.code, price_rm: i.price_rm, section_name: i.section, brand: i.brand, serial_no: i.serial_no, condition: i.condition, borrow_date: x.borrow, return_date: x.ret, returned_to: x.returned_to }; }),
+    items: signedFor.map((x) => { const i = find(x.code); return { instrument_code: x.code, price_rm: i.price_rm, section_name: i.section, brand: i.brand, serial_no: i.serial_no, condition: i.condition, borrow_date: x.borrow, return_date: x.ret, returned_to: x.returned_to,
+      ...(!x.borrow && (l.status === 'Closed' || !own.includes(x)) ? { not_collected: 1 } : {}) }; }),
     ...(p ? { receipt: { status: p.status, amount_rm: feeOf(l), reference: proofOf(p).reference_note, sent_at: p.sent_at, checked_by: p.by, checked_at: p.verified_at, image: p.status === 'Verified' ? samplePicture(proofOf(p)) : null } } : {}) };
 }
 
@@ -291,7 +299,8 @@ export function store(d) {
   const own = LOANS.filter((l) => l.loan === id);
   const loan = own.find((l) => !d.x03 || l.code === d.x03);
   const plain = (name) => String(name || '').trim().replace(/\s+/g, ' ').toUpperCase();
-  const undecided = () => { if (own[0]?.status !== 'Pending') no(`Request ${id} has already been decided. The list has been refreshed.`); };
+  const undecided = () => { if (own[0]?.status !== 'Pending') no(`Request ${id} ${own.length ? 'has already been decided.' : 'is not there any more. The student may have withdrawn it.'} The list has been refreshed.`); };
+  const free = () => { if (PROOFS.some((p) => p.loan_id === id && p.status === 'Submitted')) no('Review the submitted DuitNow receipt first.'); };
   try {
     switch (d.x01) {
       case 'approve': case 'sign_approve': {
@@ -302,7 +311,7 @@ export function store(d) {
         undecided();
         if (own[0].due < today()) no('The return month of this request has already passed. Reject it and ask the member to send a new request.');
         for (const l of own) {
-          if (!['Good', 'Fair'].includes(find(l.code).condition)) no(`BR8: ${l.code} is not in usable condition and cannot be lent.`);
+          if (!usable(l.code)) no(`BR8: ${l.code} is not in usable condition and cannot be lent.`);
           if (staysAtSchool(l.code)) no(`${l.code} stays at school. ${find(l.code).section} is not lent to students.`);
           if (clubWith(l.code)) no(`${l.code} is with ${clubWith(l.code).club} until ${dayName(clubWith(l.code).due_date)}.`);
           if (openLoan(l.code)) no(`BR8: ${l.code} is already on another open loan.`);
@@ -318,10 +327,25 @@ export function store(d) {
         return say(`Request ${id} rejected.`);
       case 'handover':
         if (loan?.status !== 'Approved' || loan.borrow) no(`${d.x03} on request ${id} is not waiting to be handed over. The list has been refreshed.`);
+        if (!usable(d.x03)) no(`${d.x03} is ${find(d.x03).condition.toLowerCase()}, so it stays here. Have it repaired first, or press Not collected.`);
         loan.borrow = today();
         return say(`${d.x03} handed over.`);
+      case 'uncollected': {
+        if (!own.length) no('That request is not there any more. The list has been refreshed.');
+        free();
+        const left = own.filter((l) => l.status === 'Approved' && !l.borrow).sort((a, b) => (a.code < b.code ? -1 : 1));
+        if (!left.length) no(`Nothing on request ${id} is waiting to be collected. The list has been refreshed.`);
+        const codes = left.map((l) => l.code).join(' and ');
+        const kept = own.filter((l) => l.borrow);
+        const gone = `ot collected by ${dayName(today())}`;
+        if (kept.length) for (const l of left) LEFT.push(...LOANS.splice(LOANS.indexOf(l), 1));
+        for (const l of kept.length ? kept : left) l.remark = [kept.length ? `${codes} n${gone}` : `N${gone}`, l.remark].filter(Boolean).join(' | ');
+        const over = kept.every((l) => l.ret);
+        if (over) (kept.length ? kept : left).forEach((l) => { l.status = 'Closed'; });
+        return say(`${codes} ${left.length > 1 ? 'are' : 'is'} no longer reserved. ${over ? `Request ${id} is closed.` : `The rest of request ${id} stays on loan.`}`);
+      }
       case 'paid':
-        if (PROOFS.some((p) => p.loan_id === id && p.status === 'Submitted')) no('Review the submitted DuitNow receipt first.');
+        free();
         if (!own.length || own[0].paid) no(`The fee for request ${id} is already paid.`);
         own.forEach((l) => { l.paid = today(); });
         return say(`Fee for request ${id} recorded as paid.`);
@@ -358,7 +382,8 @@ export function store(d) {
           const these = LOANS.filter((l) => l.loan === n);
           const [l] = these;
           return { loan_id: n, name: l.name, class_name: l.class_name, codes: these.map((x) => x.code).join(', '), status: l.status,
-            out_now: these.filter((x) => x.borrow && !x.ret).length, request_date: l.request, paid_date: l.paid };
+            out_now: these.filter((x) => x.borrow && !x.ret).length, request_date: l.request, paid_date: l.paid,
+            ...(l.status === 'Closed' && !these.some((x) => x.borrow) ? { not_collected: 1 } : {}) };
         });
         return { ok: true, items: all.filter((r) => words.every((w) => `${r.name} ${r.class_name} ${r.codes} STSO${r.loan_id}`.toUpperCase().includes(w))).slice(0, 51) };
       }

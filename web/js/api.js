@@ -153,14 +153,20 @@ export async function call(path, fields = {}, ms = 20000) {
   return j;
 }
 
-/** POST me/data and map it into the store the pages read. */
-export async function loadData() {
-  if (store.busy || !session.current) return;
+let old = false; // what is on its way was asked for before something changed
+
+/** POST me/data and map it into the store the pages read. changed: this student just changed something,
+    so an answer that is still on its way is asked for once more. */
+export async function loadData(changed = false) {
+  if (store.busy) { old ||= changed; return; }
+  if (!session.current) return;
   store.busy = true;
+  old = false;
   if (!store.m) store.status = 'loading';
   emit();
   try {
     const j = await call('me/data');
+    if (old) { store.busy = false; return loadData(); } // it says how things were before the change
     if (!j.ok) throw new Error(j.message || `HTTP ${j.httpStatus}`);
     store.me = cleanMe(j.me) || store.me;
     store.m = build({ ...j, summary: one(j.summary), stock: j.stock || [], instruments: j.instruments || [], loans: store.me && store.me.committee ? j.loans || [] : [] });
@@ -179,6 +185,7 @@ export async function loadData() {
   }
   store.status = store.m ? 'ready' : 'error';
   store.busy = false;
+  if (old) return loadData();
   emit();
 }
 

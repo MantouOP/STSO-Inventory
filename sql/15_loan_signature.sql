@@ -636,7 +636,10 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             SELECT x.instrument_code AS "instrument_code", x.price_rm AS "price_rm", x.condition_grade AS "condition",
                    s.section_name AS "section_name", i.brand AS "brand", i.serial_no AS "serial_no",
                    TO_CHAR(li.borrow_date, 'YYYY-MM-DD') AS "borrow_date",
-                   TO_CHAR(li.return_date, 'YYYY-MM-DD') AS "return_date", li.return_sign AS "returned_to"
+                   TO_CHAR(li.return_date, 'YYYY-MM-DD') AS "return_date", li.return_sign AS "returned_to",
+                   -- signed for, but nobody came: taken off the loan, or the whole loan ended that way
+                   CASE WHEN v_l.status IN ('Approved', 'Closed') AND li.instrument_code IS NULL THEN 1
+                        WHEN v_l.status = 'Closed' AND li.borrow_date IS NULL THEN 1 END AS "not_collected"
               FROM (SELECT instrument_code, price_rm, condition_grade
                       FROM loan_agreement_item
                      WHERE loan_id = v_a.loan_id
@@ -860,13 +863,15 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
             OPEN v_items FOR
                 SELECT q.loan_id AS "loan_id", q.full_name AS "name", q.class_name AS "class_name",
                        q.codes AS "codes", q.status AS "status", q.out_now AS "out_now",
+                       CASE WHEN q.status = 'Closed' AND q.taken = 0 THEN 1 END AS "not_collected",
                        TO_CHAR(q.request_date, 'YYYY-MM-DD') AS "request_date",
                        TO_CHAR(q.paid_date, 'YYYY-MM-DD') AS "paid_date"
                   FROM (SELECT l.loan_id, m.full_name, m.class_name, l.status, l.request_date, p.paid_date,
                                (SELECT LISTAGG(li.instrument_code, ', ') WITHIN GROUP (ORDER BY li.instrument_code)
                                   FROM loan_item li WHERE li.loan_id = l.loan_id) AS codes,
                                (SELECT COUNT(*) FROM loan_item lo
-                                 WHERE lo.loan_id = l.loan_id AND lo.borrow_date IS NOT NULL AND lo.return_date IS NULL) AS out_now
+                                 WHERE lo.loan_id = l.loan_id AND lo.borrow_date IS NOT NULL AND lo.return_date IS NULL) AS out_now,
+                               (SELECT COUNT(lt.borrow_date) FROM loan_item lt WHERE lt.loan_id = l.loan_id) AS taken
                           FROM loan l
                           JOIN member m ON m.member_id = l.member_id
                           LEFT JOIN payment p ON p.loan_id = l.loan_id) q

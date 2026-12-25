@@ -5,7 +5,7 @@
 import { esc, ICON, sectionIcon } from '../ui.js';
 import { fmtDate } from '../rules.js';
 import { store as data } from '../api.js';
-import { dataNotice, skeleton, loading } from '../pieces.js';
+import { dataNotice, skeleton, loading, askedBy } from '../pieces.js';
 import { sectionHref, pluralSection } from '../stagebox.js';
 import { stateLine } from './instruments.js';
 import { openLabel } from '../labels.js';
@@ -37,7 +37,9 @@ export default {
       return `<h1 class="display">We don't have “${esc(code)}”</h1><p class="lead">The label may be old or damaged. Look for the number on the case instead.</p>
         <p class="one-acts"><a class="btn primary lg" href="#/instruments">See all instruments</a></p>`;
     }
-    const mine = store.requests.find((r) => r.instrument_code === i.code && ['Approved', 'Out', 'Overdue'].includes(r.item_state));
+    const own = store.requests.filter((r) => r.instrument_code === i.code);
+    const mine = own.find((r) => ['Approved', 'Out', 'Overdue'].includes(r.item_state));
+    const waits = !mine && own.some((r) => r.item_state === 'Pending');
     const facts = [['Section', `<a href="${sectionHref(i.section)}">${esc(i.section)}</a>`], ['Make', esc(i.brand)], ['Condition', esc(i.condition)], ...(i.remark ? [['Note', esc(i.remark)]] : [])];
     return `<a class="back-link" href="${sectionHref(i.section)}">${ICON.back}${esc(pluralSection(i.section))}</a>
       ${dataNotice(store)}
@@ -47,8 +49,10 @@ export default {
           <h1 class="display">${esc(i.code)}</h1>
           <p class="lead">${mine ? `<b>You have this one.</b> Bring it back by ${fmtDate(mine.due_date)}.` : stateLine(i)}</p>
           ${i.stays && !mine ? '<p>Students play it at practice, but cannot borrow it.</p>' : ''}
+          ${waits ? '<p>You have asked for it. A teacher has not answered yet.</p>' : ''}
+          ${i.free && i.asked ? `<p>${askedBy(i.asked)}${waits ? ' too' : ''}. A teacher decides who gets it.</p>` : ''}
           <div class="one-acts">
-            ${mine ? '<a class="btn primary lg" href="#/my-request">Open my request</a>'
+            ${mine || waits ? '<a class="btn primary lg" href="#/my-request">Open my request</a>'
     : i.free ? `<a class="btn primary lg" href="#/borrow?code=${encodeURIComponent(i.code)}">Borrow this ${esc(i.section.toLowerCase())}</a>`
       : i.stays ? '<a class="btn lg" href="#/borrow">See what you can borrow</a>' : `<a class="btn lg" href="${sectionHref(i.section)}">See other ${esc(pluralSection(i.section).toLowerCase())}</a>`}
             ${store.me && store.me.committee && i.state !== 'Written off' ? `<button class="btn lg ghost" type="button" data-action="label" data-code="${esc(i.code)}">${ICON.tag}Print its label</button>` : ''}

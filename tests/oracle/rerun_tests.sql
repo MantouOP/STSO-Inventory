@@ -14,15 +14,15 @@ DECLARE
     END yes;
 BEGIN
     SELECT COUNT(*) INTO v_n FROM loan_agreement;
-    yes('the signed slips are still here', v_n = 7);
+    yes('the signed slips are still here', v_n = 9);
     SELECT COUNT(*) INTO v_n FROM loan_agreement_parent WHERE signature_path IS NOT NULL;
     yes('and the signatures of the parents', v_n = 2);
     SELECT COUNT(*) INTO v_n FROM loan_agreement_teacher;
-    yes('and of the teachers', v_n = 5);
+    yes('and of the teachers', v_n = 7);
     SELECT COUNT(*) INTO v_n FROM member_account;
     yes('the logins are still here', v_n = 6);
     SELECT COUNT(*) INTO v_n FROM payment_proof;
-    yes('the receipts are still here', v_n = 2);
+    yes('the receipts are still here', v_n = 3);
     SELECT COUNT(*) INTO v_n FROM stock_check;
     yes('the stock check is still here', v_n = 1);
     SELECT COUNT(*) INTO v_n FROM instrument i
@@ -55,7 +55,7 @@ BEGIN
     yes('all its triggers are on', v_n = 16);
     SELECT COUNT(*), COUNT(CASE WHEN DBMS_LOB.INSTR(h.source, 'closed by 24_close_old_routes.sql') > 0 THEN 1 END) INTO v_n, v_closed
       FROM user_ords_handlers h JOIN user_ords_templates t ON t.id = h.template_id;
-    yes('the old routes stay closed when 09 and 12 are run again', v_n = 18 AND v_closed = 10);
+    yes('the old routes stay closed when 09 and 12 are run again', v_n = 19 AND v_closed = 10);
     SELECT COUNT(*) INTO v_n FROM hash_setting WHERE rounds >= CASE path WHEN 'CRYPTO' THEN 100000 ELSE 5000 END;
     yes('the password hash is still as strong as this database can', v_n = 1);
 

@@ -53,6 +53,9 @@ ask('sign_view', { x02: 36 }); // a receipt that waits
 ask('sign_find');
 ask('sign_approve', { x02: 41, x04: 'M20 200L60 40L90 180L140 60L200 170L260 80' });
 ask('sign_view', { x02: 41 });
+ask('uncollected', { x02: 38 });
+ask('sign_view', { x02: 37 }); // signed for, and nobody came for it
+ask('sign_find');
 ask('proof_list');
 ask('store_codes');
 for (const x03 of ['Violin-7', 'Flute-2', 'Trumpet-1', 'Violin-1', 'Cello-2']) ask('store_find', { x03 });
@@ -132,6 +135,8 @@ for (const [email, parent] of [['m-1004@moe-dl.edu.my', { parent: 'later' }], ['
   session.save({ token, me });
   const { body: data } = await demoPost('me/data', { token });
   note(pretend, 'me/data', data);
+  const waits = data.requests.find((r) => r.item_state === 'Pending');
+  if (waits) note(pretend, 'me/withdraw', (await demoPost('me/withdraw', { token, loan_id: waits.loan_id })).body); // one at a time
   const code = data.instruments.find((i) => i.state === 'Available' && !data.school_only.includes(i.section)).code;
   const { body: sent } = await demoPost('me/request', { token, codes: code, due_month: data.summary.as_of.slice(0, 4) - -1 + '-01',
     terms: TERMS.version, agree: '1', signature: INK, ...parent });

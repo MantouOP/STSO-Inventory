@@ -125,7 +125,7 @@ BEGIN
     zt.same('the screen knows when that job does not run', zt.val('$.every_hour'), 'false');
 
     FOR r IN (SELECT COLUMN_VALUE AS kind
-                FROM sys.odcivarchar2list('welcome', 'password', 'received', 'approved', 'declined', 'receipt', 'due', 'late', 'returned')) LOOP
+                FROM sys.odcivarchar2list('welcome', 'password', 'received', 'approved', 'declined', 'lapsed', 'receipt', 'due', 'late', 'returned')) LOOP
         zt.ajax('mail_look', NULL, r.kind);
         zt.show('mail_look ' || r.kind);
         zt.yes('a look at "' || zt.val('$.subject') || '"', zt.val('$.ok') = 'true' AND zt.val('$.subject') LIKE 'STSO: %');
@@ -376,6 +376,24 @@ BEGIN
     mt.later('waiting');
     stso_mail.work;
     zt.same('four days late is too late', mt.states || ', ' || mt.came, 'received dropped, approved given, returned dropped, nothing');
+
+    zt.part('Withdrawn, and not collected');
+    apex_mail.g_refuse := 'not now';
+    mt.ask_for_one(zt.tok);
+    zt.field('token', zt.tok);
+    zt.field('loan_id', mt.loan);
+    zt.post('me/withdraw', 200);
+    apex_mail.g_refuse := NULL;
+    mt.later('waiting');
+    stso_mail.work;
+    zt.same('a request that was withdrawn takes its email along', mt.states || ', ' || mt.came, 'nothing, nothing');
+    mt.ask_for_one(zt.tok);
+    mt.teacher;
+    zt.ajax('sign_approve', mt.loan, NULL, zt.ink2);
+    v_text := mt.came;   -- the two before
+    zt.ajax('uncollected', mt.loan);
+    zt.same('nobody came for it: the student hears that it is over', zt.val('$.ok') || ', ' || mt.came || ', ' || mt.states,
+            'true, ' || mt.yee || ': STSO: ' || mt.code || ' is no longer reserved for you, received given, approved given, lapsed given');
 
     zt.part('The hourly job itself');
     mt.website;

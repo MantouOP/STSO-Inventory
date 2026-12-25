@@ -4,12 +4,13 @@
    (docs/LOGIN_API.md), which checks every rule again; nothing is lent until
    a teacher approves. A signature belongs to the slip it was made on, so
    changing the slip clears it. Most students are under 18, so a parent or
-   guardian signs too: here on the same screen, or later (My Request). */
+   guardian signs too: here on the same screen, or later (My Request).
+   Only one request can wait for a teacher, so while one does, this page says so. */
 
 import { esc, ICON, money, listJoin, $ } from '../ui.js';
 import { LIMIT, dueOptions, fmtDate } from '../rules.js';
 import { store, call, loadData } from '../api.js';
-import { pageHead, dataNotice, skeleton, loading, openSlip, field, focusFirstProblem, slipCard, slipPrices } from '../pieces.js';
+import { pageHead, dataNotice, skeleton, loading, openSlip, field, focusFirstProblem, slipCard, slipPrices, askedBy } from '../pieces.js';
 import { redraw } from '../redraw.js';
 import { TERMS, agreementBlock } from '../agreement.js';
 import { signatureSvg } from '../sign.js';
@@ -42,13 +43,14 @@ function stepWhat(m) {
   const secs = m.sections.filter((s) => s.free);
   const shown = W.sec === 'all' ? free : free.filter((i) => i.section === W.sec);
   const full = W.v.codes.length >= LIMIT;
+  const wanted = W.v.codes.filter((c) => m.byCode[c] && m.byCode[c].asked);
   return `<h2 class="q">Which instrument?</h2>
     <p class="q-help">Choose 1 or 2. Only free instruments are shown.${m.stays.length ? ` ${esc(staysText(m.stays))}.` : ''}</p>
     <div class="chips" role="group" aria-label="Show a section">
       <button type="button" class="chip" data-action="sec" data-sec="all" aria-pressed="${W.sec === 'all'}">All <span>${free.length}</span></button>
       ${secs.map((s) => `<button type="button" class="chip" data-action="sec" data-sec="${esc(s.name)}" aria-pressed="${W.sec === s.name}">${esc(s.name)} <span>${s.free}</span></button>`).join('')}
     </div>
-    <p class="picked" aria-live="polite">${W.v.codes.length ? `Chosen: <b>${esc(listJoin(W.v.codes))}</b>${full ? ' (that\'s the most you can ask for)' : ''}` : 'Nothing chosen yet.'}</p>
+    <p class="picked" aria-live="polite">${W.v.codes.length ? `Chosen: <b>${esc(listJoin(W.v.codes))}</b>${full ? ' (that\'s the most you can ask for)' : ''}${wanted.length ? `. Somebody else asked for ${esc(listJoin(wanted))} before you. A teacher decides who gets ${wanted.length > 1 ? 'them' : 'it'}.` : ''}` : 'Nothing chosen yet.'}</p>
     ${W.bad.codes ? `<p class="field-err" role="alert">${ICON.alert}${esc(W.bad.codes)}</p>` : ''}
     <div class="pick-grid">${shown.map((i) => {
       const on = W.v.codes.includes(i.code);
@@ -57,7 +59,8 @@ function stepWhat(m) {
         <span class="inst-no" aria-hidden="true">${esc(i.no)}</span>
         <span class="pick-words"><span class="pick-code">${esc(i.code)}</span>
         <span class="pick-meta">${esc(i.brand)}, ${esc(String(i.condition).toLowerCase())}</span>
-        ${i.remark ? `<span class="pick-note">${esc(i.remark)}</span>` : ''}</span>
+        ${i.remark ? `<span class="pick-note">${esc(i.remark)}</span>` : ''}
+        ${i.asked ? `<span class="pick-asked">${askedBy(i.asked)}</span>` : ''}</span>
         <span class="pick-check" aria-hidden="true">${ICON.check}</span>
       </button>`;
     }).join('') || '<p class="empty">No free instruments in this section right now.</p>'}</div>`;
@@ -128,6 +131,16 @@ function nav() {
   </div>`;
 }
 
+/** With a request that waits for a teacher, the database takes no second one: say so before anybody fills it in. */
+function waitingView(waits) {
+  const id = esc(waits[0].loan_id);
+  return `<section class="has-waiting">
+    ${pageHead('One request at a time', `Your request ${id} for <b>${esc(listJoin(waits.map((r) => r.instrument_code)))}</b> is still waiting for a teacher. When it is answered, you can send the next one.`)}
+    <p>You want something else instead? Withdraw it in My Request, then choose again.</p>
+    <p class="one-acts"><a class="btn primary lg" href="#/my-request">Open my request</a><a class="btn lg ghost" href="#/instruments">See all instruments</a></p>
+  </section>`;
+}
+
 function sentView() {
   const s = W.sent;
   const ink = (by, label) => `<div class="sent-sign">${by.d ? signatureSvg(by.d, { label, write: true }) : `<p class="sent-typed">${esc(by.name)}</p>`}
@@ -138,7 +151,7 @@ function sentView() {
     <p class="lead">Request ${esc(s.id)}: you asked for <b>${esc(listJoin(s.codes))}</b> until <b>${fmtDate(s.due)}</b>.</p>
     <ol class="journey-steps">
       ${s.later ? `<li><b>Let a parent or guardian sign</b><span><a href="#/my-request/${esc(s.id)}/sign">They can sign here</a>, or on the printed slip.</span></li>` : ''}
-      <li><b>Wait for a teacher to approve it</b><span>${store.me && store.me.emails ? 'We email you the answer. Or look' : 'Look'} in <a href="#/my-request">My Request</a> any time.</span></li>
+      <li><b>Wait for a teacher to approve it</b><span>${store.me && store.me.emails ? 'We email you the answer. Or look' : 'Look'} in <a href="#/my-request">My Request</a> any time. Until then you can also withdraw it there.</span></li>
       <li><b>Collect it from the instrument store</b><span>${s.signed ? 'The teacher already has your signature.' : "You'll sign for it there."}</span></li>
       <li><b>Pay ${money(s.fee)} once</b><span>No other charges.</span></li>
       <li><b>Return it by ${fmtDate(s.due)}</b><span>A teacher checks it and signs it in.</span></li>
@@ -206,8 +219,9 @@ async function send(m) {
         parent: j.signed && P.when === 'now' ? { d: P.typing ? '' : P.d, name: P.name } : null,
         later: j.signed && P.when === 'later',
       };
-      loadData();
+      loadData(true);
     } else {
+      if (/still waiting/i.test(j.message)) loadData(true); // sent from another device: this page then says so
       W.error = j.message || 'The request was not accepted.';
       W.errorFix = /agree|sign|tick|parent/i.test(W.error) ? null : /instrument|out on loan|cannot be lent|hold|stays at school/i.test(W.error) ? 1 : /month/i.test(W.error) ? 2 : null;
     }
@@ -247,6 +261,8 @@ export default {
     }
     if (loading(store)) return pageHead('Borrow an instrument') + skeleton(3);
     if (!m) return pageHead('Borrow an instrument') + dataNotice(store);
+    const waits = store.requests.filter((r) => r.item_state === 'Pending');
+    if (waits.length && !W.sending) return dataNotice(store) + waitingView(waits.filter((r) => r.loan_id === waits[0].loan_id));
     const body = [stepWhat, stepWhen, stepSign][W.step - 1](m);
     return `<div class="wizard${W.step < STEPS.length ? ' with-slip' : ''}">
       <div class="wizard-main">
