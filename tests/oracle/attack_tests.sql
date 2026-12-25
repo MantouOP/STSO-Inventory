@@ -77,6 +77,9 @@ CREATE OR REPLACE PACKAGE BODY att AS
     FUNCTION broke_sql RETURN PLS_INTEGER IS
         v_n PLS_INTEGER;
     BEGIN
+        FOR r IN (SELECT place, words, COUNT(*) AS n, MAX(SUBSTR(trace, 1, 160)) AS trace FROM error_log GROUP BY place, words ORDER BY 1) LOOP
+            DBMS_OUTPUT.PUT_LINE('      in the error log ' || r.n || ' times: ' || r.place || ': ' || SUBSTR(r.words, 1, 200) || ' ' || REPLACE(r.trace, CHR(10), ' '));
+        END LOOP;
         SELECT COUNT(*) INTO v_n FROM error_log
          WHERE code BETWEEN -999 AND -900 OR code IN (-1756, -1740, -1742, -6550, -1008, -1006, -907);
         IF v_n > 0 THEN
@@ -93,7 +96,8 @@ BEGIN
         '''', ''' OR ''1''=''1', '''; DROP TABLE member; --', ''') OR 1=1 --', '1 OR 1=1', '1 UNION SELECT ic_no FROM member',
         '" || (SELECT MAX(ic_no) FROM member) || "', '<script>alert(1)</script>', '</div><img src=x onerror=alert(1)>',
         ':x', '&x', '%', '{"a":[1', '-1', '1e999', '99999999999999999999999999999999999999999999', '0x1F', 'NaN', '1/0',
-        CHR(0) || CHR(10) || CHR(13) || CHR(9), UNISTR('\D83D\DE00\0000\202E'), '../../etc/passwd', RPAD('9', 4000, '9'), RPAD('A,', 4000, 'A,'));
+        CHR(0) || CHR(10) || CHR(13) || CHR(9), UNISTR('\D83D\DE00\0000\202E'), '../../etc/passwd', RPAD('9', 4000, '9'), RPAD('A,', 4000, 'A,'),
+        RPAD(TO_CHAR(UNISTR('\5B57')), 2000, TO_CHAR(UNISTR('\5B57'))));   -- three bytes for each character
 END att;
 /
 
@@ -292,9 +296,8 @@ BEGIN
 
     zt.part('Text of a student on the page of the teachers');
     zt.g_seen := stso_todo.render;
-    zt.yes('is text, not a script', INSTR(zt.g_seen, '&lt;script&gt;') > 0 AND INSTR(zt.g_seen, '<script') = 0 AND INSTR(zt.g_seen, '<img') = 0);
-    zt.ajax('sign_view', v_loan);
-    zt.yes('and arrives whole in the answers', zt.val('$.items[0].remark') LIKE '<script>%' OR INSTR(zt.j, '<script>') > 0);
+    zt.yes('is text, not a script', INSTR(zt.g_seen, '&lt;script&gt;alert(1)') > 0 AND INSTR(zt.g_seen, '<script>alert') = 0 AND INSTR(zt.g_seen, '<img') = 0);
+    zt.same('and there is only the one script of the page itself', REGEXP_COUNT(zt.g_seen, '<script'), 1);
 
     zt.part('Tokens that are not real');
     SELECT MAX(token_hash) INTO v_hash FROM member_session WHERE member_id = 8;

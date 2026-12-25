@@ -964,7 +964,7 @@ CREATE OR REPLACE PACKAGE BODY stso_guard AS
     PROCEDURE teacher_ajax IS
         v_user    VARCHAR2(255) := this_user;
         v_session VARCHAR2(40)  := this_session;
-        v_job     VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job     VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_id      NUMBER;
         v_state   VARCHAR2(10);
         v_before  teacher_access%ROWTYPE;   -- the account before this job: "last time", wrong codes
@@ -1200,10 +1200,14 @@ CREATE OR REPLACE PACKAGE BODY stso_guard AS
         END IF;
     EXCEPTION
         WHEN OTHERS THEN
+            v_left := CASE WHEN SQLCODE = -20801 THEN 1 ELSE 0 END;
             ROLLBACK;
             v_msg := stso_todo.friendly(SQLCODE, SQLERRM);
             apex_json.open_object;
             apex_json.write('ok', FALSE);
+            IF v_left = 1 AND v_state <> 'in' THEN   -- the page opens the step, as for every other job
+                apex_json.write('guard', v_state);
+            END IF;
             apex_json.write('message', v_msg);
             apex_json.close_object;
     END teacher_ajax;

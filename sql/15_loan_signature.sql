@@ -325,7 +325,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
 
     FUNCTION tidy_name (p_name IN VARCHAR2) RETURN VARCHAR2 IS
     BEGIN
-        RETURN TRIM(REGEXP_REPLACE(SUBSTR(p_name, 1, 200), '[[:space:]]+', ' '));
+        RETURN stso_secure.plain_text(p_name, 200);
     END tidy_name;
 
     -- Names are compared without caring about case or extra spaces.
@@ -799,7 +799,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
     -- =================================================================
     PROCEDURE teacher_ajax IS
         v_user     VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION', 'APP_USER');
-        v_job      VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job      VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_loan     NUMBER;
         v_teacher  NUMBER;
         v_words    VARCHAR2(400);

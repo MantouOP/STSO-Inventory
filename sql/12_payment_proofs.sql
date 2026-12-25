@@ -99,14 +99,14 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
         END IF;
         check_fee(p_loan,p_member,p_amount);
         UPDATE payment_proof
-           SET amount_rm = p_amount, reference_note = TRIM(p_reference), receipt_data = p_data,
+           SET amount_rm = p_amount, reference_note = stso_secure.plain_text(p_reference, 120), receipt_data = p_data,
                status = 'Submitted', submitted_at = v_now, revision = revision + 1,
                verified_by = NULL, reviewed_user = NULL, verified_at = NULL, reject_reason = NULL
          WHERE loan_id = p_loan AND member_id = p_member AND status = 'Rejected';
         IF SQL%ROWCOUNT = 0 THEN
             -- Unique loan_id also prevents replacing an outstanding submission.
             INSERT INTO payment_proof(loan_id,member_id,amount_rm,reference_note,receipt_data,submitted_at)
-            SELECT loan_id,member_id,p_amount,TRIM(p_reference),p_data,v_now
+            SELECT loan_id,member_id,p_amount,stso_secure.plain_text(p_reference, 120),p_data,v_now
               FROM loan WHERE loan_id = p_loan AND status = 'Approved';
             IF SQL%ROWCOUNT = 0 THEN
                 raise_application_error(-20203,'Only an active request can start a payment.');

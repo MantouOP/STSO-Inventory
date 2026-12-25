@@ -139,9 +139,15 @@ CREATE OR REPLACE PACKAGE BODY apex_json AS
     END put;
 
     FUNCTION escaped (p IN VARCHAR2) RETURN VARCHAR2 IS
-    BEGIN
-        RETURN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(p,
+        v VARCHAR2(32767) := REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(p,
                    '\', '\\'), '"', '\"'), '/', '\/'), CHR(10), '\n'), CHR(13), '\r'), CHR(9), '\t');
+    BEGIN
+        FOR i IN 0 .. 31 LOOP   -- the other control characters
+            IF INSTR(v, CHR(i)) > 0 THEN
+                v := REPLACE(v, CHR(i), '\u00' || TO_CHAR(i, 'FM0x'));
+            END IF;
+        END LOOP;
+        RETURN v;
     END escaped;
 
     -- The comma before a value, and its name when there is one

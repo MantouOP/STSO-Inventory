@@ -112,7 +112,7 @@ CREATE OR REPLACE PACKAGE BODY stso_assets AS
     -- ------------------------------------------------------------------
     PROCEDURE teacher_ajax IS
         v_user     VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION', 'APP_USER');
-        v_job      VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job      VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_teacher  NUMBER;
         v_by       teacher.full_name%TYPE;
         v_msg      VARCHAR2(400);

@@ -135,6 +135,10 @@ CREATE OR REPLACE PACKAGE stso_secure AS
     FUNCTION tries_today (p_kind IN VARCHAR2) RETURN NUMBER;
     -- "Too many wrong tries. Try again in 15 minutes."
     FUNCTION wait_words (p_seconds IN NUMBER) RETURN VARCHAR2;
+
+    -- What somebody typed as one line of plain text, at most p_max characters: no line breaks,
+    -- no control characters, and none of the invisible ones that turn or hide other text.
+    FUNCTION plain_text (p_text IN VARCHAR2, p_max IN PLS_INTEGER DEFAULT 200) RETURN VARCHAR2;
 END stso_secure;
 /
 
@@ -200,6 +204,14 @@ CREATE OR REPLACE PACKAGE BODY stso_secure AS
         END LOOP;
         RETURN v_out;
     END new_code;
+
+    FUNCTION plain_text (p_text IN VARCHAR2, p_max IN PLS_INTEGER DEFAULT 200) RETURN VARCHAR2 IS
+        -- zero-width spaces and joiners, and the marks that turn text from right to left
+        c_hidden CONSTANT VARCHAR2(100) := UNISTR('\200B\200C\200D\200E\200F\202A\202B\202C\202D\202E\2060\2066\2067\2068\2069\FEFF');
+    BEGIN
+        RETURN TRIM(SUBSTR(TRIM(REGEXP_REPLACE(TRANSLATE(SUBSTR(p_text, 1, 4000), 'x' || c_hidden, 'x'),
+                                               '[[:cntrl:][:space:]]+', ' ')), 1, p_max));
+    END plain_text;
 
     PROCEDURE take (p_kind IN VARCHAR2, p_key IN VARCHAR2, p_longest IN PLS_INTEGER,
                     o_allowed OUT BOOLEAN, o_wait OUT NUMBER) IS
@@ -563,9 +575,9 @@ BEGIN
     SELECT member_id INTO v_member FROM member WHERE member_id = v_member FOR UPDATE;
 
     -- 2. what they ask for: 1 or 2 different instruments (BR6)
-    v_code1 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 1));
-    v_code2 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 2));
-    v_extra := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 3));
+    v_code1 := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 1), 25);
+    v_code2 := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 2), 25);
+    v_extra := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 3), 25);
     IF v_code1 IS NULL THEN
         o_error := 'Choose at least one instrument.';
         RETURN;

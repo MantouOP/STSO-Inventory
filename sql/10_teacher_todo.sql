@@ -177,7 +177,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
 
     -- R2, BR7: Pending -> Rejected; the reason goes first in each item's remark
     PROCEDURE reject (p_loan_id IN NUMBER, p_teacher_id IN NUMBER, p_reason IN VARCHAR2) IS
-        v_reason  VARCHAR2(400) := TRIM(p_reason);
+        v_reason  VARCHAR2(600) := TRIM(p_reason);
     BEGIN
         need_teacher(p_teacher_id);
         UPDATE loan
@@ -236,7 +236,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     -- instrument on it is back (Approved -> Closed).
     PROCEDURE mark_returned (p_loan_id IN NUMBER, p_code IN VARCHAR2, p_teacher_id IN NUMBER,
                              p_condition IN VARCHAR2, p_note IN VARCHAR2) IS
-        v_note  VARCHAR2(400) := TRIM(p_note);
+        v_note  VARCHAR2(600) := TRIM(p_note);
         v_left  PLS_INTEGER;
     BEGIN
         need_teacher(p_teacher_id);
@@ -682,13 +682,13 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     -- ajax
     -- ------------------------------------------------------------------
     PROCEDURE ajax IS
-        v_job      VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job      VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_state    VARCHAR2(10);
         v_loan     NUMBER;
-        v_code     VARCHAR2(20)  := SUBSTR(apex_application.g_x03, 1, 20);
-        v_text     VARCHAR2(400) := SUBSTR(TRIM(apex_application.g_x04), 1, 150);
+        v_code     VARCHAR2(80)  := SUBSTR(apex_application.g_x03, 1, 20);
+        v_text     VARCHAR2(600) := TRIM(SUBSTR(REGEXP_REPLACE(apex_application.g_x04, '[[:cntrl:][:space:]]+', ' '), 1, 150));
         v_teacher  NUMBER;
-        v_cond     VARCHAR2(12)  := SUBSTR(apex_application.g_x06, 1, 12);
+        v_cond     VARCHAR2(48)  := SUBSTR(apex_application.g_x06, 1, 12);
         v_msg      VARCHAR2(400);
         v_closed   PLS_INTEGER;
         v_other    VARCHAR2(60);
@@ -753,6 +753,10 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                 v_msg := v_code || ' handed over.';
             WHEN 'paid' THEN
                 -- Serialize cash with uploads and review, including stale browser tabs.
+                SELECT MAX(loan_id) INTO v_closed FROM loan WHERE loan_id = v_loan;
+                IF v_closed IS NULL THEN
+                    RAISE_APPLICATION_ERROR(-20106, 'That request is not there any more. The list has been refreshed.');
+                END IF;
                 SELECT loan_id INTO v_closed FROM loan WHERE loan_id = v_loan FOR UPDATE;
                 SELECT COUNT(*) INTO v_closed FROM user_tables WHERE table_name = 'PAYMENT_PROOF';
                 IF v_closed > 0 THEN

@@ -979,7 +979,7 @@ END;]'
 
     PROCEDURE teacher_ajax IS
         v_user   VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION', 'APP_USER');
-        v_job    VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job    VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_member NUMBER;
         v_now    DATE := now_myt;
         v_temp   VARCHAR2(9);
@@ -1138,9 +1138,9 @@ END;]'
         END;
 
         -- 2. what they ask for: 1 or 2 different instruments (BR6)
-        v_code1 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 1));
-        v_code2 := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 2));
-        v_extra := TRIM(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 3));
+        v_code1 := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 1), 25);
+        v_code2 := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 2), 25);
+        v_extra := stso_secure.plain_text(REGEXP_SUBSTR(p_codes, '[^,]+', 1, 3), 25);
         IF v_code1 IS NULL THEN
             o_error := 'Choose at least one instrument.';
             RETURN;
@@ -1192,7 +1192,7 @@ END;]'
         END IF;
 
         -- 5. the request: Pending until a teacher decides (BR7)
-        v_remark := SUBSTRB(TRIM(p_remark), 1, 200);
+        v_remark := SUBSTRB(stso_secure.plain_text(p_remark), 1, 200);
         INSERT INTO loan (member_id, request_date, status, due_date)
         VALUES (v_member, v_today, 'Pending', o_due)
         RETURNING loan_id INTO o_loan_id;

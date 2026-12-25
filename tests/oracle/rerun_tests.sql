@@ -18,9 +18,9 @@ BEGIN
     SELECT COUNT(*) INTO v_n FROM loan_agreement_parent WHERE signature_path IS NOT NULL;
     yes('and the signatures of the parents', v_n = 2);
     SELECT COUNT(*) INTO v_n FROM loan_agreement_teacher;
-    yes('and of the teachers', v_n = 2);
+    yes('and of the teachers', v_n = 3);
     SELECT COUNT(*) INTO v_n FROM member_account;
-    yes('the logins are still here', v_n = 3);
+    yes('the logins are still here', v_n = 4);
     SELECT COUNT(*) INTO v_n FROM payment_proof;
     yes('the receipt is still here', v_n = 1);
     SELECT COUNT(*) INTO v_n FROM stock_check;

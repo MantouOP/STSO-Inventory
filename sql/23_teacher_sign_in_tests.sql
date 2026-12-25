@@ -83,9 +83,9 @@ DECLARE
 BEGIN
     SAVEPOINT before_tests;
     INSERT INTO teacher (full_name, username, email, phone_no)
-    VALUES ('Zt One', 'zt.one', 'zt.one@stso.example.com', '012-000 0001') RETURNING teacher_id INTO t1;
+    VALUES ('Zt One', 'zt.one', 'zt.one@stso.example.com', '012-7000091') RETURNING teacher_id INTO t1;
     INSERT INTO teacher (full_name, username, email, phone_no)
-    VALUES ('Zt Two', 'zt.two', 'zt.two@stso.example.com', '012-000 0002') RETURNING teacher_id INTO t2;
+    VALUES ('Zt Two', 'zt.two', 'zt.two@stso.example.com', '012-7000092') RETURNING teacher_id INTO t2;
     SAVEPOINT with_teachers;
 
     DBMS_OUTPUT.PUT_LINE('--- The numbers of a phone app ---');
