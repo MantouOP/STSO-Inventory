@@ -279,7 +279,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
 
     PROCEDURE notice (p_bold IN VARCHAR2, p IN VARCHAR2) IS
     BEGIN
-        h('<p style="margin:0 0 18px;padding:14px 18px;background:#ffefbf;border-radius:14px;font-size:17px;line-height:25px;color:#000000;"><b>'
+        h('<p style="margin:0 0 18px;padding:14px 18px;background-color:#ffefbf;border-radius:14px;font-size:17px;line-height:25px;color:#000000;"><b>'
           || esc(p_bold) || '</b> ' || esc(p) || '</p>');
         t(p_bold || ' ' || p);
         t;
@@ -306,7 +306,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
 
     PROCEDURE step (p_no IN PLS_INTEGER, p_bold IN VARCHAR2, p IN VARCHAR2) IS
     BEGIN
-        h('<tr><td width="32" valign="top" style="width:32px;padding:0 14px 16px 0;"><div class="seat" style="width:32px;height:32px;border-radius:16px;background:#000000;color:#ffffff;'
+        h('<tr><td width="32" valign="top" style="width:32px;padding:0 14px 16px 0;"><div class="seat" style="width:32px;height:32px;border-radius:16px;background-color:#000000;color:#ffffff;'
           || c_font || 'font-size:16px;line-height:32px;font-weight:800;text-align:center;">' || p_no || '</div></td>');
         h('<td class="ink" valign="top" style="padding:3px 0 16px;' || c_font || 'font-size:17px;line-height:25px;color:#000000;"><b>' || esc(p_bold)
           || '</b><br><span class="soft" style="color:#53534d;">' || esc(p) || '</span></td></tr>');
@@ -321,7 +321,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
 
     PROCEDURE button (p IN VARCHAR2, p_page IN VARCHAR2) IS
     BEGIN
-        h(c_table || ' style="margin:8px 0 22px;"><tr><td bgcolor="#ffc629" style="background:#ffc629;border-radius:14px;">');
+        h(c_table || ' style="margin:8px 0 22px;"><tr><td bgcolor="#ffc629" style="background-color:#ffc629;border-radius:14px;">');
         h('<a href="' || c_site || p_page || '" style="display:inline-block;padding:16px 28px;' || c_font
           || 'font-size:18px;line-height:24px;font-weight:800;color:#000000;text-decoration:none;border-radius:14px;">' || esc(p) || '</a></td></tr></table>');
         t(p || ': ' || c_site || p_page);
@@ -364,7 +364,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
         h('<tr><td class="side" bgcolor="#ffc629" style="background-color:#ffc629;padding:44px 32px 42px;">');
         h(c_table || ' aria-hidden="true"><tr>');
         FOR i IN 1 .. 8 LOOP
-            h('<td style="padding-right:10px;"><div style="width:22px;height:22px;border-radius:11px;background:#000000;font-size:1px;line-height:1px;">&nbsp;</div></td>');
+            h('<td style="padding-right:10px;"><div style="width:22px;height:22px;border-radius:11px;background-color:#000000;font-size:1px;line-height:1px;">&nbsp;</div></td>');
         END LOOP;
         h('</tr></table></td></tr>');
     END password_dots;
@@ -391,20 +391,20 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
         h('.h1 { font-size:27px !important; line-height:32px !important; }');
         h('}');
         h('@media (prefers-color-scheme:dark) {');
-        h('.page { background:#000000 !important; }');
+        h('.page { background-color:#000000 !important; }');
         h('.ink { color:#ffffff !important; }');
         h('.soft { color:#bcbcb2 !important; }');
         h('.line { border-color:#34342f !important; }');
-        h('.seat { background:#ffc629 !important; color:#000000 !important; }');
+        h('.seat { background-color:#ffc629 !important; color:#000000 !important; }');
         h('}');
         h('</style>');
         h('</head>');
-        h('<body class="page" style="margin:0;padding:0;background:#ffffff;">');
+        h('<body class="page" style="margin:0;padding:0;background-color:#ffffff;">');
         h('<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' || esc(p_peek) || '</div>');
-        h(c_table || ' class="page" width="100%" bgcolor="#ffffff" style="background:#ffffff;"><tr><td align="center">');
+        h(c_table || ' class="page" width="100%" bgcolor="#ffffff" style="background-color:#ffffff;"><tr><td align="center">');
         h('<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->');
         h(c_table || ' width="100%" style="max-width:600px;text-align:left;' || c_font || '">');
-        h('<tr><td class="side" bgcolor="#000000" style="background:#000000;padding:14px 32px;">');
+        h('<tr><td class="side" bgcolor="#000000" style="background-color:#000000;padding:14px 32px;">');
         h(c_table || '><tr>');
         h('<td width="44" style="width:44px;"><img src="' || c_site || 'assets/mail/crest.png" width="44" height="44" alt="" style="display:block;border:0;"></td>');
         h('<td style="padding-left:12px;' || c_font || 'font-size:16px;line-height:21px;color:#ffffff;"><b style="font-size:20px;font-weight:900;">STSO</b><br>Sam Tet Symphony Orchestra</td>');

@@ -92,6 +92,7 @@ Keep them short, in plain English, and about one thing. The subject starts with 
 ## How they are made
 
 - One column, 600 px wide, tables and inline styles only, so that Gmail and Outlook show the same. Nothing is loaded except the pictures from `/assets/mail/`: no font, no script, no counting of who opened it.
+- Colours are written as `background-color`, never as `background` in short. Some mail programs take the short form out, together with the style block, and white numbers would then stand on white (tested).
 - `web/vercel.json` lets other websites show the pictures of that folder, because a mail program in the browser is another website. This is true for that folder only (tested).
 - Each email has a plain-text version with the same words.
 - The sender's name and address are in `mail_setting`, not in the code.
