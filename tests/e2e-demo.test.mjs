@@ -728,6 +728,41 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
+  it('what stays in place while the page scrolls fits into a low laptop window, also with large text', async (t) => {
+    const page = await open(t, { width: 1366 });
+    if (!page) return;
+    /** Otherwise its last lines only show at the very end of the page. */
+    const fits = async (what) => {
+      for (const [width, height] of [[1366, 625], [1100, 640]]) {
+        await page.setViewportSize({ width, height });
+        for (const large of [false, true]) {
+          const cut = await page.evaluate(async (big) => {
+            document.documentElement.classList.toggle('text-lg', big);
+            await new Promise((ok) => { requestAnimationFrame(() => requestAnimationFrame(ok)); }); // until the new size counts
+            return [...document.querySelectorAll('#view *')].filter((e) => {
+              const c = getComputedStyle(e);
+              return c.position === 'sticky' && c.top !== 'auto' && e.checkVisibility() && parseFloat(c.top) + e.offsetHeight > window.innerHeight;
+            }).map((e) => `${e.className}: ${Math.round(parseFloat(getComputedStyle(e).top) + e.offsetHeight - window.innerHeight)} px too tall`);
+          }, large);
+          assert.deepEqual(cut, [], `${what}, ${width} x ${height}${large ? ', large text' : ''}`);
+        }
+      }
+    };
+    await signInAs(page, 1);
+    await page.goto(`${base}/?demo#/instruments`);
+    await page.waitForSelector('.onstage-map .legend');
+    await fits('the stage');
+    await page.goto(`${base}/?demo#/committee/labels`);
+    await page.waitForSelector('.roll-label img[src]');
+    await fits('labels on a roll');
+    await page.selectOption('#lb-way', 'sheet');
+    await page.waitForSelector('.sheets');
+    await fits('labels on A4 sheets');
+    await toSign(page);
+    await fits('signing for a loan');
+    clean(page);
+  });
+
   it('the committee page is there for committee members', async (t) => {
     const page = await open(t);
     if (!page) return;

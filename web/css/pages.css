@@ -58,7 +58,8 @@
 .onstage .legend { justify-content: center; margin-top: 6px; }
 @media (min-width: 1025px) {
   .onstage { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; }
-  .onstage-map { position: sticky; top: 116px; align-self: start; }
+  /* In a low window it moves up until its last line shows. Only the title then goes under the header. */
+  .onstage-map { position: sticky; top: min(116px, 100vh - 368px - 15.5rem); align-self: start; }
 }
 .inst-search { margin-bottom: 26px; }
 .found-count { margin: 0 0 16px; font-weight: 700; }
