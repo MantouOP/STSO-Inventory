@@ -208,6 +208,73 @@ BEGIN
                   OR stso_portal.find_member('Lim Jia Hui', '5 Bestari', '1') IS NOT NULL THEN
                    RAISE_APPLICATION_ERROR(-20999, 'wrong member found');
                END IF;
+               stso_secure.forget('form', 'LIM JIA HUI');
+           END;]');
+
+    DBMS_OUTPUT.PUT_LINE(CHR(10) || '--- Guessing (09, stso_secure) ---');
+
+    expect_ok('C16 5 wrong tries lock a name for 15 minutes, also for the right IC',
+        q'[DECLARE
+               m NUMBER;
+           BEGIN
+               stso_secure.forget('form', 'LIM JIA HUI');
+               FOR k IN 1 .. 5 LOOP
+                   m := stso_portal.find_member('Lim Jia Hui', '5 Bestari', '9999');
+                   IF m IS NOT NULL OR (k < 5 AND stso_portal.find_error NOT LIKE 'No member matches%') THEN
+                       RAISE_APPLICATION_ERROR(-20999, 'try ' || k || ': ' || stso_portal.find_error);
+                   END IF;
+               END LOOP;
+               IF stso_portal.find_error <> 'Too many wrong tries. Try again in 15 minutes.' THEN
+                   RAISE_APPLICATION_ERROR(-20999, 'after the 5th: ' || stso_portal.find_error);
+               END IF;
+               m := stso_portal.find_member('Lim Jia Hui', '5 Bestari', '0001');
+               IF m IS NOT NULL OR stso_portal.find_error NOT LIKE 'Too many wrong tries.%' THEN
+                   RAISE_APPLICATION_ERROR(-20999, 'the right IC got in while locked');
+               END IF;
+               stso_secure.forget('form', 'LIM JIA HUI');
+               m := stso_portal.find_member('Lim Jia Hui', '5 Bestari', '0001');
+               IF NVL(m, 0) <> 1 OR stso_portal.find_error IS NOT NULL THEN
+                   RAISE_APPLICATION_ERROR(-20999, 'still locked: ' || stso_portal.find_error);
+               END IF;
+           END;]');
+
+    expect_ok('C17 a made-up name locks in the same way, so nobody learns which names are real',
+        q'[DECLARE
+               m NUMBER;
+           BEGIN
+               stso_secure.forget('form', 'ZT NOBODY');
+               FOR k IN 1 .. 5 LOOP m := stso_portal.find_member(' zt  nobody ', '1 A', '0000'); END LOOP;
+               IF stso_portal.find_error <> 'Too many wrong tries. Try again in 15 minutes.' THEN
+                   RAISE_APPLICATION_ERROR(-20999, stso_portal.find_error);
+               END IF;
+               stso_secure.forget('form', 'ZT NOBODY');
+           END;]');
+
+    expect_ok('C18 the borrowing form counts too, and says so',
+        q'[DECLARE
+               l NUMBER; d DATE; err VARCHAR2(400);
+           BEGIN
+               stso_secure.forget('form', 'ZT NOBODY');
+               FOR k IN 1 .. 5 LOOP submit_request('zt nobody', '1 A', '0000', 'Violin-1', '2027-01', NULL, l, d, err); END LOOP;
+               IF l IS NOT NULL OR err <> 'Too many wrong tries. Try again in 15 minutes.' THEN
+                   RAISE_APPLICATION_ERROR(-20999, err);
+               END IF;
+               stso_secure.forget('form', 'ZT NOBODY');
+           END;]');
+
+    expect_ok('C19 random values: never the same twice, and codes without letters that look alike',
+        q'[DECLARE
+               a VARCHAR2(64) := stso_secure.random_hex(32);
+               b VARCHAR2(64) := stso_secure.random_hex(32);
+               c VARCHAR2(8);
+           BEGIN
+               IF a = b OR LENGTH(a) <> 64 OR LENGTH(stso_secure.random_hex(16)) <> 32 THEN
+                   RAISE_APPLICATION_ERROR(-20999, a || ' ' || b);
+               END IF;
+               FOR k IN 1 .. 20 LOOP
+                   c := stso_secure.new_code;
+                   IF NOT REGEXP_LIKE(c, '^[A-HJKMNP-Z2-9]{8}$') THEN RAISE_APPLICATION_ERROR(-20999, c); END IF;
+               END LOOP;
            END;]');
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || 'Result: ' || g_pass || ' passed, ' || g_fail || ' failed');

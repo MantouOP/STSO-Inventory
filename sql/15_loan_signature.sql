@@ -707,6 +707,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            stso_todo.note_error('me/request', SQLCODE, SQLERRM);
             reset_result('request');
             RETURN g_status;
     END api_request;
@@ -729,6 +730,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
         RETURN g_status;
     EXCEPTION
         WHEN OTHERS THEN    -- read-only: nothing to roll back
+            stso_todo.note_error('me/signature', SQLCODE, SQLERRM);
             reset_result('signature');
             RETURN g_status;
     END api_signature;
@@ -766,6 +768,7 @@ CREATE OR REPLACE PACKAGE BODY stso_sign AS
     EXCEPTION
         WHEN OTHERS THEN
             ROLLBACK;
+            stso_todo.note_error('me/parent-signature', SQLCODE, SQLERRM);
             reset_result('parent');
             RETURN g_status;
     END api_parent;
