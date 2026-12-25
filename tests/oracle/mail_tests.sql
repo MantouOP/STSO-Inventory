@@ -343,11 +343,11 @@ BEGIN
     zt.ajax('mail_list');
     zt.same('APEX has it and tries by itself: still on its way, and nobody''s address in the reason',
             zt.val('$.items[0].state') || ' ' || zt.val('$.items[0].problem'), 'given The mail server said: SMTP transient error: 421 try later <(address)>');
-    INSERT INTO apex_mail_log SELECT id, mail_send_error FROM apex_mail_queue WHERE id = (SELECT apex_id FROM mail_out WHERE mail_id = v_id);
+    INSERT INTO apex_mail_log SELECT id, RPAD('ORA-29279: SMTP permanent error: 550 ', 3000, 'no ') FROM apex_mail_queue WHERE id = (SELECT apex_id FROM mail_out WHERE mail_id = v_id);
     DELETE FROM apex_mail_queue;
     mt.later('given');
     zt.ajax('mail_list');
-    zt.same('APEX gave up', zt.val('$.items[0].state'), 'failed');
+    zt.same('APEX gave up, with a very long reason', zt.val('$.items[0].state') || ' ' || SUBSTR(zt.val('$.items[0].problem'), 1, 54), 'failed The mail server said: SMTP permanent error: 550 no no');
 
     zt.part('Only what is still true goes out');
     zt.ajax('reject', mt.loan);

@@ -845,7 +845,8 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                             ELSE 'given' END;
             v_error := REGEXP_REPLACE(no_address(NVL(v_now, v_error)), 'ORA-[0-9]+: *');
             UPDATE mail_out
-               SET state = v_state, next_try = p_now + 5/1440, problem = CASE WHEN v_state <> 'sent' AND v_error IS NOT NULL THEN 'The mail server said: ' || v_error END
+               SET state = v_state, next_try = p_now + 5/1440,
+                   problem = CASE WHEN v_state <> 'sent' AND v_error IS NOT NULL THEN SUBSTRB('The mail server said: ' || v_error, 1, 400) END
              WHERE mail_id = r.mail_id;
         END LOOP;
         COMMIT;
