@@ -35,15 +35,37 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
 | **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Not installed yet (branch `feat/instrument-record`, PR #9). |
 | **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (branch `feat/security`, PR #11). Needs a start code for every teacher at the same moment. |
+| **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Not installed yet (branch `feat/emails`, PR #12). Off until a teacher switches it on, after a test to a school mailbox. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` about a week after the new website works, `25` at any time. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 327 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 349 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
-| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11). A teacher should read it first. |
+| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11 and #12). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-25 — Emails to students: request received, approved, almost due, late
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/emails` on `feat/security` (PR #11), draft PR #12. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle **new** `26`, changed `10`, `13`, `15`, `22`, `25` [ ] · APEX **new** `stso-mail.js`, changed `stso-teachers.js`, `stso-guard.js` and `stso.css` [ ] · Vercel `web/` [ ] (the pictures of the emails, and one rule in `vercel.json`)
+- **Files Changed:** `sql/26` and `sql/27` (new), `sql/00`, `10`, `13`, `15`, `22`, `25`, `apex/stso-mail.js` (new), `apex/stso-teachers.js`, `stso-guard.js`, `stso.css`, `web/assets/mail/*` (new), `web/vercel.json`, `web/js/api.js`, `demo.js`, `pages/borrow.js`, `home.js`, `status.js`, `privacy.js`, `web/css/pages.css`, `tests/**`, `docs/EMAILS.md` (new), `docs/LOGIN_API.md`, `TEACHERS_GUIDE.md`, `BRAND_TOOLKIT.md`, `research/README.md`, `README.md`, `AGENTS.md`
+- **Summary & Rationale:**
+  - **Nine emails:** request received, approved (with the fee and what to do next), not approved, receipt not accepted, goes back soon (a week and a day before, counted to a school day), late (four times at most), returned, first password, new password. They look like STSO: the case label of the instrument on top, short sentences, one button to My Request. They work in light and dark, on a phone, and with pictures blocked.
+  - **Nothing goes out until a teacher switches it on.** **All Records > Emails** shows each email as it arrives, sends a test, and lists what went out and why something did not.
+  - **An email never stops a loan.** The database keeps an outbox and sends from there, after the loan is saved: at once, with the next use of either app, and every hour. It tries five times and never sends the same thing twice.
+  - **They go only to the address a student has signed in with.** No password, IC number, phone number or address of a person is ever in one. The outbox keeps neither the address nor the text, and forgets a line after a year.
+  - **The website** says that the answer comes by email, and where to, as long as emails are on (`me.emails`). The privacy notice covers emails in all three languages.
+  - **`web/vercel.json`, the one rule that got looser:** other websites may show the pictures in `/assets/mail/`, and nothing else. Mail programs in a browser are other websites, and without this the crest stays empty. The folder has only the crest and three seating plans.
+  - **My Request on a small phone:** the four steps no longer touch each other.
+  - **Teachers' guide:** new parts about Student logins and Emails.
+- **Verification:**
+  - **Browser and offline tests:** 349 passed. New ones read every email at 320 px in light and dark, compare its plain text with its design, go through the Emails screen (choose, test, switch on, find, try again), and check that only the pictures of the emails can be shown elsewhere.
+  - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51752673281)):** all earlier tests, 48 new ones for the emails, and 111 that follow an email from the student's click to the mail server: refused addresses, a hosting that does not answer, a school mailbox that does not exist. All nine emails are the same letter by letter as those in the practice page. APEX and the mail server are stand-ins there.
+  - **Not tried:** a real email. Whether oracleapex.com sends it, and whether MOE mailboxes let it in, shows only the test of step 7 in `README.md`.
+- **For Mantou:** after everything of *Putting the new version live*, follow `docs/EMAILS.md` > *Putting it live*: run `26`, upload `stso-mail.js` (out of the File URLs), send a test to yourself, then one to a mailbox ending in `@moe-dl.edu.my`. Switch emails on only when both arrived.
+- **For a teacher:** read the nine emails in the practice page or in the app before they are switched on. The reason you type when you turn something down stands in the email.
 
 ### 2026-12-25 — A second sign-in step for teachers, a log of who did what, and stronger sign-ins
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
