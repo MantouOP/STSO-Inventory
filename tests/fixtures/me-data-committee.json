@@ -8,7 +8,8 @@
   "email": "m-1001@moe-dl.edu.my",
   "committee": true,
   "post": "President",
-  "browsers": 1
+  "browsers": 1,
+  "emails": false
  },
  "summary": {
   "instruments": 28,
