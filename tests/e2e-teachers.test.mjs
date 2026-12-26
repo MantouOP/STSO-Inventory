@@ -1072,7 +1072,7 @@ describe("teachers' app (test page)", () => {
     assert.match(await page.textContent('.stso-cam-say'), /type the code below/i);
     await type(page, 'trumpet1', 'Trumpet-1');
     await card(page, 'Trumpet-1');
-    assert.match(await page.textContent('.stso-found'), /With Muhammad Haziq bin Rahman, 4 Dedikasi.*days late/s);
+    assert.match(await page.textContent('.stso-found'), /With Muhammad Haziq bin Rahman, 4 Dedikasi.*[1-9]\d* days? late/s);
 
     await page.check('.stso-choice input[value="Damaged"]');
     await page.click('text=Take back Trumpet-1');

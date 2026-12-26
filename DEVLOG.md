@@ -47,6 +47,18 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-26 — Tests that also pass in January, and a rehearsal of the go-live
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/request-care`, draft PR #13. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new
+- **Files Changed:** `README.md`, `tests/clubs.test.mjs`, `tests/e2e-teachers.test.mjs`, `tests/oracle/mail_tests.sql`, `tests/oracle/shapes.mjs`
+- **Summary & Rationale:** four tests failed on certain days: in January, on the 1st of a month, on 28 February 2027, and between midnight and 8 in the morning. The app was right each time, so only the tests changed. `README.md` has the current numbers of SQL tests.
+- **Verification:**
+  - **Other dates:** with the clock of GitHub's computer moved, all scripts, SQL tests and browser tests ran on days in 2027 and 2028. The small tests ran on 68 dates up to 1 March 2028. The fix for the hours before 8 has not been run at such an hour again.
+  - **Go-live rehearsal ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51928917080)):** a throw-away Oracle started as the version that is live (`7ac11a3`) and got the scripts in the order of `README.md`. The routes of the live website answered after every script of step 2 and after `22`, the ten tables checked kept every row, and `24` closed the old routes. The run is marked red because of the rehearsal's own checks: it expected one receipt first in a list, and did not count a request that it had sent itself.
+  - **Real size:** with 193 instruments, 160 members and 160 loans, every answer took at most 0.2 seconds. The teachers' list was ready after 1.3 seconds on a phone slowed down four times. The student site was not tried at that size.
+  - **Not tried:** the real APEX, ORDS and live database.
+
 ### 2026-12-25 — Withdraw a request, see who else wants it, and free what nobody collects
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `feat/request-care` on `feat/emails` (PR #12), draft PR #13. Not merged, not deployed.

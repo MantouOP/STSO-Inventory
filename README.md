@@ -340,12 +340,12 @@ bash tests/oracle/run.sh
   | Run | then the tests | which end with |
   |---|---|---|
   | `09` | `10_committee_tests.sql` | `Result: 19 passed, 0 failed` |
-  | `10_teacher_todo.sql`, `12`, `13` | `14` | `Result: 43 passed, 0 failed` |
-  | `15`, `16` | `17` | `Result: 33 passed, 0 failed` |
+  | `10_teacher_todo.sql`, `12`, `13` | `14` | `Result: 46 passed, 0 failed` |
+  | `15`, `16` | `17` | `Result: 34 passed, 0 failed` |
   | `18` | `19` | `Result: 19 passed, 0 failed` |
   | `20` | `21` | `Result: 18 passed, 0 failed` |
   | `22` | `23` | `Result: 82 passed, 0 failed` |
-  | `26` | `27` | `Result: 48 passed, 0 failed` |
+  | `26` | `27` | `Result: 53 passed, 0 failed` |
 
   GitHub does all of this by itself on every change (**Database tests**). Never run the test scripts on the live database.
 
