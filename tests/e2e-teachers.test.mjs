@@ -157,6 +157,9 @@ describe("teachers' app (test page)", () => {
       await signing(page).locator('button:text-is("Type my name instead")').click();
       await look('signing by typing');
       await signing(page).locator('button:text-is("Cancel")').click();
+      await tab(page, 'Hand Over');
+      await cardOf(page, 'handover', 38).locator('[data-todo="open"]').click();
+      await look('nobody came for it');
       await page.click('.stso-open-slips');
       await page.waitForSelector('.stso-slip-row');
       await look('loan slips');
@@ -297,7 +300,7 @@ describe("teachers' app (test page)", () => {
   it('every job on the list is really done, and the request moves on', async (t) => {
     const page = await open(t, { yes: false });
     if (!page) return;
-    assert.deepEqual(await counts(page), { decide: 3, handover: 2, out: 3, pay: 4 });
+    assert.deepEqual(await counts(page), { decide: 4, handover: 2, out: 3, pay: 4 });
     const sent = () => page.evaluate(() => window.mockLog.filter((d) => ['approve', 'sign_approve', 'reject', 'handover', 'return', 'paid'].includes(d.x01)).map((d) => [d.x01, d.x02, d.x03, d.x01 === 'sign_approve' ? '' : d.x04, d.x06].join('/')));
 
     // Cancel changes nothing, and the button can be pressed again soon after
@@ -311,7 +314,7 @@ describe("teachers' app (test page)", () => {
     await signIt(page);
     await done(page, 'Request 41 approved and signed.');
     await page.waitForFunction(() => !document.querySelector('#todo-decide [data-loan="41"]'));
-    assert.deepEqual(await counts(page), { decide: 2, handover: 3, out: 3, pay: 5 }, 'it waits to be collected now');
+    assert.deepEqual(await counts(page), { decide: 3, handover: 3, out: 3, pay: 5 }, 'it waits to be collected now');
 
     const other = cardOf(page, 'decide', 43);
     await other.locator('[data-todo="open"]').click();
@@ -324,7 +327,7 @@ describe("teachers' app (test page)", () => {
     await page.click('.mock-ask button:text-is("OK")');
     await done(page, 'Violin-7 handed over.');
     await page.waitForFunction(() => document.querySelector('#todo-out [data-code="Violin-7"]'));
-    assert.deepEqual(await counts(page), { decide: 1, handover: 2, out: 4, pay: 5 });
+    assert.deepEqual(await counts(page), { decide: 2, handover: 2, out: 4, pay: 5 });
 
     await tab(page, 'Record Payment');
     await cardOf(page, 'pay', 38).locator('button:text-is("Mark paid…")').click();
@@ -353,7 +356,112 @@ describe("teachers' app (test page)", () => {
     assert.match(await page.locator('tbody tr', { hasText: 'Cello-4' }).textContent(), /Rejected: Needed for a performance/);
     await page.click('#practice-again');
     await page.waitForSelector('.stso-open-logins');
-    assert.deepEqual(await counts(page), { decide: 3, handover: 2, out: 3, pay: 4 }, 'Start again brings everything back');
+    assert.deepEqual(await counts(page), { decide: 4, handover: 2, out: 3, pay: 4 }, 'Start again brings everything back');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('two students want the same instrument: the teacher sees who asked first, also while signing', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    const [first, second] = [cardOf(page, 'decide', 41), cardOf(page, 'decide', 44)];
+    assert.equal(await first.locator('.todo-also').textContent(), `Daniel Raj, 4 Cemerlang, asked for Violin-7 later: request 44, sent ${when(request(44).request)}.`);
+    assert.equal(await second.locator('.todo-also').textContent(), `Lim Jia Hui, 5 Bestari, asked for Violin-7 earlier: request 41, sent ${when(request(41).request)}.`);
+    assert.equal(await page.locator('.todo-also').count(), 2, 'nobody else has competition');
+    assert.equal(await second.locator('[data-todo="approve"]').isEnabled(), true, 'it only tells: the teacher decides');
+    await second.locator('[data-todo="approve"]').click();
+    assert.match(await signing(page).locator('.stso-sign-facts').textContent(), /Daniel Raj.*Violin-7.*Lim Jia Hui, 5 Bestari, asked for Violin-7 earlier/s);
+    await draw(page);
+    await signIt(page);
+    await done(page, 'Request 44 approved and signed.');
+    await first.locator('.todo-warn:has-text("Violin-7 is already lent to someone else.")').waitFor();
+    assert.equal(await page.locator('.todo-also').count(), 0, 'now it is a conflict, which the yellow box says');
+    assert.equal(await first.locator('[data-todo="approve"]').isDisabled(), true);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('nobody comes for an instrument: it is free again, and the records say so', async (t) => {
+    const page = await open(t, { width: 390, at: '?who=choose' }); // no name is needed for it
+    if (!page) return;
+    await tab(page, 'Hand Over');
+    const long = cardOf(page, 'handover', 38);
+    assert.equal(await long.locator('.todo-wait').textContent(), 'Waiting to be collected for 16 days.');
+    assert.equal(await cardOf(page, 'handover', 39).locator('.todo-wait').count(), 0, 'four days are not long');
+    const panel = long.locator('.todo-panel');
+    await long.locator('[data-todo="open"]').click();
+    assert.equal(await panel.evaluate((p) => p === document.activeElement), true, 'a screen reader reads the question');
+    assert.equal(await panel.locator('.todo-ask').textContent(), 'Did nobody come for Viola-1, or is it not needed any more? It becomes free for others, and request 38 ends as not collected.');
+    await panel.locator('[data-todo="close"]').click();
+    assert.equal(await panel.isVisible(), false);
+    await long.locator('[data-todo="open"]').click();
+    await panel.locator('[data-todo="uncollected"]').dblclick();
+    await done(page, 'Viola-1 is no longer reserved. Request 38 is closed.');
+    await page.waitForFunction(() => !document.querySelector('#todo-handover [data-loan="38"]'));
+    assert.deepEqual(await page.evaluate(() => window.mockLog.filter((d) => d.x01 === 'uncollected').map((d) => d.x02)), ['38'], 'once, also when it is pressed twice');
+    assert.deepEqual(await counts(page), { decide: 4, handover: 1, out: 3, pay: 3 }, 'nothing to pay either');
+
+    await page.click('.stso-open-slips');
+    const row = page.locator('.stso-slip-row', { hasText: 'STSO38,' });
+    assert.match(await row.textContent(), /Ong Kai Jie, 4 Cemerlang.*Viola-1.*Not collected/s);
+    assert.doesNotMatch(await row.textContent(), /Fee|Returned/);
+    await row.click();
+    await page.waitForSelector('.paper-view .paper-signs');
+    assert.match(await page.textContent('.paper-view .paper'), /RM20, tidak perlu dibayar \/ nothing to pay.*Tidak diambil \/ not collected/s);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('an instrument that broke since the approval is not handed over, and its loan can still be ended', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.evaluate(async () => { const { items } = await import('./mock-store.js'); items.find((i) => i.code === 'Viola-1').condition = 'Damaged'; window.apex.region('todo').refresh(); });
+    await tab(page, 'Hand Over');
+    const card = cardOf(page, 'handover', 38);
+    await card.locator('.todo-rows li:has-text("Viola-1 Yamaha, damaged")').waitFor();
+    await card.locator('[data-todo="handover"]').click();
+    await page.waitForSelector('.t-Alert--page:has-text("Viola-1 is damaged, so it stays here. Have it repaired first, or press Not collected.")');
+    await card.locator('[data-todo="open"]').click();
+    await card.locator('[data-todo="uncollected"]').click();
+    await done(page, 'Viola-1 is no longer reserved. Request 38 is closed.');
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('when a part of a loan was collected, only the rest comes off it', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.evaluate(async () => { // request 42 is approved, and one of its two trumpets went home
+      const { LOANS } = await import('./mock-store.js');
+      const [one, two] = LOANS.filter((l) => l.loan === 42);
+      LOANS.find((l) => l.loan === 7).ret = LOANS.find((l) => l.loan === 7).borrow;
+      Object.assign(one, { status: 'Approved', decided: one.request, borrow: one.request, paid: one.request });
+      Object.assign(two, { status: 'Approved', decided: two.request, paid: two.request });
+      window.apex.region('todo').refresh();
+    });
+    await tab(page, 'Hand Over');
+    const card = cardOf(page, 'handover', 42);
+    await card.locator('[data-todo="open"]').click();
+    assert.equal(await card.locator('.todo-ask').textContent(),
+      'Did nobody come for Trumpet-3, or is it not needed any more? It becomes free for others and comes off request 42. The fee is already paid. That stays in the records.');
+    await card.locator('[data-todo="uncollected"]').click();
+    await done(page, 'Trumpet-3 is no longer reserved. The rest of request 42 stays on loan.');
+    await tab(page, 'Return Instrument');
+    await cardOf(page, 'out', 42).locator('.stso-signed button').click();
+    await page.waitForSelector('.paper-view .is-log');
+    const log = await page.locator('.paper-view .is-log tbody tr').allTextContents();
+    assert.equal(log.length, 2, 'the student signed for both');
+    assert.match(log[1], /Trumpet-3.*not collected/);
+    assert.match(log[0], new RegExp(`Trumpet-2${when(request(42).request)}`));
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('a request that the student withdrew a moment ago cannot be approved, and the app says why', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.waitForSelector('.stso-signed');
+    await page.evaluate(async () => { const { LOANS } = await import('./mock-store.js'); LOANS.splice(LOANS.findIndex((l) => l.loan === 43), 1); });
+    await cardOf(page, 'decide', 43).locator('[data-todo="approve"]').click();
+    await draw(page);
+    await signIt(page);
+    await signing(page).locator('.is-error:has-text("Request 43 is not there any more. The student may have withdrawn it. The list has been refreshed.")').waitFor();
+    await page.waitForFunction(() => !document.querySelector('#todo-decide [data-loan="43"]'));
     assert.deepEqual(page.problems, []);
   });
 
@@ -454,7 +562,7 @@ describe("teachers' app (test page)", () => {
     const rows = page.locator('.stso-slip-row');
     const says = (words) => page.waitForSelector(`.stso-logins-count:text-is("${words}")`);
     await says(`${new Set(LOANS.map((l) => l.loan)).size} slips`);
-    assert.match(await rows.first().textContent(), /STSO43/, 'the newest first');
+    assert.match(await rows.first().textContent(), /STSO44/, 'the newest first');
     const search = page.locator('.stso-records input');
     await search.fill('violin BESTARI koh');
     await says('1 slip');
@@ -533,7 +641,7 @@ describe("teachers' app (test page)", () => {
     await page.click('.stso-club-pick:has-text("Percussion-1")');
     assert.equal(await page.locator('.stso-club-picked .is-error, .stso-club-lend .is-error').count(), 0, 'the problem is gone');
     await find.fill('violin 7');
-    assert.match(await page.textContent('.stso-club-pick'), /A student has asked for it/);
+    assert.match(await page.textContent('.stso-club-pick'), /2 students have asked for it/);
     await find.press('Enter');
     await find.fill('tuba 1');
     await find.press('Enter');
@@ -964,7 +1072,7 @@ describe("teachers' app (test page)", () => {
     assert.match(await page.textContent('.stso-cam-say'), /type the code below/i);
     await type(page, 'trumpet1', 'Trumpet-1');
     await card(page, 'Trumpet-1');
-    assert.match(await page.textContent('.stso-found'), /With Muhammad Haziq bin Rahman, 4 Dedikasi.*days late/s);
+    assert.match(await page.textContent('.stso-found'), /With Muhammad Haziq bin Rahman, 4 Dedikasi.*[1-9]\d* days? late/s);
 
     await page.check('.stso-choice input[value="Damaged"]');
     await page.click('text=Take back Trumpet-1');

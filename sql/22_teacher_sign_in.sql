@@ -938,19 +938,26 @@ CREATE OR REPLACE PACKAGE BODY stso_guard AS
     END only_reads;
 
     PROCEDURE before_job (p_job IN VARCHAR2, o_state OUT VARCHAR2) IS
-        v_id NUMBER := TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR);
+        v_id    NUMBER := TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR);
+        v_codes VARCHAR2(400);
     BEGIN
         o_state := state;
         IF o_state <> 'in' OR p_job IS NULL OR only_reads(p_job) THEN
             RETURN;
         END IF;
         v_id := CASE WHEN v_id BETWEEN 1 AND 999999 THEN TRUNC(v_id) END;
+        IF p_job = 'uncollected' THEN   -- the page sends no codes, and the job may take them off the loan
+            SELECT LISTAGG(instrument_code, ',') WITHIN GROUP (ORDER BY instrument_code) INTO v_codes
+              FROM loan_item
+             WHERE loan_id = v_id AND borrow_date IS NULL;
+        ELSIF p_job IN ('handover', 'return', 'store_damage', 'store_fixed', 'club_lend', 'asset_note') THEN
+            v_codes := REGEXP_REPLACE(SUBSTR(apex_application.g_x03, 1, 400), '[^A-Za-z0-9 ,-]', '');
+        END IF;
         -- In the same transaction as the job: when a rule stops the job, this line goes too.
         stso_log.note(p_job, 'job',
-            p_loan_id   => CASE WHEN p_job IN ('approve', 'reject', 'handover', 'paid', 'return', 'sign_approve', 'proof_verify', 'proof_reject') THEN v_id END,
+            p_loan_id   => CASE WHEN p_job IN ('approve', 'reject', 'handover', 'uncollected', 'paid', 'return', 'sign_approve', 'proof_verify', 'proof_reject') THEN v_id END,
             p_member_id => CASE WHEN p_job LIKE 'login\_%' ESCAPE '\' THEN v_id END,
-            p_codes     => CASE WHEN p_job IN ('handover', 'return', 'store_damage', 'store_fixed', 'club_lend', 'asset_note')
-                                THEN REGEXP_REPLACE(SUBSTR(apex_application.g_x03, 1, 400), '[^A-Za-z0-9 ,-]', '') END,
+            p_codes     => v_codes,
             p_detail    => CASE WHEN p_job LIKE 'club\_%' ESCAPE '\' AND v_id IS NOT NULL THEN 'club loan ' || v_id END);
         stso_log.job_started;
     END before_job;

@@ -334,7 +334,8 @@
    "holder_class": null,
    "loan_id": null,
    "borrow_date": null,
-   "due_date": null
+   "due_date": null,
+   "asked": 1
   },
   {
    "code": "Trumpet-3",
@@ -362,7 +363,8 @@
    "holder_class": "5 Bestari",
    "loan_id": 5,
    "borrow_date": "2026-07-03",
-   "due_date": "2027-06-30"
+   "due_date": "2027-06-30",
+   "asked": 1
   },
   {
    "code": "Viola-2",

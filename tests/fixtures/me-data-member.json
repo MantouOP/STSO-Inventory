@@ -264,7 +264,8 @@
    "price_rm": 2400,
    "remark": null,
    "state": "Available",
-   "due_date": null
+   "due_date": null,
+   "asked": 1
   },
   {
    "code": "Trumpet-3",
@@ -284,7 +285,8 @@
    "price_rm": null,
    "remark": null,
    "state": "On loan",
-   "due_date": "2027-06-30"
+   "due_date": "2027-06-30",
+   "asked": 1
   },
   {
    "code": "Viola-2",
@@ -354,7 +356,8 @@
    "price_rm": 650,
    "remark": null,
    "state": "Available",
-   "due_date": null
+   "due_date": null,
+   "asked": 1
   },
   {
    "code": "Violin-5",

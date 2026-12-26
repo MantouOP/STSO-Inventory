@@ -4,8 +4,8 @@
    the two together: tests/sql-rules.test.mjs compares their words, classes and buttons.
    The other pages of the menu are reports that APEX draws itself. Here they are plain
    tables, only so that the menu leads somewhere. */
-import { LOANS, TEACHERS, clubWith, feeOf, held, items, late, openLoan, state, staysAtSchool, today } from './mock-store.js';
-import { LIMIT, MON } from '../../web/js/rules.js';
+import { LOANS, TEACHERS, clubWith, feeOf, held, items, late, openLoan, state, staysAtSchool, today, usable } from './mock-store.js';
+import { LIMIT, MON, daysBetween } from '../../web/js/rules.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const d = (iso) => (iso ? `${Number(iso.slice(8))} ${MON[iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}` : '');
@@ -34,14 +34,18 @@ function toDecide(own) {
     if (clubWith(code)) return `<li>${esc(code)} is with ${esc(clubWith(code).club)}.</li>`;
     if (openLoan(code)) return `<li>${esc(code)} is already lent to someone else.</li>`;
     if (staysAtSchool(code)) return `<li>${esc(code)} stays at school and is not lent to students. Reject this request.</li>`;
-    return ['Good', 'Fair'].includes(condition) ? '' : `<li>${esc(code)} is ${condition.toLowerCase()}.</li>`;
+    return usable(code) ? '' : `<li>${esc(code)} is ${condition.toLowerCase()}.</li>`;
   }).join('')
     + (has + own.length > LIMIT ? `<li>${esc(r.name)} already has ${has}${has === 1 ? ' instrument' : ' instruments'}. Nobody may hold more than 2.</li>` : '')
     + (r.due < today() ? '<li>The return month has passed. Reject this request.</li>' : '');
+  // who else waits for the same instrument, and who asked first
+  const also = own.filter(({ code }) => !openLoan(code) && !clubWith(code))
+    .flatMap(({ code, loan }) => LOANS.filter((o) => o.code === code && o.loan !== loan && o.status === 'Pending').sort((a, b) => a.request.localeCompare(b.request) || a.loan - b.loan))
+    .map((o) => `<li>${esc(o.name)}, ${esc(o.class_name)}, asked for ${esc(o.code)}${o.request < r.request || (o.request === r.request && o.loan < r.loan) ? ' earlier' : ' later'}: request ${o.loan}, sent ${d(o.request)}.</li>`).join('');
   return `<article class="todo-card"><div class="todo-main"><h3 class="todo-name">${esc(r.name)}</h3>
     <p class="todo-meta">${esc(r.class_name)} &middot; ${esc(r.section)} &middot; request ${r.loan}, sent ${d(r.request)}</p>
     <ul class="todo-items">${own.map((l) => `<li><b>${esc(l.code)}</b> ${esc(itemOf(l.code).brand)}, ${itemOf(l.code).condition.toLowerCase()}${l.remark ? `<span class="todo-remark">&ldquo;${esc(l.remark)}&rdquo;</span>` : ''}</li>`).join('')}</ul>
-    <p class="todo-meta">Until the end of <b>${monthOf(r.due)}</b></p>${warn && `<ul class="todo-warn">${warn}</ul>`}</div>
+    <p class="todo-meta">Until the end of <b>${monthOf(r.due)}</b></p>${warn && `<ul class="todo-warn">${warn}</ul>`}${also && `<ul class="todo-also">${also}</ul>`}</div>
     <div class="todo-acts"><button type="button" class="t-Button t-Button--hot" data-todo="approve" data-loan="${r.loan}" data-what="request ${r.loan} from ${esc(r.name)}">Approve</button><button type="button" class="t-Button" data-todo="open">Reject&hellip;</button></div>
     <div class="todo-panel" hidden><label class="todo-label" for="todo-r${r.loan}">Reason (shown in the loan record on the website)</label>
       <input type="text" class="todo-input" id="todo-r${r.loan}" maxlength="150" placeholder="e.g. Violin-3 is kept for the school concert">
@@ -50,9 +54,16 @@ function toDecide(own) {
 
 function toHandOver(own) {
   const [r] = own;
+  const days = daysBetween(r.decided, today());
+  const taken = LOANS.some((l) => l.loan === r.loan && l.borrow);
+  const two = own.length > 1;
   return `<article class="todo-card"><div class="todo-main"><h3 class="todo-name">${esc(r.name)}</h3>
-    <p class="todo-meta">${esc(r.class_name)} &middot; request ${r.loan}, approved ${d(r.decided)} &middot; until the end of ${monthOf(r.due)}</p>${feeLine(r)}</div>
-    <ul class="todo-rows">${own.map((l) => `<li><span><b>${esc(l.code)}</b> ${esc(itemOf(l.code).brand)}</span><button type="button" class="t-Button t-Button--hot" data-todo="handover" data-loan="${l.loan}" data-code="${esc(l.code)}" data-what="${esc(l.code)} to ${esc(l.name)}">Handed over</button></li>`).join('')}</ul></article>`;
+    <p class="todo-meta">${esc(r.class_name)} &middot; request ${r.loan}, approved ${d(r.decided)} &middot; until the end of ${monthOf(r.due)}</p>${days >= 14 ? `<p class="todo-wait">Waiting to be collected for ${days} days.</p>` : ''}${feeLine(r)}</div>
+    <ul class="todo-rows">${own.map((l) => `<li><span><b>${esc(l.code)}</b> ${esc(itemOf(l.code).brand)}${usable(l.code) ? '' : `, ${itemOf(l.code).condition.toLowerCase()}`}</span><button type="button" class="t-Button t-Button--hot" data-todo="handover" data-loan="${l.loan}" data-code="${esc(l.code)}" data-what="${esc(l.code)} to ${esc(l.name)}">Handed over</button></li>`).join('')}</ul>
+    <div class="todo-acts is-last"><button type="button" class="t-Button" data-todo="open">Not collected&hellip;</button></div>
+    <div class="todo-panel" tabindex="-1" hidden><p class="todo-ask">Did nobody come for <b>${own.map((l) => esc(l.code)).join(' and ')}</b>, or ${two ? 'are they not needed any more? They become' : 'is it not needed any more? It becomes'} free for others${
+  taken ? ` and ${two ? 'come' : 'comes'} off request ${r.loan}.` : `, and request ${r.loan} ends as not collected.`}${r.paid ? ' The fee is already paid. That stays in the records.' : ''}</p>
+      <div class="todo-panel-acts"><button type="button" class="t-Button t-Button--danger" data-todo="uncollected" data-loan="${r.loan}">Not collected</button><button type="button" class="t-Button t-Button--noUI" data-todo="close">Cancel</button></div></div></article>`;
 }
 
 function out(own) {

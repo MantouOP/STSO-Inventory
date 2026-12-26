@@ -36,15 +36,52 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Not installed yet (branch `feat/instrument-record`, PR #9). |
 | **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (branch `feat/security`, PR #11). Needs a start code for every teacher at the same moment. |
 | **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Not installed yet (branch `feat/emails`, PR #12). Off until a teacher switches it on, after a test to a school mailbox. |
+| **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Not installed yet (branch `feat/request-care`, PR #13). No script or file of its own. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` about a week after the new website works, `25` at any time. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 350 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 376 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
-| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11 and #12). A teacher should read it first. |
+| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11, #12 and #13). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-26 — Tests that also pass in January, and a rehearsal of the go-live
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/request-care`, draft PR #13. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new
+- **Files Changed:** `README.md`, `tests/clubs.test.mjs`, `tests/e2e-teachers.test.mjs`, `tests/oracle/mail_tests.sql`, `tests/oracle/shapes.mjs`
+- **Summary & Rationale:** four tests failed on certain days: in January, on the 1st of a month, on 28 February 2027, and between midnight and 8 in the morning. The app was right each time, so only the tests changed. `README.md` has the current numbers of SQL tests.
+- **Verification:**
+  - **Other dates:** with the clock of GitHub's computer moved, all scripts, SQL tests and browser tests ran on days in 2027 and 2028. The small tests ran on 68 dates up to 1 March 2028. The fix for the hours before 8 has not been run at such an hour again.
+  - **Go-live rehearsal ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51928917080)):** a throw-away Oracle started as the version that is live (`7ac11a3`) and got the scripts in the order of `README.md`. The routes of the live website answered after every script of step 2 and after `22`, the ten tables checked kept every row, and `24` closed the old routes. The run is marked red because of the rehearsal's own checks: it expected one receipt first in a list, and did not count a request that it had sent itself.
+  - **Real size:** with 193 instruments, 160 members and 160 loans, every answer took at most 0.2 seconds. The teachers' list was ready after 1.3 seconds on a phone slowed down four times. The student site was not tried at that size.
+  - **Not tried:** the real APEX, ORDS and live database.
+
+### 2026-12-25 — Withdraw a request, see who else wants it, and free what nobody collects
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/request-care` on `feat/emails` (PR #12), draft PR #13. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle changed `10`, `13`, `15`, `22`, `26` [ ] · APEX changed `stso-teachers.js`, `stso-guard.js`, `stso-records.js`, `stso-mail.js`, `stso-slip.js` and `stso.css` [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/10`, `13`, `15`, `22`, `26` and their tests `14`, `17`, `27`, `apex/stso-teachers.js`, `stso-guard.js`, `stso-records.js`, `stso-mail.js`, `stso.css`, `apex/stso-slip.js` = `web/js/slip.js`, `web/js/api.js`, `model.js`, `pieces.js`, `demo.js`, `demo-data.js`, `pages/borrow.js`, `status.js`, `instruments.js`, `instrument.js`, `committee.js`, `privacy.js`, `web/css/pages.css`, `components.css`, `print.css`, `tests/requests.test.mjs` (new), `tests/**`, `README.md`, `AGENTS.md`, `docs/*`
+- **Summary & Rationale:**
+  - **Withdraw a request:** a student who picked the wrong instrument was stuck until a teacher answered, because only one request at a time may wait. **My Request** now has **Withdraw this request**, as long as no teacher has answered it. It asks once, the request goes with its signatures, and the student can send another one at once. Five a day at most. If a teacher was quicker, the page says so and shows the answer.
+  - **Two students, one instrument:** each request on the teachers' list names who else asked for the same instrument, who asked first, and when. The teacher decides. Students see how many others asked, before they pick and while they wait, but never who.
+  - **Not collected:** an approved instrument that nobody came for was blocked for everybody. Under **Hand Over**, **Not collected** frees it at once. The request ends as *Not collected* everywhere (My Request, the committee's register, the slip), nothing has to be paid, and the student gets an email, the tenth one. If one of two instruments was collected, only the other one comes off. From the 14th day on, the card says how long an instrument has been waiting.
+  - **An instrument that broke after the approval** can no longer be handed over. The app says that it stays here, and what to do.
+  - **When a student withdraws while a teacher has the list open**, the teacher's button says that the request is not there any more, and the list refreshes itself.
+  - **The committee's lists on a phone:** a second line, such as the class, a date or a signature, stood under the label. Now it stands beside it, with the rest.
+  - **The slip of a request that is over** no longer asks the student to sign it.
+  - **All ten emails keep their colours** in mail programs that take part of the design out. In a sample sent through Gmail, the white numbers of the steps had lost their black circles. That sample went from a private mailbox, not from APEX.
+  - **The website after a change:** an answer from the database that was asked for before the change is thrown away and asked for again. It could show the old state for a moment.
+  - **The privacy notice** says in all three languages that the log keeps withdrawn requests, that other members see how many asked, and that a withdrawn request is deleted with its signatures.
+- **Verification:**
+  - **Browser and offline tests:** 376 passed. New ones withdraw in every way (alone, a teacher who was quicker, no internet, an answer that got lost, the same request in two tabs, the sixth on one day), look at both new lists in the teachers' app, on a phone and in dark too, and check every number that students see.
+  - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51787411510)):** all scripts, also on a database that still has the version before this one. 46 tests for the student sign-in and withdrawing, 34 for signatures, 53 for the emails, all passed, and so did every button, form, email and attack. What the demo and the practice page answer has the same shape as the real answers.
+  - **Firefox:** in the one installed on a computer, every kind of button of both apps was pressed, and a request sent, signed and withdrawn.
+  - **Not tried:** the live database and the live app. Nothing is deployed.
+- **For Mantou:** no new script and no new file. The order in `README.md` > *Putting the new version live* stays as it is, only take the files from this branch. If one of `10`, `13`, `15`, `22` or `26` already ran anywhere, run all five again in that order: the tables get what they miss, and nothing is lost.
+- **For a teacher:** read the tenth email (*Not collected*) and the three changed sentences of the privacy notice.
 
 ### 2026-12-25 — Emails to students: request received, approved, almost due, late
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

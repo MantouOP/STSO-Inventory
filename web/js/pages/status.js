@@ -4,7 +4,8 @@
    The receipt picture is shrunk as soon as it is chosen and kept here (S.pic),
    so a redraw never loses it; the student sees a thumbnail before sending.
    #/my-request/137/sign is where a parent or guardian signs request 137 later
-   (POST me/parent-signature). */
+   (POST me/parent-signature). A request that no teacher has answered yet can be
+   withdrawn (POST me/withdraw), after a question in its own card. */
 
 import { esc, ICON, money, listJoin, sectionIcon, plural, $, toast } from '../ui.js';
 import { FEE, fmtDate, monthsBetween, todayMYT, daysBetween, returnEvent } from '../rules.js';
@@ -16,6 +17,10 @@ import { agreementBlock } from '../agreement.js';
 import { unsigned, parentForm, signPrivacy, checkSigned, parentFields, startPads, signInput, signAction } from '../signform.js';
 
 const S = { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {}, thanks: null };
+/* Withdrawing: the request that the question is about, whether it is being sent, what went wrong
+   ({ id, text }) and what is gone ({ id, codes }). */
+const nothing = () => ({ ask: null, busy: false, problem: null, gone: null });
+const Q = nothing();
 
 const STAGES = ['Sent', 'Approved', 'Collected', 'Returned'];
 const dayFmt = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short' });
@@ -96,13 +101,23 @@ async function sendParent() {
 
 /* ---------------------------------------------------------------- the list */
 
+/** What became of an instrument while its request waits: others want it too, or it is not free any more. */
+function meanwhile(it) {
+  const i = store.m && store.m.byCode[it.instrument_code];
+  if (!i || it.item_state !== 'Pending') return '';
+  if (i.state !== 'Available') return `<b>${esc(i.code)} is not free any more.</b> Withdraw this request to ask for another one.`;
+  return i.asked ? `${plural(i.asked, 'other student')} asked for it too. A teacher decides who gets it.` : '';
+}
+
 /** What a loan item's state means for the student, in plain words. */
 function explain(it, fee) {
   const due = fmtDate(it.due_date);
   switch (it.item_state) {
     case 'Pending': return { stage: 1, tone: 'wait', title: 'Waiting for a teacher', text: `A teacher will look at your request soon${store.me && store.me.emails ? ', and we email you the answer' : ''}.${it.needs_parent ? '' : " You don't need to do anything yet."}` };
     case 'Approved': return { stage: 2, tone: 'go', title: it.needs_parent ? 'Approved! One more signature' : 'Approved! Go and collect it',
-      text: `${it.needs_parent ? 'When a parent or guardian has signed, collect it' : 'Collect it'} from the instrument store. The fee is ${money(fee)} per request.` };
+      text: `${it.needs_parent ? 'When a parent or guardian has signed, collect it' : 'Collect it'} from the instrument store. The fee is ${money(fee)} per request.`,
+      more: "Don't need it any more? Tell a teacher, so that somebody else can have it." };
+    case 'Closed': return { stage: 0, tone: 'no', title: 'Not collected', text: `It was kept for you, but nobody collected it, so others can have it now. ${it.fee_paid_rm ? 'You have paid already: talk to a teacher about the fee.' : 'There is nothing to pay.'}` };
     case 'Out': return { stage: 3, tone: 'have', title: 'You have this instrument', text: `Please bring it back by <b>${due}</b>.` };
     case 'Overdue': {
       const late = Math.max(1, daysBetween(it.due_date, todayMYT()));
@@ -240,30 +255,79 @@ function loanCard(items) {
       return `<div class="req-item tone-${e.tone}">
         <div class="req-inst"><span class="tile-icon">${sectionIcon(it.section_name)}</span><div><p class="req-code">${esc(it.instrument_code)}</p><p class="quiet">${esc(it.brand)}</p></div></div>
         <p class="req-state">${e.title}</p>
-        ${e.text ? `<p class="req-text">${e.text}</p>` : ''}
+        ${[e.text, e.more, meanwhile(it)].filter(Boolean).map((words) => `<p class="req-text">${words}</p>`).join('')}
         ${tracker(e.stage, e.tone, it)}
         ${['Approved', 'Out'].includes(it.item_state) ? `<button class="btn small cal-btn" type="button" data-action="calendar" data-loan="${esc(it.loan_id)}" data-code="${esc(it.instrument_code)}" data-due="${esc(it.due_date)}">${ICON.clock}Add return date to calendar</button>` : ''}
       </div>`;
     }).join('')}
     ${parent}
     ${first.fee_paid_rm ? `<p class="req-paid">${ICON.check}<span>Rental fee of ${money(first.fee_paid_rm)} paid${first.proof_status === 'Verified' ? '. Your receipt is on the slip.' : ''}</span></p>` : duitNowBox(first, fee)}
-    <div class="req-slip"><button class="btn small" type="button" data-action="slip" data-loan="${lid}">${ICON.print}See or print the slip</button></div>
+    ${withdrawal(first, items)}
+    <div class="req-slip"><button class="btn small" type="button" data-action="slip" data-loan="${lid}">${ICON.print}See or print the slip</button>
+      ${first.status === 'Pending' && Q.ask !== String(first.loan_id) ? `<button class="btn small" type="button" data-action="withdraw" data-loan="${lid}">Withdraw this request</button>` : ''}</div>
   </article>`;
+}
+
+const problemNote = () => `<div class="notice bad" id="req-problem" role="alert" tabindex="-1">${ICON.alert}<p>${esc(Q.problem.text)}</p></div>`;
+
+/** The question before a request is withdrawn, and what went wrong. */
+function withdrawal(first, items) {
+  const id = String(first.loan_id);
+  const problem = Q.problem && Q.problem.id === id ? problemNote() : '';
+  if (Q.ask !== id || first.status !== 'Pending') return problem;
+  const them = items.length > 1 ? 'them' : 'it';
+  return `<div class="notice req-ask" id="req-ask" role="group" aria-labelledby="req-ask-q" tabindex="-1">${ICON.alert}
+    <p id="req-ask-q"><b>Withdraw request ${esc(id)}?</b> No teacher answers it then, and it is deleted with its signatures. If you want ${them} after all, you send and sign a new request.</p>
+    <div class="req-ask-acts">
+      <button class="btn small primary" type="button" data-action="withdraw-yes" data-loan="${esc(id)}"${Q.busy ? ' disabled aria-busy="true"' : ''}>${Q.busy ? '<span class="spinner" aria-hidden="true"></span>Withdrawing…' : 'Withdraw it'}</button>
+      <button class="btn small ghost" type="button" data-action="withdraw-no"${Q.busy ? ' disabled' : ''}>Keep it</button>
+    </div></div>${problem}`;
+}
+
+async function withdraw(id) {
+  if (Q.busy) return;
+  Object.assign(Q, { busy: true, problem: null });
+  redraw();
+  const codes = store.requests.filter((r) => String(r.loan_id) === id).map((r) => r.instrument_code);
+  try {
+    const j = await call('me/withdraw', { loan_id: id });
+    // Our own 404: it is not there any more, because it was withdrawn a moment ago (in another tab, or the
+    // answer got lost). A 404 without `ok` comes from a database that does not know this route yet.
+    const ours = j.ok === false;
+    if (j.ok || (ours && j.httpStatus === 404)) {
+      Object.assign(Q, nothing(), { gone: { id, codes } });
+      store.requests = store.requests.filter((r) => String(r.loan_id) !== id);
+    } else {
+      Object.assign(Q, nothing(), { problem: { id, text: (ours && j.message) || 'The request could not be withdrawn. Ask an orchestra teacher to turn it down.' } });
+    }
+    loadData(true); // the answer of a teacher, or that the instrument is free for others again
+  } catch (err) {
+    Q.busy = false;
+    if (err.auth) return; // main.js shows Sign in
+    Q.problem = { id, text: "The school database didn't answer. Try again in a minute." };
+  }
+  redraw();
+  const el = Q.ask ? $('[data-action="withdraw-yes"]') : $(Q.gone ? '#req-gone' : '#req-problem'); // still asking: they can try again
+  if (el) el.focus();
 }
 
 function results() {
   // Upload problems belong to the answer they were about: a fresh load clears them.
   if (store.at !== S.seen) { S.seen = store.at; S.uploadMsg = {}; }
   const { open, past } = groupRequests(store.requests);
-  const busy = store.busy || S.uploading;
+  const busy = store.busy || S.uploading || Q.busy;
+  const { gone } = Q;
   // Straight after sending a request the list is still the old one: never say "none" while asking.
-  const asking = store.busy && !open.length;
+  const asking = store.busy && !open.length && !gone;
+  const answered = Q.problem && !open.some(([it]) => String(it.loan_id) === Q.problem.id); // its card is under "Earlier requests" now
   return `<section class="results" id="results" tabindex="-1" aria-labelledby="res-h">
     <div class="results-head">
-      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : asking ? 'Checking your requests' : past.length ? 'Nothing open' : 'No requests yet'}</h2>
+      <h2 class="section-title" id="res-h">${open.length ? 'Open now' : asking ? 'Checking your requests' : past.length || gone ? 'Nothing open' : 'No requests yet'}</h2>
       <button class="link-btn" type="button" id="refresh-status" data-action="refresh-status"${busy ? ' disabled' : ''}>${store.busy ? 'Checking…' : 'Refresh status'}</button>
     </div>
-    ${asking ? skeleton(1, 'tall') : !open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
+    ${gone ? `<div class="notice ok" id="req-gone" role="status" tabindex="-1">${ICON.check}<p><b>Request ${esc(gone.id)} for ${esc(listJoin(gone.codes))} is withdrawn.</b> You can send a new one whenever you like.</p><a class="btn small" href="#/borrow">Borrow something else</a></div>` : ''}
+    ${answered ? problemNote() : ''}
+    ${asking ? skeleton(1, 'tall') : !open.length && !past.length && !gone ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
     ${mailNote(open.length)}
@@ -284,10 +348,12 @@ export default {
     const id = signingFor();
     if (id) { S.thanks = null; openParent(id); return; }
     P.id = null;
+    if (!Q.busy) Object.assign(Q, nothing());
     if (store.m) loadData(); // show the latest status each visit
   },
   reset() {
     Object.assign(S, { uploading: null, uploadMsg: {}, seen: null, pic: {}, ref: {}, thanks: null });
+    Object.assign(Q, nothing());
     Object.assign(P, { id: null, slip: null, error: null, parent: unsigned(), sending: false, failed: null });
   },
   mount() { startPads(P); },
@@ -324,8 +390,11 @@ export default {
     return `${head}${dataNotice(store)}${store.m ? results() : ''}`;
   },
   async onAction(action, el) {
-    if (S.uploading) return;
+    if (S.uploading || Q.busy) return;
     signAction(action, el, P);
+    if (action === 'withdraw') { Object.assign(Q, nothing(), { ask: el.dataset.loan }); redraw(); $('#req-ask').focus(); return; }
+    if (action === 'withdraw-no') { const id = Q.ask; Object.assign(Q, nothing()); redraw(); $(`[data-action="withdraw"][data-loan="${id}"]`).focus(); return; }
+    if (action === 'withdraw-yes') return withdraw(el.dataset.loan);
     if (action === 'lang') { P.lang = el.dataset.lang; redraw(); $(`#view [data-lang="${P.lang}"]`).focus(); return; }
     if (action === 'parent-again') { openParent(P.id); redraw(); return; }
     if (action === 'refresh-status') { if (store.busy) return; await loadData(); const b = $('#refresh-status'); if (b) b.focus(); return; }

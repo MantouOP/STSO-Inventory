@@ -19,7 +19,7 @@ table.data { display: table; }
 .data tbody { display: table-row-group; }
 .data tr { display: table-row; break-inside: avoid; }
 .data thead { display: table-header-group; }
-.data td, .data td:first-child { display: table-cell; }
+.data td, .data td:first-child, .data td:empty { display: table-cell; }
 .data td::before { display: none; }
 .data th, .data td { padding: 4px 6px; font-size: 9pt; }
 .pill { border: 1px solid #000; padding: 0 6px; font-size: 9pt; }

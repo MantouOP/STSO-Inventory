@@ -23,6 +23,21 @@ BEGIN
             DBMS_OUTPUT.PUT_LINE('FAIL  ' || r.job || ' answers ' || DBMS_LOB.SUBSTR(v, 1000, 1));
         END IF;
     END LOOP;
+    -- This one belongs to the list itself, so it is there without any of them.
+    apex_application.g_x01 := 'uncollected';
+    apex_application.g_x02 := '999999';
+    apex_json.initialize_clob_output;
+    stso_todo.ajax;
+    v := apex_json.get_clob_output;
+    apex_json.free_output;
+    apex_application.g_x02 := NULL;
+    v_n := v_n + 1;
+    IF v = '{"ok":false,"message":"That request is not there any more. The list has been refreshed."}' THEN
+        v_ok := v_ok + 1;
+        DBMS_OUTPUT.PUT_LINE('PASS  uncollected is there');
+    ELSE
+        DBMS_OUTPUT.PUT_LINE('FAIL  uncollected answers ' || DBMS_LOB.SUBSTR(v, 1000, 1));
+    END IF;
     DBMS_OUTPUT.PUT_LINE(CHR(10) || 'Result: ' || v_ok || ' passed, ' || (v_n - v_ok) || ' failed');
 END;
 /

@@ -68,9 +68,9 @@ describe('student website in demo mode', () => {
   }
 
   /** From an empty borrowing form to its last step. Gives the instrument's code. */
-  async function toSign(page) {
+  async function toSign(page, want) {
     await page.goto(`${base}/?demo#/borrow`);
-    await page.click('.pick[data-action="pick"]');
+    await page.click(want ? `.pick[data-code="${want}"]` : '.pick[data-action="pick"]');
     const code = await page.getAttribute('.pick.on', 'data-code');
     await page.click('.wizard-nav button[type="submit"]');
     await page.click('.month[data-action="due"]');
@@ -105,6 +105,22 @@ describe('student website in demo mode', () => {
     await sign(page);
     await page.check('#sign-agree');
     await page.check(`#parent-when-${parent}`);
+  }
+
+  /** Fills in the whole form and sends it. Gives the instrument's code. */
+  async function ask(page, want) {
+    const code = await toSign(page, want);
+    await signFor(page, 'adult');
+    await page.click('.wizard-nav button[type="submit"]');
+    await page.waitForSelector('#sent-h');
+    return code;
+  }
+
+  async function withdraw(page) {
+    await myRequests(page);
+    await page.click('[data-action="withdraw"]');
+    await page.click('[data-action="withdraw-yes"]');
+    await page.waitForSelector('#req-gone');
   }
 
   const clean = (page) => {
@@ -312,7 +328,7 @@ describe('student website in demo mode', () => {
     if (!page) return;
     await signInAs(page, 0);
     const states = await myRequests(page);
-    assert.deepEqual(states, ['Please return it now', 'Returned. Thank you!']);
+    assert.deepEqual(states, ['Please return it now', 'Not collected', 'Returned. Thank you!']);
     assert.match(await page.textContent('.duitnow-sum'), /Pay RM\s?10/);
     assert.equal(await page.locator('#top-nav a[data-route="committee"]').count(), 0, 'no Committee link for an ordinary member');
     await page.goto(`${base}/?demo#/committee`);
@@ -714,6 +730,198 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
+  it('a request sent by mistake can be withdrawn, and the next one sent at once', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    const focus = () => page.evaluate(() => document.activeElement.id || document.activeElement.dataset.action);
+    await signInAs(page, 0);
+    const code = await ask(page);
+    await page.goto(`${base}/?demo#/instruments`);
+    await page.goto(`${base}/?demo#/borrow`); // no second one while the first waits
+    await page.waitForSelector('.has-waiting');
+    assert.match(await page.textContent('.has-waiting'), new RegExp(`Your request \\d+ for ${code} is still waiting for a teacher\\..*Withdraw it in My Request`, 's'));
+    assert.equal(await page.locator('.pick').count(), 0);
+    await page.click('.has-waiting a:text-is("Open my request")');
+
+    await page.click('[data-action="withdraw"]');
+    assert.equal(await focus(), 'req-ask', 'the question is read out');
+    assert.match(await page.textContent('#req-ask'), /Withdraw request \d+\?.*you send and sign a new request\./s);
+    await page.click('text=Keep it');
+    assert.equal(await page.locator('#req-ask').count(), 0);
+    assert.equal(await focus(), 'withdraw', 'back where they were');
+    for (const key of ['Enter', 'Tab', 'Enter']) await page.keyboard.press(key); // the button, then Withdraw it
+    await page.waitForSelector('#req-gone');
+    assert.equal(await focus(), 'req-gone');
+    assert.match(await page.textContent('#req-gone'), new RegExp(`Request \\d+ for ${code} is withdrawn\\.`));
+    await page.waitForSelector('#refresh-status:not([disabled])'); // the new list is in
+    assert.deepEqual(await page.locator('.req-state').allTextContents(), ['Please return it now', 'Not collected', 'Returned. Thank you!']);
+    assert.equal(await page.locator('#req-gone').count(), 1);
+
+    await page.click('#req-gone a:text-is("Borrow something else")');
+    await page.waitForSelector(`.pick[data-code="${code}"]`);
+    await ask(page);
+    await myRequests(page);
+    await page.waitForSelector('.req-state:has-text("Waiting for a teacher")');
+    assert.equal(await page.locator('#req-gone').count(), 0, 'said once');
+    clean(page);
+  });
+
+  for (const [status, words, where] of [
+    ['Approved', /^A teacher has already approved request \d+\. If you do not need it any more, tell an orchestra teacher\.$/, '.req-card:has-text("Approved! Go and collect it") #req-problem'],
+    ['Rejected', /^A teacher has already turned down request \d+, so there is nothing to withdraw\.$/, '.results > #req-problem'],
+  ]) {
+    it(`a teacher who answers first wins, and the student reads the answer: ${status}`, async (t) => {
+      const page = await open(t);
+      if (!page) return;
+      await signInAs(page, 0);
+      await ask(page);
+      await myRequests(page);
+      await page.click('[data-action="withdraw"]');
+      await page.waitForSelector('#refresh-status:not([disabled])');
+      await page.evaluate((s) => { // the teacher, meanwhile
+        const db = JSON.parse(localStorage.getItem('stso-demo'));
+        const l = db.loans.find((x) => x.status === 'Pending' && x.member.startsWith('Muhammad Haziq'));
+        Object.assign(l, { status: s, by: 'Tan Mei Ling', decided: l.request });
+        localStorage.setItem('stso-demo', JSON.stringify(db));
+      }, status);
+      await page.click('[data-action="withdraw-yes"]');
+      await page.waitForSelector(where);
+      assert.match(await page.textContent('#req-problem p'), words);
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'req-problem');
+      assert.equal(await page.isVisible('#req-problem'), true);
+      assert.equal(await page.locator('[data-action^="withdraw"]').count(), 0, 'nothing left to press');
+      clean(page);
+    });
+  }
+
+  it('students see how many others want an instrument, only the committee sees who', async (t) => {
+    const page = await open(t, { width: 1280 });
+    if (!page) return;
+    await signInAs(page, 0);
+    const noNames = async () => assert.doesNotMatch(await page.textContent('#view'), /Hafiz|Lee Kai Wen|Lim Jia Hui|Low Pei Shan/);
+    await page.goto(`${base}/?demo#/instruments/Trumpet`);
+    await page.waitForSelector('.inst-card:has-text("Trumpet-2"):has-text("2 students have asked for it")');
+    assert.equal(await page.locator('#view :text("asked for it")').count(), 1);
+    await noNames();
+    await page.goto(`${base}/?demo#/i/Trumpet-2`);
+    await page.waitForSelector('text=2 students have asked for it. A teacher decides who gets it.');
+    await noNames();
+    await page.goto(`${base}/?demo#/borrow`);
+    await page.waitForSelector('.pick');
+    assert.deepEqual(await page.locator('.pick:has(.pick-asked)').evaluateAll((all) => all.map((p) => `${p.dataset.code}: ${p.querySelector('.pick-asked').textContent}`)),
+      ['Trumpet-2: 2 students have asked for it', 'Violin-4: 1 student has asked for it']);
+    await page.click('.pick[data-code="Violin-4"]');
+    assert.match(await page.textContent('.picked'), /Chosen: Violin-4\. Somebody else asked for Violin-4 before you\. A teacher decides who gets it\./);
+    await page.click('.pick[data-code="Violin-4"]');
+    await noNames();
+    await ask(page, 'Trumpet-2');
+    await myRequests(page);
+    await page.waitForSelector('.req-text:text-is("2 other students asked for it too. A teacher decides who gets it.")');
+    await noNames();
+    await page.goto(`${base}/?demo#/i/Trumpet-2`);
+    await page.waitForSelector('text=You have asked for it. A teacher has not answered yet.');
+    await page.waitForSelector('text=2 students have asked for it too.');
+    await page.click('.one a:text-is("Open my request")');
+    await page.waitForSelector('.req-card');
+
+    await page.click('#display-btn');
+    await page.click('#sign-out');
+    await page.waitForSelector('#login-h');
+    await signInAs(page, 1);
+    await page.goto(`${base}/?demo#/committee/requests`);
+    await page.waitForSelector('tbody tr');
+    const rows = await page.locator('tbody tr:has-text("others asked for it too")').allTextContents();
+    assert.deepEqual(rows.map((r) => /Hafiz|Lee Kai Wen|Haziq/.exec(r)[0]).sort(), ['Hafiz', 'Haziq', 'Lee Kai Wen']);
+    await page.goto(`${base}/?demo#/i/Violin-4`); // the only one who asked for it is this student
+    await page.waitForSelector('text=You have asked for it. A teacher has not answered yet.');
+    assert.equal(await page.locator('#view :text("has asked for it")').count(), 0);
+    clean(page);
+  });
+
+  it('while a request waits, the student reads that the instrument went to somebody else', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await signInAs(page, 0);
+    await ask(page, 'Violin-4');
+    await page.click('[data-demo="step"]'); // approved
+    await myRequests(page);
+    await page.waitForSelector('.req-state:has-text("Approved")');
+    assert.match(await page.textContent('.req-card:first-of-type'), /Don't need it any more\? Tell a teacher, so that somebody else can have it\./);
+    await page.click('#display-btn');
+    await page.click('#sign-out');
+    await page.waitForSelector('#login-h');
+    await signInAs(page, 1);
+    await myRequests(page);
+    await page.waitForSelector('.req-text:has-text("Violin-4 is not free any more. Withdraw this request to ask for another one.")');
+    await page.click('[data-demo="step"]');
+    await page.waitForSelector('.req-state:has-text("Not approved this time")', { state: 'attached' });
+    assert.match(await page.textContent('.past'), /The teacher wrote: “Violin-4 went to somebody else who asked for it\.”/);
+    clean(page);
+  });
+
+  it('an instrument that was approved and never collected costs nothing', async (t) => {
+    const page = await open(t, { width: 1280 });
+    if (!page) return;
+    await signInAs(page, 0);
+    await myRequests(page);
+    await page.click('.past summary');
+    const card = page.locator('.past .req-card:has-text("Not collected")');
+    assert.match(await card.textContent(), /Clarinet-2.*Not collected.*nobody collected it, so others can have it now\. There is nothing to pay\./s);
+    assert.equal(await card.locator('.duitnow-box, .req-paid, .tracker, .cal-btn').count(), 0);
+    await card.locator('[data-action="slip"]').click();
+    await page.waitForSelector('.paper-view .is-main:visible');
+    const slip = await page.textContent('.paper-view .paper-pages');
+    assert.match(slip, /tidak perlu dibayar.*nothing to pay/s);
+    assert.match(slip, /Tidak diambil.*not collected/s);
+    assert.doesNotMatch(await page.textContent('.paper-view'), /sign it, and give it to a teacher/, 'it is over');
+    await page.keyboard.press('Escape');
+    await page.click('#display-btn');
+    await page.click('#sign-out');
+    await page.waitForSelector('#login-h');
+    await signInAs(page, 1);
+    for (const list of ['requests', 'register']) {
+      await page.goto(`${base}/?demo#/committee/${list}`);
+      await page.waitForSelector('tbody tr');
+      await page.click('.chip:text-is("Not collected")');
+      const rows = await page.locator('tbody tr').allTextContents();
+      assert.equal(rows.length, 1, list);
+      assert.match(rows[0], /Muhammad Haziq.*Clarinet-2.*Not collected/s);
+    }
+    clean(page);
+  });
+
+  it('on a phone, everything in the committee\'s lists stands beside its label', async (t) => {
+    const page = await open(t, { width: 390 });
+    if (!page) return;
+    await signInAs(page, 1);
+    for (const list of ['requests', 'onloan', 'register', 'instruments']) {
+      await page.goto(`${base}/?demo#/committee/${list}`);
+      await page.waitForSelector(`.tab-btn[data-tab="${list}"][aria-pressed="true"]`);
+      await page.waitForSelector('tbody tr');
+      const { seen, under } = await page.evaluate(() => { // in one go, because the page draws itself again when the list arrives
+        const out = { seen: 0, under: [] };
+        document.querySelectorAll('.data tbody td').forEach((td) => {
+          const from = td.getBoundingClientRect().left + parseFloat(getComputedStyle(td).gridTemplateColumns);
+          const words = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+          while (words.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(words.currentNode);
+            if (!words.currentNode.data.trim()) continue;
+            if (range.getBoundingClientRect().left > from) out.seen += 1; else out.under.push(`${td.dataset.label}: ${words.currentNode.data}`);
+          }
+        });
+        return out;
+      });
+      assert.deepEqual(under.slice(0, 5), [], list);
+      assert.ok(seen > 50, `${list}: ${seen}`);
+    }
+    // A narrow sheet of paper follows the phone's rules too: there an empty cell has to keep its column.
+    await page.emulateMedia({ media: 'print' });
+    assert.deepEqual(await page.evaluate(() => ['.data tbody td', '.data tbody td:empty'].map((which) => [...new Set([...document.querySelectorAll(which)].map((td) => getComputedStyle(td).display))])),
+      [['table-cell'], ['table-cell']]);
+    clean(page);
+  });
+
   it('progress bars keep their steps in one row, also on a narrow phone', async (t) => {
     const page = await open(t, { width: 320 });
     if (!page) return;
@@ -761,6 +969,7 @@ describe('student website in demo mode', () => {
     await page.selectOption('#lb-way', 'sheet');
     await page.waitForSelector('.sheets');
     await fits('labels on A4 sheets');
+    await withdraw(page); // one request at a time
     await toSign(page);
     await fits('signing for a loan');
     clean(page);
@@ -781,11 +990,11 @@ describe('student website in demo mode', () => {
     if (!page) return;
     await signInAs(page, 0);
     await page.click('[data-demo="step"]'); // returns the overdue trumpet
-    assert.deepEqual(await myRequests(page), ['Returned. Thank you!', 'Returned. Thank you!']);
+    assert.deepEqual(await myRequests(page), ['Returned. Thank you!', 'Not collected', 'Returned. Thank you!']);
     await page.click('[data-demo="reset"]');
     await page.waitForSelector('#login-h');
     await signInAs(page, 0);
-    assert.deepEqual(await myRequests(page), ['Please return it now', 'Returned. Thank you!']);
+    assert.deepEqual(await myRequests(page), ['Please return it now', 'Not collected', 'Returned. Thank you!']);
     clean(page);
   });
 
@@ -802,7 +1011,10 @@ describe('student website in demo mode', () => {
       }],
       ['instruments', 0, '#/instruments'],
       ['borrow', 0, '#/borrow'],
-      ['my request', 0, '#/my-request'],
+      ['my request', 0, '#/my-request', (page) => page.click('.past summary')],
+      ['the question before withdrawing', 1, '#/my-request', (page) => page.click('[data-action="withdraw"]')],
+      ['a request that is withdrawn', 1, '#/my-request', (page) => withdraw(page)],
+      ['borrow while a request waits', 1, '#/borrow', (page) => page.waitForSelector('.has-waiting')],
       ['committee', 1, '#/committee'],
       ['case labels', 1, '#/committee/labels'],
       ['one instrument', 1, '#/i/Violin-7'],

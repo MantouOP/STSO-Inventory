@@ -80,12 +80,14 @@ function past() {
     if (l.decided && l.status !== 'Rejected') lines.push([`${l.decided} 10:05`, 'job', l.signed ? 'sign_approve' : 'approve', { ...about, who: l.by }]);
     if (l.borrow) lines.push([`${l.borrow} 10:20`, 'job', 'handover', { ...about, codes: l.code }]);
     if (l.ret) lines.push([`${l.ret} 13:40`, 'job', 'return', { ...about, codes: l.code, who: l.returned_to }]);
+    if (l.status === 'Closed' && !l.borrow) lines.push([ago(4, '12:25'), 'job', 'uncollected', { ...about, codes: l.code }]);
   }
   lines.push([ago(12, '09:01'), 'sign', 'in_start'], [ago(12, '09:02'), 'sign', 'codes_new'], [ago(12, '09:02'), 'sign', 'in_code', { detail: 'Firefox on Windows' }],
     [ago(9, '16:40'), 'sign', 'in_code', { detail: 'Chrome on Android' }], [ago(8, '08:55'), 'sign', 'give_start', { detail: TEACHERS[2] }],
     [ago(7, '12:10'), 'sign', 'app_set', { who: TEACHERS[2] }], [ago(3, '11:12'), 'record', 'row_change', { detail: 'member 6: class_name, phone_no', person: 'Koh Jun Wei' }],
     [ago(2, '21:47'), 'sign', 'locked', { who: TEACHERS[2] }], [ago(2, '13:05'), 'sign', 'in_device', { who: TEACHERS[2], detail: 'Chrome on Windows' }],
-    [ago(1, '08:15'), 'sign', 'in_device', { detail: 'Firefox on Windows' }], [ago(1, '15:30'), 'sign', 'student_locked', { who: null, person: 'Koh Jun Wei' }]);
+    [ago(1, '08:15'), 'sign', 'in_device', { detail: 'Firefox on Windows' }], [ago(1, '15:30'), 'sign', 'student_locked', { who: null, person: 'Koh Jun Wei' }],
+    [ago(1, '17:52'), 'job', 'withdraw', { who: null, person: 'Wong Jia Le', loan_id: 40, codes: 'Flute-3,Violin-9' }]);
   lines.filter(([at]) => at < stamp()).sort((a, b) => (a[0] < b[0] ? -1 : 1)).forEach((l) => line(...l));
 }
 
@@ -163,9 +165,10 @@ const READS = /^(todo_summary|proof_(list|image)|login_list|sign_(list|view|find
 /** Writes a job in the log when it changed something. about: the student of a login job. */
 export function noted(d, answer, about) {
   if (!answer?.ok || READS.test(d.x01) || d.x01.startsWith('guard_')) return;
-  const loan = /^(approve|reject|handover|paid|return|sign_approve|proof_verify|proof_reject)$/.test(d.x01) && Number(d.x02);
+  const loan = /^(approve|reject|handover|uncollected|paid|return|sign_approve|proof_verify|proof_reject)$/.test(d.x01) && Number(d.x02);
   line(stamp(), 'job', d.x01, { ...(loan ? { loan_id: loan, person: LOANS.find((l) => l.loan === loan)?.name } : {}), ...(about ? { person: about } : {}),
     ...(/^(handover|return|store_damage|store_fixed|club_lend|asset_note)$/.test(d.x01) && d.x03 ? { codes: d.x03 } : {}),
+    ...(d.x01 === 'uncollected' ? { codes: answer.message.replace(/ (is|are) no longer.*/, '').replace(' and ', ',') } : {}), // the page does not send them
     ...(/^club_/.test(d.x01) && Number(d.x02) ? { detail: `club loan ${d.x02}` } : {}) });
 }
 

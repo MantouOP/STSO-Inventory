@@ -68,7 +68,7 @@ BEGIN
     apex_application.g_flow_step_id := 1;
     stub_session.sign_in(gt.mei, '2001');
     FOR r IN (SELECT COLUMN_VALUE AS job
-                FROM sys.odcivarchar2list('todo_summary', 'approve', 'reject', 'handover', 'paid', 'return',
+                FROM sys.odcivarchar2list('todo_summary', 'approve', 'reject', 'handover', 'uncollected', 'paid', 'return',
                                          'proof_list', 'proof_image', 'proof_verify', 'proof_reject',
                                          'login_list', 'login_create', 'login_reset', 'login_email', 'login_unlock', 'login_off',
                                          'sign_list', 'sign_view', 'sign_approve', 'sign_find',
@@ -85,7 +85,7 @@ BEGIN
             zt.yes(r.job || ' is refused', FALSE);
         END IF;
     END LOOP;
-    zt.same('every button is refused', v_n, 49);
+    zt.same('every button is refused', v_n, 50);
     v_html := stso_todo.render;
     zt.yes('the list has nothing in it', DBMS_LOB.GETLENGTH(v_html) < 250 AND INSTR(v_html, 'data-guard="start"') > 0);
     FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('guard_me', 'guard_people', 'guard_log', 'guard_errors', 'guard_codes', 'guard_app_new', 'guard_app_ok',
@@ -244,8 +244,10 @@ END;
 DECLARE
     v_loan NUMBER;
     v_code VARCHAR2(20);
+    v_more VARCHAR2(20);
     v_due  DATE := LAST_DAY(ADD_MONTHS(TRUNC(stso_auth.now_myt), 2));
     v_n    PLS_INTEGER;
+    v_msg  VARCHAR2(400);
 BEGIN
     zt.part('The buttons, and what the activity log says');
     SELECT MIN(i.instrument_code) INTO v_code
@@ -287,6 +289,34 @@ BEGIN
     zt.ajax('asset_note', NULL, v_code, 'STSO', NULL, '2020');
     zt.same('who paid', zt.val('$.ok') || ': ' || gt.logged, 'true: asset_note Tan Mei Ling ' || v_code);
 
+    SELECT MIN(i.instrument_code) INTO v_more
+      FROM instrument i
+     WHERE i.condition_grade = 'Good' AND i.instrument_code <> v_code AND i.section_id NOT IN (SELECT section_id FROM school_only_section)
+       AND NOT EXISTS (SELECT 1 FROM loan_item li JOIN loan l ON l.loan_id = li.loan_id
+                        WHERE li.instrument_code = i.instrument_code AND li.return_date IS NULL AND l.status IN ('Pending', 'Approved'));
+    INSERT INTO loan (member_id, due_date) VALUES (5, v_due) RETURNING loan_id INTO v_loan;
+    INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_loan, v_code);
+    INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_loan, v_more);
+    COMMIT;
+    zt.ajax('approve', v_loan);
+    gt.mark;
+    zt.ajax('uncollected', v_loan);
+    zt.same('not collected: the page does not send which ones, and the log has them', zt.val('$.ok') || ': ' || gt.logged,
+            'true: uncollected Tan Mei Ling loan ' || v_loan || ' ' || LEAST(v_code, v_more) || ',' || GREATEST(v_code, v_more));
+    gt.mark;
+    zt.ajax('uncollected', v_loan);
+    zt.same('the second time leaves no line', zt.val('$.ok') || ': ' || gt.logged, 'false: ');
+
+    INSERT INTO loan (member_id, due_date) VALUES (8, v_due) RETURNING loan_id INTO v_loan;
+    INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_loan, v_code);
+    COMMIT;
+    stub_session.sign_out;
+    gt.mark;
+    stso_auth.withdraw_request(8, v_loan, v_n, v_msg);
+    zt.same('a student withdraws on the website: which student, and no teacher', v_n || ': ' || gt.logged, '200: withdraw  loan ' || v_loan || ' member 8 ' || v_code);
+    COMMIT;
+    stub_session.sign_in(gt.mei, '2001');
+
     zt.part('The record pages of the app');
     gt.mark;
     UPDATE member SET class_name = '5 Amanah', phone_no = '012-3999999' WHERE member_id = 9;
@@ -327,7 +357,7 @@ BEGIN
     zt.part('Reading the logs');
     zt.ajax('guard_log');
     zt.show('guard_log');
-    zt.same('the newest line first, with the student of that number', zt.val('$.items[0].what') || ', ' || zt.val('$.items[*]?(@.what == "login_create").person'), 'asset_note, Yap Jun Hao');
+    zt.same('the newest line first, with the student of that number', zt.val('$.items[0].what') || ', ' || zt.val('$.items[*]?(@.what == "login_create").person'), 'withdraw, Yap Jun Hao');
     v_n := zt.val('$.items[4].id');
     zt.ajax('guard_log', v_n);
     zt.yes('older ones', zt.val('$.items[0].id') < v_n);
