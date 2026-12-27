@@ -36,7 +36,7 @@ The emails are in English, like the student website. Other clubs get none: STSO 
 
 ## Putting it live
 
-Everything of [Putting the new version live](../README.md#putting-the-new-version-live) comes first: the emails lead to the new website, and the pictures are there.
+Steps 1 to 5 of [Putting the new version live](../README.md#putting-the-new-version-live) come first: the emails lead to the new website, and the pictures are there.
 
 1. SQL Workshop > SQL Scripts: run `sql/26_emails.sql`. Its last lines say whether this database lets it have a job of its own.
    - `OK: emails that wait go out every hour`: reminders go out also on a day when nobody opens the app.
