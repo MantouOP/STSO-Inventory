@@ -93,7 +93,7 @@ In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inven
 
 **Teachers must issue the first logins.** Nobody can use the student website without one. Before the first student signs a loan, a teacher reads the loan agreement (the last step of **Borrow** in the [demo](#try-it-without-oracle-demo-mode)): once somebody has signed, its words can only change as a new version. Then open **Student logins**, type each member's MOE email, press **Create logins for all filled rows**, print the slips and give each student only their own. A temporary password works for seven days. See [Sign in](#sign-in).
 
-**Built and tested, not live yet:** club loans, the instrument record, the teachers' second sign-in step with the activity log, emails to students, the privacy notices, and the official website. [Putting the new version live](#putting-the-new-version-live) has the steps in order.
+**Built and tested, not live yet:** club loans, the instrument record, the teachers' second sign-in step with the activity log, emails to students, adding students and instruments from an Excel list, taking the made-up people out, the privacy notices, and the official website. [Putting the new version live](#putting-the-new-version-live) has the steps in order.
 
 The table at the top of [DEVLOG.md](DEVLOG.md#current-deployment--sync-status) says for each part what is where.
 
@@ -211,7 +211,10 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/25_security_check.sql` | Looks at the live database and the app's settings, and says what is not safe yet. Changes nothing | Report |
 | `sql/26_emails.sql` | Emails to students about their loans and their login: `mail_setting`, `mail_out`, package `stso_mail` with every email in it, two triggers and an hourly job. Off until a teacher switches it on. Optional, outside the 8-table design | SQL / PL/SQL |
 | `sql/27_email_tests.sql` | 53 tests for `26`. Optional, run after `26` on sample data | Testing |
-| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `requests.test.mjs` (withdrawn, wanted by others, never collected), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`, and that the privacy notice tells the truth), `security.test.mjs` (the browser rules of both websites, code that slips into a page, pinned GitHub actions, no secret in the repository), `sign.test.mjs` (the signature pad and the words of the agreement), `slip.test.mjs` (the printed slips: two A4 pages, more with a payment receipt or many instruments, and readable), `clubs.test.mjs` (Club loans: the practice database refuses with the words of `sql/18`), `assets.test.mjs` (the instrument record: its sums, its pages and its Excel file), `buttons.test.mjs` (presses every kind of button in both apps; none may do nothing), `scan.test.mjs` (the scanner's QR reader, on simulated photos), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `find-remind.test.mjs` (the return date for a phone's calendar, with its two reminders), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data), `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a practice copy of APEX page 1) and `e2e-sign-in.test.mjs` (the teachers' second sign-in step, Teachers' sign-in and Activity) | Testing |
+| `sql/28_real_lists.sql` | Students and instruments from a list that a teacher pastes: package `stso_lists`. The IC number and the phone number of a member become optional. Optional, outside the 8-table design | SQL / PL/SQL |
+| `sql/29_real_lists_tests.sql` | 45 tests for `28`. Optional, run after `28` on sample data | Testing |
+| `sql/30_remove_samples.sql` | Takes the made-up people, their loans and, if wanted, the made-up instruments out of the database, and nothing else. Changes nothing until its first switch says TRUE. See [docs/REAL_LISTS.md](docs/REAL_LISTS.md#putting-it-live) | SQL / PL/SQL |
+| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `requests.test.mjs` (withdrawn, wanted by others, never collected), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`, and that the privacy notice tells the truth), `security.test.mjs` (the browser rules of both websites, code that slips into a page, pinned GitHub actions, no secret in the repository), `sign.test.mjs` (the signature pad and the words of the agreement), `slip.test.mjs` (the printed slips: two A4 pages, more with a payment receipt or many instruments, and readable), `clubs.test.mjs` (Club loans: the practice database refuses with the words of `sql/18`), `assets.test.mjs` (the instrument record: its sums, its pages and its Excel file), `buttons.test.mjs` (presses every kind of button in both apps; none may do nothing), `scan.test.mjs` (the scanner's QR reader, on simulated photos), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `find-remind.test.mjs` (the return date for a phone's calendar, with its two reminders), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data), `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a practice copy of APEX page 1), `e2e-sign-in.test.mjs` (the teachers' second sign-in step, Teachers' sign-in and Activity), `emails.test.mjs` and `e2e-emails.test.mjs` (every email, and the Emails screen), and `lists.test.mjs` and `e2e-lists.test.mjs` (how a list from Excel is read, and the screen Add a list) | Testing |
 | `tests/oracle/` | `run.sh` builds the whole database on a real, throw-away Oracle and runs every SQL test. It presses every button, sends every form, follows every email from the click to the mail server (`mail_tests.sql`), and plays the attacker on every route and every teacher job (`attack_tests.sql`). APEX, ORDS and the mail server are stand-ins (`stubs.sql`) | Testing |
 | `.github/workflows/tests.yml` | Runs every test on GitHub for each push and pull request (free) | Testing |
 | `.github/workflows/oracle.yml` | Runs `tests/oracle/run.sh` on GitHub whenever the SQL changes (free, no password needed, cannot reach the live database) | Testing |
@@ -228,6 +231,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `apex/stso-files.js` | Writes the Excel file in the browser. The same file as `web/js/files.js`, copied the same way | |
 | `apex/stso-guard.js` | The window for the second sign-in step, **Teachers' sign-in** and **Activity**. Loaded only when it is needed. See [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md) | |
 | `apex/stso-mail.js` | **Emails**: what students get and when, each email as it arrives, a test, and what went out. Loaded only when somebody opens it. See [docs/EMAILS.md](docs/EMAILS.md) | |
+| `apex/stso-lists.js` | **Add a list**: many students or instruments at once, pasted from Excel. Loaded only when somebody opens it. See [docs/REAL_LISTS.md](docs/REAL_LISTS.md) | |
 | `apex/stso-qr.js` | Draws the square that connects a phone. The same file as `web/js/qr.js`, copied the same way | |
 | `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
@@ -247,6 +251,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `docs/CLUB_LOANS.md` | What stays at school, how loans to other clubs work, and their contract with the database | Docs |
 | `docs/INSTRUMENT_RECORD.md` | What the instrument record counts, its two papers, and its contract with the database | Docs |
 | `docs/EMAILS.md` | Emails to students: which ones, how to try them and put them live, the rules, how to change the words, and their contract with the database | Docs |
+| `docs/REAL_LISTS.md` | How the school's own lists come in and the made-up people go: the steps, how a list is read, the rules, and their contract with the database | Docs |
 | `docs/research/` | Research on production loan systems (CutTime, Cheqroom, Shelf, Snipe-IT, Koha and others) and a prioritised roadmap for STSO. Start with [`docs/research/README.md`](docs/research/README.md) | Docs |
 
 ## How to run
@@ -337,7 +342,7 @@ bash tests/oracle/run.sh
 
 - [08_roles_dba_only.sql](sql/08_roles_dba_only.sql) creates teacher and committee roles. It requires DBA privileges on Oracle XE. Skip it in APEX and FreeSQL.
 - [09_rest_api.sql](sql/09_rest_api.sql) requires a REST-enabled schema with the tables, triggers and views from scripts `01` through `03`. Run it separately after the sample build to install the API. Its tables are made only if they are missing, so running it again loses nothing.
-- The scripts from `10_teacher_todo.sql` on build on each other in the order of their numbers. None of `08` to `27` is part of `run_all.sql`. On a **test schema** with the sample data, each one that adds something has a script with its tests:
+- The scripts from `10_teacher_todo.sql` on build on each other in the order of their numbers. None of `08` to `30` is part of `run_all.sql`. On a **test schema** with the sample data, each one that adds something has a script with its tests:
 
   | Run | then the tests | which end with |
   |---|---|---|
@@ -348,6 +353,7 @@ bash tests/oracle/run.sh
   | `20` | `21` | `Result: 18 passed, 0 failed` |
   | `22` | `23` | `Result: 82 passed, 0 failed` |
   | `26` | `27` | `Result: 53 passed, 0 failed` |
+  | `28` | `29` | `Result: 45 passed, 0 failed` |
 
   GitHub does all of this by itself on every change (**Database tests**). Never run the test scripts on the live database.
 
@@ -398,16 +404,17 @@ These steps start from release `208b8b6`, which is live. Do them in order. The s
 **Before step 2, a teacher reads** the conditions for club loans (`C1` in [18_club_loans.sql](sql/18_club_loans.sql)) and the privacy notice (`#/privacy`). Once a club has signed, its conditions can only change as a new version.
 
 1. **Keep a copy.** In App Builder, export application 166554. In SQL Workshop > Utilities > Data Workshop, unload the tables. Keep both where only the people in charge can open them, never in this repository.
-2. **Database.** In SQL Workshop > SQL Scripts, run these in this order: `09_rest_api.sql`, `10_teacher_todo.sql`, `12_payment_proofs.sql`, `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql`, `18_club_loans.sql`, `20_instrument_record.sql`. All but `18` and `20` ran before, in an older version.
+2. **Database.** In SQL Workshop > SQL Scripts, run these in this order: `09_rest_api.sql`, `10_teacher_todo.sql`, `12_payment_proofs.sql`, `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql`, `18_club_loans.sql`, `20_instrument_record.sql`, `28_real_lists.sql`. All but `18`, `20` and `28` ran before, in an older version.
    - `13` measures this database and says how long a password hash takes. Nothing has to be tuned by hand.
    - The error `-20309` or `-20409` means that a package did not compile. The website's routes are then as they were before.
    - Until step 3 is done, the teachers' app does not show the store value and the fees collected.
 3. **Teachers' app.** Upload every file of the list [above](#how-the-teachers-app-is-put-together), and save `stso.css` once in the editor. Look at the four lists, **All Records** and the stock report, in Light and in Dark.
-4. **Second sign-in step.** Follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): `22_teacher_sign_in.sql`, a start code for every teacher, and the authorization scheme. Choose a moment when no teacher is working. Then make the settings under [Keeping it safe](#keeping-it-safe).
+4. **Second sign-in step.** Follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): every real teacher on the Teachers page, `22_teacher_sign_in.sql`, a start code for each of them, and the authorization scheme. Choose a moment when no teacher is working. Then make the settings under [Keeping it safe](#keeping-it-safe).
 5. **Website.** Deploy `web/` to Vercel.
 6. **Emails.** Follow [docs/EMAILS.md](docs/EMAILS.md#putting-it-live): `26_emails.sql`, a test to yourself, a test to a school mailbox, then switch them on. This step can wait: everything else works without it.
-7. **Check.** Run `25_security_check.sql` and look at every line that says LOOK. The routes of the first website are still open: that is step 8.
-8. **Close the old routes** as soon as the first students have signed in. Run `24_close_old_routes.sql`, then `25` again. The website has not used those routes since 27 December, and the teachers' app does not need them after step 3. `24` refuses while nobody has signed in. If the website has a new address by then, add it to `c_websites` in `24` first.
+7. **Real students and instruments.** Follow [docs/REAL_LISTS.md](docs/REAL_LISTS.md#putting-it-live): `30_remove_samples.sql` first as a list and then with its switch, and the school's lists under **All Records > Add a list**. Real students who were added by hand before stay, with their logins and loans.
+8. **Check.** Run `25_security_check.sql` and look at every line that says LOOK. The routes of the first website are still open: that is step 9.
+9. **Close the old routes** as soon as the first students have signed in. Run `24_close_old_routes.sql`, then `25` again. The website has not used those routes since 27 December, and the teachers' app does not need them after step 3. `24` refuses while nobody has signed in. If the website has a new address by then, add it to `c_websites` in `24` first.
 
 ## Keeping it safe
 
@@ -514,7 +521,7 @@ With the optional `18_club_loans.sql` there are two more: -20601 (the instrument
 
 ## Sample data
 
-All names, IC numbers, phone numbers and e-mails in `04_sample_data.sql` are made up. The dates follow the 2026 school year. Results that depend on today's date, such as overdue loans, change depending on when you run the queries.
+All names, IC numbers, phone numbers and e-mails in `04_sample_data.sql` are made up. The dates follow the 2026 school year. Results that depend on today's date, such as overdue loans, change depending on when you run the queries. [30_remove_samples.sql](sql/30_remove_samples.sql) takes these rows out again when the school's own lists come in.
 
 ## Credits
 

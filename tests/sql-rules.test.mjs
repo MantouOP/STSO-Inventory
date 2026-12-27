@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const DIR = new URL('../sql/', import.meta.url);
 const FILES = readdirSync(DIR).filter((f) => f.endsWith('.sql')).sort();
 const read = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\r\n/g, '\n');
-const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql', '19_club_tests.sql', '21_instrument_record_tests.sql', '23_teacher_sign_in_tests.sql', '27_email_tests.sql'];
+const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql', '19_club_tests.sql', '21_instrument_record_tests.sql', '23_teacher_sign_in_tests.sql', '27_email_tests.sql', '29_real_lists_tests.sql'];
 const CLOSE = { '[': ']', '{': '}', '(': ')', '<': '>' };
 
 /** The SQL with comments and string contents blanked out. Line numbers stay the same. */
@@ -143,7 +143,7 @@ describe('SQL rules (AGENTS.md)', () => {
 
   it('the API and teacher packages never return IC, phone or address', () => {
     // They may compare them (the old IC-digits check) but never select them.
-    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql', '18_club_loans.sql', '20_instrument_record.sql', '22_teacher_sign_in.sql', '24_close_old_routes.sql', '25_security_check.sql', '26_emails.sql']) {
+    for (const f of ['09_rest_api.sql', '10_teacher_todo.sql', '12_payment_proofs.sql', '13_student_login.sql', '15_loan_signature.sql', '16_store_checks.sql', '18_club_loans.sql', '20_instrument_record.sql', '22_teacher_sign_in.sql', '24_close_old_routes.sql', '25_security_check.sql', '26_emails.sql', '28_real_lists.sql']) {
       const c = code(read(f));
       for (const m of c.matchAll(/\b(ic_no|phone_no|address)\b/gi)) {
         const line = c.split('\n')[where(c, m.index) - 1].trim();
@@ -158,6 +158,35 @@ describe('SQL rules (AGENTS.md)', () => {
         assert.match(l.trim(), /^(AND|WHERE|OR)\b/i, `${f}:${i + 1} may return a private field: ${l.trim()}`);
       });
     }
+  });
+
+  it('30 takes out the rows of 04, 05 and 11, and knows every table that refers to them', () => {
+    const own = read('30_remove_samples.sql');
+    const quoted = (text) => [...text.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replaceAll("''", "'"));
+    const list = (name) => quoted(own.match(new RegExp(`\\b${name} +sys\\.odcivarchar2list := sys\\.odcivarchar2list\\(((?:'(?:[^']|'')*'|[^'()])*)\\);`))[1]).sort();
+    /** The values of every row that these scripts put into a table. */
+    const rows = (table, ...files) => files.flatMap((f) => [...read(f).matchAll(new RegExp(`INSERT INTO ${table}\\b[^']*?VALUES\\s*\\(((?:'(?:[^']|'')*'|[^'()])*)\\)`, 'gi'))]
+      .map((m) => [...m[1].matchAll(/'((?:[^']|'')*)'|[^,'\s]+/g)].map((v) => (v[1] === undefined ? v[0] : v[1].replaceAll("''", "'")))));
+    const people = ['04_sample_data.sql', '05_daily_operations.sql', '11_prod_seed_data.sql'].flatMap((f) => [...read(f).matchAll(/INSERT INTO member\b[^']*'(\d{6}-\d\d-\d{4})',\s*'((?:[^']|'')*)'/g)].map((m) => `${m[1]} ${m[2].replaceAll("''", "'")}`));
+    assert.equal(people.length, 161);
+    assert.deepEqual(list('v_people'), people.sort());
+    const things = rows('instrument', '04_sample_data.sql', '11_prod_seed_data.sql').map(([code, section, brand, serial, price, condition, remark]) => [code, section, brand, serial, Number(price), condition, remark === 'NULL' ? '' : remark].join('|'));
+    assert.equal(things.length, 193);
+    const listed = list('v_things');
+    assert.deepEqual(things.filter((one) => !listed.includes(one)), [], 'as they were inserted');
+    const changed = listed.filter((one) => !things.includes(one));
+    assert.deepEqual(changed.map((one) => one.split('|')[0]), ['Cello-1', 'Violin-5'], 'and as 05 left two of them');
+    for (const one of changed) for (const words of one.split('|').slice(5)) assert.ok(read('05_daily_operations.sql').includes(`'${words}'`), words);
+    // A table with a line of its own for a student, a loan, a teacher or an instrument. A new one has to be looked at here too.
+    const names = new Set();
+    for (const f of FILES.filter((x) => !/^(00|08|30)_|_tests/.test(x))) {
+      const c = read(f);
+      for (const m of c.matchAll(/REFERENCES (member|loan|teacher|instrument) \(/g)) names.add([...c.slice(0, m.index).matchAll(/(?:CREATE|ALTER) TABLE (\w+)/g)].at(-1)[1].toLowerCase());
+    }
+    assert.ok(names.size > 12, [...names].join(', '));
+    assert.deepEqual([...names].filter((name) => !new RegExp(`\\b${name}\\b`, 'i').test(own)), []);
+    // It prints names, never an IC number, a phone number or an address
+    assert.doesNotMatch(own.split('\n').filter((line) => /\bsay\s*\(|PUT_LINE/.test(line)).join('\n'), /ic_no|phone_no|address/i);
   });
 
   it('the committee views show IC and phone only masked, and never the address', () => {
@@ -203,9 +232,12 @@ it('the privacy notice says what the database does', () => {
     ['mail_id', 'kind', 'member_id', 'loan_id', 'for_date', 'once_key', 'made_on', 'state', 'next_try', 'tries', 'given_on', 'apex_id', 'problem'], 'the list of emails');
   const [errors, computer] = [kept('c_error_days', 'sql/22_teacher_sign_in.sql'), kept('c_device_days', 'sql/22_teacher_sign_in.sql')];
   for (const words of [`errors after ${errors} days`, `ralat selepas ${errors} hari`, `错误记录在 ${errors} 天后`, `computer for ${computer} days`, `komputer selama ${computer} hari`, `电脑 ${computer} 天`]) assert.ok(notice.includes(words), words);
+  // sql/28: a student can be on the list without an IC number and a phone number
+  assert.match(file('sql/28_real_lists.sql'), /column_name IN \('IC_NO', 'PHONE_NO'\) AND nullable = 'N'\) LOOP\s+EXECUTE IMMEDIATE 'ALTER TABLE member MODIFY/, 'IC and phone are optional');
+  for (const words of ['without your name and class', 'tanpa nama dan kelas anda', '没有姓名和班级']) assert.ok(notice.includes(words), words);
   const idle = Number(file('web/js/idle.js').match(/IDLE_MINUTES = (\d+)/)[1]);
   for (const words of [`${idle} minutes`, `${idle} minit`, `${idle} 分钟`]) assert.ok(notice.includes(words), `when a page that nobody uses signs out: ${words}`);
   assert.match(file('sql/12_payment_proofs.sql'), /receipt_data = CASE WHEN v_job = 'proof_verify' THEN receipt_data END/, 'the picture of a receipt that was turned down is deleted, as the notice says');
-  const dates = [...notice.matchAll(/25 December 2026|25 Disember 2026|2026 年 12 月 25 日|(\d+ \w+ 20\d\d)\./g)];
+  const dates = [...notice.matchAll(/28 December 2026|28 Disember 2026|2026 年 12 月 28 日|(\d+ \w+ 20\d\d)\./g)];
   assert.equal(dates.length, 3, 'one date in each language');
 });

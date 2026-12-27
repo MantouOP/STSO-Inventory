@@ -21,10 +21,10 @@ Without `sql/22` the app works as before, with the password only.
 
 ## Putting it live
 
-Do these in one go, when no teacher is working: from step 1 on, nobody gets in without a start code.
+First add every real teacher under **All Records > Teachers**: a start code belongs to a name on that list. Then do these in one go, when no teacher is working: from step 1 on, nobody gets in without a start code.
 
 1. SQL Workshop > SQL Scripts: run `sql/22_teacher_sign_in.sql`. Its tests (`23`) are for a test schema with the sample data, not for the live database.
-2. SQL Workshop > SQL Commands: `BEGIN stso_guard.print_start_codes; END;` prints one start code for every teacher on the Teachers list. Give each teacher only their own, by hand. A code works once, for 7 days. Do not put them on Discord, in an e-mail or in a WhatsApp group.
+2. SQL Workshop > SQL Commands: `BEGIN stso_guard.print_start_codes; END;` prints one start code for every teacher on the Teachers list. Give each teacher only their own, by hand. Throw away the codes of the made-up teachers: [30_remove_samples.sql](REAL_LISTS.md#putting-it-live) takes them off the list later. A code works once, for 7 days. Do not put them on Discord, in an e-mail or in a WhatsApp group.
 3. App Builder > application 166554 > Shared Components > Static Application Files: upload `stso-guard.js`, `stso-qr.js`, `stso-teachers.js` and `stso.css`.
 4. App Builder > Shared Components > **Authorization Schemes** > Create > From scratch:
    - Name: `Second sign-in step`
@@ -91,7 +91,7 @@ Codes, keys and start codes are in the answer only once, right when they are mad
 
 ## The logs
 
-**`activity_log`**: `at_time`, `kind` (`sign`, `job`, `record`), `what`, `who` (the name at that moment), `app_user`, `loan_id`, `member_id`, `codes`, `detail`.
+**`activity_log`**: `at_time`, `kind` (`sign`, `job`, `record`), `what`, `who` (the name at that moment), `app_user`, `loan_id`, `member_id`, `codes`, `detail`. A list of new students or instruments is one line that says how many (`list_save`), not one for each.
 
 - `sign`: signing in, wrong codes that led to a wait, start codes, computers, and student logins that were locked.
 - `job`: every action of the app that changes something, with the job's own name (`approve`, `handover`, `uncollected`, `paid`, …). One line comes from a student: `withdraw`, when they take back a request on the website. It has their number in `member_id` and nobody in `who`.

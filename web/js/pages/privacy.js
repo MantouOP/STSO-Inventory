@@ -19,7 +19,7 @@ const TEXT = {
     lead: 'This notice is for members who borrow an instrument, and for their parents. It covers this website and the teachers’ app.',
     parts: [
       ['What we keep', [
-        'Your name, class, section and committee post, your MOE email, your IC number and your phone number. If the orchestra was given them, also your address and attire size. A teacher enters these.',
+        'Your name, class, section and committee post, and your MOE email. If the orchestra was given them, also your IC number, phone number, address and attire size. A teacher enters these.',
         'For each loan: the instrument and its condition, the dates, the fee, and the notes that you or a teacher wrote.',
         'Your signature on the slip, the name and signature of the parent or guardian who signed with you, and the name and signature of the teacher.',
         'The picture of your DuitNow receipt, if you send one.',
@@ -29,7 +29,7 @@ const TEXT = {
         'For teachers, also what their second sign-in step needs: the key of the code app on their phone or their printed codes, and the computers they asked us to remember.']],
       ['Why we keep it', [
         'To lend you an instrument, to collect the fee, to reach you or your family about the loan, and to know where every instrument is. We use it for nothing else, and we never sell it. Emails are only about your loans and your password.',
-        'You don’t have to give it to us. But without your name, class, IC number and phone number, the orchestra can’t lend you an instrument.']],
+        'You don’t have to give it to us. But without your name and class, the orchestra can’t lend you an instrument.']],
       ['Who can see it', [
         '<b>You</b> see your own requests, slips and receipts.',
         '<b>The orchestra’s teachers</b> see all of it, except passwords and sign-in codes.',
@@ -47,7 +47,7 @@ const TEXT = {
       ['What you can ask for', [
         'You can ask to see what we keep about you, to correct a mistake, to delete what we no longer need, or to stop using your details.',
         `Talk to one of the orchestra’s teachers at SMJK Sam Tet, or call the school office on ${call}. If you’re under 18, a parent or guardian can ask for you.`,
-        'This notice was last changed on 25 December 2026.']],
+        'This notice was last changed on 28 December 2026.']],
     ],
   },
   ms: {
@@ -56,7 +56,7 @@ const TEXT = {
     lead: 'Notis ini untuk ahli yang meminjam instrumen, dan untuk ibu bapa mereka. Ia meliputi laman ini dan aplikasi guru.',
     parts: [
       ['Apa yang kami simpan', [
-        'Nama, kelas, seksyen dan jawatan jawatankuasa anda, e-mel KPM, nombor kad pengenalan dan nombor telefon anda. Jika pernah diberikan kepada orkestra, juga alamat dan saiz pakaian anda. Guru memasukkan butiran ini.',
+        'Nama, kelas, seksyen dan jawatan jawatankuasa anda, serta e-mel KPM anda. Jika pernah diberikan kepada orkestra, juga nombor kad pengenalan, nombor telefon, alamat dan saiz pakaian anda. Guru memasukkan butiran ini.',
         'Bagi setiap pinjaman: instrumen dan keadaannya, tarikh, bayaran, serta catatan yang ditulis oleh anda atau guru.',
         'Tandatangan anda pada slip, nama dan tandatangan ibu bapa atau penjaga yang menandatangani bersama anda, serta nama dan tandatangan guru.',
         'Gambar resit DuitNow anda, jika anda menghantarnya.',
@@ -66,7 +66,7 @@ const TEXT = {
         'Bagi guru, juga apa yang diperlukan untuk langkah kedua log masuk: kunci aplikasi kod pada telefon mereka atau kod bercetak mereka, dan komputer yang mereka minta kami ingati.']],
       ['Mengapa kami menyimpannya', [
         'Untuk meminjamkan instrumen kepada anda, mengutip bayaran, menghubungi anda atau keluarga anda tentang pinjaman itu, dan mengetahui di mana setiap instrumen berada. Kami tidak menggunakannya untuk perkara lain, dan tidak akan menjualnya. E-mel hanya tentang pinjaman dan kata laluan anda.',
-        'Anda tidak diwajibkan memberikannya. Tetapi tanpa nama, kelas, nombor kad pengenalan dan nombor telefon anda, orkestra tidak dapat meminjamkan instrumen kepada anda.']],
+        'Anda tidak diwajibkan memberikannya. Tetapi tanpa nama dan kelas anda, orkestra tidak dapat meminjamkan instrumen kepada anda.']],
       ['Siapa yang boleh melihatnya', [
         '<b>Anda</b> melihat permohonan, slip dan resit anda sendiri.',
         '<b>Guru orkestra</b> melihat semuanya, kecuali kata laluan dan kod log masuk.',
@@ -84,7 +84,7 @@ const TEXT = {
       ['Apa yang boleh anda minta', [
         'Anda boleh meminta untuk melihat apa yang kami simpan tentang anda, membetulkan kesilapan, memadam apa yang tidak lagi kami perlukan, atau berhenti menggunakan butiran anda.',
         `Berbincanglah dengan guru orkestra di SMJK Sam Tet, atau hubungi pejabat sekolah di ${call}. Jika anda di bawah 18 tahun, ibu bapa atau penjaga boleh meminta bagi pihak anda.`,
-        'Notis ini kali terakhir diubah pada 25 Disember 2026.']],
+        'Notis ini kali terakhir diubah pada 28 Disember 2026.']],
     ],
   },
   zh: {
@@ -93,7 +93,7 @@ const TEXT = {
     lead: '本声明写给借用乐器的团员和他们的家长，适用于本网站和老师使用的应用程序。',
     parts: [
       ['我们保存什么', [
-        '你的姓名、班级、声部、理事职位、教育部电邮、身份证号码和电话号码。如果曾经提供给乐团，也包括地址和演出服尺码。这些资料由老师输入。',
+        '你的姓名、班级、声部、理事职位和教育部电邮。如果曾经提供给乐团，也包括身份证号码、电话号码、地址和演出服尺码。这些资料由老师输入。',
         '每次借用的记录：乐器及其状况、日期、费用，以及你或老师写下的备注。',
         '你在借用单上的签名，与你一起签名的家长或监护人的姓名和签名，以及老师的姓名和签名。',
         '你上传的 DuitNow 收据图片（如有）。',
@@ -103,7 +103,7 @@ const TEXT = {
         '关于老师，还包括第二步登录所需的资料：手机验证码应用程序的密钥或打印的验证码，以及他们要求记住的电脑。']],
       ['为什么保存', [
         '用来把乐器借给你、收取费用、就借用的事联系你或你的家人，以及掌握每件乐器在哪里。我们不作其他用途，也绝不出售。电邮只涉及你的借用和密码。',
-        '你可以选择不提供。但没有姓名、班级、身份证号码和电话号码，乐团就无法把乐器借给你。']],
+        '你可以选择不提供。但没有姓名和班级，乐团就无法把乐器借给你。']],
       ['谁能看到', [
         '<b>你</b>能看到自己的申请、借用单和收据。',
         '<b>乐团的老师</b>能看到全部资料，密码和登录验证码除外。',
@@ -121,7 +121,7 @@ const TEXT = {
       ['你可以要求什么', [
         '你可以要求查看我们保存的关于你的资料、更正错误、删除我们不再需要的资料，或停止使用你的资料。',
         `请联系三德国中的乐团老师，或致电学校办公室 ${call}。未满 18 岁的学生，可由家长或监护人代为提出。`,
-        '本声明最后更新于 2026 年 12 月 25 日。']],
+        '本声明最后更新于 2026 年 12 月 28 日。']],
     ],
   },
 };

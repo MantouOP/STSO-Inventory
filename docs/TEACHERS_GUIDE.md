@@ -139,6 +139,25 @@ Before you sign the first record, compare the prices with STSO's receipts. Age a
 
 What the government paid for, or what was given to the school, may also belong in the school's own asset register (KEW.PA). The school's asset officer knows.
 
+## Add a list of students or instruments
+
+At the start of the year, or when new members join, you don't have to type everybody one by one. Open **All Records** at the top left, then **Add a list**.
+
+1. Choose **Students** or **Instruments**.
+2. Open your list in Excel. Mark all of it, with the names of the columns, and press Ctrl + C. Click in the box in the app and press Ctrl + V.
+3. **Is this right?** Look at the columns the app found, and choose another one if it is wrong. If your list says "1st Violin" or "Biola", the app asks which section is meant.
+4. Look at what becomes of every line. Then press the blue button, for example **Add 14 students**. Nothing is saved before that.
+
+A student needs a name, a class and a section. **IC numbers, phone numbers and addresses on your list are not read and not sent.** An instrument needs a code, a section and a price. If your list has no prices, the app takes those of the borrowing form. Only percussion needs its own.
+
+- **Cannot be read**: the app says why, with the number of the line in Excel. Correct your list and paste all of it again. What is there already is not added twice.
+- **Is this somebody new?**: a student with this name is in another class already. If it is the same student, change the class under **All Records**, **Members**. If it is somebody else, add them there by hand.
+- **In the app already**: nothing changes.
+
+Only one new student? Type a line into the box: `Lim Jia Hui, 5 Bestari, Violin`. No list yet? Press **Get an empty list for Excel** and fill it in. At most 500 lines at once.
+
+New students need a login next.
+
 ## Student logins
 
 Every student needs a login for the website. Open **All Records** at the top left, then **Student logins**.
