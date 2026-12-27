@@ -158,9 +158,9 @@ The student takes back a request that no teacher has answered yet. Fields: `toke
 Fields: `token`, `loan_id`, `amount_rm`, `reference_note`, `receipt_data`. Same as `POST payment-proof` today, but the member comes from the session. It calls `stso_receipts.submit_receipt` dynamically, so `13` still compiles without `12`. If `12` is not installed, it returns 400.
 
 ### The routes of the old website
-`GET summary`, `GET stock`, `GET instruments`, `GET loans`, `POST request`, `POST status`, `POST payment-proof` and `committee/*` (`09`, `12`) keep working until the cutover. They count wrong tries like `auth/login` does, and send no price, no worth and no fee. The new website must not call any of them.
+`GET summary`, `GET stock`, `GET instruments`, `GET loans`, `POST request`, `POST status`, `POST payment-proof` and `committee/*` (`09`, `12`) keep working until `sql/24` closes them. They count wrong tries like `auth/login` does, and send no price, no worth and no fee. The new website must not call any of them.
 
-About a week after the new website is live, `sql/24_close_old_routes.sql` closes them. Each then answers 410 with `{"ok":false,"message":"This page is out of date. Refresh it, then sign in with your school email."}`. The same file lets browsers call the API only from `https://stso-inventory.vercel.app`: another address of the website has to be added there.
+When the first students have signed in on the new website, `sql/24_close_old_routes.sql` closes them. Each then answers 410 with `{"ok":false,"message":"This page is out of date. Refresh it, then sign in with your school email."}`. The same file lets browsers call the API only from `https://stso-inventory.vercel.app`: another address of the website has to be added there.
 
 ## Teachers' app actions (APEX app 166554, page 1, Ajax process `TODO_ACTION`)
 
