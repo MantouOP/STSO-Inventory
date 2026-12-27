@@ -87,9 +87,11 @@ In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inven
 
 ## Deployment status
 
-**Live since December 2026:** the first version of the student website and of the teachers' app, with the To do list and DuitNow receipts.
+**Live since 27 December 2026:** release [208b8b6](https://github.com/MantouOP/STSO-Inventory/commit/208b8b6). The student website with the student login, signed loans, their printed slip and DuitNow receipts, and the teachers' app with **Student logins**, the label scanner, damage reports and stock checks.
 
-**Built and tested, not live yet:** the student login, signed loans with their printed slip, the label scanner with damage reports and stock checks, club loans, the instrument record, the teachers' second sign-in step with the activity log, emails to students, the privacy notices, and the official website. [Putting the new version live](#putting-the-new-version-live) has the steps in order.
+**Teachers must issue the first logins.** Nobody can use the student website without one. Before the first student signs a loan, a teacher reads the loan agreement (the last step of **Borrow** in the [demo](#try-it-without-oracle-demo-mode)): once somebody has signed, its words can only change as a new version. Then open **Student logins**, type each member's MOE email, press **Create logins for all filled rows**, print the slips and give each student only their own. A temporary password works for seven days. See [Sign in](#sign-in).
+
+**Built and tested, not live yet:** club loans, the instrument record, the teachers' second sign-in step with the activity log, emails to students, the privacy notices, and the official website. [Putting the new version live](#putting-the-new-version-live) has the steps in order.
 
 The table at the top of [DEVLOG.md](DEVLOG.md#current-deployment--sync-status) says for each part what is where.
 
@@ -203,7 +205,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/21_instrument_record_tests.sql` | 18 tests for `20`. Optional, run after `20` on sample data | Testing |
 | `sql/22_teacher_sign_in.sql` | The teachers' second sign-in step and the logs: `teacher_access`, `teacher_code`, `teacher_start`, `teacher_device`, `teacher_pass`, `activity_log`, `error_log`, packages `stso_guard` and `stso_log`, and triggers on the 8 tables that ask for the step and write down every change. Optional, outside the 8-table design | SQL / PL/SQL |
 | `sql/23_teacher_sign_in_tests.sql` | 82 tests for `22`. Optional, run after `22` on sample data | Testing |
-| `sql/24_close_old_routes.sql` | Closes the ten routes of the first website, deletes the committee PINs, and lets browsers call the API only from the student website. Run it about a week after the new website is live | ORDS |
+| `sql/24_close_old_routes.sql` | Closes the ten routes of the first website, deletes the committee PINs, and lets browsers call the API only from the student website. Run it when the first students have signed in with their new login | ORDS |
 | `sql/25_security_check.sql` | Looks at the live database and the app's settings, and says what is not safe yet. Changes nothing | Report |
 | `sql/26_emails.sql` | Emails to students about their loans and their login: `mail_setting`, `mail_out`, package `stso_mail` with every email in it, two triggers and an hourly job. Off until a teacher switches it on. Optional, outside the 8-table design | SQL / PL/SQL |
 | `sql/27_email_tests.sql` | 48 tests for `26`. Optional, run after `26` on sample data | Testing |
@@ -386,21 +388,23 @@ A teacher's name appears by itself: from their start code with the [second sign-
 
 ## Putting the new version live
 
-Do these in order. The current website and app keep working until step 6. Every script can be run again without losing anything, except the two that [must never run on live](#deployment-status).
+These steps start from release `208b8b6`, which is live. Do them in order. The student website and the teachers' app keep working in between, and nobody's login, loan or signature is lost. Every script can be run again without losing anything, except the two that [must never run on live](#deployment-status).
 
-**Before students use it, a teacher reads** the loan agreement (the last step of **Borrow** in the [demo](#try-it-without-oracle-demo-mode)), the conditions for club loans (`C1` in [18_club_loans.sql](sql/18_club_loans.sql)) and the privacy notice (`#/privacy`). Once somebody has signed, the words can only change as a new version.
+**Student logins do not have to wait for this.** Logins, passwords and slips that teachers hand out before it stay good.
+
+**Before step 2, a teacher reads** the conditions for club loans (`C1` in [18_club_loans.sql](sql/18_club_loans.sql)) and the privacy notice (`#/privacy`). Once a club has signed, its conditions can only change as a new version.
 
 1. **Keep a copy.** In App Builder, export application 166554. In SQL Workshop > Utilities > Data Workshop, unload the tables. Keep both where only the people in charge can open them, never in this repository.
-2. **Database.** In SQL Workshop > SQL Scripts, run these in this order: `02_triggers.sql`, `09_rest_api.sql`, `10_teacher_todo.sql`, `12_payment_proofs.sql`, `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql`, `18_club_loans.sql`, `20_instrument_record.sql`.
+2. **Database.** In SQL Workshop > SQL Scripts, run these in this order: `09_rest_api.sql`, `10_teacher_todo.sql`, `12_payment_proofs.sql`, `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql`, `18_club_loans.sql`, `20_instrument_record.sql`. All but `18` and `20` ran before, in an older version.
    - `13` measures this database and says how long a password hash takes. Nothing has to be tuned by hand.
    - The error `-20309` or `-20409` means that a package did not compile. The website's routes are then as they were before.
+   - Until step 3 is done, the teachers' app does not show the store value and the fees collected.
 3. **Teachers' app.** Upload every file of the list [above](#how-the-teachers-app-is-put-together), and save `stso.css` once in the editor. Look at the four lists, **All Records** and the stock report, in Light and in Dark.
 4. **Second sign-in step.** Follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): `22_teacher_sign_in.sql`, a start code for every teacher, and the authorization scheme. Choose a moment when no teacher is working. Then make the settings under [Keeping it safe](#keeping-it-safe).
-5. **Student logins.** Teachers open **Student logins**, type each member's MOE email, press **Create logins for all filled rows** and print the slips. Hand them out at practice.
-6. **Website.** Deploy `web/` to Vercel. Students now sign in.
-7. **Emails.** Follow [docs/EMAILS.md](docs/EMAILS.md#putting-it-live): `26_emails.sql`, a test to yourself, a test to a school mailbox, then switch them on. This step can wait: everything else works without it.
-8. **Check.** Run `25_security_check.sql` and look at every line that says LOOK. The routes of the first website are still open: that is step 9.
-9. **About a week later**, when the new website works for everybody, run `24_close_old_routes.sql`, then `25` again. If the website has a new address by then, add it to `c_websites` in `24` first.
+5. **Website.** Deploy `web/` to Vercel.
+6. **Emails.** Follow [docs/EMAILS.md](docs/EMAILS.md#putting-it-live): `26_emails.sql`, a test to yourself, a test to a school mailbox, then switch them on. This step can wait: everything else works without it.
+7. **Check.** Run `25_security_check.sql` and look at every line that says LOOK. The routes of the first website are still open: that is step 8.
+8. **Close the old routes** as soon as the first students have signed in. Run `24_close_old_routes.sql`, then `25` again. The website has not used those routes since 27 December, and the teachers' app does not need them after step 3. `24` refuses while nobody has signed in. If the website has a new address by then, add it to `c_websites` in `24` first.
 
 ## Keeping it safe
 
@@ -465,7 +469,7 @@ In the workspace: **Administration > Manage Service > Set Workspace Preferences 
 | A phone with the codes is lost | Sign in with a spare code, then **Teachers' sign-in** connects the new phone. No spare code left: another teacher gives a new start code |
 | Somebody knows a student's password | **Student logins > Reset password**. That ends every session too |
 | Somebody may know a teacher's password or codes | Another teacher presses **Teachers' sign-in > Turn off**. Change the APEX password, give a new start code, and look at **Activity** |
-| The workspace password got out | Change it at once. Run `25`, look at who has an account, and run the scripts of [step 2](#putting-the-new-version-live), `22` and `26` again: that puts every package back as it was |
+| The workspace password got out | Change it at once. Run `25`, look at who has an account, and run `02`, the scripts of [step 2](#putting-the-new-version-live), `22` and `26` again: that puts every package back as it was |
 | Something strange that does not stop | App Builder > application 166554 > Shared Components > Application Definition, under Availability: Status **Unavailable**. SQL Workshop > RESTful Services > the module `stso.api`: **Is Published** off. Nobody gets in or reads anything until both are back on |
 | Data of students got out | Close both as above. Write down what, when and how you noticed. Tell the school's principal the same day: the school decides who has to be told, and how fast. Under the PDPA that can be within 72 hours |
 

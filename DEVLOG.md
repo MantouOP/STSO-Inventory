@@ -27,16 +27,16 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
-| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql`, `sql/12_payment_proofs.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Student payment-proof POST and extended status installed. Teacher review runs in APEX. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
-| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
-| **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | In `main` since 2026-12-25. Not installed yet. |
+| **ORDS REST API (stso.api)** | `sql/09`, `12`, `13`, `15` | `https://oracleapex.com/ords/stso-inventory/api/` | 18 templates installed, including eight auth and member routes. Legacy endpoints remain installed during the transition. |
+| **Teachers' APEX theme** | `apex/`, `web/assets/fonts/archivo.woff2` | App `166554` | Seven files uploaded and CSS minified. |
+| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package valid. Student logins, Loan slips and Record Payment opened successfully. |
+| **Student website** | `web/` | `https://stso-inventory.vercel.app` | Sign-in live. All 55 public files matched `208b8b6`. |
+| **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Installed with `208b8b6`. Camera and signature capture still need a real-device check. |
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
 | **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Not installed yet (branch `feat/instrument-record`, PR #9). |
 | **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (branch `feat/security`, PR #11). Needs a start code for every teacher at the same moment. |
 | **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Not installed yet (branch `feat/emails`, PR #12). Off until a teacher switches it on, after a test to a school mailbox. |
-| **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` about a week after the new website works, `25` at any time. |
+| **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` when the first students have signed in, `25` at any time. |
 | **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 350 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
 | **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11 and #12). A teacher should read it first. |
@@ -45,6 +45,23 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-28 — Club loans on top of the release that is live
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/club-loans`, draft PR #8, with `main` (`2735542`) merged in. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new
+- **Files Changed:** `README.md`, `AGENTS.md`, `DEVLOG.md`
+- **Summary & Rationale:** release `208b8b6` went live on 27 December, so the steps in `README.md` now start from it: three scripts again, one new script, five files for App 166554, and the website. No code, SQL or test changed.
+- **Verification:** all browser and offline tests on the merged branch.
+
+### 2026-12-27 MYT — Inventory release 208b8b6
+
+- Codex merged #4 (dffe9c3), #6 (a5e3459) and #7 (208b8b6) into main in order. The resulting tree matched ce4b717. GitHub marked #4 merged and closed #6 and #7 without merge badges.
+- The 61 JavaScript syntax checks and all 220 local tests passed without skips. The [web workflow](https://github.com/MantouOP/STSO-Inventory/actions/runs/51628914309) and [Oracle workflow](https://github.com/MantouOP/STSO-Inventory/actions/runs/51628914425) passed on the merged commit. Oracle Free used a disposable schema with APEX and ORDS stand-ins.
+- Live SQL Workshop ran 02, 10_teacher_todo, 12, 13, 15 and 16 only. All 31 statements succeeded. Counts and SHA-256 digests matched on all 11 pre-existing tables, including receipt content. Ten tables were added. No STSO objects were invalid. The built-in login benchmark measured 0.22 seconds.
+- App 166554 received five JavaScript files, stso.css and archivo.woff2. APEX regenerated stso.min.css. The student login list, loan archive and payment panel loaded. No account was issued and no live loan, receipt or payment was changed.
+- Vercel production serves the reviewed student site. The browser displayed the expected rejection for a synthetic unregistered login. A separate command-line request to me/data received a firewall page. SQL Workshop confirmed the package returned 401 for a missing session. A successful student login still requires a teacher-issued account.
+- The separate public orchestra site remains unpublished. Review legacy routes after the transition period.
 
 ### 2026-12-25 — Emails to students: request received, approved, almost due, late
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
@@ -66,7 +83,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
   - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51752673281)):** all earlier tests, 48 new ones for the emails, and 111 that follow an email from the student's click to the mail server: refused addresses, a hosting that does not answer, a school mailbox that does not exist. All nine emails are the same letter by letter as those in the practice page. APEX and the mail server are stand-ins there.
   - **Safari and Firefox:** the browser tests ran once in the engines of both, on GitHub. In Safari's, which every iPhone uses, everything passes that the test tool can do there. It can't make a PDF, pretend to have a camera, or switch the internet off. In the Firefox installed on a computer, every kind of button of both apps was pressed as well.
   - **Speed:** on a slow phone with a slow connection (1.6 Mbit/s), the sign-in page is ready after 2.3 seconds and the official website after 1 second.
-  - **Not tried:** a real email. Whether oracleapex.com sends it, and whether MOE mailboxes let it in, shows only the test of step 7 in `README.md`.
+  - **Not tried:** a real email. Whether oracleapex.com sends it, and whether MOE mailboxes let it in, shows only the test in the step *Emails* of `README.md`.
 - **For Mantou:** after everything of *Putting the new version live*, follow `docs/EMAILS.md` > *Putting it live*: run `26`, upload `stso-mail.js` (out of the File URLs), send a test to yourself, then one to a mailbox ending in `@moe-dl.edu.my`. Switch emails on only when both arrived.
 - **For a teacher:** read the nine emails in the practice page or in the app before they are switched on. The reason you type when you turn something down stands in the email.
 

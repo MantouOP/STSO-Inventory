@@ -1,6 +1,6 @@
 # Student login: why it works this way
 
-Status: **built and tested, not live yet.** It was planned and built on 14 December 2026, and made stronger on 18 and 25 December. The exact rules, routes and tables are in [LOGIN_API.md](LOGIN_API.md): where the two differ, that one is right. How to put it live is in the [README](../README.md#putting-the-new-version-live).
+Status: **live since 27 December 2026** (release `208b8b6`). What was made stronger on 25 December is built and tested, not live yet. The exact rules, routes and tables are in [LOGIN_API.md](LOGIN_API.md): where the two differ, that one is right. How to put the rest live is in the [README](../README.md#putting-the-new-version-live).
 
 ## Goal
 
