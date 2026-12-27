@@ -45,8 +45,8 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `feat/club-loans`, draft PR #8, with `main` (`2735542`) merged in. Not merged, not deployed.
 - **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new
-- **Files Changed:** `README.md`, `AGENTS.md`, `DEVLOG.md`
-- **Summary & Rationale:** release `208b8b6` went live on 27 December, so the steps in `README.md` now start from it: three scripts again, one new script, five files for App 166554, and the website. No code, SQL or test changed.
+- **Files Changed:** `README.md`, `AGENTS.md`, `DEVLOG.md`, `tests/clubs.test.mjs`, `tests/e2e-teachers.test.mjs`, `tests/oracle/shapes.mjs`
+- **Summary & Rationale:** release `208b8b6` went live on 27 December, so the steps in `README.md` now start from it: three scripts again, one new script, five files for App 166554, and the website. Three tests that would fail on certain days, such as every day in January, got the fix that was only in #13. The app was right on those days. No code and no SQL changed.
 - **Verification:** all browser and offline tests on the merged branch.
 
 ### 2026-12-27 MYT — Inventory release 208b8b6
