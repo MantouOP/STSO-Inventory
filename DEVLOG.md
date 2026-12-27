@@ -38,7 +38,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Not installed yet (branch `feat/emails`, PR #12). Off until a teacher switches it on, after a test to a school mailbox. |
 | **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Not installed yet (branch `feat/request-care`, PR #13). No script or file of its own. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` when the first students have signed in, `25` at any time. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 376 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 377 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
 | **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11, #12 and #13). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
@@ -46,6 +46,16 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-28 — The keyboard keeps its place on the student website
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/request-care`, draft PR #13. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle and APEX: nothing new · Vercel `web/` [ ]
+- **Files Changed:** `web/js/main.js`, `tests/e2e-demo.test.mjs`, `tests/labels.test.mjs`, `DEVLOG.md`
+- **Summary & Rationale:** the website draws a page again when fresh data arrives. Whoever used the keyboard was then thrown back to the top, because only controls with an `id` got the keyboard back. Now every button and link does. **Earlier requests** and **Pay with DuitNow** stay open when they were open. On **Case labels**, typing 50, Tab, 30 gave a label of 50 x 100 mm, because the new number was added to the old one. Now it gives 50 x 30.
+- **How it was found:** two browser tests failed now and then. They looked like a slow computer, but both were right.
+- **Verification:** of 345 buttons, links and fields on 13 pages, 336 lost the keyboard before and none does now. 377 browser and offline tests, one of them new and one stricter. Both fail with the old code. The same steps also work in an installed Firefox.
+- **For Mantou:** nothing extra. It goes live with step 5 of *Putting the new version live*.
 
 ### 2026-12-28 — The steps for going live start from the release that is live, and were rehearsed
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
@@ -57,7 +67,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
   - **Go-live rehearsal ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52150537927)):** a throw-away Oracle got the first version, then the six scripts of 27 December, then logins, signed requests, receipts, a damage report and an open stock check. After each script of step 2, the routes that the live website uses and the lists of the live teachers' app answered. After step 2 the live app still approved, handed over, took back and recorded payments. No row and no value was lost. A login slip from before worked afterwards, and whoever was signed in stayed signed in. Step 8 closed the old routes.
   - **Same result as a new installation:** tables, rules, packages, views and routes of the upgraded database are the same as those of a new one.
   - **SQL tests:** `14` and `17` expect the sample data and nothing else, so they ran on the new database. The others ran on the upgraded one. All passed.
-  - **Browser and offline tests:** 376. On the first run on a computer three failed: one because of Windows line endings in the working copy, two that passed when their file ran again.
+  - **Browser and offline tests:** 376. On the first run on a computer three failed: one because of Windows line endings in the working copy, two because of the keyboard faults in the entry above.
   - **At night:** GitHub ran the database tests at a quarter past two in the morning, and they passed ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52151005339)). The entry of 26 December could not say that yet.
   - **Not tried:** the real APEX, ORDS, live database and Vercel.
 - **For Mantou:** follow the 8 steps of *Putting the new version live* once, after #13 is merged. They cover #8 to #13 together.

@@ -53,15 +53,33 @@ function pick() {
 const view = () => $('#view');
 let current = null;
 
-/** Draws the current page. Keeps keyboard focus and typing position where they were. */
+/** Drawing makes every control new. This remembers the one that has the keyboard, and gives a function that
+    hands it over to its successor: by id, or to the one that looks the same. That says false when it can't. */
+function handOver(el) {
+  const { id, outerHTML: look, selectionStart: from, selectionEnd: to } = el;
+  return () => {
+    const now = id ? document.getElementById(id) : [...view().querySelectorAll(el.tagName)].find((x) => x.outerHTML === look);
+    if (!now) return false;
+    now.focus({ preventScroll: true });
+    if (now.type === 'number') now.select(); // as after Tab, so typing replaces the number instead of adding to it
+    else try { if (from != null) now.setSelectionRange(from, to); } catch { /* not a text field */ }
+    return document.activeElement === now;
+  };
+}
+let waiting = null; // a button that is off while the answer is on its way gets the keyboard back afterwards
+
+/** Draws the current page. The keyboard, the typing position and opened boxes stay where they were. */
 export function render({ scroll = false } = {}) {
   const r = pick();
   const page = r.page;
   const ctx = { ...r, store };
-  const active = document.activeElement;
-  const keep = active && active.id && view().contains(active)
-    ? { id: active.id, start: active.selectionStart, end: active.selectionEnd } : null;
-  const onHeading = active && active.tagName === 'H1' && view().contains(active);
+  const active = document.activeElement || document.body;
+  const onHeading = active.tagName === 'H1' && view().contains(active);
+  const giveBack = active === document.body ? waiting : view().contains(active) && !onHeading ? handOver(active) : null;
+  const boxes = () => [...view().querySelectorAll('details')];
+  const opened = boxes().map((d) => d.open && d.className);
+  // A number that was typed, in a field that nobody has left yet: the page has to know it before it draws
+  if (active.type === 'number' && active.value !== active.defaultValue) active.dispatchEvent(new Event('change', { bubbles: true }));
 
   view().innerHTML = page.render(ctx);
   view().dataset.page = r.name;
@@ -71,11 +89,9 @@ export function render({ scroll = false } = {}) {
   markCurrent(r.name === 'i' ? 'instruments' : r.name);
   document.title = `${page.title(ctx)} | STSO Instruments`;
 
-  if (keep) {
-    const el = document.getElementById(keep.id);
-    if (el) { el.focus({ preventScroll: true }); try { if (keep.start != null) el.setSelectionRange(keep.start, keep.end); } catch { /* not a text field */ } }
-  }
-  else if (onHeading) {
+  boxes().forEach((d, i) => { if (opened[i] && opened[i] === d.className) d.open = true; });
+  waiting = giveBack && !scroll && !giveBack() && store.busy ? giveBack : null;
+  if (onHeading) {
     const h = $('#view h1');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
   }

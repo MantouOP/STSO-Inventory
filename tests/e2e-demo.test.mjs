@@ -766,6 +766,34 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
+  it('fresh data leaves the keyboard, and a box that was opened, where they were', async (t) => {
+    const page = await open(t, { width: 1280 });
+    if (!page) return;
+    /** The page is drawn again while this control has the keyboard: the new one gets it. */
+    const keeps = async (address, control) => {
+      await page.goto(`${base}/?demo#/${address}`);
+      await page.waitForSelector(control);
+      const after = await page.evaluate(async (sel) => {
+        const { loadData, store } = await import(new URL('js/api.js', document.baseURI));
+        while (store.busy) await new Promise((done) => { setTimeout(done, 20); });
+        const was = document.querySelector(sel);
+        was.focus();
+        if (was.tagName === 'SUMMARY') was.click();
+        await loadData();
+        const now = document.activeElement;
+        return { drawnAgain: !was.isConnected, same: now.outerHTML === was.outerHTML, open: now.tagName !== 'SUMMARY' || now.parentNode.open };
+      }, control);
+      assert.deepEqual(after, { drawnAgain: true, same: true, open: true }, `${control} on #/${address}`);
+    };
+    await signInAs(page, 1);
+    await keeps('my-request', '#view .past summary');
+    await keeps('my-request', '#view [data-action="slip"]');
+    await keeps('instruments', '#view .section-tile[data-sec="Cello"]');
+    await keeps('committee/overview', '#c-refresh'); // off while the answer is on its way
+    await keeps('committee/overview', '#view .tab-btn[data-tab="labels"]');
+    clean(page);
+  });
+
   for (const [status, words, where] of [
     ['Approved', /^A teacher has already approved request \d+\. If you do not need it any more, tell an orchestra teacher\.$/, '.req-card:has-text("Approved! Go and collect it") #req-problem'],
     ['Rejected', /^A teacher has already turned down request \d+, so there is nothing to withdraw\.$/, '.results > #req-problem'],

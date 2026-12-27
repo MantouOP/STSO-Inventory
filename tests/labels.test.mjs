@@ -298,7 +298,7 @@ describe('the labels tab, for the label printer', () => {
     await page.keyboard.press('Tab');
     await page.waitForFunction(() => document.querySelector('#lb-w').value === '50');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'lb-h', 'Tab goes on to the next box');
-    await page.fill('#lb-h', '70');
+    await page.keyboard.type('70'); // replaces the number in the box, as after every Tab
     await page.keyboard.press('Tab');
     await page.waitForFunction(() => document.querySelector('.steps').textContent.includes('50 × 70 mm'));
     await page.reload();
