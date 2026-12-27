@@ -53,7 +53,7 @@ Members with a `committee_post` see **Committee** in the menu after signing in, 
 
 **Decide the final web address first** (`LABEL_SITE` in [web/js/labels.js](web/js/labels.js)): printed stickers cannot be changed. The phone number is `OFFICE` in [web/js/rules.js](web/js/rules.js). Print one label and scan it with a phone before printing the rest.
 
-The old committee PIN sign-in (`stso_portal.set_committee_pin`, `committee/*` routes) stays installed until the [cutover](#deploying-the-student-login) and is then retired.
+The live site uses the same MOE account for students and committee members. The legacy committee endpoints remain installed during the [transition](#updating-what-is-live).
 
 ## Manage loans as a teacher
 
@@ -84,13 +84,15 @@ In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inven
 
 ## Deployment status
 
-PR #3 went live on 14 December 2026. The gold student site and royal blue teacher dashboard include DuitNow receipt review. The new student POST uses the existing borrower check. Receipt images and review actions are restricted to the signed-in teachers’ app. Teachers must [issue a PIN](#committee-area) before a committee member can sign in.
+The [student site](https://stso-inventory.vercel.app/) and [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home) run release [208b8b6](https://github.com/MantouOP/STSO-Inventory/commit/208b8b6). It includes MOE sign-in, digital signatures, loan slips, verified DuitNow receipts, QR scanning and stock checks.
 
-**All 55 Oracle tests passed** in APEX SQL Workshop, including 40 core tests and 15 committee tests. All eight original tables retained the same row counts and SHA-256 checksums. See the [deployment log](DEVLOG.md#current-deployment--sync-status) for verification details.
+**Teachers must issue the first logins.** Open **Student logins**, enter each member’s MOE email, create the logins for the completed rows and give each student their own printed slip privately. Temporary passwords expire after seven days. See [Sign in](#sign-in).
 
-**Never run `run_all.sql` or `00_drop_all.sql` to upgrade an existing database.** The portal upgrade used only the new objects and ORDS handlers from `09` after checking the existing tables.
+All 220 local tests and the isolated Oracle test workflow passed. The in-place upgrade preserved counts and checksums for all 11 existing tables. See the [deployment log](DEVLOG.md#current-deployment--sync-status).
 
-**Student login: built, not deployed.** The website in `web/` needs `13_student_login.sql` on Oracle before it can be deployed. Follow [Deploying the student login](#deploying-the-student-login).
+**Built and tested, not live yet:** club loans, and the sections that stay at school. [Updating what is live](#updating-what-is-live) has the steps in order.
+
+**Never run `run_all.sql` or `00_drop_all.sql` to upgrade an existing database.** They delete every table with everything in it. Keep seed scripts and test data in disposable schemas.
 
 ## Design
 
@@ -349,27 +351,19 @@ The [apex/](apex/) directory contains styling and dashboard enhancements for Ora
 10. For **Club loans** and the sections that stay at school, run [18_club_loans.sql](sql/18_club_loans.sql) after `16`, and upload [stso-clubs.js](apex/stso-clubs.js) the same way. Without `18` nothing is closed, and Club loans says what is missing.
 11. Check the four lists, counts, All Records, Stock report, Larger Text and all three theme options. If you change the shared `stso-theme.js`, update its copy in both APEX and Vercel.
 
-### Deploying the student login
+### Updating what is live
 
-Do these in order. Until step 6, the current website keeps working on the old routes.
+Release `208b8b6` is live. These steps add club loans and the sections that stay at school. Do them in order. The website and the teachers' app keep working in between, and every script can be run again without losing anything.
 
-1. **On a test schema** with the sample data, run `13_student_login.sql`, then `14_login_tests.sql`. Expect `Result: 39 passed, 0 failed`. Then `15`, `16` and `17`: expect `Result: 33 passed, 0 failed`. Then `18` and `19`: expect `Result: 19 passed, 0 failed`. Do not run `14`, `17` or `19` on live data.
-2. **Benchmark the password hash** in SQL Workshop and tune it to about 0.3 seconds:
+1. **On a test schema** with the sample data, run `18_club_loans.sql` after `16`, then `19_club_tests.sql`. Expect `Result: 19 passed, 0 failed`. Do not run `14`, `17` or `19` on live data.
+2. **A teacher reads** the conditions of a club loan (`C1` in [18_club_loans.sql](sql/18_club_loans.sql)). Once somebody has signed them, they can only change as a new version.
+3. **On live**, run `10_teacher_todo.sql`, `13_student_login.sql` and `16_store_checks.sql` again, then `18_club_loans.sql`. The error `-20309` from `13` means that a package did not compile. The website's routes are then as they were before.
+4. Upload `stso-teachers.js`, `stso-scan.js`, `stso-slip.js`, `stso.css` and the new `stso-clubs.js` to App 166554, and save `stso.css` once in the editor. Of the scripts, only `stso-teachers.js` belongs in the File URLs. It loads the others itself.
+5. Deploy `web/` to Vercel.
 
-   ```sql
-   BEGIN
-     DBMS_OUTPUT.PUT_LINE('DBMS_CRYPTO usable: ' || stso_auth.crypto_available);
-     DBMS_OUTPUT.PUT_LINE('Seconds per hash: '   || stso_auth.benchmark);
-   END;
-   /
-   ```
+**Student logins** need none of this. Teachers can give them out before or after it: open **Student logins**, type each member's MOE email, press **Create logins for all filled rows**, print the slips and hand them out at practice. First, a teacher reads the loan agreement (the last step of **Borrow** in the [demo](#try-it-without-oracle-demo-mode)), because its words can only change as a new version once a student has signed.
 
-   `c_rounds_crypto` is 100 000. If one hash takes more than about 0.5 seconds, lower it (or `c_rounds_portable`, 5 000, when DBMS_CRYPTO is not usable) in the `stso_auth` spec, and re-run `13`.
-3. **On live**, re-run `02_triggers.sql`, `10_teacher_todo.sql` and `12_payment_proofs.sql`, then run `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql` and `18_club_loans.sql`. Check that `13` finished without error `-20309` and `15` without `-20409`, which mean that a package did not compile and ORDS was left unchanged. If a student site without the **Sign** step is already in use, do step 6 before `15`.
-4. Upload the new `stso-teachers.js`, `stso-scan.js`, `stso-slip.js`, `stso-sign.js`, `stso-records.js`, `stso-clubs.js`, `stso.css` and `web/assets/fonts/archivo.woff2` to App 166554 and re-save `stso.css`. Of the scripts, only `stso-teachers.js` belongs in the File URLs. It loads the other five itself.
-5. Teachers open **Student logins**, type each member's MOE email, press **Create logins for all filled rows** and print the slips. Hand them out at practice.
-6. Deploy `web/` to Vercel. Students now sign in.
-7. After a week with no problems, retire the old routes (`status`, `request`, `payment-proof`, `committee/*`, `GET stock`, `GET instruments`, `GET loans`) and the committee PIN tables.
+When the login has worked for everybody for a week, retire the old routes (`status`, `request`, `payment-proof`, `committee/*`, `GET stock`, `GET instruments`, `GET loans`) and the committee PIN tables.
 
 ## Where each business rule is enforced
 
