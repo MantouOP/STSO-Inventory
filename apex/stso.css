@@ -1293,6 +1293,76 @@ label.stso-tick { cursor: pointer; }
 .stso-log-row.is-look time { color: inherit; }
 .stso-activity .stso-lbtn { justify-self: start; }
 .stso-errors { border-top: 1px solid var(--stso-border); }
+/* Add a list (stso-lists.js): the box to paste in, the columns, and what becomes of every line */
+.stso-lists :is(h3, p) { margin: 0; }
+.stso-lists :is(h3, .stso-lists-group > summary) { font: 800 1.35rem/1.25 var(--stso-display); }
+.stso-lists-body { display: grid; gap: 34px; }
+.stso-lists-first { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; gap: 30px 40px; padding-bottom: 40px; }
+.stso-lists-paste { display: grid; gap: 16px; }
+.stso-lists-example-list { display: grid; gap: 12px; padding-top: 4px; }
+.stso-lists .stso-lists-example-list h3 { font-size: 1.05rem; }
+.stso-lists-example-list table { width: 100%; max-width: 24rem; overflow: hidden; border: 1px solid var(--stso-border); border-radius: 12px; border-spacing: 0; background: var(--stso-surface); }
+.stso-lists-paste .stso-choice { max-width: 30rem; }
+.stso-lists :is(.stso-logins-field, .stso-choice legend) { font-size: 1rem; }
+.stso-lists .stso-login-note { font-size: 1rem; }
+.stso-lists-part { display: grid; gap: 14px; min-width: 0; }
+.stso-lists-part + .stso-lists-part:empty { display: none; }
+.stso-lists-note { max-width: 46rem; color: var(--stso-muted); }
+.stso-lists textarea {
+  width: 100%;
+  min-height: 13rem;
+  padding: 12px 14px;
+  border: 1px solid #64748b;
+  border-radius: 12px;
+  background: var(--stso-surface);
+  color: var(--stso-text);
+  font: 500 1rem/1.5 var(--a-base-font-family);
+  resize: vertical;
+  tab-size: 14;
+}
+:root[data-stso-theme="dark"] .stso-lists textarea { border-color: #7085a5; background: var(--stso-ground); }
+.stso-lists textarea:focus { border-color: var(--stso-accent); outline: 2px solid var(--stso-accent); outline-offset: 1px; }
+.stso-lists textarea[aria-invalid="true"], .stso-lists .is-missing select { border: 2px solid var(--ut-palette-danger); }
+.stso-lists-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.stso-lists-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)); gap: 18px 20px; }
+.stso-lists-example { min-height: 1.4em; overflow: hidden; color: var(--stso-muted); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.stso-lists-group { display: grid; gap: 10px; min-width: 0; }
+.stso-lists-group > .stso-lbtn { justify-self: start; }
+details.stso-lists-group { display: block; }
+details.stso-lists-group > * + * { margin-top: 10px; }
+.stso-lists-group > summary { min-height: 48px; padding: 10px 0; color: var(--stso-accent-ink); cursor: pointer; }
+.stso-lists-group > summary:focus-visible, .stso-lists-wide:focus-visible { outline: 3px solid var(--stso-accent); outline-offset: 2px; border-radius: 12px; }
+.stso-lists-wide { width: 100%; max-height: 70vh; overflow: auto; border: 1px solid var(--stso-border); border-radius: 14px; background: var(--stso-surface); }
+.stso-lists-wide table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stso-lists table :is(th, td) { padding: 10px 14px; border-bottom: 1px solid var(--stso-rule); text-align: left; vertical-align: top; white-space: nowrap; }
+.stso-lists table th { background: var(--stso-raised); }
+.stso-lists table tbody tr:last-child td { border-bottom: 0; }
+.stso-lists-example-list table :is(th, td) { white-space: normal; }
+.stso-lists-wide th { position: sticky; top: 0; }
+.stso-lists-wide :is(th, td):first-child { width: 1%; color: var(--stso-muted); text-align: right; }
+.stso-lists-wide .has-why td:nth-child(3) { min-width: 14rem; font-weight: 700; white-space: normal; }
+.stso-lists-wide .is-instruments :is(th, td):nth-last-child(3) { text-align: right; }
+.stso-lists-wide .is-instruments td:last-child { min-width: 12rem; white-space: normal; }
+@media (max-width: 900px) { .stso-lists-first { grid-template-columns: minmax(0, 1fr); } }
+/* On a phone every line is a block: the number, the name, why it stays out, and the rest in one line */
+@media (max-width: 640px) {
+  .stso-lists-wide :is(table, thead, tbody, tr) { display: block; }
+  .stso-lists-wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stso-lists-wide tbody tr { position: relative; padding: 10px 14px 10px 62px; border-bottom: 1px solid var(--stso-rule); }
+  .stso-lists-wide tbody tr:last-child { border-bottom: 0; }
+  .stso-lists .stso-lists-wide tbody td { display: inline; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .stso-lists .stso-lists-wide tbody td:empty { display: none; }
+  .stso-lists .stso-lists-wide tbody td:first-child { position: absolute; left: 0; width: 48px; text-align: right; }
+  .stso-lists .stso-lists-wide tbody :is(td:nth-child(2), .has-why td:nth-child(3)):not(:empty) { display: block; }
+  .stso-lists-wide .is-instruments td:nth-last-child(3)::before { content: 'RM'; }
+  .stso-lists-wide table:not(.has-why) td:nth-child(n+3):not(:empty) ~ td:not(:empty)::before { content: ', '; }
+  .stso-lists-wide .has-why td:nth-child(n+4):not(:empty) ~ td:not(:empty)::before { content: ', '; }
+  .stso-lists-wide .is-instruments:is(table) td:nth-child(n+3):not(:empty) ~ td:nth-last-child(3):not(:empty)::before { content: ', RM'; }
+}
+.stso-lists-done { padding-top: 10px; }
+.stso-lists .stso-lists-done h3 { font-size: 2rem; }
+.stso-lists-done p { max-width: 46rem; }
+
 /* Emails: what goes out when, on the left; the email itself, as it arrives, on the right */
 .stso-mail .stso-logins-main { gap: 30px; padding-bottom: 40px; }
 .stso-mail .stso-logins-status { margin-bottom: -12px; }

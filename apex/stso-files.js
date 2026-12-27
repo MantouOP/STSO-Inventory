@@ -64,21 +64,22 @@ function cell(value, at, look, words) {
 }
 
 /**
- * An Excel file. sheets: [{ name, rows, bold, money, freeze, page }]
+ * An Excel file. sheets: [{ name, rows, bold, money, freeze, page, wide }]
  * bold: the rows in bold, counted from 0. money: the columns with an amount, counted from 0.
  * freeze: how many rows stay on top. page: 'portrait' or 'landscape', to print it one page wide.
+ * wide: how wide the columns are at least, in letters, for a sheet that somebody fills in.
  */
 export function workbook(sheets) {
   const known = new Map();
   let used = 0;
   const words = (w) => { used += 1; if (!known.has(w)) known.set(w, known.size); return known.get(w); };
   const shown = (v) => String(v?.f ? v.v : v ?? '').length;
-  const pages = sheets.map(({ rows, bold = [], money = [], freeze = 0, page }) => {
+  const pages = sheets.map(({ rows, bold = [], money = [], freeze = 0, page, wide = [] }) => {
     const look = (x, y) => (bold.includes(y) ? 1 : 0) + (money.includes(x) && typeof (rows[y][x]?.f ? rows[y][x].v : rows[y][x]) === 'number' ? 2 : 0);
     const data = rows.map((r, y) => `<row r="${y + 1}">${r.map((v, x) => cell(v, `${letter(x)}${y + 1}`, look(x, y), words)).join('')}</row>`).join('');
     const across = Math.max(...rows.map((r) => r.length));
     // a line that stands alone in its row runs on over the empty cells beside it
-    const widths = Array.from({ length: across }, (_, x) => `<col min="${x + 1}" max="${x + 1}" width="${Math.min(60, Math.max(...rows.filter((r) => r.length > 1).map((r) => shown(r[x])), 4) + (money.includes(x) ? 6 : 3))}" customWidth="1"/>`).join('');
+    const widths = Array.from({ length: across }, (_, x) => `<col min="${x + 1}" max="${x + 1}" width="${Math.min(60, Math.max(...rows.filter((r) => r.length > 1).map((r) => shown(r[x])), wide[x] || 4) + (money.includes(x) ? 6 : 3))}" customWidth="1"/>`).join('');
     return `${HEAD}<worksheet xmlns="${MAIN}">${page ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : ''}${freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${freeze}" topLeftCell="A${freeze + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : ''}<cols>${widths}</cols><sheetData>${data}</sheetData>${page ? `<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${page}" fitToWidth="1" fitToHeight="0"/>` : ''}</worksheet>`;
   });
   const each = (make) => sheets.map((s, k) => make(k + 1, s)).join('');

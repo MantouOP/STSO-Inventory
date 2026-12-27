@@ -869,7 +869,7 @@
   }
 
   // ---------- Screens of their own: the scanner (docs/SCANNER.md), Loan slips, Club loans, the Instrument record,
-  // Emails, Teachers' sign-in and Activity ----------
+  // Add a list, Emails, Teachers' sign-in and Activity ----------
   // Each is a file next to this one, loaded when somebody opens it. It fills the screen and has an
   // address, so the phone's Back button closes it and a bookmark opens it.
   const SCREENS = {
@@ -877,6 +877,7 @@
     '#loan-slips': ['stso-records.js', 'openSlips', 'the loan slips', '.stso-open-slips'],
     '#club-loans': ['stso-clubs.js', 'openClubs', 'the club loans', '.stso-open-clubs'],
     '#instrument-record': ['stso-assets.js', 'openRecord', 'the instrument record', '.stso-open-record'],
+    '#add-list': ['stso-lists.js', 'openLists', 'the lists', '.stso-menu summary'],
     '#emails': ['stso-mail.js', 'openEmails', 'the emails', '.stso-menu summary'],
     '#sign-in': ['stso-guard.js', 'openSignIn', 'Teachers\u2019 sign-in', '.stso-menu summary'],
     '#activity': ['stso-guard.js', 'openActivity', 'the activity list', '.stso-menu summary']
@@ -928,6 +929,7 @@
   const openSlips = opener => openScreen('#loan-slips', opener);
   const openClubs = opener => openScreen('#club-loans', opener);
   const openRecord = opener => openScreen('#instrument-record', opener);
+  const openLists = opener => openScreen('#add-list', opener);
   const openEmails = opener => openScreen('#emails', opener);
   const openSignIn = opener => openScreen('#sign-in', opener);
   const openActivity = opener => openScreen('#activity', opener);
@@ -1817,6 +1819,7 @@
       ['Loan slips', 'Signatures and receipts, also of old loans', openSlips],
       ['Club loans', 'What other clubs have, and what stays at school', openClubs],
       ['Instrument record', 'Every instrument and the total worth, to print for the school', openRecord],
+      ['Add a list', 'Many students or instruments at once, copied from Excel', openLists],
       ['Student logins', 'Website passwords for members', openStudentLogins],
       ['Emails', 'What students get by email, and whether it went out', openEmails],
       ['Teachers\u2019 sign-in', 'Your codes, and start codes for other teachers', openSignIn],

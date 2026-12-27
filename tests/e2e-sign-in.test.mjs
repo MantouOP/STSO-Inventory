@@ -62,7 +62,7 @@ describe('the numbers of a phone app, and the words of the log', () => {
     const words = new Set([...sql.matchAll(/(?:stso_log|stso_todo)\.note\((?:p_what *=> *)?'([a-z_]+)'/g)].map((m) => m[1]));
     assert.ok(words.has('withdraw'));
     const jobs = ['approve', 'reject', 'handover', 'uncollected', 'paid', 'return', 'sign_approve', 'proof_verify', 'proof_reject', 'login_create', 'login_reset', 'login_email', 'login_unlock', 'login_off',
-      'store_damage', 'store_fixed', 'store_check_start', 'store_check_finish', 'store_check_cancel', 'club_lend', 'club_back', 'club_until', 'club_sections', 'asset_note', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again'];
+      'store_damage', 'store_fixed', 'store_check_start', 'store_check_finish', 'store_check_cancel', 'club_lend', 'club_back', 'club_until', 'club_sections', 'asset_note', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again', 'list_save', 'samples_out'];
     assert.ok(words.size > 8, 'the words of the database were found');
     for (const what of [...words, ...jobs]) assert.notEqual(say(what, { loan_id: 7, codes: 'Violin-1', person: 'Lee Wen Xin', detail: 'x' }), what.replaceAll('_', ' '), what);
   });
