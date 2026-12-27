@@ -246,6 +246,7 @@ describe('student website in demo mode', () => {
     const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
     assert.equal((pdf.match(/\/Type \/Page\b/g) || []).length, Math.ceil((labels + 3) / 21), 'one page for each sheet, nothing else');
     await page.emulateMedia({ media: 'print' });
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).page), 'labels', 'the same kind of page to the end, or Firefox adds an empty one');
     const box = await page.locator('.sticker').first().boundingBox();
     assert.ok(Math.abs(box.width - (63.5 * 96) / 25.4) < 1 && Math.abs(box.height - (38.1 * 96) / 25.4) < 1, `63.5 x 38.1 mm: ${box.width} x ${box.height}`);
     clean(page);

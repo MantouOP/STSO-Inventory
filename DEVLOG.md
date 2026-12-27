@@ -47,6 +47,15 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-28 — No empty page after the label sheets in Firefox
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/request-care`, draft PR #13. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle and APEX: nothing new · Vercel `web/` [ ]
+- **Files Changed:** `web/css/print.css`, `tests/e2e-demo.test.mjs`, `DEVLOG.md`
+- **Summary & Rationale:** printed from Firefox, the A4 sheets of labels came with an empty page at the end. Firefox starts a new page where the kind of page changes, and only the labels had a kind of their own. Now the whole page has it.
+- **Verification:** 2 sheets give 2 pages and 1 sheet gives 1, in an installed Firefox and in Chromium. The teachers' login slips have a similar rule and were right already. The tests run in Chromium, which never had the fault, so they check the rule itself.
+- **For Mantou:** nothing extra. It goes live with step 5 of *Putting the new version live*.
+
 ### 2026-12-28 — The keyboard keeps its place on the student website
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `feat/request-care`, draft PR #13. Not merged, not deployed.
