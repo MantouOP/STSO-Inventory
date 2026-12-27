@@ -126,7 +126,7 @@ BEGIN
                                          'sign_find', 'store_codes', 'store_find', 'store_repairs', 'store_damage', 'store_fixed', 'store_check', 'store_check_start',
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view', 'club_now', 'club_list', 'club_free',
                                          'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections', 'asset_list', 'asset_note',
-                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again',
+                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again', 'list_start', 'list_check', 'list_save',
                                          -- and other ways to write a job
                                          'LOGIN_LIST', 'login_list ', ' login_list', 'guard_state;login_list', 'login%', NULL)) LOOP
         zt.ajax(r.job, '8', 'Violin-1', 'x', '1');
@@ -136,7 +136,7 @@ BEGIN
             zt.yes('"' || r.job || '" gives the thief nothing', FALSE);
         END IF;
     END LOOP;
-    zt.same('55 ways to ask for something, and nothing comes back', v_n, 55);
+    zt.same('58 ways to ask for something, and nothing comes back', v_n, 58);
     v_html := stso_todo.render;
     zt.yes('the page has no name on it', INSTR(v_html, 'data-guard="code"') > 0 AND DBMS_LOB.GETLENGTH(v_html) < 250);
     zt.yes('the other pages stay shut', NOT stso_guard.page_allowed(2) AND NOT stso_guard.page_allowed(0));
@@ -502,7 +502,7 @@ BEGIN
                                          'sign_find', 'store_codes', 'store_find', 'store_repairs', 'store_damage', 'store_fixed', 'store_check', 'store_check_start',
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view', 'club_now', 'club_list', 'club_free',
                                          'club_lend', 'club_back', 'club_until', 'club_slip', 'asset_list', 'asset_note',
-                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again',
+                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again', 'list_start', 'list_check', 'list_save',
                                          'guard_state', 'guard_start', 'guard_device', 'guard_code', 'guard_app_ok', 'guard_me', 'guard_people', 'guard_log', 'guard_errors')) LOOP
         FOR k IN 2 .. 9 LOOP
             FOR e IN 1 .. att.evil.COUNT LOOP
@@ -540,6 +540,96 @@ BEGIN
     zt.same('text that became SQL', att.broke_sql, 0);
     SELECT COUNT(*) INTO v_n FROM member;
     zt.same('every member is still here', v_n, v_m);
+EXCEPTION
+    WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
+END;
+/
+
+DECLARE
+    v_n      PLS_INTEGER;
+    v_sent   PLS_INTEGER := 0;
+    v_bad    PLS_INTEGER := 0;
+    v_saved  PLS_INTEGER := 0;
+    v_value  VARCHAR2(4000);
+    v_row    VARCHAR2(32767);
+    v_kind   VARCHAR2(20);
+    v_m      PLS_INTEGER;
+    v_i      PLS_INTEGER;
+    v_most   NUMBER;
+    TYPE t_c IS TABLE OF VARCHAR2(4000) INDEX BY PLS_INTEGER;
+    c        t_c;
+BEGIN
+    zt.part('And in every cell of a list that a teacher pastes');
+    SELECT COUNT(*), MAX(member_id) INTO v_m, v_most FROM member;
+    SELECT COUNT(*) INTO v_i FROM instrument;
+    zt.g_quiet := TRUE;
+    FOR k IN 1 .. 10 LOOP       -- 1 to 3: a student's name, class and section. 4 to 10: the seven of an instrument.
+        v_kind := CASE WHEN k <= 3 THEN 'students' ELSE 'instruments' END;
+        FOR e IN 1 .. att.evil.COUNT LOOP
+            v_value := att.evil(e);
+            c(1) := 'Zt Attack'; c(2) := 'Zt'; c(3) := 'Violin';
+            c(4) := 'Zt-1'; c(5) := 'Violin'; c(6) := 'Zt'; c(7) := 'ZT-1'; c(8) := '700'; c(9) := 'Good'; c(10) := 'Zt';
+            c(k) := v_value;
+            IF k <= 3 THEN
+                SELECT JSON_ARRAY(c(1), c(2), c(3) RETURNING CLOB) INTO v_row FROM dual;
+            ELSE
+                SELECT JSON_ARRAY(c(4), c(5), c(6), c(7), c(8), c(9), c(10) RETURNING CLOB) INTO v_row FROM dual;
+            END IF;
+            FOR way IN 1 .. 3 LOOP
+                BEGIN
+                    IF way = 1 THEN
+                        zt.ajax('list_check', v_kind, v_row, NULL, NULL, '1');
+                        v_n := zt.val('$.new');
+                    ELSIF way = 2 THEN
+                        zt.ajax('list_save', v_kind, v_row, '1', NULL, '1');
+                        IF zt.val('$.ok') = 'true' THEN
+                            v_saved := v_saved + 1;
+                        END IF;
+                        IF v_n <> CASE zt.val('$.ok') WHEN 'true' THEN 1 ELSE 0 END THEN
+                            v_bad := v_bad + 1;
+                            zt.yes('cell ' || k || ', value ' || e || ': saving does what looking said', FALSE);
+                        END IF;
+                    ELSE
+                        zt.ajax('list_check', v_kind, v_value, NULL, NULL, '1');   -- no list at all
+                    END IF;
+                    v_sent := v_sent + 1;
+                    IF INSTR(zt.j, 'ORA-') > 0 OR zt.private_in(zt.j) IS NOT NULL OR zt.val('$.ok') IS NULL
+                       OR zt.val('$.message') LIKE '%wrong on the server%' OR zt.val('$.message') LIKE 'The database did not accept this%' THEN
+                        v_bad := v_bad + 1;
+                        IF v_bad <= 15 THEN
+                            zt.yes('cell ' || k || ' = ' || SUBSTR(v_value, 1, 30), FALSE);
+                        END IF;
+                    END IF;
+                EXCEPTION
+                    WHEN OTHERS THEN
+                        v_bad := v_bad + 1;
+                        IF v_bad <= 15 THEN
+                            zt.yes('cell ' || k || ' = ' || SUBSTR(v_value, 1, 30) || ' breaks the page: ' || SQLERRM, FALSE);
+                        END IF;
+                        apex_json.free_output;
+                        ROLLBACK;
+                END;
+            END LOOP;
+            -- what was saved is plain text, and only that one row
+            SELECT COUNT(*) INTO v_n FROM member
+             WHERE member_id > v_most AND (REGEXP_LIKE(full_name || class_name, '[[:cntrl:]]') OR ic_no || phone_no || address || committee_post IS NOT NULL);
+            IF v_n > 0 THEN
+                v_bad := v_bad + 1;
+                zt.yes('cell ' || k || ', value ' || e || ' is saved as plain text', FALSE);
+            END IF;
+            DELETE FROM member WHERE member_id > v_most;
+            DELETE FROM instrument WHERE section_id = (SELECT section_id FROM section WHERE section_name = 'Violin') AND (serial_no = 'ZT-1' OR brand = 'Zt');
+            COMMIT;
+        END LOOP;
+    END LOOP;
+    zt.g_quiet := FALSE;
+    zt.same(v_sent || ' lists, and every one was answered properly', v_bad, 0);
+    zt.yes('some of these texts are a name or a remark like any other (' || v_saved || ')', v_saved BETWEEN 5 AND 150);
+    zt.same('text that became SQL', att.broke_sql, 0);
+    SELECT COUNT(*) INTO v_n FROM member;
+    zt.same('every member is still here, and nobody else', v_n, v_m);
+    SELECT COUNT(*) INTO v_n FROM instrument;
+    zt.same('and every instrument', v_n, v_i);
 EXCEPTION
     WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
 END;

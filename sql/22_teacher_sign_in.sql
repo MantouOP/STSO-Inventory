@@ -934,7 +934,7 @@ CREATE OR REPLACE PACKAGE BODY stso_guard AS
     FUNCTION only_reads (p_job IN VARCHAR2) RETURN BOOLEAN IS
     BEGIN
         RETURN REGEXP_LIKE(p_job, '^(todo_summary|proof_(list|image)|login_list|sign_(list|view|find)'
-                                  || '|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list|mail_(list|look))$');
+                                  || '|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list|mail_(list|look)|list_(start|check))$');
     END only_reads;
 
     PROCEDURE before_job (p_job IN VARCHAR2, o_state OUT VARCHAR2) IS
@@ -951,14 +951,18 @@ CREATE OR REPLACE PACKAGE BODY stso_guard AS
               FROM loan_item
              WHERE loan_id = v_id AND borrow_date IS NULL;
         ELSIF p_job IN ('handover', 'return', 'store_damage', 'store_fixed', 'club_lend', 'asset_note') THEN
-            v_codes := REGEXP_REPLACE(SUBSTR(apex_application.g_x03, 1, 400), '[^A-Za-z0-9 ,-]', '');
+            v_codes := REGEXP_REPLACE(SUBSTR(apex_application.g_x03, 1, 400), '[^A-Za-z0-9 ,._/-]', '');
         END IF;
         -- In the same transaction as the job: when a rule stops the job, this line goes too.
         stso_log.note(p_job, 'job',
             p_loan_id   => CASE WHEN p_job IN ('approve', 'reject', 'handover', 'uncollected', 'paid', 'return', 'sign_approve', 'proof_verify', 'proof_reject') THEN v_id END,
             p_member_id => CASE WHEN p_job LIKE 'login\_%' ESCAPE '\' THEN v_id END,
             p_codes     => v_codes,
-            p_detail    => CASE WHEN p_job LIKE 'club\_%' ESCAPE '\' AND v_id IS NOT NULL THEN 'club loan ' || v_id END);
+            p_detail    => CASE
+                               WHEN p_job LIKE 'club\_%' ESCAPE '\' AND v_id IS NOT NULL THEN 'club loan ' || v_id
+                               -- the job adds exactly as many as the teacher saw, or none
+                               WHEN p_job = 'list_save' THEN REGEXP_SUBSTR(apex_application.g_x04, '^[0-9]{1,4}$') || ' ' || REGEXP_SUBSTR(apex_application.g_x02, '^(students|instruments)$')
+                           END);
         stso_log.job_started;
     END before_job;
 

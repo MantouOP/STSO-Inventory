@@ -76,7 +76,8 @@ BEGIN
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view',
                                          'club_now', 'club_list', 'club_free', 'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections',
                                          'asset_list', 'asset_note',
-                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again', 'nothing')) LOOP
+                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again',
+                                         'list_start', 'list_check', 'list_save', 'nothing')) LOOP
         zt.ajax(r.job, '1', 'Violin-1', 'x');
         IF zt.val('$.ok') = 'false' AND zt.val('$.guard') = 'start' AND zt.val('$.message') = 'Type your sign-in code first.'
            AND DBMS_LOB.GETLENGTH(zt.j) < 100 THEN
@@ -85,7 +86,7 @@ BEGIN
             zt.yes(r.job || ' is refused', FALSE);
         END IF;
     END LOOP;
-    zt.same('every button is refused', v_n, 50);
+    zt.same('every button is refused', v_n, 53);
     v_html := stso_todo.render;
     zt.yes('the list has nothing in it', DBMS_LOB.GETLENGTH(v_html) < 250 AND INSTR(v_html, 'data-guard="start"') > 0);
     FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('guard_me', 'guard_people', 'guard_log', 'guard_errors', 'guard_codes', 'guard_app_new', 'guard_app_ok',
@@ -288,6 +289,16 @@ BEGIN
     gt.mark;
     zt.ajax('asset_note', NULL, v_code, 'STSO', NULL, '2020');
     zt.same('who paid', zt.val('$.ok') || ': ' || gt.logged, 'true: asset_note Tan Mei Ling ' || v_code);
+    gt.mark;
+    zt.ajax('list_check', 'students', '["Test Pertama","1 Test","Violin"],["Test Kedua","1 Test","Violin"]', NULL, NULL, '2');
+    zt.same('looking at a list leaves no line', zt.val('$.new') || ': ' || gt.logged, '2: ');
+    zt.ajax('list_save', 'students', '["Test Pertama","1 Test","Violin"],["Test Kedua","1 Test","Violin"]', '2', NULL, '2');
+    zt.same('adding it leaves one, with the number and no name', zt.val('$.ok') || ': ' || gt.logged, 'true: list_save Tan Mei Ling (2 students)');
+    gt.mark;
+    zt.ajax('list_save', 'students', '["Test Pertama","1 Test","Violin"],["Test Kedua","1 Test","Violin"]', '2', NULL, '2');
+    zt.same('and a list that is refused leaves none', zt.val('$.ok') || ': ' || gt.logged, 'false: ');
+    DELETE FROM member WHERE class_name = '1 Test';
+    COMMIT;
 
     SELECT MIN(i.instrument_code) INTO v_more
       FROM instrument i
