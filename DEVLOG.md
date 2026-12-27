@@ -27,11 +27,11 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
-| **ORDS REST API (`stso.api`)** | `sql/09_rest_api.sql`, `sql/12_payment_proofs.sql` | `https://oracleapex.com/ords/stso-inventory/api/` | Student payment-proof POST and extended status installed. Teacher review runs in APEX. |
-| **Teachers' APEX theme** | `apex/`, `web/stso-theme.js`, `web/assets/stso-mark.png` | APEX App `166554` | Royal blue homepage with the STSO crest and four tasks deployed and verified on 2026-12-14. |
-| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | APEX App `166554` page 1 | Package installed and valid on 2026-12-14. 29 package tests passed on a `zt_` copy. No button has been pressed on live data. |
-| **Public Website** | `web/` | `https://stso-inventory.vercel.app` | DuitNow is live. All 27 public files matched `7ac11a3`. |
-| **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/sign-and-scan`). |
+| **ORDS REST API (stso.api)** | `sql/09`, `12`, `13`, `15` | `https://oracleapex.com/ords/stso-inventory/api/` | 18 templates installed, including eight auth and member routes. Legacy endpoints remain installed during the transition. |
+| **Teachers' APEX theme** | `apex/`, `web/assets/fonts/archivo.woff2` | App `166554` | Seven files uploaded and CSS minified. |
+| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package valid. Student logins, Loan slips and Record Payment opened successfully. |
+| **Student website** | `web/` | `https://stso-inventory.vercel.app` | Sign-in live. All 55 public files matched `208b8b6`. |
+| **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Installed with `208b8b6`. Camera and signature capture still need a real-device check. |
 | **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 220 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
 | **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
@@ -39,6 +39,15 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-27 MYT — Inventory release 208b8b6
+
+- Codex merged #4 (dffe9c3), #6 (a5e3459) and #7 (208b8b6) into main in order. The resulting tree matched ce4b717. GitHub marked #4 merged and closed #6 and #7 without merge badges.
+- The 61 JavaScript syntax checks and all 220 local tests passed without skips. The [web workflow](https://github.com/MantouOP/STSO-Inventory/actions/runs/51628914309) and [Oracle workflow](https://github.com/MantouOP/STSO-Inventory/actions/runs/51628914425) passed on the merged commit. Oracle Free used a disposable schema with APEX and ORDS stand-ins.
+- Live SQL Workshop ran 02, 10_teacher_todo, 12, 13, 15 and 16 only. All 31 statements succeeded. Counts and SHA-256 digests matched on all 11 pre-existing tables, including receipt content. Ten tables were added. No STSO objects were invalid. The built-in login benchmark measured 0.22 seconds.
+- App 166554 received five JavaScript files, stso.css and archivo.woff2. APEX regenerated stso.min.css. The student login list, loan archive and payment panel loaded. No account was issued and no live loan, receipt or payment was changed.
+- Vercel production serves the reviewed student site. The browser displayed the expected rejection for a synthetic unregistered login. A separate command-line request to me/data received a firewall page. SQL Workshop confirmed the package returned 401 for a missing session. A successful student login still requires a teacher-issued account.
+- The separate public orchestra site remains unpublished. Review legacy routes after the transition period.
 
 ### 2026-12-25 — Teachers sign when they approve, and the payment receipt is part of the slip
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

@@ -51,7 +51,7 @@ Members with a `committee_post` see **Committee** in the menu after signing in, 
 
 **Decide the final web address first** (`LABEL_SITE` in [web/js/labels.js](web/js/labels.js)): printed stickers cannot be changed. The phone number is `OFFICE` in [web/js/rules.js](web/js/rules.js). Print one label and scan it with a phone before printing the rest.
 
-The old committee PIN sign-in (`stso_portal.set_committee_pin`, `committee/*` routes) stays installed until the [cutover](#deploying-the-student-login) and is then retired.
+The live site uses the same MOE account for students and committee members. The legacy committee endpoints remain installed during the [transition](#deploying-the-student-login).
 
 ## Manage loans as a teacher
 
@@ -82,13 +82,13 @@ In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inven
 
 ## Deployment status
 
-PR #3 went live on 14 December 2026. The gold student site and royal blue teacher dashboard include DuitNow receipt review. The new student POST uses the existing borrower check. Receipt images and review actions are restricted to the signed-in teachers’ app. Teachers must [issue a PIN](#committee-area) before a committee member can sign in.
+The [student site](https://stso-inventory.vercel.app/) and [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home) run release [208b8b6](https://github.com/MantouOP/STSO-Inventory/commit/208b8b6). It includes MOE sign-in, digital signatures, loan slips, verified DuitNow receipts, QR scanning and stock checks.
 
-**All 55 Oracle tests passed** in APEX SQL Workshop, including 40 core tests and 15 committee tests. All eight original tables retained the same row counts and SHA-256 checksums. See the [deployment log](DEVLOG.md#current-deployment--sync-status) for verification details.
+**Teachers must issue the first logins.** Open **Student logins**, enter each member’s MOE email, create the logins for the completed rows and give each student their own printed slip privately. Temporary passwords expire after seven days. See [Sign in](#sign-in).
 
-**Never run `run_all.sql` or `00_drop_all.sql` to upgrade an existing database.** The portal upgrade used only the new objects and ORDS handlers from `09` after checking the existing tables.
+All 220 local tests and the isolated Oracle test workflow passed. The in-place upgrade preserved counts and checksums for all 11 existing tables. See the [deployment log](DEVLOG.md#current-deployment--sync-status).
 
-**Student login: built, not deployed.** The sign-in in this branch needs `13_student_login.sql` on Oracle before the website can be deployed. Follow [Deploying the student login](#deploying-the-student-login).
+**Never run `run_all.sql` or `00_drop_all.sql` to upgrade an existing database.** Use the [deployment instructions](#deploying-the-student-login). Keep seed scripts and test data in disposable schemas.
 
 ## Design
 
