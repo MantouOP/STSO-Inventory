@@ -49,7 +49,8 @@ describe('Club loans', () => {
     no(lend('Cello-1', { person: 'Call 012 345' }), 'Type the name of the person who collects them.');
     no(lend('Cello-1', { purpose: '' }), 'Write what the club needs them for, with at most 120 letters.');
     no(lend('Cello-1', { from: later(today(), 1) }), 'Choose the day the club got them: today, or a day in the past year.');
-    no(lend('Cello-1', { until: later(today(), 1, 12) }), 'Choose a return date between today and a year from now.');
+    // Two days, because for Oracle a year from 28 February 2027 is 29 February 2028
+    no(lend('Cello-1', { until: later(today(), 2, 12) }), 'Choose a return date between today and a year from now.');
     no(lend(''), 'Choose at least one instrument.');
     no(lend('Cello-1', {}, { x04: '' }), 'Sign in the box first.');
     no(lend('Cello-1', {}, { x04: 'M1 1L2 2' }), 'That does not look like a signature. Clear it and sign again.');
