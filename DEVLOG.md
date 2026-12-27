@@ -52,12 +52,13 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Commit / Status:** branch `feat/request-care`, draft PR #13. Not merged, not deployed.
 - **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new
 - **Files Changed:** `README.md`, `AGENTS.md`, `DEVLOG.md`, `docs/EMAILS.md`, `docs/LOGIN_API.md`, `docs/LOGIN_PLAN.md`
-- **Summary & Rationale:** `main` with release `208b8b6` is merged into PRs #8 to #13. *Putting the new version live* in `README.md` now starts from that release and has 8 steps. No code, SQL or test changed.
+- **Summary & Rationale:** `main` with release `208b8b6` is merged into PRs #8 to #13. *Putting the new version live* in `README.md` now starts from that release and has 8 steps. No code and no SQL changed. The test fixes for January and for the hours before 8 in the morning were only in this branch. Now they are in #8 and #12 too, so the checks of every PR pass on those days.
 - **Verification:**
   - **Go-live rehearsal ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52150537927)):** a throw-away Oracle got the first version, then the six scripts of 27 December, then logins, signed requests, receipts, a damage report and an open stock check. After each script of step 2, the routes that the live website uses and the lists of the live teachers' app answered. After step 2 the live app still approved, handed over, took back and recorded payments. No row and no value was lost. A login slip from before worked afterwards, and whoever was signed in stayed signed in. Step 8 closed the old routes.
   - **Same result as a new installation:** tables, rules, packages, views and routes of the upgraded database are the same as those of a new one.
   - **SQL tests:** `14` and `17` expect the sample data and nothing else, so they ran on the new database. The others ran on the upgraded one. All passed.
   - **Browser and offline tests:** 376. On the first run on a computer three failed: one because of Windows line endings in the working copy, two that passed when their file ran again.
+  - **At night:** GitHub ran the database tests at a quarter past two in the morning, and they passed ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52151005339)). The entry of 26 December could not say that yet.
   - **Not tried:** the real APEX, ORDS, live database and Vercel.
 - **For Mantou:** follow the 8 steps of *Putting the new version live* once, after #13 is merged. They cover #8 to #13 together.
 
