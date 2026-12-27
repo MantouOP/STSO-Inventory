@@ -207,6 +207,10 @@ BEGIN
     SELECT last_daily INTO v_day FROM mail_setting;
     zt.yes('the reminders of a day go out from 8 in the morning, once',
            CASE WHEN stso_auth.now_myt >= TRUNC(stso_auth.now_myt) + 8/24 + 1/1440 THEN v_day = TRUNC(stso_auth.now_myt) ELSE TRUE END);
+    -- At night nothing went out yet today. shapes.mjs compares the answers below with the practice
+    -- page, where the round of today is over, so from here on it is over at every hour.
+    UPDATE mail_setting SET last_daily = TRUNC(stso_auth.now_myt) WHERE last_daily IS NULL;
+    COMMIT;
     stso_mail.work(50);
     v_first := mt.came;   -- at the end of some months the sample loans get a reminder now
 
