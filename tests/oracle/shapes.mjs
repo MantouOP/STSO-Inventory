@@ -133,7 +133,9 @@ for (const [email, parent] of [['m-1004@moe-dl.edu.my', { parent: 'later' }], ['
   const { body: data } = await demoPost('me/data', { token });
   note(pretend, 'me/data', data);
   const code = data.instruments.find((i) => i.state === 'Available' && !data.school_only.includes(i.section)).code;
-  const { body: sent } = await demoPost('me/request', { token, codes: code, due_month: data.summary.as_of.slice(0, 4) - -1 + '-01',
+  const [year, month] = data.summary.as_of.split('-').map(Number);
+  const soon = new Date(Date.UTC(year, month + 1)).toISOString().slice(0, 7); // two months from now, in every month of the year
+  const { body: sent } = await demoPost('me/request', { token, codes: code, due_month: soon,
     terms: TERMS.version, agree: '1', signature: INK, ...parent });
   if (!sent.ok) throw new Error(`The demo refused a request: ${sent.message}`);
   note(pretend, 'me/request', sent);
