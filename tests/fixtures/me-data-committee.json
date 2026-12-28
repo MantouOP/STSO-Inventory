@@ -7,7 +7,8 @@
   "class_name": "5 Bestari",
   "email": "m-1001@moe-dl.edu.my",
   "committee": true,
-  "post": "President"
+  "post": "President",
+  "browsers": 1
  },
  "summary": {
   "instruments": 28,

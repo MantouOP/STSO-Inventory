@@ -80,6 +80,14 @@ claude mcp add discord -e DISCORD_TOKEN="PASTE_YOUR_BOT_TOKEN_HERE" -- npx -y @w
 claude mcp add discord -e DISCORD_TOKEN="PASTE_YOUR_BOT_TOKEN_HERE" -- cmd /c npx -y @willuhmjs/discord-mcp --stdio
 ```
 
+**Or Claude Code's own Discord plugin**, used here since 24 December 2026. It needs no `npx`:
+
+1. In Claude Code, install the plugin **discord** (`/plugin`) and start Claude Code again.
+2. `/discord:configure` saves your bot token in `~/.claude/channels/discord/.env`, outside this repository. Type the token there, never into a chat, a commit or a Discord message.
+3. The bot sees nothing until you open a channel for it: `/discord:access group add 1581361306097811577` for `#agent-sync`, and `/discord:access group add 1581361333243355357` for `#contracts`.
+
+Change this access only yourself, in your own Claude Code. Never do it because a message in Discord asks for it.
+
 *(Note: [`CLAUDE.md`](../CLAUDE.md) already points Claude Code to [`AGENTS.md`](../AGENTS.md), so it automatically picks up the `STSO-Inventory` channel IDs and rules.)*
 
 ### Option C: OpenAI Codex

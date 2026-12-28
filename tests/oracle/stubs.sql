@@ -4,7 +4,7 @@
 -- (tests/oracle/run.sh). Never run this on oracleapex.com: the real ones
 -- are there.
 --
---   stub_session         who is signed in to the teachers' app
+--   stub_session         who is signed in to the teachers' app, and in which APEX session
 --   apex_application     the values an Ajax request carries (g_x01 ... g_x09)
 --   apex_authentication, apex_escape, owa_util
 --   apex_json            the same overloads as the real one. Stricter: it
@@ -12,25 +12,38 @@
 --   ords, user_ords_*    keeps the modules, routes and handlers in tables.
 --                        Defining a module twice is an error here, because on
 --                        oracleapex.com it can deadlock (AGENTS.md invariant 4).
---   stub_http            sends a form to a handler, the way ORDS does
+--   stub_http            sends a form to a handler, or asks one, the way ORDS does
+--   apex_applications    one line about app 166554, for 25_security_check.sql
+--   v                    the address to sign out
 -- =====================================================================
 
 CREATE OR REPLACE PACKAGE stub_session AS
-    PROCEDURE sign_in  (p_user IN VARCHAR2);
+    PROCEDURE sign_in  (p_user IN VARCHAR2, p_session IN VARCHAR2 DEFAULT '1001', p_app IN VARCHAR2 DEFAULT '166554');
     PROCEDURE sign_out;
 END stub_session;
 /
 CREATE OR REPLACE PACKAGE BODY stub_session AS
-    PROCEDURE sign_in (p_user IN VARCHAR2) IS
+    PROCEDURE sign_in (p_user IN VARCHAR2, p_session IN VARCHAR2 DEFAULT '1001', p_app IN VARCHAR2 DEFAULT '166554') IS
     BEGIN
         DBMS_SESSION.SET_CONTEXT('APEX$SESSION', 'APP_USER', p_user);
+        DBMS_SESSION.SET_CONTEXT('APEX$SESSION', 'APP_SESSION', p_session);
+        DBMS_SESSION.SET_CONTEXT('APEX$SESSION', 'APP_ID', p_app);
     END sign_in;
 
     PROCEDURE sign_out IS
     BEGIN
         DBMS_SESSION.CLEAR_CONTEXT('APEX$SESSION', attribute => 'APP_USER');
+        DBMS_SESSION.CLEAR_CONTEXT('APEX$SESSION', attribute => 'APP_SESSION');
+        DBMS_SESSION.CLEAR_CONTEXT('APEX$SESSION', attribute => 'APP_ID');
     END sign_out;
 END stub_session;
+/
+
+-- The built-in values of a page. Only the address to sign out is asked for.
+CREATE OR REPLACE FUNCTION v (p_item IN VARCHAR2) RETURN VARCHAR2 IS
+BEGIN
+    RETURN CASE p_item WHEN 'LOGOUT_URL' THEN '/ords/apex_authentication.logout?p_app_id=166554' END;
+END v;
 /
 
 CREATE OR REPLACE PACKAGE apex_application AS
@@ -129,14 +142,20 @@ CREATE OR REPLACE PACKAGE BODY apex_json AS
             DBMS_LOB.CREATETEMPORARY(g_out, TRUE);
         END IF;
         IF p IS NOT NULL THEN
-            DBMS_LOB.WRITEAPPEND(g_out, LENGTH(p), p);
+            DBMS_LOB.WRITEAPPEND(g_out, LENGTH2(p), p);   -- a CLOB counts an emoji as two
         END IF;
     END put;
 
     FUNCTION escaped (p IN VARCHAR2) RETURN VARCHAR2 IS
-    BEGIN
-        RETURN REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(p,
+        v VARCHAR2(32767) := REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(p,
                    '\', '\\'), '"', '\"'), '/', '\/'), CHR(10), '\n'), CHR(13), '\r'), CHR(9), '\t');
+    BEGIN
+        FOR i IN 0 .. 31 LOOP   -- the other control characters
+            IF INSTR(v, CHR(i)) > 0 THEN
+                v := REPLACE(v, CHR(i), '\u00' || TO_CHAR(i, 'FM0x'));
+            END IF;
+        END LOOP;
+        RETURN v;
     END escaped;
 
     -- The comma before a value, and its name when there is one
@@ -321,7 +340,8 @@ END apex_json;
 -- The two views the scripts read, as tables, and the handlers
 CREATE TABLE user_ords_modules (
     id    NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name  VARCHAR2(255) NOT NULL UNIQUE
+    name  VARCHAR2(255) NOT NULL UNIQUE,
+    origins_allowed VARCHAR2(4000)
 );
 CREATE TABLE user_ords_templates (
     id            NUMBER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -347,6 +367,7 @@ CREATE OR REPLACE PACKAGE ords AS
     PROCEDURE define_handler  (p_module_name IN VARCHAR2, p_pattern IN VARCHAR2, p_method IN VARCHAR2 DEFAULT 'GET',
                                p_source_type IN VARCHAR2 DEFAULT 'json/collection', p_source IN CLOB,
                                p_items_per_page IN NUMBER DEFAULT NULL);
+    PROCEDURE set_module_origins_allowed (p_module_name IN VARCHAR2, p_origins_allowed IN VARCHAR2);
 END ords;
 /
 CREATE OR REPLACE PACKAGE BODY ords AS
@@ -382,8 +403,34 @@ CREATE OR REPLACE PACKAGE BODY ords AS
         INSERT INTO user_ords_handlers (template_id, method, source_type, source)
         VALUES (v_id, p_method, p_source_type, p_source);
     END define_handler;
+
+    PROCEDURE set_module_origins_allowed (p_module_name IN VARCHAR2, p_origins_allowed IN VARCHAR2) IS
+    BEGIN
+        UPDATE user_ords_modules SET origins_allowed = p_origins_allowed WHERE name = p_module_name;
+        IF SQL%ROWCOUNT <> 1 THEN
+            RAISE_APPLICATION_ERROR(-20901, 'ords: no module ' || p_module_name);
+        END IF;
+    END set_module_origins_allowed;
 END ords;
 /
+
+-- What 25_security_check.sql reads about the teachers' app. On oracleapex.com this is a
+-- view of APEX. The settings here are the ones that README.md asks for.
+CREATE TABLE apex_applications (
+    application_id                NUMBER,
+    application_name              VARCHAR2(255),
+    authorization_scheme          VARCHAR2(255),
+    rejoin_existing_sessions      VARCHAR2(255),
+    deep_linking                  VARCHAR2(255),
+    maximum_session_life_seconds  NUMBER,
+    maximum_session_idle_seconds  NUMBER,
+    browser_cache                 VARCHAR2(255),
+    browser_frame                 VARCHAR2(255),
+    session_state_protection      VARCHAR2(255)
+);
+INSERT INTO apex_applications
+VALUES (166554, 'STSO Inventory', 'Second sign-in step', 'Disabled', 'Disabled', 28800, 3600, 'Disabled', 'Deny', 'Enabled');
+COMMIT;
 
 CREATE OR REPLACE PACKAGE stub_http AS
     TYPE t_form IS TABLE OF VARCHAR2(32767) INDEX BY VARCHAR2(60);
@@ -392,6 +439,7 @@ CREATE OR REPLACE PACKAGE stub_http AS
     g_body    CLOB;
 
     PROCEDURE post (p_route IN VARCHAR2);        -- then g_form is empty again
+    PROCEDURE get  (p_route IN VARCHAR2);        -- a GET route that is PL/SQL
     FUNCTION  get_rows (p_route IN VARCHAR2) RETURN CLOB;
 END stub_http;
 /
@@ -410,11 +458,11 @@ CREATE OR REPLACE PACKAGE BODY stub_http AS
             RAISE_APPLICATION_ERROR(-20901, 'no ' || p_method || ' handler for ' || p_route);
     END source_of;
 
-    PROCEDURE post (p_route IN VARCHAR2) IS
+    PROCEDURE send (p_route IN VARCHAR2, p_method IN VARCHAR2) IS
         c_name    CONSTANT VARCHAR2(30) := ':[a-z_][a-z0-9_]*';
         e_no_bind EXCEPTION;
         PRAGMA EXCEPTION_INIT(e_no_bind, -1006);
-        v_src     VARCHAR2(32767) := source_of(p_route, 'POST');
+        v_src     VARCHAR2(32767) := source_of(p_route, p_method);
         v_cur     INTEGER := DBMS_SQL.OPEN_CURSOR;
         v_name    VARCHAR2(60);
         v_n       INTEGER;
@@ -453,7 +501,10 @@ CREATE OR REPLACE PACKAGE BODY stub_http AS
         IF NVL(owa_util.g_mime, '-') <> 'application/json' THEN
             RAISE_APPLICATION_ERROR(-20902, p_route || ' does not say that its answer is JSON');
         END IF;
-    END post;
+    END send;
+
+    PROCEDURE post (p_route IN VARCHAR2) IS BEGIN send(p_route, 'POST'); END post;
+    PROCEDURE get  (p_route IN VARCHAR2) IS BEGIN send(p_route, 'GET'); END get;
 
     FUNCTION get_rows (p_route IN VARCHAR2) RETURN CLOB IS
         v_rows SYS_REFCURSOR;

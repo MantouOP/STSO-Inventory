@@ -179,8 +179,8 @@
     }
   }
 
-  /** Asks TODO_ACTION for one job. An error carries words that can be shown as they are. */
-  async function ask(job, fields = {}, missing = 'This is not installed on the database yet.') {
+  /** Sends one job to TODO_ACTION and gives the answer as it is, also when that is a no. */
+  async function send(job, fields = {}) {
     let result;
     try {
       result = await apex.server.process('TODO_ACTION', { x01: job, ...fields }, { dataType: 'json' });
@@ -192,6 +192,16 @@
       error.network = true;
       throw error;
     }
+    return result;
+  }
+
+  /** Asks TODO_ACTION for one job. An error carries words that can be shown as they are. */
+  async function ask(job, fields = {}, missing = 'This is not installed on the database yet.') {
+    let result = await send(job, fields);
+    if (!result.ok && result.guard) { // the sign-in code comes first, then the same job again
+      await passStep(result.guard);
+      result = await send(job, fields);
+    }
     if (!result.ok) {
       const error = new Error(result.message === 'Unknown job.' ? missing : result.message || 'That did not work. Try again.');
       error.missing = result.message === 'Unknown job.';
@@ -200,14 +210,49 @@
     return result;
   }
 
-  async function receiptRequest(job, proof = {}, reason = '') {
-    const result = await apex.server.process('TODO_ACTION', {
-      x01: job, x02: proof.loan_id, x03: proof.proof_id, x04: proof.revision,
-      x05: document.getElementById('todo-teacher')?.value || '', x06: reason
-    }, { dataType: 'json' });
-    if (!result?.ok) throw new Error('Refresh the list and check the receipt again.');
-    return result;
+  // ---------- The second step of signing in (stso-guard.js, docs/TEACHER_SIGN_IN.md) ----------
+  let lastTime = null; // what the database said about the sign-in before this one, for the first page
+
+  /** Opens the window that asks for a code, and waits until the database lets this teacher in. */
+  async function passStep(state) {
+    const kit = await import(new URL('stso-guard.js', here).href).catch(() => {
+      throw new Error('The sign-in window did not open. Check the connection and try again.');
+    });
+    lastTime = kit.welcome(small(), await kit.passStep(small(), state));
+    welcome(document.querySelector('.todo'));
   }
+  /** What the sign-in window needs of this file. */
+  const small = () => ({ element, button, ask, send, field, problem, dateTime, today: mytToday, printSheet });
+
+  let unlocked = 0;
+  /** The first page before the code: the database sends no list, only the word that says what it wants. */
+  async function unlock(list) {
+    try {
+      if (Date.now() - unlocked < 5000) throw new Error('The list did not open. Wait a moment and try again.'); // never round in circles
+      await passStep(list.dataset.guard);
+      unlocked = Date.now();
+      const region = window.apex.region('todo');
+      if (region?.refresh) region.refresh(); else location.reload();
+    } catch (error) {
+      list.replaceChildren(element('p', 'todo-empty', error.message), button('t-Button t-Button--hot', 'Try again', () => unlock(list)));
+    }
+  }
+
+  /** "Last here: …" under the name, so that a teacher notices when it was somebody else. */
+  function welcome(todo) {
+    const who = todo?.querySelector('.todo-who');
+    if (!who || !lastTime || todo.querySelector('.stso-welcome')) return;
+    who.after(...lastTime.map(([words, isWarning]) => {
+      const line = element('p', 'stso-welcome' + (isWarning ? ' is-warning' : ''), words);
+      if (isWarning) line.setAttribute('role', 'alert');
+      return line;
+    }));
+  }
+
+  const receiptRequest = (job, proof = {}, reason = '') => ask(job, {
+    x02: proof.loan_id, x03: proof.proof_id, x04: proof.revision,
+    x05: document.getElementById('todo-teacher')?.value || '', x06: reason
+  });
 
   async function showReceiptModal(proof) {
     const readOnly = proof.status === 'Verified';
@@ -823,14 +868,17 @@
     return { set, get value() { return set.querySelector('input:checked')?.value || ''; } };
   }
 
-  // ---------- Screens of their own: the scanner (docs/SCANNER.md), Loan slips, Club loans and the Instrument record ----------
+  // ---------- Screens of their own: the scanner (docs/SCANNER.md), Loan slips, Club loans, the Instrument record,
+  // Teachers' sign-in and Activity ----------
   // Each is a file next to this one, loaded when somebody opens it. It fills the screen and has an
   // address, so the phone's Back button closes it and a bookmark opens it.
   const SCREENS = {
     '#scan': ['stso-scan.js', 'openScanner', 'the scanner', '.stso-open-scan'],
     '#loan-slips': ['stso-records.js', 'openSlips', 'the loan slips', '.stso-open-slips'],
     '#club-loans': ['stso-clubs.js', 'openClubs', 'the club loans', '.stso-open-clubs'],
-    '#instrument-record': ['stso-assets.js', 'openRecord', 'the instrument record', '.stso-open-record']
+    '#instrument-record': ['stso-assets.js', 'openRecord', 'the instrument record', '.stso-open-record'],
+    '#sign-in': ['stso-guard.js', 'openSignIn', 'Teachers\u2019 sign-in', '.stso-menu summary'],
+    '#activity': ['stso-guard.js', 'openActivity', 'the activity list', '.stso-menu summary']
   };
   let screen = null; // the one that is open
 
@@ -849,7 +897,7 @@
         history.pushState({ stsoScreen: true }, '', hash);
       };
       screen = kit[start]({
-        element, button, ask, acting, field, choice, problem, dateTime, today: mytToday, signedLine, showSlip, showClubSlip, printReport, printPages, files,
+        element, button, ask, send, acting, field, choice, problem, dateTime, today: mytToday, signedLine, showSlip, showClubSlip, printReport, printPages, printSheet, files,
         signKit, signPad, signWindow, choose: (...task) => openTask(...task),
         lendToClub(code) { // from the scanner. The address changes in place, so Back still leads Home
           history.replaceState(history.state, '', '#club-loans');
@@ -879,6 +927,8 @@
   const openSlips = opener => openScreen('#loan-slips', opener);
   const openClubs = opener => openScreen('#club-loans', opener);
   const openRecord = opener => openScreen('#instrument-record', opener);
+  const openSignIn = opener => openScreen('#sign-in', opener);
+  const openActivity = opener => openScreen('#activity', opener);
   const clubsNote = element('span', 'stso-task-count', 'Lend to another club, for example for a concert');
 
   /** What other clubs have, beside the Club loans button and on the list of what is out. */
@@ -1765,7 +1815,9 @@
       ['Loan slips', 'Signatures and receipts, also of old loans', openSlips],
       ['Club loans', 'What other clubs have, and what stays at school', openClubs],
       ['Instrument record', 'Every instrument and the total worth, to print for the school', openRecord],
-      ['Student logins', 'Website passwords for members', openStudentLogins]]) {
+      ['Student logins', 'Website passwords for members', openStudentLogins],
+      ['Teachers\u2019 sign-in', 'Your codes, and start codes for other teachers', openSignIn],
+      ['Activity', 'Who did what in this app, and when', openActivity]]) {
       const link = button('stso-page-link', null, () => {
         const details = menu.parentElement;
         details.open = false;
@@ -1899,6 +1951,7 @@
     let grid, previous, selected;
     function render() {
       const todo = region.querySelector('.todo');
+      if (todo?.dataset.guard && previous !== todo) { previous = todo; unlock(todo); return; }
       if (!todo || previous === todo || !tasks.slice(0, 3).every(([key]) => todo.querySelector('#todo-' + key))) return;
       previous = todo;
       simplifyForms(todo);
@@ -1906,6 +1959,7 @@
       attachPaymentProofs(todo);
       attachSignatures(todo);
       countClubs(todo);
+      welcome(todo);
       if (!grid) grid = addDashboard(main, region);
       const views = tasks.map(([key, title, symbol, unit]) => {
         const section = todo.querySelector('#todo-' + key);
@@ -1976,14 +2030,8 @@
       status.textContent = 'Updating…';
       // Within the same minute the words end up the same, so let a person see this for a moment.
       const seen = new Promise(done => setTimeout(done, event?.type === 'click' ? 500 : 0));
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
       try {
-        const response = await fetch('/ords/stso-inventory/api/summary', {
-          cache: 'no-store', credentials: 'omit', signal: controller.signal
-        });
-        if (!response.ok) throw new Error('Summary unavailable');
-        const [data] = (await response.json()).items;
+        const data = await ask('todo_summary');
         await seen;
         const counts = ['instruments', 'available', 'on_loan', 'pending_requests', 'overdue'];
         if (!counts.every(key => Number.isInteger(data[key]) && data[key] >= 0)
@@ -2007,7 +2055,6 @@
         status.textContent = 'Counts unavailable right now';
         details.replaceChildren();
       } finally {
-        clearTimeout(timeout);
         refresh.disabled = false;
       }
     }

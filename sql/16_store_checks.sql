@@ -565,10 +565,10 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
 
     PROCEDURE teacher_ajax IS
         v_user   VARCHAR2(255) := SYS_CONTEXT('APEX$SESSION', 'APP_USER');
-        v_job    VARCHAR2(20)  := SUBSTR(apex_application.g_x01, 1, 20);
+        v_job    VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_id     NUMBER;
-        v_code   VARCHAR2(40)  := TRIM(SUBSTR(apex_application.g_x03, 1, 40));
-        v_text   VARCHAR2(400) := SUBSTR(TRIM(apex_application.g_x04), 1, 200);
+        v_code   VARCHAR2(160) := stso_secure.plain_text(apex_application.g_x03, 40);
+        v_text   VARCHAR2(800) := stso_secure.plain_text(apex_application.g_x04, 200);
         v_by     teacher.full_name%TYPE;
         v_msg    VARCHAR2(400);
         v_cur    SYS_REFCURSOR;

@@ -32,7 +32,7 @@ export function build(d) {
     const club = full && i.borrow_date && !i.holder ? clubs.get(i.code) || 'Another club' : null;
     return {
       code: i.code, no: /^\d+$/.test(tail) ? Number(tail) : tail, section: i.section, brand: i.brand, condition: i.condition,
-      price: i.price_rm, remark: i.remark || '', state: i.state, holder: i.holder || club, holderClass: club ? 'Other clubs' : i.holder_class || null,
+      price: i.price_rm ?? null, remark: i.remark || '', state: i.state, holder: i.holder || club, holderClass: club ? 'Other clubs' : i.holder_class || null,
       loanId: i.loan_id || null, borrow: day(i.borrow_date), due: day(i.due_date),
       club, stays: stays.has(i.section), free: i.state === 'Available' && !stays.has(i.section),
     };
@@ -92,10 +92,10 @@ export function build(d) {
   console.assert(c.overdue === d.summary.overdue, 'overdue count', c.overdue, d.summary.overdue);
   console.assert(c.active === d.summary.instruments && c.active === sum(d.stock, 'total'), 'instrument count');
   console.assert(c.inStore + c.out + c.overdue + c.damaged === c.active, 'states add up to the instruments');
-  console.assert(c.value === d.summary.asset_value_rm, 'value of the instruments', c.value, d.summary.asset_value_rm);
   console.assert(sum(sections, 'total') === c.active, 'every instrument sits in one section');
   sections.forEach((s, k) => console.assert(s.total === d.stock[k].total && s.inStore === d.stock[k].available, 'section', s.name));
-  if (full) {
+  if (full) { // only the committee gets every price
+    console.assert(c.value === d.summary.asset_value_rm, 'value of the instruments', c.value, d.summary.asset_value_rm);
     console.assert(waiting.length === d.summary.pending_requests, 'waiting requests', waiting.length, d.summary.pending_requests);
     console.assert(out.filter((l) => !l.ret).length === active.filter((i) => (i.state === 'On loan' || i.state === 'Overdue') && i.borrow && !i.club).length,
       'every handed-over instrument still out is in the register');

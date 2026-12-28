@@ -6,7 +6,8 @@
    localStorage "stso-demo" until you press Reset demo.
 
    The rules follow sql/13_student_login.sql and the borrowing rules:
-   5 wrong passwords lock the account (1 minute here instead of 15), a
+   5 wrong passwords lock an email (1 minute here instead of 15), whether it
+   has a login or not, a
    temporary password must be changed first, a request covers 1 or 2 free
    instruments and ends on a month-end within 12 months. The big instruments
    stay at school, and other clubs have some of them (sql/18_club_loans.sql). */
@@ -20,11 +21,12 @@ import { TERMS } from './agreement.js';
 import { isSigned } from './sign.js';
 
 const KEY = 'stso-demo';
-const VERSION = 7;
+const VERSION = 8;
 const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
 const MAX_TRIES = 5;
+const MAX_SESSIONS = 10;
 
 const CLASSES = {
   'Hafiz bin Osman': '1 Dedikasi', 'Siti Aisyah binti Kamal': '3 Dedikasi', 'Low Pei Shan': '2 Amanah', 'Lim Jia Hui': '5 Bestari',
@@ -50,8 +52,9 @@ const monthEnd = (iso) => { const [y, m] = iso.split('-').map(Number); return `$
 const emailOf = (name) => Object.keys(START_ACCOUNTS).find((e) => START_ACCOUNTS[e].name === name) || null;
 const byCode = Object.fromEntries(INSTRUMENTS.map(([code, section, brand, condition, price, remark, fixed]) => [code, { code, section, brand, condition, price, remark, fixed }]));
 
-function me(name) {
-  return { member_id: MEMBERS.indexOf(name) + 1, name, class_name: CLASSES[name], email: emailOf(name), committee: !!POSTS[name], post: POSTS[name] || null };
+function me(st, name) {
+  const browsers = Object.values(st.sessions).filter((s) => s.name === name && s.until > Date.now()).length;
+  return { member_id: MEMBERS.indexOf(name) + 1, name, class_name: CLASSES[name], email: emailOf(name), committee: !!POSTS[name], post: POSTS[name] || null, browsers };
 }
 
 /* MYT "now" as the API writes it: 2026-12-18T14:03:22+08:00. */
@@ -73,7 +76,8 @@ function fresh() {
       id, member, code, status, request: mv(req), decided: mv(dec), by, borrow: mv(bor), due: monthEnd(mv(due)), ret: mv(ret), remark, paid, proof: null,
     })),
     clubs: CLUBS.map(([code, club, from, until]) => ({ code, club, borrow: mv(from), due: mv(until) })),
-    accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, fails: 0, lockedUntil: 0 }])),
+    accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, last: a.password ? stamp(Date.now() - 2 * 864e5) : null, wrong: 0 }])),
+    tries: {}, // email: wrong passwords in a row, also for an email without a login
     sessions: {},
     signed: {}, // loan id: what was signed for it, and what was on the slip that day
     approved: {}, // loan id: the teacher who signed when approving it
@@ -116,7 +120,7 @@ function instruments(st, today, full) {
     const open = fixed ? null : club || openLoanFor(st, code);
     const state = fixed || (open ? (open.borrow && open.due < today ? 'Overdue' : 'On loan') : 'Available');
     const row = { code, section, brand, condition, price_rm: price, remark, state, due_date: open ? open.due : null };
-    if (!full) return row;
+    if (!full) return { ...row, price_rm: state === 'Available' && !SCHOOL_ONLY.includes(section) ? price : null }; // only of what can be borrowed
     const loan = club ? null : open;
     return { ...row, holder: loan ? loan.member : null, holder_class: loan ? CLASSES[loan.member] : null, loan_id: loan ? loan.id : null, borrow_date: open ? open.borrow : null };
   });
@@ -131,14 +135,14 @@ function stock(inst) {
   });
 }
 
-function summary(st, inst) {
+function summary(st, inst, full) {
   const active = inst.filter((i) => i.state !== 'Written off');
   const n = (...states) => active.filter((i) => states.includes(i.state)).length;
   const paid = [...new Set(st.loans.filter((l) => l.paid).map((l) => l.id))];
   return {
     instruments: active.length, available: n('Available'), on_loan: n('On loan', 'Overdue'), overdue: n('Overdue'), damaged: n('Damaged'),
     members: MEMBERS.length, pending_requests: new Set(st.loans.filter((l) => l.status === 'Pending').map((l) => l.id)).size,
-    asset_value_rm: active.reduce((t, i) => t + i.price_rm, 0), fees_collected_rm: paid.reduce((t, id) => t + feeOf(st, id), 0), as_of: stamp(),
+    ...(full && { asset_value_rm: active.reduce((t, i) => t + i.price_rm, 0), fees_collected_rm: paid.reduce((t, id) => t + feeOf(st, id), 0) }), as_of: stamp(),
   };
 }
 
@@ -210,6 +214,8 @@ function token() {
 
 function openSession(st, name, remember, mustChange) {
   const t = token();
+  const own = Object.keys(st.sessions).filter((k) => st.sessions[k].name === name); // the oldest first
+  own.slice(0, Math.max(0, own.length - MAX_SESSIONS + 1)).forEach((k) => { delete st.sessions[k]; });
   const life = remember ? 30 * 864e5 : 12 * 36e5;
   st.sessions[t] = { name, remember, mustChange, until: Date.now() + life };
   return { token: t, expires: stamp(Date.now() + life) };
@@ -234,31 +240,38 @@ function handle(st, path, f) {
 
   if (path === 'auth/login') {
     const email = String(f.email || '').trim().toLowerCase();
+    if (!email.includes('@')) return ok({ ok: false, message: 'Email or password is wrong.' }, 401); // so that a key of the lists below is always an email
     const a = st.accounts[email];
-    if (a && a.lockedUntil > Date.now()) {
-      return ok({ ok: false, locked_seconds: Math.ceil((a.lockedUntil - Date.now()) / 1000), message: 'Too many wrong tries. Try again in 1 minute.' }, 423);
+    const t = (st.tries[email] ||= { fails: 0, lockedUntil: 0 });
+    if (t.lockedUntil > Date.now()) {
+      return ok({ ok: false, locked_seconds: Math.ceil((t.lockedUntil - Date.now()) / 1000), message: 'Too many wrong tries. Try again in 1 minute.' }, 423);
     }
     const good = a && (a.temp ? norm(f.password) === a.temp : f.password === a.password);
     if (!good) {
-      if (a) {
-        a.fails += 1;
-        if (a.fails >= MAX_TRIES) {
-          a.fails = 0;
-          a.lockedUntil = Date.now() + LOCK_SECONDS * 1000;
-          return ok({ ok: false, locked_seconds: LOCK_SECONDS, message: 'Too many wrong tries. Try again in 1 minute.' }, 423);
-        }
+      if (a) a.wrong += 1;
+      t.fails += 1;
+      if (t.fails >= MAX_TRIES) {
+        Object.assign(t, { fails: 0, lockedUntil: Date.now() + LOCK_SECONDS * 1000 });
+        return ok({ ok: false, locked_seconds: LOCK_SECONDS, message: 'Too many wrong tries. Try again in 1 minute.' }, 423);
       }
       return ok({ ok: false, message: 'Email or password is wrong.' }, 401);
     }
     if (a.expired) return ok({ ok: false, message: 'Your temporary password has expired. Ask an orchestra teacher for a new one.' }, 410);
-    a.fails = 0;
+    const before = { last_login: a.last, wrong_tries: a.wrong };
+    delete st.tries[email];
+    Object.assign(a, { last: stamp(), wrong: 0 });
     const s = openSession(st, a.name, f.remember === '1', !!a.temp);
-    return ok({ ok: true, ...s, must_change: !!a.temp, me: me(a.name) });
+    return ok({ ok: true, ...s, must_change: !!a.temp, ...before, me: me(st, a.name) });
   }
 
-  if (path === 'auth/logout') { delete st.sessions[f.token]; return ok({ ok: true }); }
+  // Only what is really in the list counts: a token like "constructor" is not a session.
+  const s = Object.hasOwn(st.sessions, String(f.token)) ? st.sessions[f.token] : null;
+  if (path === 'auth/logout') {
+    const whose = f.everywhere === '1' && s ? s.name : null;
+    st.sessions = Object.fromEntries(Object.entries(st.sessions).filter(([token, one]) => token !== f.token && one.name !== whose));
+    return ok({ ok: true });
+  }
 
-  const s = st.sessions[f.token];
   if (!s || s.until < Date.now()) return ok({ ok: false, message: 'Please sign in again.' }, 401);
   const email = emailOf(s.name);
   const a = st.accounts[email];
@@ -274,15 +287,15 @@ function handle(st, path, f) {
     a.temp = null;
     for (const t of Object.keys(st.sessions)) if (st.sessions[t].name === s.name) delete st.sessions[t];
     const fresh2 = openSession(st, s.name, s.remember, false);
-    return ok({ ok: true, ...fresh2, me: me(s.name) });
+    return ok({ ok: true, ...fresh2, me: me(st, s.name) });
   }
 
   if (s.mustChange) return ok({ ok: false, must_change: true, message: 'Choose your own password first.' }, 403);
 
   if (path === 'me/data') {
-    const m = me(s.name);
+    const m = me(st, s.name);
     const inst = instruments(st, today, m.committee);
-    const body = { ok: true, me: m, summary: summary(st, inst), stock: stock(inst), instruments: inst, school_only: SCHOOL_ONLY, requests: requests(st, s.name, today) };
+    const body = { ok: true, me: m, summary: summary(st, inst, m.committee), stock: stock(inst), instruments: inst, school_only: SCHOOL_ONLY, requests: requests(st, s.name, today) };
     if (m.committee) Object.assign(body, { club_items: st.clubs.map(({ code, club }) => ({ code, club })), loans: register(st, today) });
     return ok(body);
   }

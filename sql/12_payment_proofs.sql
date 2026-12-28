@@ -10,6 +10,7 @@
 --      "Verify & Mark paid" (or "Reject receipt...") via authenticated TODO_ACTION.
 --
 -- Safe to run after 09 and 10_teacher_todo. Uses Malaysia UTC+8 dates only (no bare SYSDATE).
+-- Its two routes stay closed once 24_close_old_routes.sql has closed them.
 -- =====================================================================
 
 DECLARE
@@ -98,14 +99,14 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
         END IF;
         check_fee(p_loan,p_member,p_amount);
         UPDATE payment_proof
-           SET amount_rm = p_amount, reference_note = TRIM(p_reference), receipt_data = p_data,
+           SET amount_rm = p_amount, reference_note = stso_secure.plain_text(p_reference, 120), receipt_data = p_data,
                status = 'Submitted', submitted_at = v_now, revision = revision + 1,
                verified_by = NULL, reviewed_user = NULL, verified_at = NULL, reject_reason = NULL
          WHERE loan_id = p_loan AND member_id = p_member AND status = 'Rejected';
         IF SQL%ROWCOUNT = 0 THEN
             -- Unique loan_id also prevents replacing an outstanding submission.
             INSERT INTO payment_proof(loan_id,member_id,amount_rm,reference_note,receipt_data,submitted_at)
-            SELECT loan_id,member_id,p_amount,TRIM(p_reference),p_data,v_now
+            SELECT loan_id,member_id,p_amount,stso_secure.plain_text(p_reference, 120),p_data,v_now
               FROM loan WHERE loan_id = p_loan AND status = 'Approved';
             IF SQL%ROWCOUNT = 0 THEN
                 raise_application_error(-20203,'Only an active request can start a payment.');
@@ -120,6 +121,7 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
         v_proof payment_proof%ROWTYPE;
         v_reason payment_proof.reject_reason%TYPE;
         v_teacher NUMBER;
+        v_message VARCHAR2(400);
     BEGIN
         IF NVL(apex_application.g_flow_id,0) <> 166554 OR NVL(apex_application.g_flow_step_id,0) <> 1
            OR v_user IS NULL OR NOT apex_authentication.is_authenticated THEN
@@ -139,12 +141,17 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
             apex_json.open_object;
             apex_json.write('items',v_items);
         ELSIF v_job IN ('proof_image','proof_verify','proof_reject') THEN
-            SELECT * INTO v_proof FROM payment_proof
-             WHERE loan_id = TO_NUMBER(apex_application.g_x02)
-               AND proof_id = TO_NUMBER(apex_application.g_x03)
-               AND revision = TO_NUMBER(apex_application.g_x04)
-               AND ((v_job = 'proof_image' AND status IN ('Submitted','Verified'))
-                    OR (v_job <> 'proof_image' AND status = 'Submitted'));
+            BEGIN
+                SELECT * INTO v_proof FROM payment_proof
+                 WHERE loan_id = TO_NUMBER(apex_application.g_x02 DEFAULT NULL ON CONVERSION ERROR)
+                   AND proof_id = TO_NUMBER(apex_application.g_x03 DEFAULT NULL ON CONVERSION ERROR)
+                   AND revision = TO_NUMBER(apex_application.g_x04 DEFAULT NULL ON CONVERSION ERROR)
+                   AND ((v_job = 'proof_image' AND status IN ('Submitted','Verified'))
+                        OR (v_job <> 'proof_image' AND status = 'Submitted'));
+            EXCEPTION
+                WHEN NO_DATA_FOUND THEN
+                    raise_application_error(-20206,'Receipt changed.');
+            END;
             IF v_job = 'proof_image' THEN
                 apex_json.open_object;
                 apex_json.write('image',v_proof.receipt_data);
@@ -185,8 +192,10 @@ CREATE OR REPLACE PACKAGE BODY stso_receipts AS
         apex_json.close_object;
     EXCEPTION WHEN OTHERS THEN
         ROLLBACK;
+        v_message := stso_todo.friendly(SQLCODE,SQLERRM);
         apex_json.open_object;
         apex_json.write('ok',FALSE);
+        apex_json.write('message',v_message);
         apex_json.close_object;
     END;
 END stso_receipts;
@@ -205,15 +214,30 @@ DECLARE
             ORDS.DEFINE_TEMPLATE(p_module_name => 'stso.api', p_pattern => p_route);
         END IF;
     END ensure_template;
+
+    -- One route. What 24_close_old_routes.sql closed stays closed (the same as in 09).
+    PROCEDURE post(p_route IN VARCHAR2, p_source IN CLOB) IS
+        v_closed PLS_INTEGER;
+    BEGIN
+        ensure_template(p_route);
+        SELECT COUNT(*) INTO v_closed
+          FROM user_ords_handlers h
+          JOIN user_ords_templates t ON t.id = h.template_id
+          JOIN user_ords_modules m   ON m.id = t.module_id
+         WHERE m.name = 'stso.api' AND t.uri_template = p_route
+           AND DBMS_LOB.INSTR(h.source, 'closed by 24_close_old_routes.sql') > 0;
+        IF v_closed = 0 THEN
+            ORDS.DEFINE_HANDLER(
+                p_module_name    => 'stso.api',
+                p_pattern        => p_route,
+                p_method         => 'POST',
+                p_source_type    => ORDS.source_type_plsql,
+                p_source         => p_source);
+        END IF;
+    END post;
 BEGIN
     -- Update status handler to also include DuitNow receipt proof status
-    ensure_template('status');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'status',
-        p_method         => 'POST',
-        p_source_type    => ORDS.source_type_plsql,
-        p_source         => q'[
+    post('status', q'[
 DECLARE
     v_member  NUMBER := stso_portal.find_member(:full_name, :class_name, :ic4);
     v_items   SYS_REFCURSOR;
@@ -223,8 +247,7 @@ BEGIN
     APEX_JSON.OPEN_OBJECT;
     APEX_JSON.WRITE('ok', v_member IS NOT NULL);
     IF v_member IS NULL THEN
-        APEX_JSON.WRITE('message', 'No member matches that name, class and IC. Check the spelling, '
-                                || 'or ask a teacher to add your member profile first.');
+        APEX_JSON.WRITE('message', stso_portal.find_error);
     ELSE
         OPEN v_items FOR
             SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
@@ -251,13 +274,7 @@ BEGIN
 END;]');
 
     -- Student submits a DuitNow QR receipt screenshot for an unpaid approved loan
-    ensure_template('payment-proof');
-    ORDS.DEFINE_HANDLER(
-        p_module_name    => 'stso.api',
-        p_pattern        => 'payment-proof',
-        p_method         => 'POST',
-        p_source_type    => ORDS.source_type_plsql,
-        p_source         => q'[
+    post('payment-proof', q'[
 DECLARE
     v_ok BOOLEAN := FALSE;
 BEGIN

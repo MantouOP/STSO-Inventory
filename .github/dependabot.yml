@@ -1,0 +1,19 @@
+# Once a month GitHub opens a pull request when the test tools or the GitHub actions
+# have a new version. The website itself has no dependencies. The actions are pinned
+# to a commit, so that nobody can change them without a pull request here.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      test-tools:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

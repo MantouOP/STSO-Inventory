@@ -6,9 +6,29 @@ The STSO teachers' app keeps track of every instrument the orchestra lends. You 
 
 1. Open **https://oracleapex.com/ords/r/stso-inventory/stso-inventory/home** on a computer or phone.
 2. Sign in with the username and password the committee gave you. The first time, the app asks you to choose a new password.
-3. On **Approve Requests** and **Return Instrument**, check the name shown. If the app asks, choose your own name. Always check it on a shared device.
+3. Type your code: the 6 numbers from your phone, or the next code on your printed page. So a password that somebody has guessed opens nothing.
 
-Your name is recorded on every request you approve or reject, and on every instrument you sign back in.
+Every teacher has their own account. Your name goes on everything you approve, reject, hand over, take back or mark as paid.
+
+### The first time: set up your codes
+
+You need a **start code**. The person who looks after the system or another teacher gives it to you by hand. It works once, for 7 days. Then choose one of these. It takes about three minutes.
+
+- **With an app on my phone.** Install Google Authenticator or Microsoft Authenticator from your phone's app store. Both are free. Press **+** in that app, scan the square on the screen, and type the 6 numbers that the phone shows. You also get 10 spare codes for a day without your phone: print them.
+- **From a printed page.** The app prints 20 codes. Use one each time and cross it out. Keep the page at home or in your wallet, not next to the computer.
+
+### Every time
+
+- **Remember this computer for 30 days:** tick this only on a computer that nobody else uses. Then the password is enough there.
+- After 5 wrong codes you have to wait 15 minutes. After 15 wrong codes in a row, your account is blocked until another teacher gives you a new start code.
+- The app tells you if somebody typed wrong codes for your account since your last sign-in. If that was not you, change your password.
+- **Sign out** when you leave a computer that others use too.
+
+### Phone lost, new phone, or no codes left
+
+Open **All Records** at the top left, then **Teachers' sign-in**. There you can connect another phone, make a new page of codes, and make the app forget the computers that know you.
+
+Can't get in at all? Ask another teacher: they open **Teachers' sign-in**, find your name, and press **Give a start code**. For somebody who has left, they press **Turn off**.
 
 ## The home page
 
@@ -112,6 +132,10 @@ Before you sign the first record, compare the prices with STSO's receipts. Age a
 
 What the government paid for, or what was given to the school, may also belong in the school's own asset register (KEW.PA). The school's asset officer knows.
 
+## Who did what
+
+Open **All Records**, then **Activity**. It lists what every teacher did and when: approvals, payments, returns, changed records and sign-ins. Nobody can change this list. It is kept for two years.
+
 ## Good to know
 
 - **Approve** asks you to sign, and **Mark paid** and **Handed over** ask you to confirm, before anything is saved.
@@ -121,6 +145,8 @@ What the government paid for, or what was given to the school, may also belong i
 - Tap the number of free instruments under **Manage instrument loans** to open the stock report. You can also choose **Stock report** below the list.
 - Open **All Records** at the top left for all pages, including **Loan Register**. Choose **Stock Dashboard** from the side menu on those pages to come back.
 
-## For the committee
+## For whoever looks after the system
 
-A teacher's name appears automatically only when their app username is the same as their email (or username) on the **Teachers** page. Add new teachers there before they sign in for the first time.
+**A new teacher** needs three things, in this order: a line on the **Teachers** page, an APEX account of their own (**Manage Users and Groups**, neither administrator nor developer), and a start code. Any teacher who is set up can give it under **Teachers' sign-in**. The start code ties the account to the name.
+
+**Settings, the monthly look and what to do when something happened** are in the [README, Keeping it safe](../README.md#keeping-it-safe).

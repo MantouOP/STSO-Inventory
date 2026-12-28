@@ -7,7 +7,8 @@
   "class_name": "4 Cemerlang",
   "email": "m-1004@moe-dl.edu.my",
   "committee": false,
-  "post": null
+  "post": null,
+  "browsers": 1
  },
  "summary": {
   "instruments": 28,
@@ -17,8 +18,6 @@
   "damaged": 1,
   "members": 16,
   "pending_requests": 3,
-  "asset_value_rm": 85200,
-  "fees_collected_rm": 140,
   "as_of": "2026-12-14T11:54:23+08:00"
  },
  "stock": [
@@ -111,7 +110,7 @@
    "section": "Cello",
    "brand": "Yamaha",
    "condition": "Good",
-   "price_rm": 3500,
+   "price_rm": null,
    "remark": null,
    "state": "On loan",
    "due_date": "2027-03-31"
@@ -161,7 +160,7 @@
    "section": "Clarinet",
    "brand": "Yamaha",
    "condition": "Damaged",
-   "price_rm": 2600,
+   "price_rm": null,
    "remark": "Cracked barrel",
    "state": "Damaged",
    "due_date": null
@@ -171,7 +170,7 @@
    "section": "Double Bass",
    "brand": "Yamaha",
    "condition": "Good",
-   "price_rm": 8500,
+   "price_rm": null,
    "remark": null,
    "state": "Available",
    "due_date": null
@@ -181,7 +180,7 @@
    "section": "Double Bass",
    "brand": "Stentor",
    "condition": "Good",
-   "price_rm": 7800,
+   "price_rm": null,
    "remark": null,
    "state": "On loan",
    "due_date": "2026-12-19"
@@ -191,7 +190,7 @@
    "section": "Flute",
    "brand": "Yamaha",
    "condition": "Good",
-   "price_rm": 2200,
+   "price_rm": null,
    "remark": null,
    "state": "On loan",
    "due_date": "2026-12-31"
@@ -221,7 +220,7 @@
    "section": "Percussion",
    "brand": "Majestic",
    "condition": "Good",
-   "price_rm": 18000,
+   "price_rm": null,
    "remark": "Timpani 29 inch",
    "state": "Available",
    "due_date": null
@@ -231,7 +230,7 @@
    "section": "Percussion",
    "brand": "Pearl",
    "condition": "Good",
-   "price_rm": 1500,
+   "price_rm": null,
    "remark": "Snare drum 14 inch",
    "state": "On loan",
    "due_date": "2027-01-31"
@@ -241,7 +240,7 @@
    "section": "Percussion",
    "brand": "Yamaha",
    "condition": "Good",
-   "price_rm": 2800,
+   "price_rm": null,
    "remark": "Glockenspiel",
    "state": "Available",
    "due_date": null
@@ -251,7 +250,7 @@
    "section": "Trumpet",
    "brand": "Yamaha",
    "condition": "Good",
-   "price_rm": 2400,
+   "price_rm": null,
    "remark": null,
    "state": "Overdue",
    "due_date": "2026-10-31"
@@ -281,7 +280,7 @@
    "section": "Viola",
    "brand": "Yamaha",
    "condition": "Good",
-   "price_rm": 900,
+   "price_rm": null,
    "remark": null,
    "state": "On loan",
    "due_date": "2027-06-30"
@@ -331,7 +330,7 @@
    "section": "Violin",
    "brand": "Yamaha",
    "condition": "Good",
-   "price_rm": 700,
+   "price_rm": null,
    "remark": null,
    "state": "On loan",
    "due_date": "2027-11-30"
@@ -361,7 +360,7 @@
    "section": "Violin",
    "brand": "Stentor",
    "condition": "Written Off",
-   "price_rm": 650,
+   "price_rm": null,
    "remark": "Bridge and top cracked, repair not worth the cost",
    "state": "Written off",
    "due_date": null
@@ -381,7 +380,7 @@
    "section": "Violin",
    "brand": "Eastman",
    "condition": "Good",
-   "price_rm": 1200,
+   "price_rm": null,
    "remark": null,
    "state": "On loan",
    "due_date": "2027-06-30"
@@ -391,7 +390,7 @@
    "section": "Violin",
    "brand": "Yamaha",
    "condition": "Written Off",
-   "price_rm": 700,
+   "price_rm": null,
    "remark": "Neck broken in 2025",
    "state": "Written off",
    "due_date": null

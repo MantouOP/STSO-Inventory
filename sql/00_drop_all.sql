@@ -13,8 +13,8 @@ DECLARE
         EXECUTE IMMEDIATE p_sql;
     EXCEPTION
         WHEN OTHERS THEN
-            -- -942: table/view does not exist, -4043: object does not exist
-            IF SQLCODE NOT IN (-942, -4043) THEN
+            -- -942: table/view does not exist, -4043: object does not exist, -2289: nor the sequence
+            IF SQLCODE NOT IN (-942, -4043, -2289) THEN
                 RAISE;
             END IF;
     END;
@@ -24,6 +24,19 @@ BEGIN
     drop_if_exists('DROP VIEW v_loan_register');
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
+
+    -- The second sign-in step of the teachers and the two logs, from
+    -- 22_teacher_sign_in.sql (children of TEACHER)
+    drop_if_exists('DROP PACKAGE stso_guard');
+    drop_if_exists('DROP PACKAGE stso_log');
+    drop_if_exists('DROP TABLE teacher_pass   PURGE');
+    drop_if_exists('DROP TABLE teacher_device PURGE');
+    drop_if_exists('DROP TABLE teacher_start  PURGE');
+    drop_if_exists('DROP TABLE teacher_code   PURGE');
+    drop_if_exists('DROP TABLE teacher_access PURGE');
+    drop_if_exists('DROP TABLE activity_log   PURGE');
+    drop_if_exists('DROP TABLE error_log      PURGE');
+    drop_if_exists('DROP SEQUENCE activity_log_seq');
 
     -- Who paid for an instrument, from 20_instrument_record.sql (child of INSTRUMENT)
     drop_if_exists('DROP PACKAGE stso_assets');
@@ -59,10 +72,14 @@ BEGIN
     drop_if_exists('DROP PACKAGE stso_auth');
     drop_if_exists('DROP TABLE member_session PURGE');
     drop_if_exists('DROP TABLE member_account PURGE');
+    drop_if_exists('DROP TABLE hash_setting   PURGE');
 
-    -- Website sign-in tables from 09_rest_api.sql (children of MEMBER)
+    -- Website sign-in tables from 09_rest_api.sql (children of MEMBER), its count of
+    -- wrong tries and its secret for random values
     drop_if_exists('DROP TABLE committee_session PURGE');
     drop_if_exists('DROP TABLE committee_access  PURGE');
+    drop_if_exists('DROP TABLE wrong_try         PURGE');
+    drop_if_exists('DROP TABLE random_pool       PURGE');
 
     drop_if_exists('DROP TABLE payment     PURGE');
     drop_if_exists('DROP TABLE rental_rate PURGE');
@@ -80,5 +97,6 @@ BEGIN
     drop_if_exists('DROP PACKAGE stso_trg_ctx');
     drop_if_exists('DROP PACKAGE stso_todo');      -- 10_teacher_todo.sql
     drop_if_exists('DROP PACKAGE stso_portal');
+    drop_if_exists('DROP PACKAGE stso_secure');    -- 09_rest_api.sql
 END;
 /

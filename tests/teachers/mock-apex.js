@@ -5,11 +5,13 @@
 
    What is changed stays until the tab is closed or Start again is pressed.
    Addresses: ?page=payments and the other pages of the menu, ?who=choose for an account that
-   is not on the Teachers list, ?allnone for a school where nobody has a login yet.
+   is not on the Teachers list, ?allnone for a school where nobody has a login yet, and
+   ?guard=start, code, phone or blocked for the second step of signing in (mock-guard.js).
    For the tests: window.mockLog (every job, message and question), window.mockNext (the next
    answer, 'network', or a function that gives every answer), window.mockYes (answers every question with OK). Made-up names only. */
 import { store, summary, keep, bringBack } from './mock-store.js';
-import { todoList, stockReport, PAGES } from './mock-todo.js';
+import { todoList, lockedList, stockReport, PAGES } from './mock-todo.js';
+import { guard, guardState, noted, resetGuard, keepGuard, bringGuardBack, totp, stepNow, PRACTICE } from './mock-guard.js';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -40,6 +42,7 @@ const RE = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
 
 function handle(d) {
   const job = d.x01; const m = db.find(r => r.member_id === Number(d.x02));
+  if (job === 'todo_summary') return ok(summary());
   if (job === 'login_list') return ok({ items: db.map(r => ({ ...r })) });
   if (!job.startsWith('login_')) return no('Unknown job.');
   if (!m) return no('That member no longer exists. Refresh the list.');
@@ -72,12 +75,14 @@ function handle(d) {
 }
 
 /* ---------- staying the same while the page is left and opened again ---------- */
-const KEPT = `stso-practice${location.search.includes('allnone') ? '-none' : ''}`;
+const asked = /[?&]guard=(\w+)/.exec(location.search)?.[1] || '';
+const KEPT = `stso-practice${location.search.includes('allnone') ? '-none' : ''}${asked && `-${asked}`}`;
+resetGuard(location.search);
 try {
   const old = JSON.parse(sessionStorage.getItem(KEPT));
-  if (old && old.today === today) { bringBack(old.store); db.splice(0, db.length, ...old.db); }
+  if (old && old.today === today) { bringBack(old.store); db.splice(0, db.length, ...old.db); bringGuardBack(old.guard); }
 } catch { /* start with the usual people */ }
-const save = () => { try { sessionStorage.setItem(KEPT, JSON.stringify({ today, store: keep(), db })); } catch { /* only for this page then */ } };
+const save = () => { try { sessionStorage.setItem(KEPT, JSON.stringify({ today, store: keep(), db, guard: keepGuard() })); } catch { /* only for this page then */ } };
 
 /* ---------- APEX ---------- */
 const $ = (sel) => document.querySelector(sel);
@@ -111,7 +116,7 @@ function question(text, answer) {
 }
 
 const afterRefresh = [];
-const draw = () => { region.querySelector('.t-Region-body').innerHTML = todoList(known); };
+const draw = () => { region.querySelector('.t-Region-body').innerHTML = guardState() === 'in' ? todoList(known) : lockedList(guardState()); };
 window.apex = {
   server: { process(name, data) {
     log({ name, ...data });
@@ -120,7 +125,8 @@ window.apex = {
         let next = window.mockNext;
         if (typeof next === 'function') next = next(data); else window.mockNext = null;
         if (next === 'network') { reject(new Error('net')); return; }
-        const answer = next || store(data) || handle(data);
+        const answer = next || guard(data) || store(data) || handle(data);
+        if (!next) noted(data, answer, data.x01.startsWith('login_') ? db.find((r) => r.member_id === Number(data.x02))?.name : null);
         save();
         resolve(JSON.parse(JSON.stringify(answer)));
       }, 120);
@@ -139,12 +145,16 @@ window.apex = {
     confirm(text, answer) { log({ confirm: text }); if (window.mockYes) answer(true); else question(text, answer); },
   },
 };
-// The stock totals come from the public API of the student website.
-const reallyFetch = window.fetch.bind(window);
-window.fetch = (url, how) => (String(url).endsWith('/api/summary') ? Promise.resolve(new Response(JSON.stringify({ items: [summary()] }))) : reallyFetch(url, how));
 
 /* ---------- the page ---------- */
 $('#practice-again').onclick = () => { sessionStorage.removeItem(KEPT); location.assign(location.pathname); };
+if (asked) { // what somebody would have on paper or on a phone
+  const hint = make('<b></b>');
+  const show = () => { const n = totp(PRACTICE.key, stepNow()); hint.textContent = asked === 'phone' ? `The phone of this practice shows ${n.slice(0, 3)} ${n.slice(3)}` : asked === 'code' ? `The printed page of this practice: ${PRACTICE.page.join(', ')}` : `The start code of this practice: ${PRACTICE.start}`; };
+  show();
+  if (asked === 'phone') setInterval(show, 1000);
+  $('.practice').append(hint);
+}
 const page = PAGES[new URLSearchParams(location.search).get('page')];
 if (page) {
   const [name, rows] = page;
@@ -154,7 +164,7 @@ if (page) {
   draw();
   $('.t-IRR-region').innerHTML = stockReport();
   // The buttons of the list: the script that render adds to it.
-  const sql = await (await reallyFetch('../../sql/10_teacher_todo.sql')).text();
+  const sql = await (await fetch('../../sql/10_teacher_todo.sql')).text();
   const buttons = document.createElement('script');
   buttons.textContent = sql.slice(sql.indexOf("add(q'~<script>") + 15, sql.indexOf("</script>~');"));
   document.body.append(buttons);

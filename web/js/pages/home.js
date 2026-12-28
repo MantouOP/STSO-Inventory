@@ -2,12 +2,13 @@
    instrument on it, and where to go next. With open requests, "Your
    instruments and requests" is on the first screen of a phone. */
 
-import { esc, ICON, sectionIcon } from '../ui.js';
-import { fmtDate } from '../rules.js';
+import { $, esc, ICON, sectionIcon } from '../ui.js';
+import { fmtDate, fmtStamp } from '../rules.js';
 import { groupRequests } from '../model.js';
 import { dataNotice, loading } from '../pieces.js';
 import { stageBox, stageWaiting, stageMount, stageAction } from '../stagebox.js';
-import { store as data } from '../api.js';
+import { store as data, session, forgetOthers } from '../api.js';
+import { redraw } from '../redraw.js';
 
 /* Chinese surnames come first ("Lim Jia Hui" -> "Jia Hui"); Malay and Indian
    names stop before bin / binti / a/l / a/p ("Muhammad Haziq bin Ahmad" -> "Muhammad Haziq"). */
@@ -48,6 +49,17 @@ function mine(store) {
   </section>`;
 }
 
+/** Somebody typed wrong passwords for this login on another device since the last time. */
+function others() {
+  const s = session.current;
+  const n = (s && s.others) || 0;
+  if (!n) return '';
+  return `<div class="notice bad" role="alert" id="others">${ICON.alert}
+    <p><b>${n === 1 ? 'A wrong password was' : `${n} wrong passwords were`} typed for your login</b> ${s.last ? `since you signed in on ${esc(fmtStamp(s.last))}` : 'before you signed in'}. If that was not you, change your password.</p>
+    <a class="btn small" href="#/password">${ICON.key}Change password</a>
+    <button class="btn small ghost" type="button" data-action="was-me">It was me</button></div>`;
+}
+
 const next = (href, icon, title, text) => `<a class="next-link" href="${href}">${icon}<span><b>${title}</b><span>${text}</span></span></a>`;
 
 export default {
@@ -61,6 +73,7 @@ export default {
         <h1 class="display" id="hero-h">${name ? `Hi ${esc(name)}` : 'Welcome'}</h1>
         ${own ? '' : '<p class="lead">Pick a free instrument, send a request, and a teacher will approve it.</p>'}
         ${dataNotice(store)}
+        ${others()}
         ${own}
       </section>
       <section class="home-stage" aria-label="What is free on the stage">
@@ -84,5 +97,8 @@ export default {
     </section>`;
   },
   mount(view, { store }) { stageMount(view, store.m); },
-  onAction(action, el, e) { if (action === 'seat' && data.m) stageAction(data.m, el, e); },
+  onAction(action, el, e) {
+    if (action === 'was-me') { forgetOthers(); redraw(); $('#view h1').focus(); }
+    if (action === 'seat' && data.m) stageAction(data.m, el, e);
+  },
 };

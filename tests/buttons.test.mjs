@@ -35,6 +35,8 @@ const tab = (name) => (p) => press(p, `.stso-tasks button:has-text("${name}")`);
 const scan = async (p, name) => { await press(p, '.stso-open-scan'); await p.waitForSelector('.stso-cam.is-off'); if (name) await press(p, `.stso-scan-tab:text-is("${name}")`); };
 const type = async (p, code) => { await p.fill('.stso-type input', code); await press(p, `.stso-type-list button:text-is("${code}")`); await p.waitForSelector('.stso-found .stso-signed'); };
 const clubs = async (p) => { await press(p, '.stso-open-clubs'); await p.waitForSelector('.stso-club'); };
+const started = async (p) => { await p.fill('.stso-step .stso-code', 'STAR-T234'); await press(p, 'text=Go on'); await p.waitForSelector('.stso-way'); };
+const signInPage = async (p) => { await p.evaluate(() => { location.hash = '#sign-in'; }); await p.waitForSelector('.stso-signin-list'); };
 const TEACHERS = [
   ['approve', '', tab('Approve Requests')], ['hand over', '', tab('Hand Over')], ['returns', '', tab('Return Instrument')], ['payments', '', tab('Record Payment')],
   ['stock report', '', async (p) => { await press(p, '.stso-live'); await p.waitForSelector('.stso-refresh:visible'); }],
@@ -60,6 +62,17 @@ const TEACHERS = [
   ['one section of the record', '#instrument-record', async (p) => { await press(p, '.stso-assets-row:has-text("Viola")'); await press(p, '.stso-tick >> nth=1'); }],
   ['who paid for an instrument', '#instrument-record', async (p) => { await press(p, '.stso-assets-row:has-text("Oboe")'); await press(p, '.stso-tick.is-all'); await press(p, 'text=Write who paid'); }],
   ['the payments report', '?page=payments'],
+];
+const SIGN_IN = [
+  ['setting up the sign-in', '?guard=start'],
+  ['phone or paper', '?guard=start', (p) => started(p)],
+  ['connecting a phone', '?guard=start', async (p) => { await started(p); await press(p, '.stso-way >> nth=0'); await p.waitForSelector('.stso-qr svg'); }],
+  ['printed codes', '?guard=start', async (p) => { await started(p); await press(p, '.stso-way >> nth=1'); await p.waitForSelector('.stso-codes li'); }],
+  ['a sign-in code', '?guard=phone', (p) => press(p, 'text=I have no code with me')],
+  ["teachers' sign-in", '', (p) => signInPage(p)],
+  ['a start code for somebody', '', async (p) => { await signInPage(p); await press(p, 'button:text-is("Give a start code") >> nth=0'); }],
+  ['a new page of codes', '', async (p) => { await signInPage(p); await press(p, 'text=New page of codes'); await p.fill('.stso-small .stso-code', 'PAGE-A234'); await press(p, 'text=Make the page'); await p.waitForSelector('.stso-small .stso-codes li'); }],
+  ['activity', '', async (p) => { await p.evaluate(() => { location.hash = '#activity'; }); await p.waitForSelector('.stso-log-row'); }],
 ];
 
 describe('every button does something', { concurrency: 3 }, () => {
@@ -104,7 +117,7 @@ describe('every button does something', { concurrency: 3 }, () => {
   };
   const onTeachers = (at, then) => async (page) => {
     await page.goto(`${teachers}/tests/teachers/${at}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector(at ? '.t-IRR-region table' : '.stso-signed');
+    await page.waitForSelector(!at || at.startsWith('#') ? '.stso-signed' : at.startsWith('?guard') ? '.stso-step h2:not(:text-is("One moment"))' : '.t-IRR-region table');
     if (then) await then(page);
   };
 
@@ -138,4 +151,5 @@ describe('every button does something', { concurrency: 3 }, () => {
   it('student website, as a student', async (t) => all(t, 0, STUDENT, onSite));
   it('student website, as a committee member', async (t) => all(t, 1, COMMITTEE, onSite));
   it("teachers' practice page", async (t) => all(t, null, TEACHERS, onTeachers, '.t-Body-contentInner, dialog'));
+  it("teachers' sign-in and activity", async (t) => all(t, null, SIGN_IN, onTeachers, '.t-Body-contentInner, dialog'));
 });

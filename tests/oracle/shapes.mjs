@@ -1,10 +1,10 @@
-// The browser tests run on pretend databases (tests/teachers/mock-store.js and
-// web/js/demo.js). This compares their answers with what the real database gave:
-// the lines starting with JSON in the output of ajax_tests.sql. A pretend answer
+// The browser tests run on pretend databases (tests/teachers/mock-store.js, mock-guard.js and
+// web/js/demo.js). This compares their answers with what the real database gave: the lines
+// starting with JSON in the output of ajax_tests.sql and guard_tests.sql. A pretend answer
 // may leave something out, but whatever it gives must also come from the real one,
 // under the same name, of the same kind and with dates written the same way.
 //
-//   node tests/oracle/shapes.mjs <output of ajax_tests.sql>
+//   node tests/oracle/shapes.mjs <output of ajax_tests.sql> <output of guard_tests.sql>
 import { readFileSync } from 'node:fs';
 
 const kind = (v) => {
@@ -37,7 +37,9 @@ const note = (all, name, answer) => {
   collect(answer, all.get(job) || all.set(job, new Map()).get(job));
 };
 
-for (const [, job, , json] of readFileSync(process.argv[2], 'utf8').matchAll(/^JSON (\S+)( [a-z ]+)? (\{.*\})\s*$/gm)) note(real, job, JSON.parse(json));
+for (const file of process.argv.slice(2)) {
+  for (const [, job, , json] of readFileSync(file, 'utf8').matchAll(/^JSON (\S+)( [a-z ]+)? (\{.*\})\s*$/gm)) note(real, job, JSON.parse(json));
+}
 
 // The teachers' page: the same steps as in ajax_tests.sql.
 const { store } = await import('../teachers/mock-store.js');
@@ -79,6 +81,31 @@ ask('store_find', { x03: 'Percussion-1' });
 ask('club_sections', { x03: '1,2' });
 ask('asset_note', { x03: 'Violin-1', x04: 'Gift' });
 ask('asset_list');
+
+// The second step of signing in: the same steps as in guard_tests.sql.
+const { guard, resetGuard, totp, stepNow, PRACTICE } = await import('../teachers/mock-guard.js');
+const pass = (x01, rest = {}) => { const a = guard({ x01, ...rest }); note(pretend, x01, a); return a; };
+resetGuard('?guard=start');
+pass('guard_state');
+pass('guard_start', { x04: 'AAAA-AAAA' });
+pass('guard_start', { x04: PRACTICE.start });
+const { codes } = pass('guard_codes');
+const { device } = pass('guard_code', { x04: codes.shift(), x06: '1', x07: 'Firefox on Windows' });
+if (!device) throw new Error('The practice page did not remember the computer.');
+pass('guard_me');
+pass('guard_people');
+pass('guard_give', { x02: '2', x03: codes.shift() });
+pass('guard_people');
+const { key } = pass('guard_app_new', { x03: codes.shift() });
+pass('guard_app_ok', { x04: '12345' });
+pass('guard_app_ok', { x04: totp(key, stepNow()) });
+pass('guard_off', { x02: '2', x03: codes.shift() });
+pass('guard_log');
+pass('guard_errors');
+pass('guard_forget');
+resetGuard('?guard=code');
+pass('guard_state');
+pass('guard_device', { x04: 'F'.repeat(64) });
 
 // The students' website: the demo, and the samples that the other tests use.
 const kept = new Map();

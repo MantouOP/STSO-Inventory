@@ -57,10 +57,14 @@ DECLARE
         RAISE_APPLICATION_ERROR(-20999, p_why);
     END fail;
 
-    -- start without any test login
+    -- start without any test login. forget is saved for good, unlike the rest: it only
+    -- clears the count of wrong tries of the made-up emails here.
     PROCEDURE fresh IS
     BEGIN
         DELETE FROM member_account WHERE member_id IN (1, 4, 8) OR email LIKE 'zt.%';
+        stso_secure.forget('login', 'zt.priya@moe-dl.edu.my');
+        stso_secure.forget('login', 'zt.nobody@moe-dl.edu.my');
+        stso_secure.forget('login', 'not an email');
     END fresh;
 
     -- a new login, signed in once with its temporary password: token t (remember on)
@@ -153,8 +157,7 @@ BEGIN
     stso_auth.g_test_rounds := 200;
     DBMS_OUTPUT.PUT_LINE('DBMS_CRYPTO usable: ' || stso_auth.crypto_available
                          || '  (default rounds outside tests: '
-                         || CASE stso_auth.crypto_available WHEN 'Y' THEN stso_auth.c_rounds_crypto
-                                 ELSE stso_auth.c_rounds_portable END || ')');
+                         || stso_auth.default_rounds || ')');
 
     -- Known answers from Python: hashlib.pbkdf2_hmac('sha256', P, S, c, 32).hex()
     DBMS_OUTPUT.PUT_LINE(CHR(10) || '--- PBKDF2-HMAC-SHA256 known answers ---');
@@ -466,6 +469,28 @@ BEGIN
                END IF;
            END;~');
 
+    expect_ok('L22b an unknown email locks after 5 tries like a real one, for 15 minutes and then for 60',
+        c_decl || q'~BEGIN
+               fresh;
+               em := 'zt.nobody@moe-dl.edu.my';
+               FOR k IN 1 .. 4 LOOP
+                   attempt('wrong password');
+                   IF st <> 401 OR ls IS NOT NULL THEN fail('try ' || k || ': ' || st); END IF;
+               END LOOP;
+               attempt('wrong password');
+               IF st <> 423 OR ls <> 900 OR err <> 'Too many wrong tries. Try again in 15 minutes.' THEN
+                   fail('5th try: ' || st || ' ' || ls || ' ' || err);
+               END IF;
+               attempt('wrong password');
+               IF st <> 423 OR ls NOT BETWEEN 840 AND 900 THEN fail('while locked: ' || st || ' ' || ls); END IF;
+               -- a turned-off login does the same
+               active_login;
+               stso_auth.disable_login(8);
+               FOR k IN 1 .. 5 LOOP attempt(pw); END LOOP;
+               IF st <> 423 OR ls <> 900 THEN fail('turned off: ' || st || ' ' || ls); END IF;
+               fresh;
+           END;~');
+
     expect_ok('L23 an expired temporary password answers 410; a wrong one still answers 401',
         c_decl || q'~BEGIN
                fresh;
@@ -582,6 +607,42 @@ BEGIN
                END IF;
            END;~');
 
+    expect_ok('L31b sign out everywhere ends every browser of this member and nobody else''s',
+        c_decl || q'~BEGIN
+               active_login;
+               attempt(pw);
+               t3 := t2;
+               stso_auth.create_login(4, 'zt.haziq@moe-dl.edu.my', 'zt_teacher', tmp2, te);
+               stso_auth.login('zt.haziq@moe-dl.edu.my', tmp2, '0', st, t2, m, e, mc, ls, err);
+               stso_auth.logout(RPAD('A', 64, 'B'), '1');
+               IF stso_auth.session_status(t) <> 200 THEN fail('a made-up token signed somebody out'); END IF;
+               stso_auth.logout(t3, '1');
+               IF stso_auth.session_status(t) <> 401 OR stso_auth.session_status(t3) <> 401 THEN fail('still signed in somewhere'); END IF;
+               IF stso_auth.session_status(t2) <> 403 THEN fail('somebody else was signed out too'); END IF;
+           END;~');
+
+    expect_ok('L31c nobody is signed in on more than 10 browsers: the oldest one signs out',
+        c_decl || q'~BEGIN
+               active_login;
+               UPDATE member_session SET created_at = created_at - 1 WHERE member_id = 8;
+               FOR k IN 1 .. 9 LOOP attempt(pw); END LOOP;
+               IF stso_auth.session_status(t) <> 200 THEN fail('signed out too early'); END IF;
+               attempt(pw);
+               SELECT COUNT(*) INTO n FROM member_session WHERE member_id = 8;
+               IF stso_auth.session_status(t) <> 401 OR stso_auth.session_status(t2) <> 200 OR n <> 10 THEN fail(n || ' sessions'); END IF;
+           END;~');
+
+    expect_ok('L31d wrong tries are kept for the next sign-in to show, and then start at 0 again',
+        c_decl || q'~BEGIN
+               active_login;
+               FOR k IN 1 .. 3 LOOP attempt('wrong password'); END LOOP;
+               SELECT wrong_since INTO n FROM member_account WHERE member_id = 8;
+               IF n <> 3 THEN fail('counted ' || n); END IF;
+               attempt(pw);
+               SELECT wrong_since INTO n FROM member_account WHERE member_id = 8;
+               IF st <> 200 OR n <> 0 THEN fail('after a right one: ' || n); END IF;
+           END;~');
+
     expect_ok('L32 committee = committee_post now: me/data adds holders and the register, and drops them at once',
         c_decl || q'~BEGIN
                active_login(1, 'zt.lim@moe-dl.edu.my');
@@ -590,7 +651,8 @@ BEGIN
                j := last_json;
                IF NOT REGEXP_LIKE(j, '"committee"\s*:\s*true') OR NOT REGEXP_LIKE(j, '"post"\s*:\s*"President"')
                   OR INSTR(j, '"loans"') = 0 OR INSTR(j, '"holder_class"') = 0 OR INSTR(j, '"requests"') = 0
-                  OR INSTR(j, '"summary"') = 0 OR INSTR(j, 'zt.lim@moe-dl.edu.my') = 0 THEN
+                  OR INSTR(j, '"summary"') = 0 OR INSTR(j, 'zt.lim@moe-dl.edu.my') = 0
+                  OR INSTR(j, '"asset_value_rm"') = 0 OR INSTR(j, '"fees_collected_rm"') = 0 THEN
                    fail('committee body: ' || DBMS_LOB.SUBSTR(j, 300, 1));
                END IF;
                UPDATE member SET committee_post = NULL WHERE member_id = 1;
@@ -598,7 +660,8 @@ BEGIN
                IF stso_auth.api_data(t) <> 200 THEN fail('session should stay valid'); END IF;
                j := last_json;
                IF NOT REGEXP_LIKE(j, '"committee"\s*:\s*false') OR NOT REGEXP_LIKE(j, '"post"\s*:\s*null')
-                  OR INSTR(j, '"loans"') > 0 OR INSTR(j, '"holder_class"') > 0 OR INSTR(j, '"holder"') > 0 THEN
+                  OR INSTR(j, '"loans"') > 0 OR INSTR(j, '"holder_class"') > 0 OR INSTR(j, '"holder"') > 0
+                  OR INSTR(j, '"asset_value_rm"') > 0 OR INSTR(j, '"fees_collected_rm"') > 0 THEN
                    fail('member body still has committee data');
                END IF;
            END;~');
@@ -686,14 +749,15 @@ BEGIN
                    RAISE;
            END;~');
 
-    expect_ok('L39 outside the tests a new login uses the package default rounds',
+    expect_ok('L39 outside the tests a new login uses the rounds that were measured for this database',
         c_decl || q'~BEGIN
                stso_auth.g_test_rounds := NULL;
                fresh;
                stso_auth.create_login(8, em, 'zt_teacher', tmp, te);
                SELECT pw_rounds INTO n FROM member_account WHERE member_id = 8;
-               IF n <> CASE stso_auth.crypto_available WHEN 'Y' THEN stso_auth.c_rounds_crypto
-                                                     ELSE stso_auth.c_rounds_portable END THEN
+               IF n <> stso_auth.default_rounds
+                  OR n < CASE stso_auth.crypto_available WHEN 'Y' THEN stso_auth.c_rounds_crypto
+                                                         ELSE stso_auth.c_rounds_portable END THEN
                    fail('rounds ' || n);
                END IF;
                attempt(tmp);

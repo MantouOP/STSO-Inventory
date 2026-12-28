@@ -19,6 +19,7 @@ import instrument from './pages/instrument.js';
 import privacy from './pages/privacy.js';
 import { DEMO } from './demo-flag.js';
 import { startApp } from './app.js';
+import { watchIdle } from './idle.js';
 
 const PAGES = { home, instruments, i: instrument, borrow, 'my-request': status, committee, password, privacy };
 // Old addresses from the previous site keep working (and still ask for sign-in first).
@@ -129,6 +130,7 @@ if (DEMO) {
   document.documentElement.classList.add('demo');
   import('./demo.js').then((d) => d.mountBanner());
 }
+watchIdle(); // before anything is shown: the browser may have brought back a tab from yesterday
 if (resume()) loadData();
 updateShell(session.current ? store.me : null);
 onStore(() => { updateShell(session.current ? store.me : null); render(); });
