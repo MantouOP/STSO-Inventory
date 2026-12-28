@@ -199,7 +199,7 @@ describe('the practice page says about a list what the database says', () => {
   // What sql/04 has, as far as the cases need it
   const here = { sections: ['Violin', 'Viola', 'Cello'], students: [{ name: 'Lim Jia Hui', class_name: '5 Bestari', section: 'Violin' }], instruments: [{ code: 'Violin-1', brand: 'Yamaha', serial_no: 'YV5-10231' }] };
   const constants = { c_two: plsql(sql.match(/c_two +CONSTANT VARCHAR2\(\d+\) := ([^;]+);/)[1], {})[0], v_long: Array.from({ length: 501 }, (_, i) => `["Test ${i}x","9 Test","Violin"]`).join(',') };
-  const cases = [...sql.matchAll(/^ {4}same\(((?:'(?:[^']|'')*'|[^';])+)\);/gm)].map((m) => plsql(m[1], constants));
+  const cases = [...sql.matchAll(/^ {4}same\(((?:'[^']*'|[^';])+)\);/gm)].map((m) => plsql(m[1], constants));
   const look = (kind, rows, count, about = here) => {
     try {
       return judge(kind, `[${rows ?? ''}]`, count, about).map(({ state, why }) => state + (why ? `: ${why}` : '')).join(', ');
