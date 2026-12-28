@@ -11,8 +11,8 @@
  },
  "summary": {
   "instruments": 28,
-  "available": 20,
-  "on_loan": 7,
+  "available": 19,
+  "on_loan": 8,
   "overdue": 1,
   "damaged": 1,
   "members": 16,
@@ -45,8 +45,8 @@
    "section": "Double Bass",
    "codes": "DoubleBass-1, DoubleBass-2",
    "total": 2,
-   "available": 2,
-   "on_loan": 0,
+   "available": 1,
+   "on_loan": 1,
    "damaged": 0
   },
   {
@@ -183,8 +183,8 @@
    "condition": "Good",
    "price_rm": 7800,
    "remark": null,
-   "state": "Available",
-   "due_date": null
+   "state": "On loan",
+   "due_date": "2026-12-19"
   },
   {
    "code": "Flute-1",
@@ -396,6 +396,11 @@
    "state": "Written off",
    "due_date": null
   }
+ ],
+ "school_only": [
+  "Double Bass",
+  "Percussion",
+  "Tuba"
  ],
  "requests": []
 }

@@ -5,7 +5,7 @@
 -- are there.
 --
 --   stub_session         who is signed in to the teachers' app
---   apex_application     the values an Ajax request carries (g_x01 ... g_x07)
+--   apex_application     the values an Ajax request carries (g_x01 ... g_x09)
 --   apex_authentication, apex_escape, owa_util
 --   apex_json            the same overloads as the real one. Stricter: it
 --                        refuses JSON that is not closed properly.
@@ -43,6 +43,8 @@ CREATE OR REPLACE PACKAGE apex_application AS
     g_x05           VARCHAR2(32767);
     g_x06           VARCHAR2(32767);
     g_x07           VARCHAR2(32767);
+    g_x08           VARCHAR2(32767);
+    g_x09           VARCHAR2(32767);
 END apex_application;
 /
 

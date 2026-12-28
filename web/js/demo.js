@@ -8,9 +8,10 @@
    The rules follow sql/13_student_login.sql and the borrowing rules:
    5 wrong passwords lock the account (1 minute here instead of 15), a
    temporary password must be changed first, a request covers 1 or 2 free
-   instruments and ends on a month-end within 12 months. */
+   instruments and ends on a month-end within 12 months. The big instruments
+   stay at school, and other clubs have some of them (sql/18_club_loans.sql). */
 
-import { EXTRA, INSTRUMENTS, LOANS } from './demo-data.js';
+import { CLUBS, EXTRA, INSTRUMENTS, LOANS, SCHOOL_ONLY } from './demo-data.js';
 import { FEE, LIMIT, TZ, addMonths, daysBetween, lastDay, monthsBetween, pad, todayMYT } from './rules.js';
 import { session, loadData, signOut } from './api.js';
 import { toast } from './ui.js';
@@ -19,7 +20,7 @@ import { TERMS } from './agreement.js';
 import { isSigned } from './sign.js';
 
 const KEY = 'stso-demo';
-const VERSION = 6;
+const VERSION = 7;
 const BASE = '2026-12-14'; // the day the sample data describes
 const TEACHER = 'Tan Mei Ling';
 const LOCK_SECONDS = 60;
@@ -71,6 +72,7 @@ function fresh() {
     loans: LOANS.map(([id, member, code, status, req, dec, by, bor, due, ret, remark, paid]) => ({
       id, member, code, status, request: mv(req), decided: mv(dec), by, borrow: mv(bor), due: monthEnd(mv(due)), ret: mv(ret), remark, paid, proof: null,
     })),
+    clubs: CLUBS.map(([code, club, from, until]) => ({ code, club, borrow: mv(from), due: mv(until) })),
     accounts: Object.fromEntries(Object.entries(START_ACCOUNTS).map(([e, a]) => [e, { ...a, fails: 0, lockedUntil: 0 }])),
     sessions: {},
     signed: {}, // loan id: what was signed for it, and what was on the slip that day
@@ -110,11 +112,13 @@ function feeOf(st, id) {
 
 function instruments(st, today, full) {
   return INSTRUMENTS.map(([code, section, brand, condition, price, remark, fixed]) => {
-    const open = fixed ? null : openLoanFor(st, code);
-    const state = fixed || (open ? (itemState(open, today) === 'Overdue' ? 'Overdue' : 'On loan') : 'Available');
+    const club = st.clubs.find((c) => c.code === code);
+    const open = fixed ? null : club || openLoanFor(st, code);
+    const state = fixed || (open ? (open.borrow && open.due < today ? 'Overdue' : 'On loan') : 'Available');
     const row = { code, section, brand, condition, price_rm: price, remark, state, due_date: open ? open.due : null };
     if (!full) return row;
-    return { ...row, holder: open ? open.member : null, holder_class: open ? CLASSES[open.member] : null, loan_id: open ? open.id : null, borrow_date: open ? open.borrow : null };
+    const loan = club ? null : open;
+    return { ...row, holder: loan ? loan.member : null, holder_class: loan ? CLASSES[loan.member] : null, loan_id: loan ? loan.id : null, borrow_date: open ? open.borrow : null };
   });
 }
 
@@ -278,8 +282,8 @@ function handle(st, path, f) {
   if (path === 'me/data') {
     const m = me(s.name);
     const inst = instruments(st, today, m.committee);
-    const body = { ok: true, me: m, summary: summary(st, inst), stock: stock(inst), instruments: inst, requests: requests(st, s.name, today) };
-    if (m.committee) body.loans = register(st, today);
+    const body = { ok: true, me: m, summary: summary(st, inst), stock: stock(inst), instruments: inst, school_only: SCHOOL_ONLY, requests: requests(st, s.name, today) };
+    if (m.committee) Object.assign(body, { club_items: st.clubs.map(({ code, club }) => ({ code, club })), loans: register(st, today) });
     return ok(body);
   }
 
@@ -293,6 +297,7 @@ function handle(st, path, f) {
       const i = inst.find((x) => x.code === c);
       if (!i) return fail(`We don't have an instrument called ${c}.`);
       if (i.state !== 'Available') return fail(`${c} is not free right now. Choose another one.`);
+      if (SCHOOL_ONLY.includes(i.section)) return fail(`${c} stays at school. ${i.section} is not lent to students.`);
     }
     const due = /^\d{4}-\d{2}$/.test(f.due_month || '') ? monthEnd(`${f.due_month}-01`) : null;
     if (!due || due <= today || due > addMonths(today, 12)) return fail('Choose a return month within the next 12 months.');

@@ -48,6 +48,7 @@
     display: 'M2 18 8 4l6 14M4 13h8M16 10h6m-3 0v8',
     scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M13.5 9v6M16 9v6',
     slip: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h4',
+    drum: 'M3 8c0-2 4-3.5 9-3.5S21 6 21 8s-4 3.5-9 3.5S3 10 3 8zM3 8v8.5C3 18.500 7 20 12 20s9-1.500 9-3.500V8M7.500 11v8.300M16.500 11v8.300',
     key: 'M21 2l-2 2m-7.6 7.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4'
   };
   function icon(name) {
@@ -502,6 +503,7 @@
       return; // Not installed, or no connection. The cards work without it.
     }
     signKit(); // The box to sign in is ready before somebody presses Approve
+    paper().catch(() => {}); // and the slip opens at the first press
     if (!todo.isConnected || !Array.isArray(items)) return;
     const signed = new Map(items.map(item => [String(item.loan_id), item]));
     for (const where of ['decide', 'handover', 'out']) {
@@ -512,7 +514,7 @@
     }
   }
 
-  // ---------- A teacher signs when approving (docs/LOGIN_API.md, sign_approve) ----------
+  // ---------- A teacher signs: a request (docs/LOGIN_API.md, sign_approve) or a loan to a club ----------
   let lastInk = null; // What this teacher drew last. Only in this page's memory, never saved in the browser.
   const signKit = () => import(new URL('stso-sign.js', here).href).catch(() => null);
   const plainName = name => name.trim().replace(/\s+/g, ' ').toUpperCase();
@@ -538,28 +540,68 @@
       approve.click();
       delete approve.dataset.stsoPlain;
     } else if (kit !== undefined && approve.isConnected) {
-      signToApprove(approve, todo, kit);
+      signToApprove(approve, kit);
     }
   }
 
-  /** kit is stso-sign.js, or null when it did not load: then there is only typing. */
-  function signToApprove(approve, todo, kit) {
-    if (document.querySelector('.stso-sign')) return;
+  function signToApprove(approve, kit) {
     const loan = approve.dataset.loan;
-    const select = todo.querySelector('#todo-teacher');
-    const name = (select ? select.selectedOptions[0] : todo.querySelector('.todo-who strong')).textContent.trim();
+    signWindow(kit, {
+      title: 'Approve request ' + loan,
+      facts: [...approve.closest('.todo-card').querySelectorAll('.todo-main > :is(.todo-name, .todo-meta, .todo-items)')]
+        .map(node => node.cloneNode(true)),
+      go: 'Sign and approve',
+      note: 'STSO keeps your signature with the loan slip for good. Students see your name there, but not your signature.',
+      opener: approve,
+      save: signed => ask('sign_approve', { x02: loan, x05: acting().id(), ...signed }),
+      done({ message }) {
+        apex.message.clearErrors();
+        apex.message.showPageSuccess(message);
+        apex.region('todo').refresh();
+      },
+      refused: () => apex.region('todo').refresh() // Somebody else may have decided it
+    });
+  }
+
+  /** The box to sign in. kit is stso-sign.js; onInk gets the drawing after every stroke. */
+  function signPad(kit, ink, label, onInk) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const box = element('div', 'stso-pad' + (ink ? ' has-ink' : ''));
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + kit.BOX.w + ' ' + kit.BOX.h);
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', label);
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('class', 'ink-now');
+    path.setAttribute('d', kit.smooth(ink));
+    svg.append(path);
+    const hint = element('span', 'stso-pad-hint', window.matchMedia('(pointer: fine)').matches ? 'Draw with your mouse' : 'Use your finger');
+    hint.setAttribute('aria-hidden', 'true');
+    box.append(svg, hint);
+    kit.startPad(box, ink, onInk);
+    return box;
+  }
+
+  /**
+   * The window a teacher signs in. kit is stso-sign.js, or null when it did not load: then there
+   * is only typing. what: title, facts (what they sign for), go (the button that saves), note,
+   * opener, save(signed), done(answer) after it closed, and refused() when the database said no.
+   * signed holds x04, the drawing, or x07, the typed name.
+   */
+  function signWindow(kit, what) {
+    if (document.querySelector('.stso-sign')) return;
+    const name = acting().name();
     let typing = !kit;
     let ink = '';
     let saving = false;
 
     const dlg = element('dialog', 'stso-sign');
-    const title = element('h2', '', 'Approve request ' + loan);
+    const title = element('h2', '', what.title);
     title.id = 'stso-sign-title';
     title.tabIndex = -1;
     dlg.setAttribute('aria-labelledby', title.id);
     const facts = element('div', 'stso-sign-facts');
-    facts.append(...[...approve.closest('.todo-card').querySelectorAll('.todo-main > :is(.todo-name, .todo-meta, .todo-items)')]
-      .map(node => node.cloneNode(true)));
+    facts.append(...what.facts);
 
     const place = element('div', 'stso-sign-place'); // The box to draw in, or the field to type in
     const input = element('input', 'todo-input');
@@ -572,28 +614,12 @@
     problem.setAttribute('role', 'alert');
     const say = text => { problem.textContent = text; problem.hidden = !text; };
 
-    function pad() {
-      const ns = 'http://www.w3.org/2000/svg';
-      const box = element('div', 'stso-pad' + (ink ? ' has-ink' : ''));
-      const svg = document.createElementNS(ns, 'svg');
-      svg.setAttribute('viewBox', '0 0 ' + kit.BOX.w + ' ' + kit.BOX.h);
-      svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label', 'Box to sign in. Draw in it, or press Type my name instead.');
-      const path = document.createElementNS(ns, 'path');
-      path.setAttribute('class', 'ink-now');
-      path.setAttribute('d', kit.smooth(ink));
-      svg.append(path);
-      const hint = element('span', 'stso-pad-hint', window.matchMedia('(pointer: fine)').matches ? 'Draw with your mouse' : 'Use your finger');
-      hint.setAttribute('aria-hidden', 'true');
-      box.append(svg, hint);
-      kit.startPad(box, ink, drawn => {
-        ink = drawn;
-        clear.hidden = false;
-        again.hidden = true;
-        say('');
-      });
-      return box;
-    }
+    const pad = () => signPad(kit, ink, 'Box to sign in. Draw in it, or press Type my name instead.', drawn => {
+      ink = drawn;
+      clear.hidden = false;
+      again.hidden = true;
+      say('');
+    });
     function show() {
       say('');
       clear.hidden = typing || !ink;
@@ -623,34 +649,31 @@
       all.forEach(one => { one.disabled = true; });
       go.textContent = 'Saving…';
       try {
-        const { message } = await ask('sign_approve', { x02: loan, x04: typing ? '' : ink, x05: select?.value || '', x07: typing ? input.value : '' });
+        const answer = await what.save({ x04: typing ? '' : ink, x07: typing ? input.value : '' });
         if (!typing) lastInk = { name, ink };
         saving = false;
         dlg.close();
-        apex.message.clearErrors();
-        apex.message.showPageSuccess(message);
-        apex.region('todo').refresh();
+        what.done(answer);
       } catch (error) {
         saving = false;
         all.forEach(one => { one.disabled = false; });
-        go.textContent = 'Sign and approve';
+        go.textContent = what.go;
         say(error.message);
-        if (!error.network) apex.region('todo').refresh(); // Somebody else may have decided it
+        if (!error.network) what.refused?.();
       }
     }
 
     const acts = element('div', 'todo-acts');
-    const go = button('t-Button t-Button--hot', 'Sign and approve', save);
+    const go = button('t-Button t-Button--hot', what.go, save);
     acts.append(button('t-Button', 'Cancel', () => dlg.close()), go);
     const others = element('div', 'stso-sign-how');
     others.append(how, again);
-    dlg.append(title, facts, place, problem, others,
-      element('p', 'stso-sign-note', 'STSO keeps your signature with the loan slip for good. Students see your name there, but not your signature.'), acts);
+    dlg.append(title, facts, place, problem, others, element('p', 'stso-sign-note', what.note), acts);
     dlg.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
     dlg.addEventListener('close', () => {
       dlg.remove();
-      delete approve.dataset.stsoBusy; // After Cancel it can be pressed again at once
-      if (approve.isConnected) approve.focus();
+      delete what.opener.dataset.stsoBusy; // After Cancel it can be pressed again at once
+      if (what.opener.isConnected) what.opener.focus();
     }, { once: true });
     show();
     document.body.append(dlg);
@@ -659,9 +682,11 @@
   }
 
   /** The pages STSO prints on its own paper: the same file as on the student website. */
-  const paper = () => import(new URL('stso-slip.js', here).href).catch(() => {
+  let paperFile = null; // asked for once: two presses are then answered in their order, and the last one stays
+  const paper = () => (paperFile ||= import(new URL('stso-slip.js', here).href).catch(() => {
+    paperFile = null;
     throw new Error('Could not open the page to print. Check the connection and try again.');
-  });
+  }));
   function complain(error) {
     apex.message.clearErrors();
     apex.message.showErrors([{ type: 'error', location: 'page', unsafe: false, message: error.message }]);
@@ -683,6 +708,19 @@
     }
   }
 
+  /** The slip of a loan to another club (docs/CLUB_LOANS.md). */
+  async function showClubSlip(id) {
+    try {
+      const { showPaper, clubSlip } = await paper();
+      showPaper('Club loan slip CLUB' + id, async () => {
+        const slip = await ask('club_slip', { x02: String(id) });
+        return { pages: clubSlip(slip), note: slip.person_signed || !slip.out_now ? '' : 'Still to sign on paper: ' + slip.person + ', for ' + slip.club + '.' };
+      });
+    } catch (error) {
+      complain(error);
+    }
+  }
+
   /** A report on the letterhead, over as many sheets as it needs. */
   async function printReport(title, content) {
     try {
@@ -696,16 +734,93 @@
     }
   }
 
-  // ---------- Screens of their own: the label scanner (docs/SCANNER.md) and Loan slips ----------
+  // ---------- Pieces that the screens share ----------
+  /**
+   * Who does it. An account that is not on the Teachers list says so on the To do list, and
+   * field asks the same on a screen of its own. named() is true when there is a name for the
+   * record; otherwise it asks for one.
+   */
+  function acting() {
+    const list = () => document.getElementById('todo-teacher');
+    const id = () => list()?.value || '';
+    const name = () => (list() ? list().selectedOptions[0] : document.querySelector('.todo-who strong')).textContent.trim();
+    if (!list()) return { field: '', id, name, named: () => true };
+    const field = element('label', 'stso-logins-field');
+    const mine = list().cloneNode(true);
+    mine.id = 'stso-who';
+    mine.className = '';
+    mine.value = list().value;
+    mine.addEventListener('change', () => {
+      list().value = mine.value;
+      list().dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    field.append(element('span', '', 'Acting as (your name for the record)'), mine);
+    return {
+      field, id, name,
+      named() {
+        if (mine.value) return true;
+        mine.focus();
+        mine.setCustomValidity('Choose your name first.');
+        mine.reportValidity();
+        mine.setCustomValidity('');
+        return false;
+      }
+    };
+  }
+
+  /** A line to type in, with its label. type 'money' is a number like 45.50. */
+  function field(label, { hint = '', max = 150, type = 'text' } = {}) {
+    const wrap = element('label', 'stso-logins-field');
+    const input = element('input', '');
+    input.type = type === 'money' ? 'text' : type;
+    input.maxLength = max;
+    input.autocomplete = 'off';
+    if (type === 'money') { input.inputMode = 'decimal'; input.placeholder = '0.00'; }
+    const name = element('span', '', label);
+    wrap.append(name);
+    if (hint) wrap.append(element('small', 'stso-login-note', hint));
+    wrap.append(input);
+    return { wrap, input, name };
+  }
+  /** What is wrong with a line, between its label and the box. Without words it is all right again. */
+  function problem(input, text) {
+    input.parentElement.querySelector('.is-error')?.remove();
+    input.toggleAttribute('aria-invalid', false);
+    if (!text) return;
+    const msg = element('span', 'stso-login-msg is-error', text);
+    msg.setAttribute('role', 'alert');
+    input.before(msg);
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
+  }
+  let choices = 0;
+  /** A few words to choose one of, as big buttons. */
+  function choice(legend, options, value) {
+    const set = element('fieldset', 'stso-choice');
+    set.append(element('legend', '', legend));
+    choices += 1;
+    for (const option of options) {
+      const label = element('label', '');
+      const radio = element('input', '');
+      Object.assign(radio, { type: 'radio', name: 'stso-choice-' + choices, value: option, checked: option === value });
+      label.append(radio, element('span', '', option));
+      set.append(label);
+    }
+    return { set, get value() { return set.querySelector('input:checked')?.value || ''; } };
+  }
+
+  // ---------- Screens of their own: the scanner (docs/SCANNER.md), Loan slips and Club loans ----------
   // Each is a file next to this one, loaded when somebody opens it. It fills the screen and has an
   // address, so the phone's Back button closes it and a bookmark opens it.
   const SCREENS = {
-    '#scan': ['stso-scan.js', 'openScanner', 'the scanner'],
-    '#loan-slips': ['stso-records.js', 'openSlips', 'the loan slips']
+    '#scan': ['stso-scan.js', 'openScanner', 'the scanner', '.stso-open-scan'],
+    '#loan-slips': ['stso-records.js', 'openSlips', 'the loan slips', '.stso-open-slips'],
+    '#club-loans': ['stso-clubs.js', 'openClubs', 'the club loans', '.stso-open-clubs']
   };
   let screen = null; // the one that is open
 
-  async function openScreen(hash, opener) {
+  /** first: what the screen starts with, for example an instrument to lend. */
+  async function openScreen(hash, opener = document.querySelector(SCREENS[hash][3]), first) {
     if (screen) return;
     screen = 'loading';
     const [file, start, what] = SCREENS[hash];
@@ -713,12 +828,20 @@
       const kit = await import(new URL(file, here).href);
       const onBack = () => {
         if (location.hash === hash) return;
-        const slip = document.querySelector('.paper-view');
-        if (!slip) { screen?.close?.(); return; }
-        slip.close(); // Only the window on top
+        const top = document.querySelector('.paper-view[open], .stso-sign[open]');
+        if (top) top.close(); // Only the window on top
+        else if (!screen?.back?.()) { screen?.close?.(); return; } // or one step back inside the screen
         history.pushState({ stsoScreen: true }, '', hash);
       };
-      screen = kit[start]({ element, button, ask, dateTime, signedLine, showSlip, printReport, updatedNow, choose: (...task) => openTask(...task) }, () => {
+      screen = kit[start]({
+        element, button, ask, acting, field, choice, problem, dateTime, today: mytToday, signedLine, showSlip, showClubSlip, printReport,
+        signKit, signPad, signWindow, choose: (...task) => openTask(...task),
+        lendToClub(code) { // from the scanner. The address changes in place, so Back still leads Home
+          history.replaceState(history.state, '', '#club-loans');
+          screen.close();
+          openScreen('#club-loans', undefined, code);
+        }
+      }, () => {
         screen = null;
         window.removeEventListener('popstate', onBack);
         root.classList.remove('stso-modal-open');
@@ -727,8 +850,9 @@
           else history.replaceState(history.state, '', location.pathname + location.search);
         }
         if (opener?.isConnected) opener.focus();
-      });
+      }, first);
       window.addEventListener('popstate', onBack);
+      paper().catch(() => {}); // So a slip opens at the first press, also when the server is far away
       root.classList.add('stso-modal-open');
       if (location.hash !== hash) history.pushState({ stsoScreen: true }, '', hash);
     } catch {
@@ -738,6 +862,28 @@
   }
   const openScan = opener => openScreen('#scan', opener);
   const openSlips = opener => openScreen('#loan-slips', opener);
+  const openClubs = opener => openScreen('#club-loans', opener);
+  const clubsNote = element('span', 'stso-task-count', 'Lend to another club, for example for a concert');
+
+  /** What other clubs have, beside the Club loans button and on the list of what is out. */
+  async function countClubs(todo) {
+    let open;
+    try {
+      ({ open } = await ask('club_now'));
+    } catch {
+      return; // Not installed, or no connection. The screen says so when it is opened.
+    }
+    const out = open.reduce((n, loan) => n + loan.out_now, 0);
+    const late = open.filter(loan => loan.days_late > 0).reduce((n, loan) => n + loan.out_now, 0);
+    clubsNote.replaceChildren(element('span', 'stso-open-note', out ? out + ' with other clubs' : 'No instrument is with another club now'),
+      ...(late ? [' ', element('span', 'stso-overdue', late + ' late')] : []));
+    const section = todo.querySelector('#todo-out');
+    if (!out || !todo.isConnected || section.querySelector('.stso-clubs-line')) return;
+    const line = element('p', 'stso-clubs-line');
+    line.append(element('span', '', 'Other clubs have ' + (out === 1 ? '1 instrument' : out + ' instruments') + '. They are not on this list.'),
+      button('t-Button', 'Open Club loans', event => openClubs(event.currentTarget)));
+    section.append(line);
+  }
 
   // ---------- Student logins (docs/LOGIN_API.md, "Teachers' app actions") ----------
   // Temporary passwords live only in the open panel's memory. Nothing is saved in the browser,
@@ -1601,6 +1747,7 @@
     const menu = panel('All Records', 'menu');
     for (const [title, note, open] of [['Scan a label', 'Hand over, take back, count the store', openScan],
       ['Loan slips', 'Signatures and receipts, also of old loans', openSlips],
+      ['Club loans', 'What other clubs have, and what stays at school', openClubs],
       ['Student logins', 'Website passwords for members', openStudentLogins]]) {
       const link = button('stso-page-link', null, () => {
         const details = menu.parentElement;
@@ -1665,9 +1812,10 @@
     grid.setAttribute('aria-label', 'Choose a task');
     // These sit beside the title: each fills the screen when it is open.
     const more = element('div', 'stso-more');
-    const [scan, slips, logins] = [
+    const openers = [
       ['stso-open-scan', 'scan', 'Scan a label', 'Hand over, take back or count with your phone', openScan],
       ['stso-open-slips', 'slip', 'Loan slips', 'Find any slip again, with its receipt', openSlips],
+      ['stso-open-clubs', 'drum', 'Club loans', clubsNote, openClubs],
       ['stso-open-logins', 'key', 'Student logins', 'Create, reset or unlock website passwords', openStudentLogins]
     ].map(([name, symbol, title, note, open]) => {
       const opener = button('stso-open ' + name, null, () => open(opener));
@@ -1675,17 +1823,17 @@
       const badge = element('span', 'stso-task-icon');
       badge.append(icon(symbol));
       const words = element('span', 'stso-task-words');
-      words.append(element('span', 'stso-task-title', title), element('span', 'stso-task-count', note));
+      words.append(element('span', 'stso-task-title', title), typeof note === 'string' ? element('span', 'stso-task-count', note) : note);
       opener.append(badge, words);
       return opener;
     });
-    more.append(scan, slips, logins);
+    more.append(...openers);
     header.append(more, grid);
     region.before(header);
     // A bookmark or the Forward button can bring an address back while Home is open.
     const byAddress = () => {
-      if (location.hash === LOGINS_HASH && !loginPanel) openStudentLogins(logins);
-      if (SCREENS[location.hash]) openScreen(location.hash, location.hash === '#scan' ? scan : slips);
+      if (location.hash === LOGINS_HASH && !loginPanel) openStudentLogins(openers[openers.length - 1]);
+      if (SCREENS[location.hash]) openScreen(location.hash);
     };
     byAddress();
     window.addEventListener('hashchange', byAddress);
@@ -1726,6 +1874,7 @@
       payments(todo);
       attachPaymentProofs(todo);
       attachSignatures(todo);
+      countClubs(todo);
       if (!grid) grid = addDashboard(main, region);
       const views = tasks.map(([key, title, symbol, unit]) => {
         const section = todo.querySelector('#todo-' + key);

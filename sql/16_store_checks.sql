@@ -163,7 +163,8 @@ CREATE OR REPLACE PACKAGE stso_store AS
     PROCEDURE finish_check  (p_check_id IN NUMBER, p_by IN VARCHAR2);
     PROCEDURE cancel_check  (p_check_id IN NUMBER);
 
-    -- free, waiting (asked for), collect (approved), out, late, damaged or gone (written off)
+    -- free, waiting (asked for), collect (approved), out, late, club (lent to a club, see
+    -- 18_club_loans.sql), damaged or gone (written off)
     FUNCTION state_of (p_code IN VARCHAR2) RETURN VARCHAR2;
 
     -- stso_todo.ajax passes every job starting with store_ here.
@@ -196,13 +197,15 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
         v_borrow  DATE;
         v_due     DATE;
         v_open    PLS_INTEGER;
+        v_loan    loan.loan_id%TYPE;
         v_asked   PLS_INTEGER;
     BEGIN
         SELECT condition_grade INTO v_cond FROM instrument WHERE instrument_code = p_code;
-        SELECT COUNT(*), MAX(borrow_date), MAX(due_date) INTO v_open, v_borrow, v_due
+        SELECT COUNT(*), MAX(borrow_date), MAX(due_date), MAX(loan_id) INTO v_open, v_borrow, v_due, v_loan
           FROM v_open_items WHERE instrument_code = p_code;
         IF v_open > 0 THEN
-            RETURN CASE WHEN v_borrow IS NULL THEN 'collect'
+            RETURN CASE WHEN v_loan IS NULL   THEN 'club'
+                        WHEN v_borrow IS NULL THEN 'collect'
                         WHEN v_due < TRUNC(now_myt) THEN 'late'
                         ELSE 'out' END;
         END IF;
@@ -217,10 +220,20 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
                     ELSE 'free' END;
     END state_of;
 
+    -- The tables of 18_club_loans.sql, which is optional
+    FUNCTION has_clubs RETURN BOOLEAN IS
+        v_n PLS_INTEGER;
+    BEGIN
+        SELECT COUNT(*) INTO v_n FROM user_tables WHERE table_name = 'CLUB_LOAN_ITEM';
+        RETURN v_n > 0;
+    END has_clubs;
+
     PROCEDURE report_damage (p_code IN VARCHAR2, p_what IN VARCHAR2, p_by IN VARCHAR2) IS
         v_i     instrument%ROWTYPE := locked(p_code);
         v_what  VARCHAR2(200) := SUBSTRB(TRIM(p_what), 1, 200);
         v_loan  loan_item.loan_id%TYPE;
+        v_back  DATE;
+        v_club  DATE;
         v_today DATE := TRUNC(now_myt);
     BEGIN
         IF v_what IS NULL THEN
@@ -229,14 +242,22 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
             RAISE_APPLICATION_ERROR(-20503, v_i.instrument_code || ' is already marked as damaged.');
         ELSIF v_i.condition_grade = 'Written Off' THEN
             RAISE_APPLICATION_ERROR(-20503, v_i.instrument_code || ' is written off.');
-        ELSIF state_of(v_i.instrument_code) IN ('out', 'late') THEN
+        ELSIF state_of(v_i.instrument_code) IN ('out', 'late', 'club') THEN
             RAISE_APPLICATION_ERROR(-20504, v_i.instrument_code || ' is out on loan. Take it back first, and choose Damaged there.');
         END IF;
         -- the last loan it came back from: that is who had it last
-        SELECT MAX(loan_id) KEEP (DENSE_RANK LAST ORDER BY return_date, loan_id) INTO v_loan
+        SELECT MAX(loan_id) KEEP (DENSE_RANK LAST ORDER BY return_date, loan_id), MAX(return_date) INTO v_loan, v_back
           FROM loan_item
          WHERE instrument_code = v_i.instrument_code
            AND return_date IS NOT NULL;
+        -- unless a club had it after that student
+        IF v_loan IS NOT NULL AND has_clubs THEN
+            EXECUTE IMMEDIATE 'SELECT MAX(returned_on) FROM club_loan_item WHERE instrument_code = :code'
+                INTO v_club USING v_i.instrument_code;
+            IF v_club >= v_back THEN
+                v_loan := NULL;
+            END IF;
+        END IF;
         INSERT INTO damage_report (instrument_code, loan_id, what, reported_on, reported_by)
         VALUES (v_i.instrument_code, v_loan, v_what, v_today, p_by);
         -- What is wrong stays in the report, for teachers only: the instrument's own
@@ -401,6 +422,7 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
     PROCEDURE write_item (p_code IN VARCHAR2) IS
         v_i        instrument%ROWTYPE;
         v_section  section.section_name%TYPE;
+        v_state    VARCHAR2(10) := state_of(p_code);
         v_today    DATE := TRUNC(now_myt);
         v_cur      SYS_REFCURSOR;
     BEGIN
@@ -415,7 +437,8 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
         apex_json.write('price_rm', v_i.price_rm);
         apex_json.write('condition', v_i.condition_grade);
         apex_json.write('remark', v_i.remark, p_write_null => TRUE);
-        apex_json.write('state', state_of(v_i.instrument_code));
+        apex_json.write('state', v_state);
+        apex_json.write('school_only', stso_todo.stays_at_school(p_code) = 'Y');
 
         -- who has it, or is about to collect it (BR8: one loan at most)
         OPEN v_cur FOR
@@ -432,6 +455,18 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
              WHERE o.instrument_code = v_i.instrument_code;
         apex_json.write('loan', v_cur);
 
+        IF v_state = 'club' THEN
+            OPEN v_cur FOR q'[
+                SELECT c.club_loan_id AS "club_loan_id", c.club_name AS "club", c.person AS "person", c.purpose AS "purpose",
+                       TO_CHAR(c.lent_on, 'YYYY-MM-DD') AS "lent_on", TO_CHAR(c.due_date, 'YYYY-MM-DD') AS "due_date",
+                       GREATEST(0, :today - c.due_date) AS "days_late"
+                  FROM club_loan_item ci
+                  JOIN club_loan c ON c.club_loan_id = ci.club_loan_id
+                 WHERE ci.returned_on IS NULL
+                   AND ci.instrument_code = :code]' USING v_today, p_code;
+            apex_json.write('club', v_cur);
+        END IF;
+
         OPEN v_cur FOR
             SELECT l.loan_id AS "loan_id", m.full_name AS "name", m.class_name AS "class_name",
                    TO_CHAR(l.request_date, 'YYYY-MM-DD') AS "request_date"
@@ -443,17 +478,27 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
              ORDER BY l.request_date, l.loan_id;
         apex_json.write('asked', v_cur);
 
-        OPEN v_cur FOR
-            SELECT m.full_name AS "name", m.class_name AS "class_name",
-                   TO_CHAR(li.borrow_date, 'YYYY-MM-DD') AS "borrow_date",
-                   TO_CHAR(li.return_date, 'YYYY-MM-DD') AS "return_date"
-              FROM loan_item li
-              JOIN loan l   ON l.loan_id = li.loan_id
-              JOIN member m ON m.member_id = l.member_id
-             WHERE li.instrument_code = v_i.instrument_code
-               AND li.return_date IS NOT NULL
-             ORDER BY li.return_date DESC, li.loan_id DESC
-             FETCH FIRST 5 ROWS ONLY;
+        -- who had it before: students, and clubs with the person who collected it
+        OPEN v_cur FOR q'[
+            WITH had AS (
+                SELECT li.instrument_code AS code, m.full_name AS who, m.class_name AS of_what,
+                       li.borrow_date AS day_out, li.return_date AS day_back, li.loan_id AS no
+                  FROM loan_item li
+                  JOIN loan l   ON l.loan_id = li.loan_id
+                  JOIN member m ON m.member_id = l.member_id]'
+                || CASE WHEN has_clubs THEN q'[
+                 UNION ALL
+                SELECT ci.instrument_code, c.club_name, c.person, c.lent_on, ci.returned_on, c.club_loan_id
+                  FROM club_loan_item ci
+                  JOIN club_loan c ON c.club_loan_id = ci.club_loan_id]' END
+                || q'[)
+            SELECT who AS "name", of_what AS "class_name",
+                   TO_CHAR(day_out, 'YYYY-MM-DD') AS "borrow_date", TO_CHAR(day_back, 'YYYY-MM-DD') AS "return_date"
+              FROM had
+             WHERE code = :code
+               AND day_back IS NOT NULL
+             ORDER BY day_back DESC, no DESC
+             FETCH FIRST 5 ROWS ONLY]' USING p_code;
         apex_json.write('history', v_cur);
 
         OPEN v_cur FOR
@@ -488,8 +533,9 @@ CREATE OR REPLACE PACKAGE BODY stso_store AS
                    c.condition_grade AS "condition", c.expected AS "expected",
                    TO_CHAR(c.seen_at, 'YYYY-MM-DD HH24:MI') AS "seen_at",
                    CASE WHEN v_c.finished_at IS NULL AND c.expected = 'Loan' THEN
-                       (SELECT m.full_name FROM v_open_items o JOIN member m ON m.member_id = o.member_id
-                         WHERE o.instrument_code = c.instrument_code) END AS "holder"
+                       NVL((SELECT m.full_name FROM v_open_items o JOIN member m ON m.member_id = o.member_id
+                             WHERE o.instrument_code = c.instrument_code),
+                           stso_todo.club_with(c.instrument_code)) END AS "holder"
               FROM stock_check_item c
               JOIN instrument i ON i.instrument_code = c.instrument_code
               JOIN section s    ON s.section_id = i.section_id

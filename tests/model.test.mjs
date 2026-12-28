@@ -13,7 +13,7 @@ function buildStrict(j, committee) {
   const original = console.assert;
   console.assert = (ok, ...msg) => { if (!ok) failures.push(msg.join(' ')); };
   try {
-    return { m: build({ summary: j.summary, stock: j.stock, instruments: j.instruments, loans: committee ? j.loans : [] }), failures };
+    return { m: build({ ...j, loans: committee ? j.loans : [] }), failures };
   } finally {
     console.assert = original;
   }
@@ -34,4 +34,31 @@ test('committee member: holders and register agree with the summary', () => {
   assert.deepEqual(failures, []);
   assert.equal(m.full, true);
   assert.ok(m.loans.length > 0);
+});
+
+test('sections that stay at school are in the store, but not free to borrow', () => {
+  for (const name of ['member', 'committee']) {
+    const j = fixture(`me-data-${name}.json`);
+    const { m } = buildStrict(j, name === 'committee');
+    assert.deepEqual(m.stays.map((s) => s.name), j.school_only.filter((name) => j.instruments.some((i) => i.section === name)));
+    const closed = m.instruments.filter((i) => j.school_only.includes(i.section));
+    assert.ok(closed.some((i) => i.state === 'Available') && closed.every((i) => i.stays && !i.free));
+    assert.equal(m.c.free, m.instruments.filter((i) => i.free).length);
+    assert.equal(m.c.inStore, j.summary.available, 'the store still counts them');
+    // A database without sql/18 closes nothing
+    const { school_only: _, club_items: __, ...old } = j;
+    const before = buildStrict(old, name === 'committee');
+    assert.deepEqual([before.failures, before.m.stays, before.m.c.free], [[], [], j.summary.available]);
+  }
+});
+
+test('what another club has is not a member\'s loan, and only the committee sees which club', () => {
+  const { m } = buildStrict(fixture('me-data-committee.json'), true);
+  const bass = m.instruments.find((i) => i.code === 'DoubleBass-2');
+  assert.deepEqual([bass.state, bass.club, bass.holder, bass.holderClass], ['On loan', 'Brass Band', 'Brass Band', 'Other clubs']);
+  assert.deepEqual(m.withClubs, [bass]);
+  const j = fixture('me-data-member.json');
+  assert.equal(j.club_items, undefined);
+  assert.doesNotMatch(JSON.stringify(buildStrict(j, false).m), /Brass Band|Another club/);
+  assert.equal(j.instruments.find((i) => i.code === 'DoubleBass-2').state, 'On loan');
 });

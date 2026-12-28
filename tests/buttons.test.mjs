@@ -34,6 +34,7 @@ const COMMITTEE = [
 const tab = (name) => (p) => press(p, `.stso-tasks button:has-text("${name}")`);
 const scan = async (p, name) => { await press(p, '.stso-open-scan'); await p.waitForSelector('.stso-cam.is-off'); if (name) await press(p, `.stso-scan-tab:text-is("${name}")`); };
 const type = async (p, code) => { await p.fill('.stso-type input', code); await press(p, `.stso-type-list button:text-is("${code}")`); await p.waitForSelector('.stso-found .stso-signed'); };
+const clubs = async (p) => { await press(p, '.stso-open-clubs'); await p.waitForSelector('.stso-club'); };
 const TEACHERS = [
   ['approve', '', tab('Approve Requests')], ['hand over', '', tab('Hand Over')], ['returns', '', tab('Return Instrument')], ['payments', '', tab('Record Payment')],
   ['stock report', '', async (p) => { await press(p, '.stso-live'); await p.waitForSelector('.stso-refresh:visible'); }],
@@ -45,6 +46,16 @@ const TEACHERS = [
   ['a slip', '', async (p) => { await press(p, '.stso-signed button'); await p.waitForSelector('.paper-view .is-main:visible'); }],
   ['signing to approve', '', async (p) => { await tab('Approve Requests')(p); await press(p, '[data-todo="approve"][data-loan="41"]'); await p.waitForSelector('.stso-sign .stso-pad'); }],
   ['loan slips', '', async (p) => { await press(p, '.stso-open-slips'); await p.waitForSelector('.stso-slip-row'); }],
+  ['club loans', '', async (p) => { await clubs(p); await press(p, 'summary:has-text("Earlier club loans")'); }],
+  ['taking back from a club', '', async (p) => { await clubs(p); await press(p, '.stso-club button:text-is("Take back") >> nth=1'); await press(p, '.stso-club button:text-is("Change the date") >> nth=0'); await press(p, 'text=Change this list'); }],
+  ['lending to a club', '', async (p) => {
+    await clubs(p);
+    await press(p, 'text=Lend to a club');
+    await p.fill('.stso-club-lend input[type="search"]', 'cello 1');
+    await p.keyboard.press('Enter');
+    await p.fill('.stso-club-lend input[type="search"]', 'tuba');
+    await press(p, 'summary:has-text("signs here")');
+  }],
   ['the payments report', '?page=payments'],
 ];
 

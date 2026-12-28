@@ -25,6 +25,14 @@ BEGIN
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
 
+    -- Loans to clubs and the sections that stay at school, from 18_club_loans.sql
+    -- (children of INSTRUMENT and SECTION)
+    drop_if_exists('DROP PACKAGE stso_clubs');
+    drop_if_exists('DROP TABLE club_loan_item PURGE');
+    drop_if_exists('DROP TABLE club_loan      PURGE');
+    drop_if_exists('DROP TABLE club_terms     PURGE');
+    drop_if_exists('DROP TABLE school_only_section PURGE');
+
     -- Signed slips from 15_loan_signature.sql (children of LOAN and INSTRUMENT),
     -- damage reports and stock checks from 16_store_checks.sql
     drop_if_exists('DROP PACKAGE stso_store');
@@ -63,6 +71,7 @@ BEGIN
 
     -- Triggers are dropped with their tables; shared procedures and packages are not
     drop_if_exists('DROP PROCEDURE check_loan_rules');
+    drop_if_exists('DROP PROCEDURE check_school_rules');   -- 18_club_loans.sql
     drop_if_exists('DROP PROCEDURE submit_request');
     drop_if_exists('DROP PACKAGE stso_trg_ctx');
     drop_if_exists('DROP PACKAGE stso_todo');      -- 10_teacher_todo.sql

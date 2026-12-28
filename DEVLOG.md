@@ -32,13 +32,22 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package valid. Student logins, Loan slips and Record Payment opened successfully. |
 | **Student website** | `web/` | `https://stso-inventory.vercel.app` | Sign-in live. All 55 public files matched `208b8b6`. |
 | **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Installed with `208b8b6`. Camera and signature capture still need a real-device check. |
-| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 220 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
+| **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
+| **Automated tests** | `tests/`, `.github/workflows/tests.yml`, `.github/workflows/oracle.yml` | GitHub Actions on every push and pull request | 241 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the printed slip and labels, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS. |
 | **Official STSO website** | `website/` | Not published | Four pages in three languages, tested locally on 2026-12-23. The committee still has to check the `?draft` list, and the school has to agree to the photos. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-28 — Club loans on top of the release that is live
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/club-loans`, draft PR #8, with `main` (`2735542`) merged in. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new
+- **Files Changed:** `README.md`, `AGENTS.md`, `DEVLOG.md`, `tests/clubs.test.mjs`, `tests/e2e-teachers.test.mjs`, `tests/oracle/shapes.mjs`
+- **Summary & Rationale:** release `208b8b6` went live on 27 December, so the steps in `README.md` now start from it: three scripts again, one new script, five files for App 166554, and the website. Three tests that would fail on certain days, such as every day in January, got the fix that was only in #13. The app was right on those days. No code and no SQL changed.
+- **Verification:** all browser and offline tests on the merged branch.
 
 ### 2026-12-27 MYT — Inventory release 208b8b6
 
@@ -48,6 +57,26 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - App 166554 received five JavaScript files, stso.css and archivo.woff2. APEX regenerated stso.min.css. The student login list, loan archive and payment panel loaded. No account was issued and no live loan, receipt or payment was changed.
 - Vercel production serves the reviewed student site. The browser displayed the expected rejection for a synthetic unregistered login. A separate command-line request to me/data received a firewall page. SQL Workshop confirmed the package returned 401 for a missing session. A successful student login still requires a teacher-issued account.
 - The separate public orchestra site remains unpublished. Review legacy routes after the transition period.
+
+### 2026-12-25 — The big instruments stay at school, and other clubs can borrow
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/club-loans` on `main` (`208b8b6`), draft PR #8. Not merged, not deployed. Mantou merged PRs #4, #6 and #7 into `main` earlier that day.
+- **Deployment Sync:** Git [x] (branch only) · Oracle **new** `18`, changed `10`, `13`, `16` [ ] · APEX **new** `stso-clubs.js`, changed `stso-teachers.js`, `stso-scan.js`, `stso-slip.js` and `stso.css` [ ] · Vercel `web/` [ ]
+- **Files Changed:** `sql/00`, `sql/10`, `sql/13`, `sql/16`, `sql/18` and `sql/19` (new), `apex/stso-clubs.js` (new), `apex/stso-teachers.js`, `apex/stso-scan.js`, `apex/stso-slip.js` = `web/js/slip.js`, `apex/stso.css`, `web/js/model.js`, `api.js`, `demo.js`, `demo-data.js`, `seating.js`, `stagebox.js`, `pages/*`, `web/css/*`, `tests/**`, `.github/workflows/tests.yml`, `README.md`, `AGENTS.md`, `docs/*`
+- **Summary & Rationale:**
+  - **Percussion, double basses and tubas stay at school.** Students still see them on the website, but cannot ask for them, and the database refuses such a request. Teachers change the list in the app, not in the code.
+  - **Club loans**, a new screen in the teachers' app, records what another club takes, for example a bass drum for the brass band's concert: which instruments, who collects them, what for and until when. The teacher signs, and the other club signs on the same screen or on the printed slip. The slip is on STSO's letterhead, with the conditions on the back in Malay and English.
+  - Instruments come back together or one by one, on that screen or with the scanner. Damage goes to Repairs by itself. The date can be moved. A signed slip cannot be changed or deleted.
+  - Everything that counts instruments knows about clubs: the website, the dashboard, the To do list, the scanner and the stock check. The committee sees which club has something. Other students only see that it is on loan.
+  - Clubs pay no fee, and no phone number is kept. The 8-table design is unchanged.
+  - **Fixed: a slip could print every page twice.** Pressing its button twice while the file was still loading opened two windows, and both went to the printer. Now only the last one stays, only the pages made ready last are printed, and the file is loaded before somebody asks for it.
+  - **Fixed: in Firefox the page said "No print window opened here" after every print,** because Firefox sends `afterprint` while its print window is still open.
+- **Verification:**
+  - **Browser and offline tests:** 241 passed. New ones lend, take back, move a date and choose the sections, and check both themes, a phone and Bigger Text. The slip was also opened and printed in a real Firefox 162.
+  - **Oracle Database Free 23ai, in GitHub Actions ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/51638469143)):** core 40, committee 15, login 39, signature and stock check 33, club loans 19, all passed, also with the big data of `11`. 251 checks press every teacher button and send every website form. APEX and ORDS are stand-ins there.
+  - **Not tried:** the screen inside live APEX, paper from a real printer.
+- **For Mantou:** after `16`, run `18` (and `19` on a test schema only). Run `10`, `13` and `16` again if you ran them before this change. Upload `stso-clubs.js` too, and keep it out of the File URLs. The whole order is in `README.md`.
+- **For a teacher:** read the conditions of a club loan (`C1` in `sql/18`) before the first slip is signed. Until then they can still be changed.
 
 ### 2026-12-25 — Teachers sign when they approve, and the payment receipt is part of the slip
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

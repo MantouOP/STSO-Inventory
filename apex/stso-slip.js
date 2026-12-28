@@ -1,6 +1,6 @@
 /* What STSO prints on its own paper: the letterhead, the instrument loan slip with
-   the agreement on its second page and the payment receipt on its third, and the
-   preview it is printed from.
+   the agreement on its second page and the payment receipt on its third, the slip of
+   a loan to another club, and the preview they are printed from.
 
    web/js/slip.js and apex/stso-slip.js are the same file, for the student website and
    for the teachers' app (tests/slip.test.mjs compares them). So it imports nothing.
@@ -102,6 +102,21 @@ function picture(data) {
   return img;
 }
 
+/** The title of a page, with the reference in its box on the right. */
+const topOf = (ref) => (ms, en, before) => el('div.paper-top', before, el('div.paper-title', inLang('ms', el('h2', ms)), el('p', en)),
+  el('dl.paper-ref', el('div', el('dt', both('No. rujukan', 'Reference')), el('dd', ref))));
+const wide = (n, node) => { node.colSpan = n; return node; };
+/** How somebody signed: the drawing, or the name they typed. */
+const mark = (d, how, name) => (d ? ink(d, name) : how === 'Typed' ? el('span.paper-typed', name) : null);
+/** The words of an agreement side by side, as pieces of a page. */
+function agreement(terms) {
+  const sides = ['ms', 'en'].map((l) => [l, ...clausesOf(terms[l])]);
+  return [el('div.paper-intro', sides.map(([l, intro]) => inLang(l, el('p', intro)))), el('ol.paper-clauses', sides[0][2].map((_, k) => el('li', sides.map(([l, , clauses]) => {
+    const [name, text] = clauses[k] || ['', ''];
+    return inLang(l, el('p', el('b', `${k + 1}.${name && ` ${name}.`}`), ' ', text));
+  }))))];
+}
+
 /**
  * The slip of one request: two A4 pages, and a third one with the DuitNow receipt once a
  * teacher has checked it. s is what me/signature and sign_view answer (docs/LOGIN_API.md).
@@ -115,11 +130,7 @@ export function loanSlip(s) {
   const decided = s.status === 'Approved' || s.status === 'Closed';
   const total = s.items.reduce((sum, i) => sum + Number(i.price_rm), 0);
   const foot = (page) => el('footer.paper-foot', el('span', `${ref}, muka surat / page ${page} of ${proof ? 3 : 2}`), el('span', `Perjanjian / agreement ${s.terms.version}. Dicetak / printed ${now()}`));
-  const top = (ms, en, before) => el('div.paper-top', before, el('div.paper-title', inLang('ms', el('h2', ms)), el('p', en)),
-    el('dl.paper-ref', el('div', el('dt', both('No. rujukan', 'Reference')), el('dd', ref))));
-
-  const wide = (n, node) => { node.colSpan = n; return node; };
-  const mark = (d, how, name) => (d ? ink(d, name) : how === 'Typed' ? el('span.paper-typed', name) : null);
+  const top = topOf(ref);
   const online = 'Laman web STSO / STSO website';
   const parent = s.parent_signed_at
     ? [mark(s.parent_signature, s.parent_how, s.parent_name), s.parent_name, when(s.parent_signed_at), el('p.paper-note', `${RELATIONS[s.parent_relation] || ''}. ${online}`)]
@@ -161,13 +172,7 @@ export function loanSlip(s) {
         el('td', s.paid_date && receipt && receipt.checked_by ? el('span.paper-gloss', receipt.checked_by) : '')))),
     foot(1));
 
-  const sides = ['ms', 'en'].map((l) => [l, ...clausesOf(s.terms[l])]);
-  const rows = el('ol.paper-clauses', sides[0][2].map((_, k) => el('li', sides.map(([l, , clauses]) => {
-    const [name, text] = clauses[k] || ['', ''];
-    return inLang(l, el('p', el('b', `${k + 1}.${name && ` ${name}.`}`), ' ', text));
-  }))));
-  const back = el('article.paper.is-back', top('Perjanjian Peminjaman Instrumen', 'Instrument Loan Agreement', crest()),
-    el('div.paper-intro', sides.map(([l, intro]) => inLang(l, el('p', intro)))), rows, foot(2));
+  const back = el('article.paper.is-back', top('Perjanjian Peminjaman Instrumen', 'Instrument Loan Agreement', crest()), agreement(s.terms), foot(2));
   if (!proof) return [front, back];
 
   return [front, back, el('article.paper.is-proof', top('Bukti Pembayaran', 'Payment Receipt', crest()),
@@ -182,6 +187,50 @@ export function loanSlip(s) {
     el('p.paper-agree', inLang('ms', el('span', `Resit DuitNow yang dihantar oleh peminjam pada ${when(receipt.sent_at)}.`)),
       el('span.paper-gloss', `The DuitNow receipt that the borrower sent on ${when(receipt.sent_at)}.`)),
     proof, foot(3))];
+}
+
+/**
+ * The slip of a loan to another club: the instruments and the signatures, then the conditions
+ * on a page of their own, so both can be printed on one sheet. More instruments than fit on
+ * the front get pages in between. s is what club_slip answers (docs/CLUB_LOANS.md).
+ */
+export function clubSlip(s) {
+  const ref = `CLUB${s.club_loan_id}`;
+  const top = topOf(ref);
+  const words = (i) => [i.section, i.brand, i.remark, i.serial_no && `no. siri ${i.serial_no}`].filter(Boolean).join(', ');
+  const parts = [[]];
+  let room = 29; // em left in the table: 8 instruments with two lines each, and 18 on the pages after it
+  for (const i of s.items) {
+    const lines = Math.max(i.code.length / 14, words(i).length / 21, (i.returned_to || '').length / 11);
+    const height = 0.9 + 1.35 * Math.ceil(lines);
+    if (height > room && parts.at(-1).length) { parts.push([]); room = 65; }
+    parts.at(-1).push(i);
+    room -= height;
+  }
+  const last = parts.length + 1;
+  const foot = (page) => el('footer.paper-foot', el('span', `${ref}, muka surat / page ${page} of ${last}`), el('span', `Syarat / conditions ${s.terms.version}. Dicetak / printed ${now()}`));
+  const items = (own, sum) => table('is-club', [['Kod', 'Code'], ['Instrumen', 'Instrument'], ['Keadaan', 'Condition'], ['Harga', 'Price', 'num'], ['Dipulangkan pada', 'Returned on'], ['Keadaan', 'Condition'], ['Diterima oleh', 'Received by']],
+    own.map((i) => [el('b', i.code), words(i), i.condition_out, [rm(i.price_rm), 'num'],
+      when(i.returned_on), i.condition_in || '', i.returned_on ? el('span.paper-gloss', i.returned_to || '') : '']), sum);
+  const total = s.items.reduce((sum, i) => sum + Number(i.price_rm), 0);
+
+  const front = el('article.paper', letterhead(), top('Slip Pinjaman Kelab', 'Club Loan Slip'),
+    facts([
+      ['Kelab peminjam', 'Borrowing club', s.club],
+      ['Diambil oleh', 'Collected by', s.person],
+      ['Tujuan', 'Purpose', s.purpose],
+      ['Tarikh diambil', 'Collected on', when(s.lent_on)],
+      ['Tarikh pemulangan', 'Return by', `${when(s.due_date)}${s.moved_on ? `, asalnya / first ${when(s.first_due)}` : ''}`],
+      ['Dipinjamkan oleh', 'Lent by', s.lent_by],
+    ]),
+    items(parts[0], el('tfoot', el('tr', wide(3, el('th', both('Jumlah harga', 'Total price'), parts.length > 1 ? ` (${s.items.length} instrumen / instruments)` : '')), el('td.num', rm(total)), wide(3, el('td'))))),
+    el('p.paper-agree', inLang('ms', el('span', `Kelab bersetuju mematuhi syarat-syarat di halaman ${last}.`)), el('span.paper-gloss', `The club agrees to the conditions on page ${last}.`)),
+    el('div.paper-signs.is-two',
+      signature('Tandatangan wakil kelab', 'For the club', s.person_signature ? ink(s.person_signature, s.person) : null, s.person, s.person_signature ? when(s.signed_at) : null),
+      signature('Tandatangan guru', 'Teacher, for STSO', mark(s.signature, s.how, s.lent_by), s.lent_by, when(s.signed_at), el('p.paper-note', "Aplikasi guru STSO / STSO teachers' app"))),
+    foot(1));
+  return [front, ...parts.slice(1).map((own, k) => el('article.paper', top('Slip Pinjaman Kelab, sambungan', 'Club Loan Slip, continued', crest()), items(own), foot(k + 2))),
+    el('article.paper.is-back.is-few', top('Syarat Pinjaman Kelab', 'Conditions of the Club Loan', crest()), agreement(s.terms), foot(last))];
 }
 
 /* Everything is sized in em, so one font size makes a page bigger on the screen and
@@ -226,12 +275,18 @@ const CSS = `
 .is-items thead th:nth-child(5), .is-log thead th:nth-child(5) { width: 13%; }
 .is-items thead th:nth-child(6) { width: 15%; }
 .is-log :is(tbody, tfoot) td { height: 3.1em; }
+.is-club thead th:nth-child(1) { width: 16.5%; }
+.is-club thead th:is(:nth-child(3), :nth-child(6)) { width: 10.5%; }
+.is-club thead th:is(:nth-child(4), :nth-child(7)) { width: 12.7%; }
+.is-club thead th:nth-child(5) { width: 13.5%; }
+.is-club tbody td { height: 2.9em; }
 .paper-agree { font-size: 1.02em; }
 .paper-agree span { display: block; }
 .paper-signs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.6em; }
+.paper-signs.is-two { grid-template-columns: repeat(2, 1fr); gap: 3em; }
 .paper-sign-box { display: flex; align-items: flex-end; height: 5.4em; padding: 0 .3em .15em; border-bottom: .1em solid #000; }
 .paper-ink { width: 100%; height: 100%; }
-.paper .paper-ink { fill: none; }
+.paper .paper-ink { max-width: 15.5em; fill: none; }
 .paper-ink path { fill: none; stroke: #000; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .paper-typed { font-size: 1.35em; font-style: italic; overflow-wrap: anywhere; }
 .paper-sign p { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 .5em; min-height: 1.75em; padding-top: .3em; font-size: .92em; }
@@ -248,6 +303,9 @@ const CSS = `
 .paper-intro p, .paper-clauses p { font-size: .84em; line-height: 1.29; }
 .paper-clauses { display: grid; gap: .45em; list-style: none; }
 .paper-intro > :last-child, .paper-clauses li > :last-child { padding-left: 1.2em; border-left: .07em solid #999; }
+.is-back.is-few :is(.paper-intro p, .paper-clauses p) { font-size: 1.05em; line-height: 1.4; }
+.is-back.is-few { gap: 1.6em; }
+.is-few .paper-clauses { gap: 1.1em; }
 .paper .paper-picture { display: block; align-self: center; width: auto; height: auto; max-width: 100%; max-height: 53em; border: .07em solid #555; }
 .is-proof { padding-top: 2.6em; }
 .paper-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5em; margin-top: auto; padding-top: .55em; border-top: .07em solid #555; font-size: .8em; }
@@ -330,12 +388,15 @@ function fit(copy) {
   copy.classList.remove('is-measured');
 }
 
+let ready = null; // takes away the pages that would print now
+
 /**
  * Gets pages ready to print: from now on this document prints only them, also with
  * Ctrl+P. page is the CSS of @page. A page that may run on over several sheets is
  * flowing. Gives a function that takes them away again.
  */
 export function layOut(pages, { page = 'size: A4 portrait; margin: 0', css = '', flowing = false } = {}) {
+  if (ready) ready(); // one set at a time, or the printer gets both
   const style = el('style', `${CSS}${css}\n@media print { @page { ${page} } }`);
   const copy = el('div.paper-copy', pages.map((p) => p.cloneNode(true)));
   copy.setAttribute('aria-hidden', 'true');
@@ -343,11 +404,15 @@ export function layOut(pages, { page = 'size: A4 portrait; margin: 0', css = '',
   document.body.append(copy);
   document.body.classList.add('is-paper');
   if (!flowing) fit(copy);
-  return () => {
+  const away = () => {
     style.remove();
     copy.remove();
-    if (!document.querySelector('.paper-copy')) document.body.classList.remove('is-paper');
+    if (ready !== away) return; // other pages took their place
+    ready = null;
+    document.body.classList.remove('is-paper');
   };
+  ready = away;
+  return away;
 }
 
 /** What to say when askToPrint() gives false. */
@@ -359,8 +424,13 @@ export function askToPrint() {
   return new Promise((done) => {
     const start = performance.now();
     let began = false;
+    let ended = false;
+    let back = false; // on a computer print() comes back when its window is closed. Firefox says afterprint long before that
     const begins = () => { began = true; };
-    const ends = () => finish(performance.now() - start > 250 || !matchMedia('(pointer: fine)').matches); // on a computer nobody closes the window that fast
+    const ends = () => {
+      ended = true;
+      if (back) finish(performance.now() - start > 250 || !matchMedia('(pointer: fine)').matches); // nobody closes the window that fast
+    };
     const finish = (opened) => {
       window.removeEventListener('beforeprint', begins);
       window.removeEventListener('afterprint', ends);
@@ -369,6 +439,8 @@ export function askToPrint() {
     window.addEventListener('beforeprint', begins);
     window.addEventListener('afterprint', ends);
     window.print();
+    back = true;
+    if (ended) ends();
     setTimeout(() => finish(began || performance.now() - start > 1200), 800);
   });
 }
@@ -379,6 +451,8 @@ export function askToPrint() {
  * paper is what layOut takes.
  */
 export async function showPaper(title, get, paper) {
+  // Pressed twice while this file was loading: only the last window stays
+  for (const other of document.querySelectorAll('.paper-view[open]')) other.close();
   let done = null;
   const style = el('style', CSS);
   document.head.append(style);

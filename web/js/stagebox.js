@@ -2,14 +2,21 @@
    conductor's podium, and one line under the stage. Point at a section (or
    tap it) and both change to that section. Used by Home and Instruments. */
 
-import { esc, plural, $ } from './ui.js';
+import { esc, listJoin, $ } from './ui.js';
 import { seatMap } from './seating.js';
 
 export const sectionHref = (name) => `#/instruments/${encodeURIComponent(name)}`;
-export const pluralSection = (name) => (/s$/.test(name) || name === 'Percussion' ? name : `${name}s`);
+export const pluralSection = (name) => (name === 'Percussion' ? name : /s$/.test(name) ? `${name}es` : `${name}s`);
+
+/** "Double basses, percussion and tubas stay at school", or nothing when students can ask for every section. */
+export function staysText(sections) {
+  if (!sections.length) return '';
+  const all = listJoin(sections.map((s) => pluralSection(s.name).toLowerCase()));
+  return `${all[0].toUpperCase()}${all.slice(1)} ${all === 'percussion' ? 'stays' : 'stay'} at school`;
+}
 
 const allText = (m) => `<span><b>free to borrow</b> out of ${m.c.active} instruments</span>`;
-const oneText = (s) => `<span><b>${esc(s.name)}</b> ${s.free} of ${s.total} free</span><a class="btn small" href="${sectionHref(s.name)}">See ${esc(pluralSection(s.name).toLowerCase())}</a>`;
+const oneText = (s) => `<span>${s.stays ? `<b>${esc(staysText([s]))}</b>` : `<b>${esc(s.name)}</b> ${s.free} of ${s.total} free`}</span><a class="btn small" href="${sectionHref(s.name)}">See ${esc(pluralSection(s.name).toLowerCase())}</a>`;
 
 let played = false; // the seats light up once per visit, not on every redraw
 let picked = '';

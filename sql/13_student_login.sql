@@ -1170,7 +1170,8 @@ END;]'
         WHEN OTHERS THEN
             o_loan_id := NULL;
             o_due := NULL;
-            o_error := 'The database refused the request: '
+            -- "DoubleBass-1 stays at school. ..." (18_club_loans.sql) says it all by itself.
+            o_error := CASE WHEN SQLCODE = -20601 THEN '' ELSE 'The database refused the request: ' END
                     || REGEXP_REPLACE(REGEXP_SUBSTR(SQLERRM, '[^' || CHR(10) || ']+'),
                                       '^ORA-[0-9]+: (BR[0-9]+: )?');
     END submit_request_for;
@@ -1211,6 +1212,8 @@ END;]'
         v_cur       SYS_REFCURSOR;
         v_proofs    PLS_INTEGER;
         v_parents   PLS_INTEGER;
+        v_clubs     PLS_INTEGER;
+        v_section   section.section_name%TYPE;
         v_sql       VARCHAR2(4000);
         v_instr     NUMBER;
         v_avail     NUMBER;
@@ -1298,6 +1301,26 @@ END;]'
                  ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code;
         END IF;
         APEX_JSON.WRITE('instruments', v_cur);
+
+        -- From 18_club_loans.sql, which is optional, so dynamic: the sections that are not
+        -- lent to students and, for the committee, which club has what.
+        SELECT COUNT(*) INTO v_clubs FROM user_tables WHERE table_name = 'CLUB_LOAN_ITEM';
+        IF v_clubs > 0 THEN
+            APEX_JSON.OPEN_ARRAY('school_only');
+            OPEN v_cur FOR 'SELECT s.section_name FROM school_only_section o JOIN section s ON s.section_id = o.section_id ORDER BY s.section_name';
+            LOOP
+                FETCH v_cur INTO v_section;
+                EXIT WHEN v_cur%NOTFOUND;
+                APEX_JSON.WRITE(v_section);
+            END LOOP;
+            CLOSE v_cur;
+            APEX_JSON.CLOSE_ARRAY;
+            IF v_committee THEN
+                OPEN v_cur FOR 'SELECT ci.instrument_code AS "code", c.club_name AS "club" FROM club_loan_item ci '
+                    || 'JOIN club_loan c ON c.club_loan_id = ci.club_loan_id WHERE ci.returned_on IS NULL ORDER BY ci.instrument_code';
+                APEX_JSON.WRITE('club_items', v_cur);
+            END IF;
+        END IF;
 
         -- This member's requests, as POST status returns them. payment_proof
         -- (12_payment_proofs.sql) and the signatures (15_loan_signature.sql) are

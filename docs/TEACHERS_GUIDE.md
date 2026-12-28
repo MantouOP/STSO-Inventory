@@ -20,7 +20,7 @@ Open **Display** at the top right for **Larger Text** or **Light**, **Dark** and
 
 These are requests that members sent through the borrowing form on the website. Each card shows the member, their class and section, the instruments they asked for and the month they will return them.
 
-A yellow note warns you when an instrument is already lent or damaged, when the member would hold more than 2 instruments, or when the return month has already passed.
+A yellow note warns you when an instrument is already lent or damaged, when it stays at school, when the member would hold more than 2 instruments, or when the return month has already passed.
 
 Under the instruments you see who has **signed** the loan agreement and when: the student, and a parent or guardian if the student is under 18. Press **See or print the slip** for the whole slip on STSO's letterhead: the instruments with their prices, the return date, the fee and the signatures, with the agreement in Malay and English on the back. If the request changed after it was signed, the slip says so. Requests from before this was added have no signature.
 
@@ -78,6 +78,25 @@ Each instrument also shows who had it before and what was wrong with it. Press *
 4. Press **Finish the stock check**. You get a list of what was not found, by section, to print or keep.
 
 A count may take several days. Instruments that are handed over or taken back in the meantime are updated by themselves.
+
+## Club loans
+
+Percussion, double basses and tubas stay at school: students cannot ask for them on the website. Another club can borrow them, for example the brass band for its concert. Press **Club loans** on the home page to record that.
+
+To lend something:
+
+1. Press **Lend to a club**. Type what the club needs, for example `bass drum` or `percussion 5`, and press it in the list. Do the same for the next one, up to 40 on one slip.
+2. Type the club, who collects the instruments, and what for. If the club has borrowed before, just press its name.
+3. Choose the day everything has to be back.
+4. The person who collects the instruments can read the conditions and sign on your screen. If they are not there yet, let them sign the printed slip later, and keep it.
+5. Press **Next: your signature**, sign for STSO, and press **Sign and lend**. Then press **Print the slip**.
+
+When something comes back, press **Take back** on the card of that club. Take the tick away from anything that is still missing, choose the condition of the others, and press the blue button. You can also scan the label. If something is damaged, write what is wrong: it then waits under **Repairs**.
+
+- **Change the date** lets the club keep everything longer. The slip shows both dates.
+- A club that is late shows in red, also on the home page. Clubs pay no fee.
+- A signed slip cannot be changed. If you made a mistake, take the instruments back with the note "recorded by mistake", then record the loan again.
+- **Instruments that stay at school** is your list. Press **Change this list**, tick the sections, and press **Save this list**. What a student already has stays with them until they bring it back.
 
 ## Good to know
 
