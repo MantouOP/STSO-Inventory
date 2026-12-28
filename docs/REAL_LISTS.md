@@ -20,13 +20,20 @@ Without `sql/28` both apps work as before, and **Add a list** says that it needs
 
 This is step 7 of [Putting the new version live](../README.md#putting-the-new-version-live). Do it when nobody uses the app and the website.
 
-1. **A copy first**, as in step 1 there: a new one, because the students and teachers have used the app since then. Also run `SELECT MAX(member_id) FROM member;` in SQL Workshop > SQL Commands and write the number down, for [the way back](#the-way-back).
+1. **A copy first**, as in step 1 there: a new one, because the students and teachers have used the app since then.
 2. **Real teachers** are on the list under **All Records > Teachers** since step 4 there. The made-up ones can only go when somebody else is on it.
 3. **Look.** SQL Workshop > SQL Scripts: run `sql/30_remove_samples.sql` as it is. It changes nothing. It lists the students, loans, teachers and instruments that would go, and those that stay, with the reason. Is there a real person on it? Change something in that person's name in the app first: then the row stays. Look at the logins that somebody used: whoever tried the website under a made-up name needs a row and a login of their own afterwards.
 4. **Take the people out.** Set `c_remove` at the top of the script to `TRUE` and run it again. The last line says `DONE`, or why nothing was changed.
 5. **The instruments** go only when STSO has its own list of them. Then set `c_instruments` to `TRUE` too and run the script again, **before** the new list is pasted: many codes are the same. An instrument that was changed in the meantime stays. Delete or correct it under **All Records > Instruments**.
-6. **Paste the lists** under **All Records > Add a list**: students, and instruments if they went.
-7. **Student logins** for the new students.
+6. **Remember what is there now.** SQL Workshop > SQL Commands: paste this and press **Run**. Then a wrong list can go out again.
+
+   ```sql
+   CREATE TABLE before_list AS
+   SELECT TO_CHAR(member_id) AS code FROM member UNION ALL SELECT instrument_code FROM instrument;
+   ```
+
+7. **Paste the lists** under **All Records > Add a list**: students, and instruments if they went.
+8. **Student logins** for the new students, when the lists are right. Then `DROP TABLE before_list PURGE;` in SQL Commands.
 
 The IC number and the phone number are optional in the database after `sql/28`. The page of APEX where one member is added or changed has a check of its own: App Builder > application 166554 > the form of Members > the items for the IC number and the phone number > Validation > **Value Required** off. `sql/25_security_check.sql` names the items and the page.
 
@@ -34,25 +41,18 @@ The IC number and the phone number are optional in the database after `sql/28`. 
 
 **What `30` took out** does not come back by itself. It was made up, and the copy has it. If a real person was among them after all, add them again under **All Records > Members** and give them a login.
 
-**A list that was wrong** can go out again as long as nobody has a login or a loan from it. In SQL Workshop > SQL Commands, with the number from step 1 instead of `178`:
+**A list that was wrong** can go out again. These two take out what came in after `before_list` was made (step 6), by list or by hand, and nothing that was there before. In SQL Workshop > SQL Commands, one after the other:
 
 ```sql
-DELETE FROM member m WHERE m.member_id > 178
+DELETE FROM member m WHERE TO_CHAR(m.member_id) NOT IN (SELECT code FROM before_list)
    AND NOT EXISTS (SELECT 1 FROM member_account a WHERE a.member_id = m.member_id);
 ```
 
-Students with a login stay. If one of the others has a loan already, Oracle refuses and nothing changes.
-
-For instruments, this takes out every one that nothing hangs on yet: no loan, no damage report, no stock check and no note about who paid for it. Those that were there before the list go too, so have the right list ready to paste:
-
 ```sql
-DELETE FROM instrument i
- WHERE NOT EXISTS (SELECT 1 FROM loan_item l WHERE l.instrument_code = i.instrument_code)
-   AND NOT EXISTS (SELECT 1 FROM club_loan_item c WHERE c.instrument_code = i.instrument_code)
-   AND NOT EXISTS (SELECT 1 FROM damage_report d WHERE d.instrument_code = i.instrument_code)
-   AND NOT EXISTS (SELECT 1 FROM stock_check_item s WHERE s.instrument_code = i.instrument_code)
-   AND NOT EXISTS (SELECT 1 FROM instrument_origin o WHERE o.instrument_code = i.instrument_code);
+DELETE FROM instrument i WHERE i.instrument_code NOT IN (SELECT code FROM before_list);
 ```
+
+A student with a login stays. If one of the others, or one of the instruments, has a loan already, Oracle refuses and nothing changes. Then paste the right list: `before_list` still fits.
 
 A few wrong lines are quicker to correct by hand, under **All Records**.
 
