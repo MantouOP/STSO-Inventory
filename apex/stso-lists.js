@@ -105,7 +105,7 @@ export const FIELDS = {
       looks: cell => /^\p{L}[\p{L} ]*[ ._/-]*\d{1,4}[a-z]?$/iu.test(cell), different: true },
     { id: 'section', label: 'Section', needed: 'sections', heads: 'section,seksyen,bahagian,instrument type,type of instrument,type,jenis,jenis instrumen,jenis alat,instrument,instrumen,alat muzik,alat,\u4e50\u5668', looks: known, strict: true },
     { id: 'price', label: 'Price', needed: 'prices', heads: 'price,price rm,unit price,harga,harga rm,harga seunit,nilai,nilai rm,value,worth,cost,kos,rm,\u4ef7\u683c,\u5355\u4ef7',
-      looks: cell => Number(price(cell)) >= 50 && !/^(19|20)\d\d$/.test(cell), number: true },
+      looks: cell => Number(price(cell)) >= 50, number: true },
     { id: 'brand', label: 'Brand', heads: 'brand,make,maker,brand and model,brand model,jenama,jenama model,jenama dan model,\u54c1\u724c,\u724c\u5b50', also: 'instrument,instrumen', byHead: true },
     { id: 'serial', label: 'Serial number', heads: 'serial number,serial no,serial,no siri,nombor siri,siri,\u5e8f\u5217\u53f7', byHead: true },
     { id: 'condition', label: 'Condition', heads: 'condition,keadaan,status,\u72b6\u51b5,\u72b6\u6001', looks: cell => condition(cell) in CONDITIONS, strict: true },
@@ -142,6 +142,7 @@ export function findColumns(rows, kind, sections) {
       const fromHead = byHead(heads[column], field);
       let fromCells = field.looks ? share(cells, cell => field.looks(cell, sections)) : 0;
       if (field.different && new Set(cells.map(plain)).size < cells.length * 0.9) fromCells = 0;
+      if (field.number && !cells.some(cell => field.looks(cell) && !/^(19|20)\d\d$/.test(cell))) fromCells = 0; // all of them can be years. A trumpet for 2000 among others is a price
       if (!fromHead && (field.byHead || (field.number && heads[column]))) continue;
       const sure = fromHead === 4 && (!field.strict || !cells.length); // "Class" comes before "Class 2025", also while it is empty
       const score = fromHead + fromCells * 2 + (sure ? 1.5 : 0) - (field.strict && fromHead && cells.length && fromCells < 0.2 ? 3 : 0);
@@ -182,7 +183,8 @@ export function dataOf(rows, kind, { head, columns }, sections) {
   const own = FIELDS[kind].map(field => columns[field.id]).filter(column => typeof column === 'number');
   const wide = rows.some(({ cells }) => cells.length > 1);
   const tops = [...rows.keys()].filter(heads);
-  const each = tops.length > 1 && tops.every(i => i > 0 && only(rows[i - 1])); // every table has its title right above its heads
+  // Every table has its title right above its heads. Not so when the heads only come again on the next page: then most of what stands there is no title
+  const each = tops.length > 1 && tops.every(i => i > 0 && only(rows[i - 1])) && share(tops, i => titleOf(rows[i - 1], sections)) >= 0.5;
   const outside = wide && rows.some(row => row.alone && titleOf(row, sections)); // the titles are lines of their own, outside the tables
   const lines = [];
   const loose = [];

@@ -91,6 +91,12 @@ describe('reading a list', () => {
     assert.deepEqual(sorted(excel), sorted(word));
   });
 
+  it('keeps the sections of a list that has its heads again on the next page', () => {
+    const { list, odd } = take('students', 'SENARAI AHLI\t\t\nBIL\tNAMA\tKELAS\nVIOLIN\t\t\n1\tLim Jia Hui\t5 Bestari\n2\tTan Zi Xuan\t3 Amanah\n3\t\t\nBIL\tNAMA\tKELAS\nCELLO\t\t\n1\tYap Jun Hao\t5 Dedikasi');
+    assert.deepEqual(list.map(({ row }) => row), [['Lim Jia Hui', '5 Bestari', 'Violin'], ['Tan Zi Xuan', '3 Amanah', 'Violin'], ['Yap Jun Hao', '5 Dedikasi', 'Cello']]);
+    assert.deepEqual(odd, []);
+  });
+
   it('loses nobody who stands outside the table, and puts nobody in the line of another one', () => {
     const { list, loose } = take('students', 'Senarai ahli\nNama\tKelas\tAlat muzik\nLim Jia Hui\t5 Bestari\tViolin\nTan Zi Xuan\nYap Jun Hao\t5 Dedikasi\tCello\nDisediakan oleh guru');
     assert.deepEqual(list.map(({ row }) => row), [['Lim Jia Hui', '5 Bestari', 'Violin'], ['Yap Jun Hao', '5 Dedikasi', 'Cello']]);
@@ -156,6 +162,7 @@ describe('reading a list', () => {
     assert.deepEqual(columns('instruments', ['Code', 'Section', 'Price', 'Harga'], ['VN-1', 'Violin', '', '700'], ['VL-1', 'Viola', '', '2500']), { code: 0, section: 1, price: 3 }, 'of two right names the one with something under it');
     assert.deepEqual(columns('instruments', ['Code', 'Section', 'Bought in', 'Condition (2025)', 'Condition'], ['VN-1', 'Violin', '2019', 'Good', ''], ['VL-1', 'Viola', '2021', 'Fair', '']), { code: 0, section: 1, condition: 4 });
     assert.deepEqual(columns('instruments', ['VN-1', 'Violin', '2019', '700'], ['VL-1', 'Viola', '2021', '2500']), { code: 0, section: 1, price: 3 }, 'without heads');
+    assert.deepEqual(columns('instruments', ['TR-1', 'Trumpet', '2000'], ['TR-2', 'Trumpet', '2000'], ['VN-1', 'Violin', '700']), { code: 0, section: 1, price: 2 }, '2000 is also what a trumpet costs');
     assert.deepEqual(columns('students', ['Name', 'Class', 'Section', 'Class 2025'], ['Lim Jia Hui', '', 'Violin', '3 Bestari'], ['Tan Zi Xuan', '', 'Viola', '4 Amanah']), { name: 0, class: 1, section: 2 }, 'nobody gets the class of last year');
   });
 
