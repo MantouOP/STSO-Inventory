@@ -349,7 +349,7 @@ export function welcome(t, { last_in, last_from, wrong, codes_left, app } = {}) 
 }
 
 /* ---------- the head that every screen has, also Emails (stso-mail.js) ---------- */
-export function screen(t, name, titleText, note, onClosed) {
+export function screen(t, name, titleText, note, onClosed, backTo = 'Home') {
   const { element: el, button } = t;
   const dlg = el('dialog', 'stso-logins ' + name);
   dlg.setAttribute('aria-labelledby', name + '-title');
@@ -359,7 +359,7 @@ export function screen(t, name, titleText, note, onClosed) {
   title.id = name + '-title';
   title.tabIndex = -1;
   titles.append(title, el('p', '', note));
-  const back = button('stso-lbtn stso-logins-back', 'Back to Home', () => dlg.close());
+  const back = button('stso-lbtn stso-logins-back', 'Back to ' + backTo, () => dlg.close());
   back.prepend(el('span', '', '\u2190 '));
   back.firstChild.setAttribute('aria-hidden', 'true');
   head.append(back, titles);
