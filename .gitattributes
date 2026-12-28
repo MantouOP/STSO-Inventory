@@ -1,0 +1,4 @@
+# Made by install/build.mjs: the same on every computer, byte for byte, and folded away on GitHub
+install/database.sql   text eol=lf linguist-generated=true
+install/way-back.sql   text eol=lf linguist-generated=true
+install/app-files.zip  binary linguist-generated=true

@@ -5,7 +5,8 @@
   "description": "Test tools for STSO-Inventory. The website in web/ has no build step and needs none of this to run.",
   "scripts": {
     "test": "node --test tests/*.mjs",
-    "demo": "node tests/support/serve.mjs"
+    "demo": "node tests/support/serve.mjs",
+    "build": "node install/build.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
