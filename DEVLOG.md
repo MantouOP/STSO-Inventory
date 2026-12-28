@@ -39,7 +39,8 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Not installed yet (branch `feat/request-care`, PR #13). No script or file of its own. |
 | **Real students and instruments, made-up ones out** | `sql/28`–`sql/30`, `apex/stso-lists.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1, and SQL Workshop by hand | Not installed yet (branch `feat/real-lists`, PR #14). `30` changes nothing until its first switch says TRUE. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` when the first students have signed in, `25` at any time. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 411 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **One file, one zip, and a way back** | `install/`, made by `npm run build` | SQL Workshop and App `166554`, by hand | Not used yet (branch `feat/simple-install`, PR #16). Made from what the repository has, for #8 to #14 together. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 429 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, the files for going live, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
 | **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11, #12, #13 and #14). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
@@ -47,6 +48,27 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-28 — Going live is one file, one zip and one list, and every step has a way back
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/simple-install`, draft PR #16, on top of #14. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new. It is another way to bring in what #8 to #14 have.
+- **Files Changed:** `install/`, `tests/install.test.mjs`, `tests/oracle/install_tests.sql`, `settings_tests.sql` and `wrong_list_tests.sql` are new. `sql/25_security_check.sql`, one comment in `sql/30`, `tests/oracle/`, `tests/e2e-lists.test.mjs`, `package.json`, `.gitattributes`, `.github/workflows/oracle.yml`, `README.md`, `AGENTS.md`, `DEVLOG.md`, `docs/TEACHER_SIGN_IN.md`, `docs/EMAILS.md`, `docs/REAL_LISTS.md`
+- **Summary & Rationale:**
+  - **One file for the database.** `install/database.sql` has the ten scripts of step 2. It stops at the first error and names the script, its line and what Oracle says. SQL Workshop itself goes on after an error, so a mistake in the middle was easy to miss.
+  - **One zip for the app.** `install/app-files.zip` has all 18 files, also `stso.min.css`. APEX unpacks it. Nothing is uploaded one by one or saved in the editor any more.
+  - **One list for the rest.** `25_security_check.sql` now compares every setting of the README with the live app: the authorization scheme, the times, the files (missing, or another version), the pages, the accounts of the workspace, the routes. Its last lines are the list to work through.
+  - **A way back for every step**, in the README. `install/way-back.sql` brings the packages and routes of `208b8b6` back. New tables and columns stay. A wrong list of students or instruments can go out again, and nothing that was there before goes with it.
+  - `sql/`, `apex/` and `web/` stay the source. `npm run build` makes the three files, and a test fails when one of them is out of date.
+- **Verification:**
+  - **On a real APEX 26.2.0 with ORDS** that GitHub started for a few hours and threw away ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52261816091)): the steps as Mantou does them, in a browser. The file takes 6 seconds, the zip 8. The backup is back in 8 seconds, the exported file in 4, `way-back.sql` takes 3. Then a teacher worked in the version before, and after going in again nobody needed a new start code. `25` named the scheme, the session times and the files that were not right, and called them right after they were.
+  - **That trial found what the stand-ins could not:** two views stayed invalid after the scripts, so the file compiles everything at its end now. `USER` is `APEX_PUBLIC_USER` in SQL Workshop. It takes no second script with the same name, and **Unload Data** leaves the receipts out without saying so.
+  - **Go-live rehearsal ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52270850025)):** a database that was used like the live one went in, back, in again, was used with emails and a club loan, went back, in, got the school's own lists, closed the old routes, went back and in once more. Each time every table was compared: nothing lost. After each way back all 50 packages and routes were letter for letter those of `208b8b6`. At the end the database is the same as a new installation.
+  - **On every push with new SQL:** 33 checks that make one setting wrong at a time, 16 on the one file, its errors and the way back, 12 on a wrong list. They run the statements out of the documents.
+  - **The website's way back**, in a browser on a PC: `208b8b6` shows at once at the same address, also without a signal, and the student stays signed in.
+  - 429 browser and offline tests, 11 of them new.
+  - **Not tried:** the live database and the live app with their own settings and limits, Vercel's rollback button, real emails, and the lock after wrong passwords in the workspace (APEX does not show that setting to a script).
+- **For Mantou:** follow *Putting the new version live* in [README.md](README.md#putting-the-new-version-live). It has 8 steps now. Step 4 ends with the list of what is left.
 
 ### 2026-12-28 — The school's own lists come in, the made-up people go
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
