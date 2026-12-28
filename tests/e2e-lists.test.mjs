@@ -153,6 +153,39 @@ describe("the teachers' screen Add a list", () => {
     assert.deepEqual(page.problems, []);
   });
 
+  it('does not take another column for the prices when theirs is empty', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await look(page, 'Code\tSection\tPrice (RM)\tLast year (RM)\nVN-301\tViolin\t\t650\nCL-301\tCello\t\t3100', 'Instruments');
+    await sum(page, '2 new. Nothing is saved yet.');
+    assert.equal((await picked(page))[2], 'Price: From the borrowing form');
+    assert.deepEqual((await group(page, '2 new instruments')).map((r) => r[5]), ['700.00', '3,500.00']);
+    await pick(page, 'Price', { label: 'Price (RM)' });
+    await sum(page, 'Nothing new, 2 lines left out. Nothing is saved yet.');
+    assert.deepEqual((await group(page, '2 lines cannot be read')).map((r) => r[2]), ['There is no price.', 'There is no price.']);
+    await pick(page, 'Price', { label: 'Last year (RM)' });
+    await sum(page, '2 new. Nothing is saved yet.');
+    assert.deepEqual((await group(page, '2 new instruments')).map((r) => r[5]), ['650.00', '3,100.00']);
+    assert.deepEqual(page.problems, []);
+  });
+
+  it('reads a stock check out of Word, and says what stands outside its tables', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await look(page, '(String Stock Check)\nViolin\nInstrument No.\tCondition (Stock Check)\nV301\tGood\nV302\tNo string\nBroken soundpost\n*4 violins no label\nWoodwind\nSaxophone\n'
+      + 'Instrument No.\tCondition (Stock Check)\nA.Sax 301\tNeed repair', 'Instruments');
+    await sum(page, '1 new, 2 lines left out. Nothing is saved yet.');
+    assert.deepEqual((await picked(page)).filter((one) => !one.endsWith('Not on my list')),
+      ['Code: Instrument No.', 'Section: In the lines between the names', 'Price: From the borrowing form', 'Condition: Condition (Stock Check)', '\u201cSaxophone\u201d, 1 line: Leave these lines out']);
+    await page.waitForSelector('text=Outside the table, and not used either: \u201c*4 violins no label\u201d (line 7).');
+    assert.deepEqual((await group(page, '2 lines cannot be read')).map((r) => r.slice(0, 4)), [
+      ['5', 'V302', 'The condition is not Good, Fair, Damaged or Written Off.', 'Violin'], ['11', 'A.Sax 301', 'There is no section Saxophone.', 'Saxophone']]);
+    await pick(page, '\u201cSaxophone\u201d, 1 line', 'Alto Saxophone');
+    await sum(page, '2 new, 1 line left out. Nothing is saved yet.');
+    assert.deepEqual((await group(page, '2 new instruments')).map((r) => [r[1], r[2], r[5], r[6]]), [['V301', 'Violin', '700.00', 'Good'], ['A.Sax 301', 'Alto Saxophone', '4,000.00', 'Damaged']]);
+    assert.deepEqual(page.problems, []);
+  });
+
   it('asks again when a column or a word for a section is changed', async (t) => {
     const page = await open(t);
     if (!page) return;

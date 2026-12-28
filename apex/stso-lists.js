@@ -18,8 +18,9 @@ const tidy = cell => {
   return /^([-\u2013\u2014]+|n\/?a|nil|none|null|tiada|#(n\/a|ref!|value!|name\?|div\/0!|null!|num!))$/i.test(text) ? '' : text;
 };
 
-/** What Excel, Google Sheets and Word copy: a tab between two cells, and quotes around a cell with a line break
-    in it. The text of a .csv file works too. Gives [{ line, cells }] without the empty lines. */
+/** What Excel and Google Sheets copy: a tab between two cells, and quotes around a cell with a line break in it.
+    Word has no quotes, and copies what stands outside a table as a line of one cell: { alone: true }. The text of a
+    .csv file works too. Gives [{ line, cells }] without the empty lines. */
 export function readTable(text) {
   const top = text.split(/\r\n?|\n/).filter(line => line.trim()).slice(0, 20);
   const between = ['\t', ';', ','].find(sign => top.filter(line => line.includes(sign)).length > top.length / 2) || '\t';
@@ -34,7 +35,7 @@ export function readTable(text) {
     cells.push(tidy(quoted === undefined ? all : quoted.replaceAll('""', '"')));
     at += all.length;
     if (text[at] === between) { at += 1; continue; }
-    if (cells.some(Boolean)) rows.push({ line, cells });
+    if (cells.some(Boolean)) rows.push({ line, cells, ...(between === '\t' && cells.length === 1 ? { alone: true } : {}) });
     cells = [];
     line += 1;
     at += text.startsWith('\r\n', at) ? 2 : 1;
@@ -75,8 +76,8 @@ export const price = cell => {
   return /^\d+(\.\d+)?$/.test(n) ? n : cell;
 };
 const CONDITIONS = {
-  Good: 'good,very good,excellent,ok,new,baik,sangat baik,baru,elok,bagus,\u597d,\u826f\u597d,\u65b0', Fair: 'fair,average,used,sederhana,memuaskan,\u4e00\u822c,\u666e\u901a',
-  Damaged: 'damaged,broken,needs repair,rosak,perlu dibaiki,\u574f,\u635f\u574f', 'Written Off': 'written off,write off,dihapus kira,hapus kira,lupus,dilupuskan,\u62a5\u5e9f'
+  Good: 'good,good condition,very good,excellent,ok,new,baik,sangat baik,baru,elok,bagus,\u597d,\u826f\u597d,\u65b0', Fair: 'fair,average,used,sederhana,memuaskan,\u4e00\u822c,\u666e\u901a',
+  Damaged: 'damaged,broken,needs repair,need repair,spoiled,spoilt,rosak,perlu dibaiki,\u574f,\u635f\u574f', 'Written Off': 'written off,write off,dihapus kira,hapus kira,lupus,dilupuskan,\u62a5\u5e9f'
 };
 /** "Baik" is Good. A word that is not here stays as it is. */
 export const condition = cell => Object.keys(CONDITIONS).find(name => CONDITIONS[name].split(',').some(word => plain(word) === plain(cell))) || cell;
@@ -89,7 +90,8 @@ const known = (cell, sections) => !!sectionOf(cell, sections).name;
 
 /* For each kind of list, what the database keeps. heads: how the head of its column can read. looks: a test for one
    cell. strict: the head alone is not enough, because "Instrument" can stand over Violin and over Yamaha V5.
-   byHead: only the head can tell. different: every line has another one. */
+   byHead: only the head can tell. different: every line has another one. number: under a head that we don't know, numbers
+   can be anything, for example the year when it was bought. */
 export const FIELDS = {
   students: [
     { id: 'name', label: 'Name', needed: 'names', heads: 'name,full name,student,student name,name of student,member,nama,nama penuh,nama murid,nama pelajar,nama ahli,murid,pelajar,ahli,\u59d3\u540d,\u540d\u5b57,\u5b66\u751f\u59d3\u540d',
@@ -102,7 +104,8 @@ export const FIELDS = {
     { id: 'code', label: 'Code', needed: 'codes', heads: 'code,instrument code,kod,kod instrumen,kod alat,no instrumen,no instrument,instrument no,label,\u7f16\u53f7',
       looks: cell => /^\p{L}[\p{L} ]*[ ._/-]*\d{1,4}[a-z]?$/iu.test(cell), different: true },
     { id: 'section', label: 'Section', needed: 'sections', heads: 'section,seksyen,bahagian,instrument type,type of instrument,type,jenis,jenis instrumen,jenis alat,instrument,instrumen,alat muzik,alat,\u4e50\u5668', looks: known, strict: true },
-    { id: 'price', label: 'Price', needed: 'prices', heads: 'price,price rm,unit price,harga,harga rm,harga seunit,nilai,nilai rm,value,worth,rm,\u4ef7\u683c,\u5355\u4ef7', looks: cell => Number(price(cell)) >= 50 },
+    { id: 'price', label: 'Price', needed: 'prices', heads: 'price,price rm,unit price,harga,harga rm,harga seunit,nilai,nilai rm,value,worth,cost,kos,rm,\u4ef7\u683c,\u5355\u4ef7',
+      looks: cell => Number(price(cell)) >= 50 && !/^(19|20)\d\d$/.test(cell), number: true },
     { id: 'brand', label: 'Brand', heads: 'brand,make,maker,brand and model,brand model,jenama,jenama model,jenama dan model,\u54c1\u724c,\u724c\u5b50', also: 'instrument,instrumen', byHead: true },
     { id: 'serial', label: 'Serial number', heads: 'serial number,serial no,serial,no siri,nombor siri,siri,\u5e8f\u5217\u53f7', byHead: true },
     { id: 'condition', label: 'Condition', heads: 'condition,keadaan,status,\u72b6\u51b5,\u72b6\u6001', looks: cell => condition(cell) in CONDITIONS, strict: true },
@@ -139,8 +142,9 @@ export function findColumns(rows, kind, sections) {
       const fromHead = byHead(heads[column], field);
       let fromCells = field.looks ? share(cells, cell => field.looks(cell, sections)) : 0;
       if (field.different && new Set(cells.map(plain)).size < cells.length * 0.9) fromCells = 0;
-      if (field.byHead && !fromHead) continue;
-      const score = fromHead + fromCells * 2 - (field.strict && fromHead && cells.length && fromCells < 0.2 ? 3 : 0);
+      if (!fromHead && (field.byHead || (field.number && heads[column]))) continue;
+      const sure = fromHead === 4 && (!field.strict || !cells.length); // "Class" comes before "Class 2025", also while it is empty
+      const score = fromHead + fromCells * 2 + (sure ? 1.5 : 0) - (field.strict && fromHead && cells.length && fromCells < 0.2 ? 3 : 0);
       if (score >= 1.2) chances.push({ field: field.id, column, score });
     }
   }
@@ -154,12 +158,54 @@ export function findColumns(rows, kind, sections) {
   return { head, columns };
 }
 
+/* What stands over several sections. It ends the section before it, and it is no instrument. */
+const FAMILIES = 'string,strings,wind,winds,woodwind,woodwinds,brass,alat tali,alat tiupan,tiupan kayu,tiupan loyang,\u5f26\u4e50,\u6728\u7ba1,\u94dc\u7ba1';
+
 /** A line with only the name of a section or of a class in it stands above the lines it is for. */
 function titleOf(row, sections) {
   const filled = row.cells.filter(Boolean);
   if (filled.length !== 1) return null;
+  if (is(filled[0], FAMILIES)) return { section: '' };
   if (known(filled[0], sections)) return { section: filled[0] };
-  return CLASS.test(filled[0]) && filled[0].length <= 20 && !/ \p{L}+ \p{L}/u.test(filled[0]) ? { class: filled[0] } : null;
+  return CLASS.test(filled[0]) && filled[0].length <= 20 && !/ \p{L}+ \p{L}|\d{4}/u.test(filled[0]) ? { class: filled[0] } : null; // "2 Januari 2026" is no class
+}
+
+/** What is on the list: { lines: [{ line, cells, title }], loose: [{ line, text }] }. title is the section or the class
+    above a line, loose is what stands outside the table and belongs to no line.
+    A title is known by its words, or by its place. STSO's own lists are tables in Word: for each section a title, the
+    heads and the lines. There "Saxophone", which is no section here, still ends the section before it, and the teacher
+    is asked about it; and "Piccolo" in the table of the flutes is an instrument. */
+export function dataOf(rows, kind, { head, columns }, sections) {
+  const top = head < 0 ? null : rows[head].cells.join('\t');
+  const heads = i => !!rows[i] && rows[i].cells.join('\t') === top;
+  const only = ({ cells }) => (cells.filter(Boolean).length === 1 ? cells.find(Boolean) : '');
+  const own = FIELDS[kind].map(field => columns[field.id]).filter(column => typeof column === 'number');
+  const wide = rows.some(({ cells }) => cells.length > 1);
+  const tops = [...rows.keys()].filter(heads);
+  const each = tops.length > 1 && tops.every(i => i > 0 && only(rows[i - 1])); // every table has its title right above its heads
+  const outside = wide && rows.some(row => row.alone && titleOf(row, sections)); // the titles are lines of their own, outside the tables
+  const lines = [];
+  const loose = [];
+  let above = {};
+  let titled = -2;
+  rows.forEach((row, i) => {
+    if (heads(i)) return; // also again, for each section or on every page
+    const alone = wide && row.alone;
+    const placed = alone || (each && heads(i + 1));
+    const title = placed || !(each || outside) || is(only(row), FAMILIES) ? titleOf(row, sections) : null;
+    const before = lines[lines.length - 1];
+    if (title) {
+      above = { ...above, ...title };
+      titled = title.section === '' ? titled : i; // under "Woodwind" stands another title
+    } else if (placed && titled !== i - 1 && (heads(i + 1) || i < head)) above = columns.section === 'above' ? { ...above, section: only(row) } : {};
+    else if (i < head) return;
+    else if (alone) { // a cell with several lines goes on here. "*4 violins no label" is a note about none of them
+      const end = before ? before.cells.length - 1 : -1;
+      if (titled !== i - 1 && end > 0 && [columns.condition, columns.remark].includes(end) && !row.cells[0].startsWith('*')) before.cells = [...before.cells.slice(0, end), (before.cells[end] + ' ' + row.cells[0]).trim()];
+      else loose.push({ line: row.line, text: row.cells[0] });
+    } else if (own.some(column => row.cells[column])) lines.push({ line: row.line, cells: row.cells, title: above }); // not only a number, or the total at the end
+  });
+  return { lines, loose };
 }
 
 /** An IC number or a phone number in the same cell as a name or a class stays here too. */
@@ -169,26 +215,20 @@ const without = cell => (cell.search(PRIVATE) < 0 ? cell : cell.replace(PRIVATE,
 /** The lines of the list as the database wants them: [{ line, row }].
     means: Map of a section as the list writes it -> the section it is. same: true when an empty section or class is
     the one of the line above, as in a table with merged cells. */
-export function takeRows(rows, kind, { head, columns }, sections, { means = new Map(), same = false } = {}) {
-  const top = head < 0 ? '' : rows[head].cells.join('\t');
-  const own = FIELDS[kind].map(field => columns[field.id]).filter(column => typeof column === 'number');
-  const above = {};
+export function takeRows(rows, kind, found, sections, { means = new Map(), same = false } = {}) {
+  const { columns } = found;
   const last = {};
   const out = [];
-  for (const { line, cells } of rows.slice(head + 1)) {
-    if (top && cells.join('\t') === top) continue; // the heads again, on every page of the list
-    const title = titleOf({ cells }, sections);
-    if (title) { Object.assign(above, title); continue; }
-    if (!own.some(column => cells[column])) continue; // only a number, or the total at the end
+  for (const { line, cells, title } of dataOf(rows, kind, found, sections).lines) {
     const get = id => {
       const column = columns[id];
-      if (column === 'above') return above[id] || '';
+      if (column === 'above') return title[id] || '';
       if (typeof column === 'string') return column.slice(1); // '=Violin': the same for every line
       const cell = cells[column] || '';
       if (same && (id === 'section' || id === 'class' || id === 'form')) { last[id] = cell || last[id]; return last[id] || ''; }
       return cell;
     };
-    const word = get('section');
+    const word = columns.section === 'above' && sectionOf(get('code'), sections).sure ? get('code') : get('section'); // "Piccolo" among the flutes
     const section = means.has(plain(word)) ? means.get(plain(word)) || word : sectionOf(word, sections).name || word;
     const both = (first, second) => [get(first), get(second)].filter(Boolean).join(' ');
     out.push({ line, row: kind === 'students' ? [get('name').replace(/^[([]?\d{1,3} ?[.)\]:] ?(?=\D)/, ''), both('form', 'class'), section].map(without)
@@ -208,12 +248,7 @@ export function otherWords(rows, kind, found, sections) {
     one.n += 1;
     all.set(plain(word), one);
   };
-  let title = '';
-  for (const row of rows.slice(found.head + 1)) {
-    const next = titleOf(row, sections);
-    if (next) title = next.section || title;
-    else count(columns.section === 'above' ? title : row.cells[columns.section] || '');
-  }
+  for (const { cells, title } of dataOf(rows, kind, found, sections).lines) count(columns.section === 'above' ? title.section : cells[columns.section]);
   return [...all.values()];
 }
 
@@ -300,7 +335,7 @@ export function openLists(t, onClosed) {
     const box = el('textarea', '');
     Object.assign(box, { rows: 9, spellcheck: false, autocomplete: 'off', value: pasted });
     box.setAttribute('wrap', 'off');
-    wrap.append(el('span', '', 'Your list'), el('small', 'stso-login-note', 'In Excel, mark the whole list with the names of its columns and press Ctrl + C. Click in this box and press Ctrl + V.'), box);
+    wrap.append(el('span', '', 'Your list'), el('small', 'stso-login-note', 'In Excel or Word, mark the whole list with the names of its columns and press Ctrl + C. Click in this box and press Ctrl + V.'), box);
     const go = lbtn('Look at the list', 'is-hot');
     go.type = 'submit';
     const empty = lbtn('Get an empty list for Excel', '', () => emptyList(empty));
@@ -362,7 +397,7 @@ export function openLists(t, onClosed) {
     let sent = null;     // the same, as the fields of the job
     let fresh = 0;       // how many of them are new
     let stays = [];      // on the screen: the lines that stay out and need somebody
-    if (kind === 'instruments' && !('price' in columns)) columns.price = 'form';
+    if (kind === 'instruments' && !rows.slice(found.head + 1).some(row => row.cells[columns.price])) columns.price = 'form'; // the list has no prices
     back = () => { paste(); page.say(''); };
 
     const first = column => rows.slice(found.head + 1).find(row => !titleOf(row, sections) && row.cells[column])?.cells[column] || '';
@@ -483,8 +518,11 @@ export function openLists(t, onClosed) {
     async function check() {
       const mine = ++turn;
       const left = [...Array(width).keys()].filter(column => !Object.values(columns).includes(column) && heads[column]);
-      unused.textContent = left.length ? 'Not used, and not sent anywhere: ' + left.map(nameOf).join(', ') + '.' : '';
-      unused.hidden = !left.length;
+      const { loose } = dataOf(rows, kind, found, sections);
+      unused.textContent = [left.length ? 'Not used, and not sent anywhere: ' + left.map(nameOf).join(', ') + '.' : '',
+        loose.length ? 'Outside the table, and not used either: ' + loose.slice(0, 5).map(({ line, text }) => '\u201c' + text.slice(0, 60) + '\u201d (line ' + line + ')').join(', ')
+          + (loose.length > 5 ? ' and ' + lines(loose.length - 5) + ' more' : '') + '.' : ''].filter(Boolean).join(' ');
+      unused.hidden = !unused.textContent;
       const missing = FIELDS[kind].filter(field => field.needed && columns[field.id] === undefined);
       if (missing.length) { idle('Choose the column with the ' + missing.map(field => field.needed).join(' and the one with the ') + '.'); return; }
       list = takeRows(rows, kind, found, sections, { means, same });

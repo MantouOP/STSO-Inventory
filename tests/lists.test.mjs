@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FIELDS, FORM_PRICES, MOST, condition, findColumns, otherWords, pieces, price, readTable, sectionOf, takeRows } from '../apex/stso-lists.js';
+import { FIELDS, FORM_PRICES, MOST, condition, dataOf, findColumns, otherWords, pieces, price, readTable, sectionOf, takeRows } from '../apex/stso-lists.js';
 import { sheets } from '../apex/stso-assets.js';
 import { judge, lists, sections } from './teachers/mock-lists.js';
 import { items } from './teachers/mock-store.js';
@@ -16,7 +16,7 @@ const ALL = sections();
 function take(kind, text, more) {
   const rows = readTable(text);
   const found = findColumns(rows, kind, ALL);
-  return { rows, found, columns: found.columns, list: takeRows(rows, kind, found, ALL, more), odd: otherWords(rows, kind, found, ALL) };
+  return { rows, found, columns: found.columns, list: takeRows(rows, kind, found, ALL, more), odd: otherWords(rows, kind, found, ALL), loose: dataOf(rows, kind, found, ALL).loose };
 }
 const plainRows = (kind, text, more) => take(kind, text, more).list.map(({ line, row }) => [line, ...row]);
 
@@ -72,6 +72,47 @@ describe('reading a list', () => {
     assert.deepEqual(plainRows('students', 'Bil\tNama\tAlat muzik\n5 BESTARI\n1\tLim Jia Hui\tViolin\n4 AMANAH\n1\tYap Jun Hao\tCello'), [[3, 'Lim Jia Hui', '5 BESTARI', 'Violin'], [5, 'Yap Jun Hao', '4 AMANAH', 'Cello']]);
   });
 
+  it('reads a stock check out of Word: for each section a title, the heads and the lines', () => {
+    // A cell with two lines has no quotes there, and what stands outside a table is a line of one cell
+    const word = '(String Stock Check)\nVIOLA\nInstrument No.\tCondition (Stock Check)\nVa1\tNo A string\nBroken bridge\nVa2\tGood condition\n*extra bow: 2\n'
+      + 'Flute\nInstrument No.\tCondition (Stock Check)\nPiccolo\t\nFl 1\tGood\nFl 2\t\nSaxophone\nInstrument No.\tCondition (Stock Check)\nA.Sax 1\tNeed repair\n'
+      + 'French Horn\nInstrument No.\tCondition (Stock Check)\nF.Horn 1\tmissing\nF.Horn 2\tGood\nBrass\nTuba\nInstrument No.\tCondition (Stock Check)\nTuba 1\t';
+    const { columns, list, odd, loose } = take('instruments', word);
+    assert.deepEqual(columns, { code: 0, condition: 1, section: 'above' });
+    assert.deepEqual(loose, [{ line: 7, text: '*extra bow: 2' }], 'a note is no instrument, and the teacher hears about it');
+    assert.deepEqual(list.map(({ line, row }) => [line, row[0], row[1], row[5]]), [
+      [4, 'Va1', 'Viola', 'No A string Broken bridge'], [6, 'Va2', 'Viola', 'Good'], [10, 'Piccolo', 'Piccolo', ''], [11, 'Fl 1', 'Flute', 'Good'], [12, 'Fl 2', 'Flute', ''],
+      [15, 'A.Sax 1', 'Saxophone', 'Damaged'], [18, 'F.Horn 1', 'Double French Horn', 'missing'], [19, 'F.Horn 2', 'Double French Horn', 'Good'], [23, 'Tuba 1', 'Tuba', '']],
+    'nobody ends up in the section before, and the second line of a cell stays with its instrument');
+    assert.deepEqual(odd, [{ word: 'Saxophone', n: 1, guess: '' }, { word: 'French Horn', n: 2, guess: 'Double French Horn' }], 'a title that is no section is asked about');
+    // The same in Excel, where every line has all its cells
+    const excel = word.replace('string\nBroken', 'string, broken').split('\n').map((l) => (l.includes('\t') ? l : l + '\t')).join('\n');
+    const sorted = (text) => take('instruments', text).list.map(({ row }) => row.slice(0, 2).join(': ')).filter((one) => !one.startsWith('*'));
+    assert.deepEqual(sorted(excel), sorted(word));
+  });
+
+  it('loses nobody who stands outside the table, and puts nobody in the line of another one', () => {
+    const { list, loose } = take('students', 'Senarai ahli\nNama\tKelas\tAlat muzik\nLim Jia Hui\t5 Bestari\tViolin\nTan Zi Xuan\nYap Jun Hao\t5 Dedikasi\tCello\nDisediakan oleh guru');
+    assert.deepEqual(list.map(({ row }) => row), [['Lim Jia Hui', '5 Bestari', 'Violin'], ['Yap Jun Hao', '5 Dedikasi', 'Cello']]);
+    assert.deepEqual(loose, [{ line: 4, text: 'Tan Zi Xuan' }, { line: 6, text: 'Disediakan oleh guru' }]);
+    const under = take('instruments', 'Viola\nCode\tCondition\nVa1\tGood\nWoodwind\nSaxophone\nCode\tCondition\nA.Sax 1\tGood');
+    assert.deepEqual([under.list.map(({ row }) => [row[0], row[1]]), under.odd, under.loose], [[['Va1', 'Viola'], ['A.Sax 1', 'Saxophone']], [{ word: 'Saxophone', n: 1, guess: '' }], []]);
+    const words = take('instruments', 'VIOLA\n(as of May)\nCode\tCondition\nVa1\tGood\nVa2\tGood\nWoodwind\nFlute\n(as of June)\nCode\tCondition\nFl 1\tGood');
+    assert.deepEqual(words.list.map(({ row }) => [row[0], row[1], row[5]]), [['Va1', 'Viola', 'Good'], ['Va2', 'Viola', 'Good'], ['Fl 1', 'Flute', 'Good']]);
+    assert.deepEqual([words.loose, words.odd], [[{ line: 8, text: '(as of June)' }], []]);
+  });
+
+  it('does not put somebody under the title before, when a title is not known', () => {
+    const sections = 'Violin\t\nNama\tKelas\nLim Jia Hui\t5 Bestari\nSaxophone\t\nNama\tKelas\nTan Zi Xuan\t3 Amanah';
+    assert.deepEqual(plainRows('students', sections), [[3, 'Lim Jia Hui', '5 Bestari', 'Violin'], [6, 'Tan Zi Xuan', '3 Amanah', 'Saxophone']]);
+    assert.deepEqual(take('students', sections).odd, [{ word: 'Saxophone', n: 1, guess: '' }]);
+    const classes = '5 BESTARI\t\nNama\tAlat muzik\nLim Jia Hui\tViolin\nKumpulan B\t\nNama\tAlat muzik\nTan Zi Xuan\tCello';
+    assert.deepEqual(plainRows('students', classes), [[3, 'Lim Jia Hui', '5 BESTARI', 'Violin'], [6, 'Tan Zi Xuan', '', 'Cello']], 'without a class, so the database says so');
+    assert.equal(take('students', '2 Januari 2026\t\nNama\tSeksyen\nLim Jia Hui\tViolin').columns.class, undefined, 'a date is no class');
+    assert.deepEqual(plainRows('students', 'Lim Jia Hui, 5 Bestari, Violin\nTan Zi Xuan\nYap Jun Hao, 5 Dedikasi, Cello'),
+      [[1, 'Lim Jia Hui', '5 Bestari', 'Violin'], [2, 'Tan Zi Xuan', '', ''], [3, 'Yap Jun Hao', '5 Dedikasi', 'Cello']], 'a typed line that is not complete stays a line of its own');
+  });
+
   it('fills merged cells only when the teacher says so', () => {
     const text = 'Section\tName\tClass\nViolin\tLim Jia Hui\t5 Bestari\n\tTan Zi Xuan\t3 Amanah\nCello\tYap Jun Hao\t5 Dedikasi\n\tDaniel Raj\t4 Cemerlang';
     assert.deepEqual(plainRows('students', text).map((r) => r[3]), ['Violin', '', 'Cello', '']);
@@ -106,6 +147,16 @@ describe('reading a list', () => {
       '1\tVN-01\tVIOLIN\tYamaha\tV5\tYV5-1\tRM700.00\tBAIK\t2014\t-', '2\tVN-02\tVIOLIN\tSuzuki\t\t\tRM 1,200.00\tROSAK\t2015\tBridge cracked'].join('\n'));
     assert.deepEqual(columns, { code: 1, section: 2, brand: 3, model: 4, serial: 5, price: 6, condition: 7, remark: 9 });
     assert.deepEqual(list.map((r) => r.row), [['VN-01', 'Violin', 'Yamaha V5', 'YV5-1', '700.00', 'Good', ''], ['VN-02', 'Violin', 'Suzuki', '', '1200.00', 'Damaged', 'Bridge cracked']]);
+  });
+
+  it('goes by the name of a column, also while the column is empty, and takes no year for a price', () => {
+    const lines = (...all) => all.map((cells) => cells.join('\t')).join('\n');
+    const columns = (kind, ...all) => take(kind, lines(...all)).columns;
+    assert.deepEqual(columns('instruments', ['Code', 'Section', 'Price (RM)', 'Last year (RM)'], ['VN-1', 'Violin', '', '650'], ['VL-1', 'Viola', '', '2400']), { code: 0, section: 1, price: 2 });
+    assert.deepEqual(columns('instruments', ['Code', 'Section', 'Price', 'Harga'], ['VN-1', 'Violin', '', '700'], ['VL-1', 'Viola', '', '2500']), { code: 0, section: 1, price: 3 }, 'of two right names the one with something under it');
+    assert.deepEqual(columns('instruments', ['Code', 'Section', 'Bought in', 'Condition (2025)', 'Condition'], ['VN-1', 'Violin', '2019', 'Good', ''], ['VL-1', 'Viola', '2021', 'Fair', '']), { code: 0, section: 1, condition: 4 });
+    assert.deepEqual(columns('instruments', ['VN-1', 'Violin', '2019', '700'], ['VL-1', 'Viola', '2021', '2500']), { code: 0, section: 1, price: 3 }, 'without heads');
+    assert.deepEqual(columns('students', ['Name', 'Class', 'Section', 'Class 2025'], ['Lim Jia Hui', '', 'Violin', '3 Bestari'], ['Tan Zi Xuan', '', 'Viola', '4 Amanah']), { name: 0, class: 1, section: 2 }, 'nobody gets the class of last year');
   });
 
   it("takes the price from the school's borrowing form when the list has none", () => {

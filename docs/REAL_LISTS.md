@@ -36,7 +36,10 @@ The IC number and the phone number are optional in the database after `sql/28`. 
 - **Only what is needed leaves the computer**: name, class and section, or the seven things about an instrument. IC numbers, phone numbers, addresses and names of parents are never sent, also when they are on the list. An IC number or a phone number in the same cell as a name is taken out first.
 - **A section** can have another name: "1st Violin", "Biola", "Sax Alto". The app guesses, and shows each guess for the teacher to correct.
 - **The section or the class** can also stand in a line of its own above the names, in merged cells, or be the same for the whole list.
+- **A Word document** with a title and a table for each section, like STSO's stock check, can be pasted as a whole. A title that is no section, such as "Saxophone", is asked about. What stands outside the tables and belongs to no line is shown and not used.
+- **The name of a column comes first.** "Price" is the price, also while the column is empty and another one has numbers. Numbers under a name the app doesn't know, for example the year when something was bought, are never taken for prices.
 - **The price** comes from the list, or from STSO's borrowing form, which has one price for each kind of instrument. Percussion has none there, so it needs one on the list.
+- **The condition** is Good, Fair, Damaged or Written Off, in English, Malay or Chinese. "No string" is none of them: the teacher decides, and can keep the words in a column for remarks.
 
 ## What becomes of a line
 

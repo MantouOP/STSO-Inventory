@@ -144,7 +144,7 @@ What the government paid for, or what was given to the school, may also belong i
 At the start of the year, or when new members join, you don't have to type everybody one by one. Open **All Records** at the top left, then **Add a list**.
 
 1. Choose **Students** or **Instruments**.
-2. Open your list in Excel. Mark all of it, with the names of the columns, and press Ctrl + C. Click in the box in the app and press Ctrl + V.
+2. Open your list in Excel or Word. Mark all of it, with the names of the columns, and press Ctrl + C. Click in the box in the app and press Ctrl + V.
 3. **Is this right?** Look at the columns the app found, and choose another one if it is wrong. If your list says "1st Violin" or "Biola", the app asks which section is meant.
 4. Look at what becomes of every line. Then press the blue button, for example **Add 14 students**. Nothing is saved before that.
 
