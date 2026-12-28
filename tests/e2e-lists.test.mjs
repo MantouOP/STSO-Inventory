@@ -304,11 +304,11 @@ describe("the teachers' screen Add a list", () => {
     if (!page) return;
     for (const [kind, heads, second] of [['Students', ['Name', 'Class', 'Section'], ['Section', 'Alto Saxophone']], ['Instruments', ['Code', 'Section', 'Brand', 'Serial number', 'Price (RM)', 'Condition', 'Remark'], ['Section', 'Condition', 'Written Off']]]) {
       await page.click(`.stso-lists-paste .stso-choice label:has-text("${kind}")`);
-      const [file] = await Promise.all([page.waitForEvent('download'), page.click('.stso-lists-acts button:nth-child(2)')]);
+      // The button says so for 4 seconds only. On a busy computer, reading the file can take longer
+      const [file] = await Promise.all([page.waitForEvent('download'), page.waitForSelector('.stso-lists-acts button:text-is("Saved in your downloads")'), page.click('.stso-lists-acts button:nth-child(2)')]);
       assert.equal(file.suggestedFilename(), `STSO-${kind.toLowerCase()}.xlsx`);
       const text = readFileSync(await file.path()).toString('utf8'); // our files are not compressed
       for (const word of [...heads, ...second]) assert.ok(text.includes(`>${word}<`), `${kind}: ${word}`);
-      await page.waitForSelector('.stso-lists-acts button:text-is("Saved in your downloads")');
     }
     assert.deepEqual(page.problems, []);
   });

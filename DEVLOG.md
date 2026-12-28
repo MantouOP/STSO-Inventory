@@ -53,7 +53,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `feat/logins-from-list`, draft PR #15, on top of #14. Not merged, not deployed.
 - **Deployment Sync:** Git [x] (branch only) · Oracle: nothing new · APEX files [ ] · Vercel `web/`: nothing new
-- **Files Changed:** `apex/stso-lists.js`, `stso-teachers.js`, `stso-guard.js`, `stso.css`, `tests/e2e-logins.test.mjs` (new), `tests/lists.test.mjs`, `tests/buttons.test.mjs`, `docs/TEACHERS_GUIDE.md`, `docs/REAL_LISTS.md`, `docs/LOGIN_PLAN.md`, `README.md`, `AGENTS.md`, `DEVLOG.md`
+- **Files Changed:** `apex/stso-lists.js`, `stso-teachers.js`, `stso-guard.js`, `stso.css`, `tests/e2e-logins.test.mjs` (new), `tests/lists.test.mjs`, `tests/e2e-lists.test.mjs`, `tests/buttons.test.mjs`, `docs/TEACHERS_GUIDE.md`, `docs/REAL_LISTS.md`, `docs/LOGIN_PLAN.md`, `README.md`, `AGENTS.md`, `DEVLOG.md`
 - **Summary & Rationale:**
   - Every student needs a login with an MOE email, and teachers had to type about 160 of them. **Student logins** has a new button, **Paste emails from a list**. It opens the window of **Add a list** for a list with names, classes and MOE emails out of Excel or Word, of one class or of all.
   - Before anything is filled in, the teacher sees how many emails can be used, which names are not in the app or are in another class, which lines are not clear (two emails for one student, one email for two), which emails are not from MOE, and who has a login already.
@@ -62,6 +62,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Verification:**
   - 440 browser and offline tests, 22 of them new: column heads in three languages, a parent's email and a password beside the MOE email, merged cells, a table for each class out of Word, a list of one class, 1,500 lines, a better list after a wrong one, Esc and the Back button, 360 to 1280 px, light and dark, Bigger Text, and an axe scan.
   - The whole way in an installed Firefox 162, at 1280 px in light and at 390 px in dark, with a real Ctrl + V.
+  - An older test, the empty list for Excel, failed twice on a busy computer: it looked for words that the button shows for 4 seconds only, after reading the file. It looks for both together now.
   - Not tried: the live app, and a list of the school itself.
 - **For Mantou:** four files of `apex/` changed: `stso-lists.js`, `stso-teachers.js`, `stso-guard.js` and `stso.css`. Upload them to App 166554, and save `stso.css` once in the editor. No new file, no SQL, and the File URLs stay as they are. If #14 is not installed yet, step 3 of *Putting the new version live* takes them along.
 
