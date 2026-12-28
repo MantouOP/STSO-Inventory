@@ -208,19 +208,23 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `sql/22_teacher_sign_in.sql` | The teachers' second sign-in step and the logs: `teacher_access`, `teacher_code`, `teacher_start`, `teacher_device`, `teacher_pass`, `activity_log`, `error_log`, packages `stso_guard` and `stso_log`, and triggers on the 8 tables that ask for the step and write down every change. Optional, outside the 8-table design | SQL / PL/SQL |
 | `sql/23_teacher_sign_in_tests.sql` | 82 tests for `22`. Optional, run after `22` on sample data | Testing |
 | `sql/24_close_old_routes.sql` | Closes the ten routes of the first website, deletes the committee PINs, and lets browsers call the API only from the student website. Run it when the first students have signed in with their new login | ORDS |
-| `sql/25_security_check.sql` | Looks at the live database and the app's settings, and says what is not safe yet. Changes nothing | Report |
+| `sql/25_security_check.sql` | Looks at the live database, the app's settings, its files and its pages, and ends with a list of what is not right yet. Changes nothing | Report |
 | `sql/26_emails.sql` | Emails to students about their loans and their login: `mail_setting`, `mail_out`, package `stso_mail` with every email in it, two triggers and an hourly job. Off until a teacher switches it on. Optional, outside the 8-table design | SQL / PL/SQL |
 | `sql/27_email_tests.sql` | 53 tests for `26`. Optional, run after `26` on sample data | Testing |
 | `sql/28_real_lists.sql` | Students and instruments from a list that a teacher pastes: package `stso_lists`. The IC number and the phone number of a member become optional. Optional, outside the 8-table design | SQL / PL/SQL |
 | `sql/29_real_lists_tests.sql` | 45 tests for `28`. Optional, run after `28` on sample data | Testing |
 | `sql/30_remove_samples.sql` | Takes the made-up people, their loans and, if wanted, the made-up instruments out of the database, and nothing else. Changes nothing until its first switch says TRUE. See [docs/REAL_LISTS.md](docs/REAL_LISTS.md#putting-it-live) | SQL / PL/SQL |
-| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `requests.test.mjs` (withdrawn, wanted by others, never collected), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`, and that the privacy notice tells the truth), `security.test.mjs` (the browser rules of both websites, code that slips into a page, pinned GitHub actions, no secret in the repository), `sign.test.mjs` (the signature pad and the words of the agreement), `slip.test.mjs` (the printed slips: two A4 pages, more with a payment receipt or many instruments, and readable), `clubs.test.mjs` (Club loans: the practice database refuses with the words of `sql/18`), `assets.test.mjs` (the instrument record: its sums, its pages and its Excel file), `buttons.test.mjs` (presses every kind of button in both apps; none may do nothing), `scan.test.mjs` (the scanner's QR reader, on simulated photos), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `find-remind.test.mjs` (the return date for a phone's calendar, with its two reminders), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data), `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a practice copy of APEX page 1), `e2e-sign-in.test.mjs` (the teachers' second sign-in step, Teachers' sign-in and Activity), `emails.test.mjs` and `e2e-emails.test.mjs` (every email, and the Emails screen), and `lists.test.mjs` and `e2e-lists.test.mjs` (how a list from Excel is read, and the screen Add a list) | Testing |
+| `tests/` | Offline tests, run with `npm test` (see [Run the tests](#run-the-tests)): `model.test.mjs` (the `build()` checks on `fixtures/`), `receipt-status.mjs` (My Request receipts), `requests.test.mjs` (withdrawn, wanted by others, never collected), `password.test.mjs` (browser and `sql/13` password rules match), `sql-rules.test.mjs` (the SQL rules in `AGENTS.md`, and that the privacy notice tells the truth), `security.test.mjs` (the browser rules of both websites, code that slips into a page, pinned GitHub actions, no secret in the repository), `sign.test.mjs` (the signature pad and the words of the agreement), `slip.test.mjs` (the printed slips: two A4 pages, more with a payment receipt or many instruments, and readable), `clubs.test.mjs` (Club loans: the practice database refuses with the words of `sql/18`), `assets.test.mjs` (the instrument record: its sums, its pages and its Excel file), `buttons.test.mjs` (presses every kind of button in both apps; none may do nothing), `scan.test.mjs` (the scanner's QR reader, on simulated photos), `stage-labels.test.mjs` (seating plan, charts, QR codes, offline file list), `labels.test.mjs` (labels for the small printer), `find-remind.test.mjs` (the return date for a phone's calendar, with its two reminders), `website.test.mjs` (the official website's words, facts and files), `website-pages.test.mjs` (every page of the official website in a real browser, in each language, from 320 to 1600 px wide), `e2e-demo.test.mjs` (the student site in a real browser, on demo data), `e2e-teachers.test.mjs` (the teachers' CSS and JS on `teachers/`, a practice copy of APEX page 1), `e2e-sign-in.test.mjs` (the teachers' second sign-in step, Teachers' sign-in and Activity), `emails.test.mjs` and `e2e-emails.test.mjs` (every email, and the Emails screen), `lists.test.mjs` and `e2e-lists.test.mjs` (how a list from Excel is read, and the screen Add a list), and `install.test.mjs` (the files in `install/` are made from what the repository has now) | Testing |
 | `tests/oracle/` | `run.sh` builds the whole database on a real, throw-away Oracle and runs every SQL test. It presses every button, sends every form, follows every email from the click to the mail server (`mail_tests.sql`), and plays the attacker on every route and every teacher job (`attack_tests.sql`). APEX, ORDS and the mail server are stand-ins (`stubs.sql`) | Testing |
 | `.github/workflows/tests.yml` | Runs every test on GitHub for each push and pull request (free) | Testing |
 | `.github/workflows/oracle.yml` | Runs `tests/oracle/run.sh` on GitHub whenever the SQL changes (free, no password needed, cannot reach the live database) | Testing |
 | `.github/workflows/codeql.yml`, `.github/dependabot.yml` | GitHub's own code scanning, on every push and every Monday, and a monthly reminder when a test tool or a GitHub action has an update | Testing |
 | `SECURITY.md` | How to report a security problem privately | Docs |
 | `run_all.sql` | Runs 00 to 07 in one go | |
+| `install/database.sql` | The scripts `09` to `28` that a new version needs, in one file for SQL Workshop. It stops at the first error and says where. Made by `npm run build` | SQL / PL/SQL / ORDS |
+| `install/app-files.zip` | Every file for Static Application Files, also `stso.min.css`. APEX unpacks it. Made by `npm run build` | |
+| `install/way-back.sql` | The packages and routes of the version that is live now, to undo `database.sql`. Made by `npm run build`, with `install/way-back-first.sql` in front | SQL / PL/SQL / ORDS |
+| `install/build.mjs` | Makes those three (see [How the teachers' app is put together](#how-the-teachers-app-is-put-together)) | |
 | `apex/stso-teachers.js` | Teacher dashboard task tiles, live counts, receipts, signatures on the request cards, the window to sign in when approving, the **Student logins** panel and Larger Text control | |
 | `apex/stso-scan.js` | The label scanner for teachers: reads the QR with the camera, then hands over, takes back, reports damage, records repairs and counts the store. Loaded only when somebody presses **Scan a label**. See [docs/SCANNER.md](docs/SCANNER.md) | |
 | `apex/stso-slip.js` | The loan slip and the reports on STSO's letterhead, ready to print. The same file as `web/js/slip.js`: copy it after every change (a test checks it) | |
@@ -233,7 +237,7 @@ See [How to run](#how-to-run) before executing any SQL. The database build, opti
 | `apex/stso-mail.js` | **Emails**: what students get and when, each email as it arrives, a test, and what went out. Loaded only when somebody opens it. See [docs/EMAILS.md](docs/EMAILS.md) | |
 | `apex/stso-lists.js` | **Add a list**: many students or instruments at once, pasted from Excel. Loaded only when somebody opens it. See [docs/REAL_LISTS.md](docs/REAL_LISTS.md) | |
 | `apex/stso-qr.js` | Draws the square that connects a phone. The same file as `web/js/qr.js`, copied the same way | |
-| `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. Uploaded as a static application file and linked under User Interface Attributes > CSS | |
+| `apex/stso.css` | The teachers' app styles for the Universal Theme, including the theme picker and page transitions. The app loads the shorter `stso.min.css`, which `npm run build` makes from it | |
 | `web/stso-theme.js` | Shared Light, Dark and Auto control for the student site and teacher app | |
 | `web/` | The public website: plain HTML, CSS and JavaScript modules with no build step, deployed on Vercel. Every page needs a signed-in student | |
 | `website/` | The official STSO website in English, Chinese and Malay: a stage the visitor can conduct, the orchestra's story, its awards as music, past concerts, a map for concert visitors, how to join and how to support the orchestra. No database and no build step. The committee edits `content.js`, `shows.js` and `awards.js` in `website/js/` | |
@@ -320,6 +324,8 @@ npm test
 
 This checks the loan logic, the password rules, the SQL rules in `AGENTS.md`, the security rules, and all three sites in a real browser (text sizes, tap sizes, colours and an accessibility scan with axe). It takes a few minutes. Without Playwright, the browser tests are skipped with a note. GitHub runs the same tests on every push (the **Actions** tab).
 
+After a change in `sql/`, in `apex/` or in one of the files of `web/` that the teachers' app uses, run `npm run build` first. It makes the files in `install/` again.
+
 The SQL tests need a real Oracle, so GitHub starts an empty one, builds everything in it, tests it and throws it away (**Database tests** in the same tab, about 3 minutes). With Docker you can do the same on your own computer:
 
 ```sh
@@ -379,10 +385,14 @@ No endpoint returns IC numbers, phone numbers or addresses.
 
 ### How the teachers' app is put together
 
-The [apex/](apex/) directory has the styling and the scripts for Oracle APEX app **166554**. Its pages and navigation are managed in App Builder, and this repository has no export of them. Page 1 needs this once. It is done on the live app:
+The [apex/](apex/) directory has the styling and the scripts for Oracle APEX app **166554**. Its pages and navigation are managed in App Builder, and this repository has no export of them.
 
-1. **Shared Components → Static Application Files** holds every file of [apex/](apex/), and [stso-theme.js](web/stso-theme.js), [sam-tet.webp](web/sam-tet.webp), [stso-mark.png](web/assets/stso-mark.png) and [archivo.woff2](web/assets/fonts/archivo.woff2) from `web/`, all at the root with their own names.
-2. **User Interface Attributes → CSS → File URLs** has `#APP_FILES#stso#MIN#.css`. Open `stso.css` in the APEX file editor and save it after every upload: that makes `stso.min.css` again.
+**Its files come as one zip**, [install/app-files.zip](install/app-files.zip): every file of [apex/](apex/), and [stso-theme.js](web/stso-theme.js), [sam-tet.webp](web/sam-tet.webp), [stso-mark.png](web/assets/stso-mark.png) and [archivo.woff2](web/assets/fonts/archivo.woff2) from `web/`. `npm run build` makes it, and with it `stso.min.css`, which is `stso.css` without its comments and line breaks. So nobody has to save `stso.css` in the editor of APEX any more. After a change in `apex/`, in one of those four files or in `sql/`, run `npm run build` and commit what it writes: a test fails until then.
+
+The app itself needs this once. It is done on the live app:
+
+1. **Shared Components → Static Application Files** holds the files of the zip, all at the root.
+2. **User Interface Attributes → CSS → File URLs** has `#APP_FILES#stso#MIN#.css`, which loads `stso.min.css`.
 3. **JavaScript → File URLs** has these two lines, in this order. `stso-teachers.js` loads every other script when somebody needs it, so none of them belongs here.
 
    ```text
@@ -397,24 +407,43 @@ A teacher's name appears by itself: from their start code with the [second sign-
 
 ## Putting the new version live
 
-These steps start from release `208b8b6`, which is live. Do them in order. The student website and the teachers' app keep working in between, and nobody's login, loan or signature is lost. Every script can be run again without losing anything, except the two that [must never run on live](#deployment-status).
+These steps start from release `208b8b6`, which is live. Do them in this order, and go on only when a step has worked. The website and the teachers' app keep working in between, and no login, loan or signature is lost. If something goes wrong, there is [a way back](#the-way-back) for each step.
 
 **Student logins do not have to wait for this.** Logins, passwords and slips that teachers hand out before it stay good.
 
 **Before step 2, a teacher reads** the conditions for club loans (`C1` in [18_club_loans.sql](sql/18_club_loans.sql)) and the privacy notice (`#/privacy`). Once a club has signed, its conditions can only change as a new version.
 
-1. **Keep a copy.** In App Builder, export application 166554. In SQL Workshop > Utilities > Data Workshop, unload the tables. Keep both where only the people in charge can open them, never in this repository.
-2. **Database.** In SQL Workshop > SQL Scripts, run these in this order: `09_rest_api.sql`, `10_teacher_todo.sql`, `12_payment_proofs.sql`, `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql`, `18_club_loans.sql`, `20_instrument_record.sql`, `28_real_lists.sql`. All but `18`, `20` and `28` ran before, in an older version.
-   - `13` measures this database and says how long a password hash takes. Nothing has to be tuned by hand.
-   - The error `-20309` or `-20409` means that a package did not compile. The website's routes are then as they were before.
+1. **Keep a copy.** Keep the files where only the people in charge can open them, never in this repository.
+   - App Builder > application 166554 > Utilities > Manage Backups > **Create Backup**. With this one the app is back in a minute.
+   - App Builder > application 166554 > Export / Import > **Export**: the same as a file.
+   - SQL Workshop > Utilities > Data Workshop > **Unload Data**, one table after the other: mark all its columns, tick **Include Column Names**. `MEMBER`, `MEMBER_ACCOUNT`, `TEACHER`, `INSTRUMENT`, `LOAN`, `LOAN_ITEM` and `PAYMENT` matter most. APEX leaves the DuitNow receipts out of these files.
+2. **Database.** SQL Workshop > SQL Scripts > **Upload** > [install/database.sql](install/database.sql), then **Run** in its line and **Run** again. After about 10 seconds the page of results says `Statement processed.` in both lines.
+   - It is ten scripts in one, and it stops at the first error. The line then says `STOPPED`, in which script, and what Oracle says. Copy that, and go [back](#the-way-back). The file can be run again at any time.
    - Until step 3 is done, the teachers' app does not show the store value and the fees collected.
-3. **Teachers' app.** Upload every file of the list [above](#how-the-teachers-app-is-put-together), and save `stso.css` once in the editor. Look at the four lists, **All Records** and the stock report, in Light and in Dark.
-4. **Second sign-in step.** Follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): every real teacher on the Teachers page, `22_teacher_sign_in.sql`, a start code for each of them, and the authorization scheme. Choose a moment when no teacher is working. Then make the settings under [Keeping it safe](#keeping-it-safe).
-5. **Website.** Deploy `web/` to Vercel.
-6. **Emails.** Follow [docs/EMAILS.md](docs/EMAILS.md#putting-it-live): `26_emails.sql`, a test to yourself, a test to a school mailbox, then switch them on. This step can wait: everything else works without it.
-7. **Real students and instruments.** Follow [docs/REAL_LISTS.md](docs/REAL_LISTS.md#putting-it-live): `30_remove_samples.sql` first as a list and then with its switch, and the school's lists under **All Records > Add a list**. Real students who were added by hand before stay, with their logins and loans.
-8. **Check.** Run `25_security_check.sql` and look at every line that says LOOK. The routes of the first website are still open: that is step 9.
-9. **Close the old routes** as soon as the first students have signed in. Run `24_close_old_routes.sql`, then `25` again. The website has not used those routes since 27 December, and the teachers' app does not need them after step 3. `24` refuses while nobody has signed in. If the website has a new address by then, add it to `c_websites` in `24` first.
+   - SQL Workshop takes no second script with the same name: delete the old one in its list first.
+   - If the file is too big for the workspace, run the ten scripts one by one. Its first lines name them in their order.
+3. **Teachers' app.** App Builder > application 166554 > Shared Components > Static Application Files > **Create File** > [install/app-files.zip](install/app-files.zip) > **Create**. Leave **Unzip File** on. The 18 files take the place of the old ones, and nothing has to be saved in the editor any more. Look at the four lists, **All Records** and the stock report, in Light and in Dark.
+4. **Second sign-in step.** Choose a moment when no teacher is working, and follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): `22_teacher_sign_in.sql`, the start codes, the authorization scheme. Then run [25_security_check.sql](sql/25_security_check.sql), choose **Detail** on the page of results and press **Go**. The last lines are **the one list** of everything in the app and the workspace that is not right yet, and where it is. Work through it and run it again, until only these are left: the made-up students (step 7), the old routes and who may call them (step 8), and teachers who have not used their start code.
+5. **Website.** Deploy `web/` to Vercel ([how](#preview-the-student-website)). Open the privacy notice, then sign in as a student.
+6. **Emails.** Follow [docs/EMAILS.md](docs/EMAILS.md#putting-it-live): two tests, then switch them on. This can wait, everything else works without it.
+7. **Real students and instruments.** Follow [docs/REAL_LISTS.md](docs/REAL_LISTS.md#putting-it-live): `30_remove_samples.sql` takes the made-up people out, and the school's lists come in. Real students who were added by hand before stay, with their logins and loans.
+8. **Close the old routes** when the first students have signed in. Run `24_close_old_routes.sql`, then `25` again: now nothing should be left. Neither the website nor the teachers' app uses those routes any more. If the website has a new address by then, add it to `c_websites` in `24` first.
+
+### The way back
+
+Take back what was done last first, and only as much as you need. **For all of `208b8b6` again:** the lines 5, 3 and 2, in this order. No loan, login or signature is lost, and the new tables and columns can stay. Never use `run_all.sql` or `00_drop_all.sql` for this.
+
+| Step | How to go back | What stays |
+|---|---|---|
+| 8 | Not needed: `208b8b6` does not use the old routes either | The committee PINs are gone |
+| 7 | [A wrong list](docs/REAL_LISTS.md#the-way-back) can go out again. What `30` took out is only in the copy of step 1 | Everything else |
+| 6 | In the teachers' app: **All Records > Emails > Switch emails off** | The list of what went out |
+| 5 | Vercel > the project > **Instant Rollback** on the tile Production Deployment > the deployment before > **Continue** > **Confirm Rollback**. The next deployment then goes live only through **Manage** on the same tile. Or deploy `web/` of `208b8b6` again | Everybody stays signed in |
+| 4 | Shared Components > Security Attributes > Authorization Scheme > **- No application authorization required -** > **Apply Changes**. Then in SQL Workshop > SQL Commands: `DROP PACKAGE stso_guard;` | Phones, codes and both logs |
+| 3 | Utilities > Manage Backups > the menu at the end of the line from step 1 > **Restore** > **Restore Application**. Or with the file: Export / Import > **Import** > the file > **Reuse Application ID 166554** > **Import Application** > **Replace Application**. Both take back step 4 in the app too. If `22` was run, go on with line 2 at once: until then no list opens | Every teacher's password |
+| 2 | Run [install/way-back.sql](install/way-back.sql) like `database.sql`. It refuses while the app still asks for the second step. If `24` was run, run it once more afterwards | Every table, column and line |
+
+**In again later:** steps 2 and 3, then `22` and the scheme. Nobody needs a new start code.
 
 ## Keeping it safe
 
@@ -444,6 +473,8 @@ When somebody leaves: **Teachers' sign-in > Turn off** in the teachers' app, del
 
 ### Settings in Oracle APEX, once
 
+[25_security_check.sql](sql/25_security_check.sql) compares all of these with the live app and lists the ones that are not right, so nobody has to go through the table by hand.
+
 App Builder > application 166554 > Shared Components > **Security Attributes**:
 
 | Setting | Value |
@@ -467,7 +498,7 @@ In the workspace: **Administration > Manage Service > Set Workspace Preferences 
 
 ### Once a month, about 10 minutes
 
-1. Run `sql/25_security_check.sql` and do what the lines with LOOK say.
+1. Run `sql/25_security_check.sql` and do what the list at its end says.
 2. In the teachers' app, open **All Records > Activity**. Is there something nobody remembers doing? Look at **Errors** too.
 3. On GitHub, look at the **Security** tab and at the pull requests of Dependabot.
 4. Keep a copy, as in step 1 of [Putting the new version live](#putting-the-new-version-live).
@@ -479,7 +510,7 @@ In the workspace: **Administration > Manage Service > Set Workspace Preferences 
 | A phone with the codes is lost | Sign in with a spare code, then **Teachers' sign-in** connects the new phone. No spare code left: another teacher gives a new start code |
 | Somebody knows a student's password | **Student logins > Reset password**. That ends every session too |
 | Somebody may know a teacher's password or codes | Another teacher presses **Teachers' sign-in > Turn off**. Change the APEX password, give a new start code, and look at **Activity** |
-| The workspace password got out | Change it at once. Run `25`, look at who has an account, and run `02`, the scripts of [step 2](#putting-the-new-version-live), `22` and `26` again: that puts every package back as it was |
+| The workspace password got out | Change it at once. Run `25`, look at who has an account, and run `02_triggers.sql`, `install/database.sql` and `22_teacher_sign_in.sql` again: that puts every package and rule back as it was |
 | Something strange that does not stop | App Builder > application 166554 > Shared Components > Application Definition, under Availability: Status **Unavailable**. SQL Workshop > RESTful Services > the module `stso.api`: **Is Published** off. Nobody gets in or reads anything until both are back on |
 | Data of students got out | Close both as above. Write down what, when and how you noticed. Tell the school's principal the same day: the school decides who has to be told, and how fast. Under the PDPA that can be within 72 hours |
 

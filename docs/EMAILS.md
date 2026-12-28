@@ -39,15 +39,15 @@ The emails are in English, like the student website. Other clubs get none: STSO 
 
 ## Putting it live
 
-Steps 1 to 5 of [Putting the new version live](../README.md#putting-the-new-version-live) come first: the emails lead to the new website, and the pictures are there.
+This is step 6 of [Putting the new version live](../README.md#putting-the-new-version-live). The steps before it come first: the emails lead to the new website, and the pictures are there. `sql/26_emails.sql` is in the database since step 2, as the last part of `install/database.sql`, and the screen is in the app since step 3.
 
-1. SQL Workshop > SQL Scripts: run `sql/26_emails.sql`. Its last lines say whether this database lets it have a job of its own.
-   - `OK: emails that wait go out every hour`: reminders go out also on a day when nobody opens the app.
-   - `NOTE: no job of its own here`: everything still works, but emails and reminders go out when somebody uses the website or the teachers' app.
-2. App Builder > application 166554 > Shared Components > Static Application Files: `stso-mail.js`, and `stso-guard.js`, `stso-teachers.js` and `stso.css` if they are older. Keep `stso-mail.js` out of the File URLs.
-3. In the teachers' app, open **All Records > Emails**. Choose an email and press **Send the test** to your own address. It takes up to 10 minutes. Look under Spam, too.
-4. Then send a test to an address that ends in `@moe-dl.edu.my`, for example a teacher's own. This is the test that counts: students read their emails there.
-5. When both have arrived, press **Switch emails on**. The screen says first how many students get a reminder at once.
+1. In the teachers' app, open **All Records > Emails**. Choose an email and press **Send the test** to your own address. It takes up to 10 minutes. Look under Spam, too.
+2. Then send a test to an address that ends in `@moe-dl.edu.my`, for example a teacher's own. This is the test that counts: students read their emails there.
+3. When both have arrived, press **Switch emails on**. The screen says first how many students get a reminder at once.
+
+**Switch emails off** on the same screen stops them again.
+
+`sql/25_security_check.sql` says whether this database lets the emails have a job of their own. With it, reminders go out also on a day when nobody opens the app. With `no hourly job here` everything still works, but emails and reminders go out when somebody uses the website or the teachers' app.
 
 ### When a test does not arrive
 

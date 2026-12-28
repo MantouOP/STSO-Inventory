@@ -13,7 +13,8 @@
 --                        Defining a module twice is an error here, because on
 --                        oracleapex.com it can deadlock (AGENTS.md invariant 4).
 --   stub_http            sends a form to a handler, or asks one, the way ORDS does
---   apex_applications    one line about app 166554, for 25_security_check.sql and 26_emails.sql
+--   apex_applications    one line about app 166554, for 25_security_check.sql and 26_emails.sql,
+--                        and the other views of APEX that 25 reads. The app is as README.md says
 --   apex_mail, apex_util keeps an email in STUB_MAIL instead of sending it. Like the real one it
 --                        refuses when it does not know the workspace. apex_mail_queue and
 --                        apex_mail_log are what a test says about the way of an email.
@@ -417,8 +418,9 @@ CREATE OR REPLACE PACKAGE BODY ords AS
 END ords;
 /
 
--- What 25_security_check.sql reads about the teachers' app. On oracleapex.com this is a
--- view of APEX. The settings here are the ones that README.md asks for.
+-- What 25_security_check.sql reads about the teachers' app. On oracleapex.com these are
+-- views of APEX. The settings here are the ones that README.md asks for, in the words of
+-- APEX 26.2. The files of the app are not here: settings_tests.sql puts them in.
 CREATE TABLE apex_applications (
     application_id                NUMBER,
     application_name              VARCHAR2(255),
@@ -430,10 +432,45 @@ CREATE TABLE apex_applications (
     browser_cache                 VARCHAR2(255),
     browser_frame                 VARCHAR2(255),
     session_state_protection      VARCHAR2(255),
-    workspace_id                  NUMBER
+    workspace_id                  NUMBER,
+    authorize_public_pages        VARCHAR2(255),
+    html_escaping_mode            VARCHAR2(255),
+    runtime_api_usage             VARCHAR2(255),
+    css_file_urls                 VARCHAR2(4000),
+    javascript_file_urls          VARCHAR2(4000)
 );
 INSERT INTO apex_applications
-VALUES (166554, 'STSO Inventory', 'Second sign-in step', 'Disabled', 'Disabled', 28800, 3600, 'Disabled', 'Deny', 'Enabled', 4200);
+VALUES (166554, 'STSO Inventory', 'Second sign-in step', 'Disabled', 'Disabled', 28800, 3600, 'Disabled', 'Deny', 'Enabled', 4200,
+        'No', 'Extended', NULL, '#APP_FILES#stso#MIN#.css', '#APP_FILES#stso-theme.js' || CHR(13) || CHR(10) || '#APP_FILES#stso-teachers.js');
+CREATE TABLE apex_application_authorization (
+    application_id             NUMBER,
+    authorization_scheme_name  VARCHAR2(255),
+    scheme_type                VARCHAR2(255),
+    attribute_01               VARCHAR2(4000),   -- empty in 26.2, where the code stands in the next one
+    attributes                 CLOB,
+    error_message              VARCHAR2(4000),
+    caching                    VARCHAR2(255)
+);
+INSERT INTO apex_application_authorization
+VALUES (166554, 'Second sign-in step', 'PL/SQL Function Returning Boolean', NULL, '{"plsql_function_body":"RETURN stso_guard.page_allowed(:APP_PAGE_ID);"}',
+        'Open the first page and type your sign-in code.', 'Once per page view');
+CREATE TABLE apex_application_static_files (application_id NUMBER, file_name VARCHAR2(255), file_content BLOB);
+CREATE TABLE apex_application_page_regions (application_id NUMBER, page_id NUMBER, region_name VARCHAR2(255), html_dom_id VARCHAR2(255), region_source CLOB);
+INSERT INTO apex_application_page_regions VALUES (166554, 1, 'To do', 'todo', 'RETURN stso_todo.render;');
+CREATE TABLE apex_application_page_proc (application_id NUMBER, page_id NUMBER, process_name VARCHAR2(255), process_point_code VARCHAR2(255), process_source CLOB);
+INSERT INTO apex_application_page_proc VALUES (166554, 1, 'TODO_ACTION', 'ON_DEMAND', 'stso_todo.ajax;');
+CREATE TABLE apex_application_page_items (application_id NUMBER, page_id NUMBER, item_name VARCHAR2(255), is_required VARCHAR2(255));
+INSERT INTO apex_application_page_items VALUES (166554, 5, 'P5_FULL_NAME', 'Yes');
+INSERT INTO apex_application_page_items VALUES (166554, 5, 'P5_IC_NO', 'No');
+INSERT INTO apex_application_page_items VALUES (166554, 5, 'P5_PHONE_NO', 'No');
+CREATE TABLE apex_application_pages (application_id NUMBER, page_id NUMBER, page_requires_authentication VARCHAR2(255));
+INSERT INTO apex_application_pages VALUES (166554, 1, 'Yes');
+INSERT INTO apex_application_pages VALUES (166554, 5, 'Yes');
+INSERT INTO apex_application_pages VALUES (166554, 9999, 'No');
+CREATE TABLE apex_workspace_apex_users (user_name VARCHAR2(255), is_admin VARCHAR2(255), is_application_developer VARCHAR2(255));
+INSERT INTO apex_workspace_apex_users VALUES ('ZT_MAKER', 'Yes', 'Yes');
+INSERT INTO apex_workspace_apex_users VALUES ('ZT_SECOND', 'No', 'Yes');
+INSERT INTO apex_workspace_apex_users VALUES ('ZT_TEACHER', 'No', 'No');
 COMMIT;
 
 CREATE TABLE stub_mail (
