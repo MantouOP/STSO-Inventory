@@ -59,7 +59,7 @@ Fields: `token`
 ```json
 {
   "ok": true,
-  "me": { "member_id": 1, "name": "…", "class_name": "…", "email": "…", "committee": false, "post": null, "browsers": 1 },
+  "me": { "member_id": 1, "name": "…", "class_name": "…", "email": "…", "committee": false, "post": null, "browsers": 1, "emails": true },
   "summary": { /* instruments, available, on_loan, overdue, damaged, members, pending_requests, as_of */ },
   "stock": [ /* same rows as GET stock */ ],
   "instruments": [ /* same rows as GET instruments: code, section, brand, condition, price_rm, remark, state, due_date */ ],
@@ -67,6 +67,8 @@ Fields: `token`
 }
 ```
 `price_rm` is null unless the instrument can be borrowed now: its price is in the agreement that the student signs.
+
+`me.emails` is true while the teachers have emails switched on ([EMAILS.md](EMAILS.md)). Then the pages say that the answer comes by email, and to which address. When it is false or missing they say nothing about emails.
 
 When `me.committee` is true, the response also has:
 - `summary.asset_value_rm` and `summary.fees_collected_rm`, and the `price_rm` of every instrument
@@ -161,7 +163,7 @@ Call it as `apex.server.process('TODO_ACTION', { x01: job, x02: …, x03: … })
 | `login_list` | none | `items`: `member_id`, `name`, `class_name`, `post`, `email`, `state` (`none`, `temp`, `expired`, `active`, `locked`, `off`), `locked_until` (`YYYY-MM-DD HH24:MI` or null), `last_login` (same format or null). Every member, ordered by class then name |
 | `login_create` | `x02` member_id, `x03` email | `slip` |
 | `login_reset` | `x02` member_id | `slip` (new temporary password, sessions ended, lock cleared, account turned back on) |
-| `login_email` | `x02` member_id, `x03` email | none (changes the email; sessions ended) |
+| `login_email` | `x02` member_id, `x03` email | none (changes the email; sessions ended). Emails go to the new address only after somebody has signed in with it, so a typing mistake never sends a student's loan to somebody else |
 | `login_unlock` | `x02` member_id | none |
 | `login_off` | `x02` member_id | none (turns the login off and ends sessions) |
 | `sign_list` | none | `items`: `loan_id`, `how`, `signed_name`, `signed_at` (`YYYY-MM-DD HH24:MI`), `signature`, `adult` (1 or 0), `parent_name`, `parent_relation`, `parent_signed_at` for every waiting or open request that was signed on the website |
@@ -169,7 +171,7 @@ Call it as `apex.server.process('TODO_ACTION', { x01: job, x02: …, x03: … })
 | `sign_approve` | `x02` loan_id, `x04` the drawing (like `signature` above) or `x07` the teacher's full name when they type it, `x05` teacher_id for an account that is not on the Teachers list | none. Approves like the job `approve`, with the same messages, and keeps the signature. When one of the two fails, neither happens. Without `15` the app uses `approve`, and the teacher signs the printed slip |
 | `sign_find` | `x04` words from the name, the class, an instrument or the number on the slip, in any order. Empty: every loan | `items`: `loan_id`, `name`, `class_name`, `codes`, `status`, `out_now` (how many instruments are with the student), `request_date`, `paid_date`. Newest first, at most 51: the app shows 50 and says that there are more |
 
-`sign_*` jobs go to `stso_sign.teacher_ajax` (`15_loan_signature.sql`). The jobs of the label scanner, `store_*`, are in [SCANNER.md](SCANNER.md), and those of Club loans, `club_*`, in [CLUB_LOANS.md](CLUB_LOANS.md).
+`sign_*` jobs go to `stso_sign.teacher_ajax` (`15_loan_signature.sql`). The jobs of the label scanner, `store_*`, are in [SCANNER.md](SCANNER.md), those of Club loans, `club_*`, in [CLUB_LOANS.md](CLUB_LOANS.md), and those of Emails, `mail_*`, in [EMAILS.md](EMAILS.md).
 
 `slip` = `{"name":"…","class_name":"…","email":"…","temp_password":"KM7Q-4RTP","expires":"2026-12-28"}`. The temporary password is only ever returned here; only its hash is stored.
 

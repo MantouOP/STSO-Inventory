@@ -98,7 +98,7 @@ export const session = {
 export const store = {
   status: 'idle', // idle | loading | ready | error
   m: null, // model.js build() of summary, stock, instruments (+ loans for committee)
-  me: null, // { member_id, name, class_name, email, committee, post }
+  me: null, // { member_id, name, class_name, email, committee, post, browsers, emails }
   requests: [], // this member's loan items, newest first
   at: null, // when the data last loaded
   refreshFailed: null,

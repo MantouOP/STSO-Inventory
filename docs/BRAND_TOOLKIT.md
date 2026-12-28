@@ -52,6 +52,12 @@ Royal blue (`#2563eb`) is the floor behind the title and the four task tabs, and
 
 The second sign-in step is a concert ticket on the blue floor. Its stub comes off when the code is right. That window is the only place with a ticket: everything after it is plain.
 
+### Emails (`sql/26_emails.sql`)
+
+An email opens with the case label of the instrument: its name and its big number on gold, with the seats of the orchestra behind it, seen from above. Red when it is late, grey when a request was turned down, dark when it is back. Two instruments get a block each. The emails about passwords show eight dots instead, like a password that is being typed. Above it the crest on black, below it a headline, a few sentences, and one gold button.
+
+Mail programs know few of the things a browser can do. So: one column of 600 px, colours that hold up when a program turns them round for the dark, a common font, and nothing important in a picture. See [EMAILS.md](EMAILS.md).
+
 ---
 
 ## 3. Assets (`web/assets/`)
@@ -61,6 +67,7 @@ The second sign-in step is a concert ticket on the blue floor. Its stub comes of
 - `stso-crest-mono.png` (`128×232`): monochrome crest for print.
 - `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`: the crest on black, for phones that install the site.
 - `fonts/archivo.woff2` (90 KB) and its licence. `website/assets/` and the APEX static files hold copies.
+- `mail/`: the crest and the seating plan in three colours, for the emails. The only pictures that a mail program may fetch, so keep them small and keep everything else out of that folder.
 - `web/sam-tet.webp` (`819×244`): SMJK Sam Tet building, used behind the teachers' dashboard banner.
 
 `website/assets/photos/` holds the photos and posters of the official website. The players' faces are blurred, because this repository is public. Real photos lift both sites the most: add more once the school and the parents agree.

@@ -100,7 +100,7 @@ async function sendParent() {
 function explain(it, fee) {
   const due = fmtDate(it.due_date);
   switch (it.item_state) {
-    case 'Pending': return { stage: 1, tone: 'wait', title: 'Waiting for a teacher', text: `A teacher will look at your request soon.${it.needs_parent ? '' : " You don't need to do anything yet."}` };
+    case 'Pending': return { stage: 1, tone: 'wait', title: 'Waiting for a teacher', text: `A teacher will look at your request soon${store.me && store.me.emails ? ', and we email you the answer' : ''}.${it.needs_parent ? '' : " You don't need to do anything yet."}` };
     case 'Approved': return { stage: 2, tone: 'go', title: it.needs_parent ? 'Approved! One more signature' : 'Approved! Go and collect it',
       text: `${it.needs_parent ? 'When a parent or guardian has signed, collect it' : 'Collect it'} from the instrument store. The fee is ${money(fee)} per request.` };
     case 'Out': return { stage: 3, tone: 'have', title: 'You have this instrument', text: `Please bring it back by <b>${due}</b>.` };
@@ -266,7 +266,16 @@ function results() {
     ${asking ? skeleton(1, 'tall') : !open.length && !past.length ? `<div class="empty-state">${ICON.note}<p>You haven't sent any requests yet.</p><a class="btn primary lg" href="#/borrow">Borrow an instrument</a></div>` : ''}
     ${open.map(loanCard).join('')}
     ${past.length ? `<details class="past"><summary>Earlier requests (${past.length})</summary>${past.map(loanCard).join('')}</details>` : ''}
+    ${mailNote(open.length)}
   </section>`;
+}
+
+/** Where the emails go, so that somebody who misses one knows where to look. */
+function mailNote(any) {
+  const { emails, email } = store.me || {};
+  const [name, school] = String(email || '').split('@');
+  return any && emails && school
+    ? `<p class="mail-note">Emails about your requests go to <b><span class="${name.length < 24 ? 'nowrap' : ''}">${esc(name)}</span><wbr><span class="nowrap">@${esc(school)}</span></b>. If one does not come, look under Spam, or ask a teacher to check the address.</p>` : '';
 }
 
 export default {

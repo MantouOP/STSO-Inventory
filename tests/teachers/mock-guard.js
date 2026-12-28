@@ -158,7 +158,7 @@ function newCodes(n) {
   line(stamp(), 'sign', 'codes_new');
   return now.me.codes.map((c) => c.code);
 }
-const READS = /^(todo_summary|proof_(list|image)|login_list|sign_(list|view|find)|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list)$/;
+const READS = /^(todo_summary|proof_(list|image)|login_list|sign_(list|view|find)|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list|mail_(list|look))$/;
 
 /** Writes a job in the log when it changed something. about: the student of a login job. */
 export function noted(d, answer, about) {

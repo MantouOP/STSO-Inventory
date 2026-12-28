@@ -58,6 +58,12 @@ CREATE OR REPLACE PACKAGE stso_todo AS
     FUNCTION club_with       (p_code IN VARCHAR2) RETURN VARCHAR2;
     FUNCTION stays_at_school (p_code IN VARCHAR2) RETURN VARCHAR2;
 
+    -- 26_emails.sql, when it is installed: sends what waits, tells the student that a password
+    -- was changed, and is it switched on? An email never stops anything: these never fail.
+    PROCEDURE mail_work;
+    PROCEDURE mail_password (p_member_id IN NUMBER, p_first IN VARCHAR2);
+    FUNCTION  mail_is_on RETURN BOOLEAN;
+
     -- the To do list as HTML, for the APEX Dynamic Content region
     FUNCTION render RETURN CLOB;
 
@@ -130,6 +136,39 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     BEGIN
         v_id := error_number(p_place, p_sqlcode, p_sqlerrm);
     END note_error;
+
+    PROCEDURE mail_work IS
+    BEGIN
+        IF has('STSO_MAIL') THEN
+            EXECUTE IMMEDIATE 'BEGIN stso_mail.work; END;';
+        END IF;
+    EXCEPTION
+        WHEN OTHERS THEN
+            note_error('emails', SQLCODE, SQLERRM);
+    END mail_work;
+
+    PROCEDURE mail_password (p_member_id IN NUMBER, p_first IN VARCHAR2) IS
+    BEGIN
+        IF has('STSO_MAIL') THEN
+            EXECUTE IMMEDIATE 'BEGIN stso_mail.password_changed(:m, :f); END;' USING p_member_id, p_first;
+        END IF;
+    EXCEPTION
+        WHEN OTHERS THEN
+            note_error('emails', SQLCODE, SQLERRM);
+    END mail_password;
+
+    FUNCTION mail_is_on RETURN BOOLEAN IS
+        v_on VARCHAR2(1) := 'N';
+    BEGIN
+        IF has('STSO_MAIL') THEN
+            EXECUTE IMMEDIATE 'BEGIN :o := stso_mail.is_on; END;' USING OUT v_on;
+        END IF;
+        RETURN NVL(v_on, 'N') = 'Y';
+    EXCEPTION
+        WHEN OTHERS THEN
+            note_error('emails', SQLCODE, SQLERRM);
+            RETURN FALSE;
+    END mail_is_on;
 
     FUNCTION current_teacher RETURN NUMBER IS
         v_user  VARCHAR2(255) := UPPER(SYS_CONTEXT('APEX$SESSION', 'APP_USER'));
@@ -681,7 +720,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
     -- ------------------------------------------------------------------
     -- ajax
     -- ------------------------------------------------------------------
-    PROCEDURE ajax IS
+    PROCEDURE run_job IS
         v_job      VARCHAR2(80)  := SUBSTR(apex_application.g_x01, 1, 20);
         v_state    VARCHAR2(10);
         v_loan     NUMBER;
@@ -717,7 +756,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             v_teacher := TO_NUMBER(apex_application.g_x05 DEFAULT NULL ON CONVERSION ERROR);
         END IF;
 
-        -- Jobs of the optional migrations (12, 13, 15, 16, 18 and 20), which are installed after
+        -- Jobs of the optional migrations (12, 13, 15, 16, 18, 20 and 26), which are installed after
         -- this package. Each one answers for itself. When its package is not there the
         -- job falls through to "Unknown job.", which the page shows as "not installed".
         v_other := CASE
@@ -727,6 +766,7 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
                        WHEN v_job LIKE 'store\_%' ESCAPE '\' THEN 'STSO_STORE.TEACHER_AJAX'
                        WHEN v_job LIKE 'club\_%'  ESCAPE '\' THEN 'STSO_CLUBS.TEACHER_AJAX'
                        WHEN v_job LIKE 'asset\_%' ESCAPE '\' THEN 'STSO_ASSETS.TEACHER_AJAX'
+                       WHEN v_job LIKE 'mail\_%'  ESCAPE '\' THEN 'STSO_MAIL.TEACHER_AJAX'
                    END;
         IF v_other IS NOT NULL THEN
             SELECT COUNT(*) INTO v_closed FROM user_objects
@@ -790,6 +830,12 @@ CREATE OR REPLACE PACKAGE BODY stso_todo AS
             apex_json.write('ok', FALSE);
             apex_json.write('message', v_msg);
             apex_json.close_object;
+    END run_job;
+
+    PROCEDURE ajax IS
+    BEGIN
+        run_job;
+        mail_work;   -- the job is saved and answered: now the emails about it
     END ajax;
 
 END stso_todo;

@@ -1287,7 +1287,45 @@ label.stso-tick { cursor: pointer; }
 .stso-log-row.is-look time { color: inherit; }
 .stso-activity .stso-lbtn { justify-self: start; }
 .stso-errors { border-top: 1px solid var(--stso-border); }
+/* Emails: what goes out when, on the left; the email itself, as it arrives, on the right */
+.stso-mail .stso-logins-main { gap: 30px; padding-bottom: 40px; }
+.stso-mail .stso-logins-status { margin-bottom: -12px; }
+.stso-mail :is(h3, p) { margin: 0; }
+.stso-mail h3 { font: 800 1.35rem/1.25 var(--stso-display); }
+.stso-mail-power { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 30px; padding: 20px 24px; border: 2px solid var(--stso-border); border-radius: 18px; }
+.stso-mail-power > div { display: grid; flex: 1 1 24rem; gap: 4px; max-width: 60ch; }
+.stso-mail-power .stso-lbtn { min-height: 56px; padding-inline: 26px; font-size: 1.05rem; }
+.stso-mail-power.is-on { border-color: var(--stso-accent); background: var(--stso-accent-soft); color: var(--stso-accent-ink); }
+.stso-mail-power.is-on .stso-login-note { color: inherit; }
+.stso-mail-box { display: grid; grid-template: 'kinds letter' auto 'test letter' 1fr / minmax(17rem, 1fr) minmax(0, 602px); gap: 22px 32px; align-items: start; }
+.stso-mail-kinds { grid-area: kinds; display: grid; margin: 0; padding: 0; list-style: none; }
+.stso-mail-kinds li + li { border-top: 1px solid var(--stso-rule); }
+.stso-mail-kind { display: grid; gap: 1px; width: 100%; min-height: 60px; padding: 9px 14px; border: 0; border-radius: 12px; background: none; color: var(--stso-text); font: 500 1rem/1.35 var(--a-base-font-family); text-align: left; cursor: pointer; }
+.stso-mail-kind b { font-weight: 700; }
+.stso-mail-kind span { color: var(--stso-muted); }
+.stso-mail-kind:hover { background: var(--stso-accent-soft); }
+.stso-mail-kind[aria-pressed="true"] { background: var(--stso-royal); color: #fff; }
+.stso-mail-kind[aria-pressed="true"] span { color: inherit; }
+.stso-mail-kind:focus-visible { outline: 3px solid var(--stso-accent); outline-offset: 2px; }
+.stso-mail-letter { grid-area: letter; min-width: 0; scroll-margin-top: 6rem; overflow: hidden; border: 1px solid var(--stso-border); border-radius: 18px; background: var(--stso-surface); }
+.stso-mail-letter[aria-busy="true"] iframe { opacity: .4; }
+.stso-mail-from { padding: 18px 22px 0; color: var(--stso-muted); overflow-wrap: anywhere; }
+.stso-mail-letter h3 { min-height: 1.25em; padding: 2px 22px 18px; font-size: 1.2rem; }
+.stso-mail-letter iframe { display: block; width: 100%; height: 640px; border: 0; }
+.stso-mail-test { grid-area: test; display: grid; justify-items: start; gap: 12px; padding: 16px 14px 0; border-top: 1px solid var(--stso-border); }
+.stso-mail-test .stso-logins-field { width: 100%; font-size: 1rem; }
+.stso-mail :is(.stso-mail-test, .stso-mail-form) .stso-login-note { font-size: 1rem; }
+.stso-mail-out { display: grid; gap: 14px; }
+.stso-mail-out .stso-logins-field { max-width: 24rem; font-size: 1rem; }
+.stso-mail .stso-signin-list b { font-size: 1.05rem; }
+.stso-mail .stso-signin-list li.stso-login-note { display: block; font-size: 1rem; }
+.stso-signin-list small.stso-mail-why { color: var(--ut-palette-danger-text); overflow-wrap: anywhere; }
+.stso-login-badge.is-off { background: var(--stso-raised); color: var(--stso-muted); }
+.stso-mail-form { display: grid; justify-items: start; gap: 16px; max-width: 30rem; padding: 8px 0 14px; }
+.stso-mail-form .stso-logins-field { width: 100%; font-size: 1rem; }
 @media (max-width: 860px) {
+  .stso-mail-box { grid-template: 'kinds' auto 'letter' auto 'test' auto / minmax(0, 1fr); }
+  .stso-mail-power .stso-lbtn { width: 100%; }
   .stso-signin .stso-logins-main { grid-template-columns: minmax(0, 1fr); gap: 30px; }
 }
 @media (max-width: 640px) {

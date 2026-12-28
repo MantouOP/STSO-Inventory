@@ -826,6 +826,7 @@ END;]'
         -- every other browser signs out; this one gets a fresh token
         DELETE FROM member_session WHERE member_id = v_member;
         new_session(v_member, NVL(v_remember, 'N'), v_now, o_token, o_expires);
+        stso_todo.mail_password(v_member, v_acc.must_change);   -- so that nobody can change it unnoticed
         o_member := v_member;
         o_status := 200;
         o_error  := NULL;
@@ -952,7 +953,11 @@ END;]'
     BEGIN
         email_free(v_email, p_member_id);
         BEGIN
-            UPDATE member_account SET email = v_email WHERE member_id = p_member_id;
+            -- Emails to students (26) go to an address that somebody has signed in with. Not to
+            -- a new one, which could be mistyped, until then.
+            UPDATE member_account
+               SET last_login = CASE WHEN email = v_email THEN last_login END, email = v_email
+             WHERE member_id = p_member_id;
         EXCEPTION
             WHEN DUP_VAL_ON_INDEX THEN
                 RAISE_APPLICATION_ERROR(-20303, 'That email is already used by another member.');
@@ -1222,7 +1227,8 @@ END;]'
     -- JSON for the website (APEX_JSON writes to the ORDS response)
     -- =================================================================
 
-    -- "me": {"member_id":1,"name":"…","class_name":"…","email":"…","committee":true,"post":"President"}
+    -- "me": {"member_id":1,"name":"…","class_name":"…","email":"…","committee":true,"post":"President",
+    --        "browsers":1,"emails":true}
     PROCEDURE write_me (p_member_id IN NUMBER) IS
         v_name  member.full_name%TYPE;
         v_class member.class_name%TYPE;
@@ -1245,6 +1251,7 @@ END;]'
         APEX_JSON.WRITE('committee', v_post IS NOT NULL);
         APEX_JSON.WRITE('post', v_post, p_write_null => TRUE);
         APEX_JSON.WRITE('browsers', v_n);
+        APEX_JSON.WRITE('emails', stso_todo.mail_is_on);
         APEX_JSON.CLOSE_OBJECT;
     END write_me;
 
@@ -1495,6 +1502,7 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
         reset_result('change');
         change_password(p_token, p_old, p_new, g_status, g_token, g_member, g_expires, g_msg);
         COMMIT;   -- a wrong old password counts towards the lockout
+        stso_todo.mail_work;
         RETURN g_status;
     EXCEPTION
         WHEN OTHERS THEN
@@ -1548,6 +1556,7 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
         submit_request_for(v_member, p_codes, p_due_month, p_remark, g_loan, g_due, g_msg);
         IF g_msg IS NULL THEN
             COMMIT;
+            stso_todo.mail_work;
             g_status := 201;
         ELSE
             ROLLBACK;

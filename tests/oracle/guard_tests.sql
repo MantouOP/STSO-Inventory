@@ -75,7 +75,8 @@ BEGIN
                                          'store_codes', 'store_find', 'store_repairs', 'store_damage', 'store_fixed', 'store_check', 'store_check_start',
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view',
                                          'club_now', 'club_list', 'club_free', 'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections',
-                                         'asset_list', 'asset_note', 'nothing')) LOOP
+                                         'asset_list', 'asset_note',
+                                         'mail_list', 'mail_look', 'mail_on', 'mail_off', 'mail_save', 'mail_test', 'mail_again', 'nothing')) LOOP
         zt.ajax(r.job, '1', 'Violin-1', 'x');
         IF zt.val('$.ok') = 'false' AND zt.val('$.guard') = 'start' AND zt.val('$.message') = 'Type your sign-in code first.'
            AND DBMS_LOB.GETLENGTH(zt.j) < 100 THEN
@@ -84,7 +85,7 @@ BEGIN
             zt.yes(r.job || ' is refused', FALSE);
         END IF;
     END LOOP;
-    zt.same('every button is refused', v_n, 42);
+    zt.same('every button is refused', v_n, 49);
     v_html := stso_todo.render;
     zt.yes('the list has nothing in it', DBMS_LOB.GETLENGTH(v_html) < 250 AND INSTR(v_html, 'data-guard="start"') > 0);
     FOR r IN (SELECT COLUMN_VALUE AS job FROM sys.odcivarchar2list('guard_me', 'guard_people', 'guard_log', 'guard_errors', 'guard_codes', 'guard_app_new', 'guard_app_ok',

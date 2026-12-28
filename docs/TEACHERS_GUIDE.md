@@ -132,6 +132,46 @@ Before you sign the first record, compare the prices with STSO's receipts. Age a
 
 What the government paid for, or what was given to the school, may also belong in the school's own asset register (KEW.PA). The school's asset officer knows.
 
+## Student logins
+
+Every student needs a login for the website. Open **All Records** at the top left, then **Student logins**.
+
+1. Choose a class, or type a name.
+2. Type the student's MOE email. The part before `@moe-dl.edu.my` is enough.
+3. Press **Create login**, print the slip and hand it to the student. The password on it is shown only once and works for 7 days. The student then chooses their own.
+
+For a whole class, type every email in its row, then press **Create logins for all filled rows** at the bottom. You get a slip for each student.
+
+| When | Press |
+|---|---|
+| A student forgot the password, or the 7 days are over | **Reset password**, and give them the new slip |
+| Too many wrong tries, and the student can't wait 15 minutes | **Unlock** |
+| The email has a typing mistake | **Change email** |
+| A student leaves the orchestra | **Turn off login**. Their loans stay in the list |
+
+You never see a student's own password, and you never need it.
+
+## Emails to students
+
+Students can get an email when something happens with their loan, so that nobody has to keep looking at the website:
+
+- when their request has arrived, when you approve it or turn it down, and when you could not accept a receipt
+- a week before and a day before an instrument has to go back, and once a week when it is late, four times at most
+- when everything is back, and when their password was changed
+
+You don't send anything yourself. Press the buttons as always, and the email goes out by itself. **What you type as the reason when you turn something down stands in the email**, so write it for the student.
+
+Open **All Records** at the top left, then **Emails**:
+
+- **Choose an email** in the list to see it the way the student does.
+- **Send the test** sends that one to you. It can take 10 minutes. Look under Spam, too.
+- **Switch emails on** starts them for everybody. Until then nobody gets one. **Switch emails off** stops them at once.
+- **What went out** shows the last emails. Type a name to find a student.
+
+If an email says **Not sent**, the reason stands below it. Most often the address has a typing mistake: correct it under **Student logins**. Emails start again when the student has signed in with the right one. For anything else, press **Try again**.
+
+An email that did not arrive changes nothing about the loan. Everything also stands on the website, under **My Request**.
+
 ## Who did what
 
 Open **All Records**, then **Activity**. It lists what every teacher did and when: approvals, payments, returns, changed records and sign-ins. Nobody can change this list. It is kept for two years.

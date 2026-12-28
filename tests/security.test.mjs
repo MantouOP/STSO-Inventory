@@ -7,7 +7,8 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { serve, WEBSITE } from './support/serve.mjs';
+import { fileURLToPath } from 'node:url';
+import { serve, headersOf, WEBSITE } from './support/serve.mjs';
 import { API } from '../web/js/api.js';
 
 const at = (path) => new URL('../' + path, import.meta.url);
@@ -46,6 +47,19 @@ describe('what the browser is told', () => {
       }
     });
   }
+
+  it('only the pictures of the emails may be shown by another website, because a mail program is one', async () => {
+    const [web, website] = await Promise.all([headersOf(fileURLToPath(at('web/'))), headersOf(WEBSITE)]);
+    const may = (h) => h['cross-origin-resource-policy'];
+    for (const path of ['/', '/index.html', '/js/api.js', '/sw.js', '/assets/stso-mark.png', '/assets/mail', '/assets/mailbox/x.png']) assert.equal(may(web(path)), 'same-origin', path);
+    for (const file of readdirSync(at('web/assets/mail'))) {
+      const h = web(`/assets/mail/${file}`);
+      assert.equal(may(h), 'cross-origin', file);
+      assert.equal(h['x-content-type-options'], 'nosniff', 'and the other rules stay');
+      assert.match(file, /\.png$/, 'nothing but pictures in there');
+    }
+    assert.equal(may(website('/')), 'same-origin');
+  });
 
   it('the student website may talk to its own database address, and to nothing else', () => {
     const [own, database, ...more] = rules('web')['connect-src'];

@@ -142,4 +142,4 @@
 .st-own { font-size: calc(2.4 * var(--u)); margin-top: calc(0.4 * var(--u)); }
 .is-big .st-no { font-size: calc(14 * var(--u)); }
 @media screen { .sticker { border-radius: calc(2 * var(--mm)); outline: 1px dashed #aaa; } .sticker.is-used { background: repeating-linear-gradient(45deg, #eee 0 6px, #fff 6px 12px); } }
-@media (min-width: 900px) { .print-area:has(.sheets, .rolls) { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 64px; } .labels-ask { position: sticky; top: 100px; align-self: start; } }
+@media (min-width: 900px) { .print-area:has(.sheets, .rolls) { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 64px; } .labels-ask { align-self: start; } }

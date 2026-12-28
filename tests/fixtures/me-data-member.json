@@ -8,7 +8,8 @@
   "email": "m-1004@moe-dl.edu.my",
   "committee": false,
   "post": null,
-  "browsers": 1
+  "browsers": 1,
+  "emails": true
  },
  "summary": {
   "instruments": 28,

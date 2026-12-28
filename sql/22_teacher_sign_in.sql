@@ -934,7 +934,7 @@ CREATE OR REPLACE PACKAGE BODY stso_guard AS
     FUNCTION only_reads (p_job IN VARCHAR2) RETURN BOOLEAN IS
     BEGIN
         RETURN REGEXP_LIKE(p_job, '^(todo_summary|proof_(list|image)|login_list|sign_(list|view|find)'
-                                  || '|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list)$');
+                                  || '|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list|mail_(list|look))$');
     END only_reads;
 
     PROCEDURE before_job (p_job IN VARCHAR2, o_state OUT VARCHAR2) IS

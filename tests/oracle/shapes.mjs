@@ -1,10 +1,10 @@
-// The browser tests run on pretend databases (tests/teachers/mock-store.js, mock-guard.js and
-// web/js/demo.js). This compares their answers with what the real database gave: the lines
-// starting with JSON in the output of ajax_tests.sql and guard_tests.sql. A pretend answer
+// The browser tests run on pretend databases (tests/teachers/mock-store.js, mock-guard.js,
+// mock-mail.js and web/js/demo.js). This compares their answers with what the real database gave: the lines
+// starting with JSON in the output of ajax_tests.sql, guard_tests.sql and mail_tests.sql. A pretend answer
 // may leave something out, but whatever it gives must also come from the real one,
 // under the same name, of the same kind and with dates written the same way.
 //
-//   node tests/oracle/shapes.mjs <output of ajax_tests.sql> <output of guard_tests.sql>
+//   node tests/oracle/shapes.mjs <output of ajax_tests.sql> <output of guard_tests.sql> <output of mail_tests.sql>
 import { readFileSync } from 'node:fs';
 
 const kind = (v) => {
@@ -106,6 +106,18 @@ pass('guard_forget');
 resetGuard('?guard=code');
 pass('guard_state');
 pass('guard_device', { x04: 'F'.repeat(64) });
+
+// Emails: the same steps as in mail_tests.sql.
+const { mail } = await import('../teachers/mock-mail.js');
+const post = (x01, rest = {}) => { const a = mail({ x01, ...rest }); note(pretend, x01, a); return a; };
+const failed = post('mail_list').items.find((m) => m.state === 'failed');
+post('mail_look', { x03: 'approved' });
+post('mail_test', { x03: 'approved' });
+post('mail_again', { x02: failed.mail_id });
+post('mail_save', { x03: 'orchestra@school.example.my', x04: 'STSO', x06: 'office@school.example.my' });
+post('mail_off');
+post('mail_on');
+post('mail_list');
 
 // The students' website: the demo, and the samples that the other tests use.
 const kept = new Map();

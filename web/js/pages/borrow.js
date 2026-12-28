@@ -138,7 +138,7 @@ function sentView() {
     <p class="lead">Request ${esc(s.id)}: you asked for <b>${esc(listJoin(s.codes))}</b> until <b>${fmtDate(s.due)}</b>.</p>
     <ol class="journey-steps">
       ${s.later ? `<li><b>Let a parent or guardian sign</b><span><a href="#/my-request/${esc(s.id)}/sign">They can sign here</a>, or on the printed slip.</span></li>` : ''}
-      <li><b>Wait for a teacher to approve it</b><span>Look in <a href="#/my-request">My Request</a> any time.</span></li>
+      <li><b>Wait for a teacher to approve it</b><span>${store.me && store.me.emails ? 'We email you the answer. Or look' : 'Look'} in <a href="#/my-request">My Request</a> any time.</span></li>
       <li><b>Collect it from the instrument store</b><span>${s.signed ? 'The teacher already has your signature.' : "You'll sign for it there."}</span></li>
       <li><b>Pay ${money(s.fee)} once</b><span>No other charges.</span></li>
       <li><b>Return it by ${fmtDate(s.due)}</b><span>A teacher checks it and signs it in.</span></li>
