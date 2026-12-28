@@ -98,6 +98,20 @@ When something comes back, press **Take back** on the card of that club. Take th
 - A signed slip cannot be changed. If you made a mistake, take the instruments back with the note "recorded by mistake", then record the loan again.
 - **Instruments that stay at school** is your list. Press **Change this list**, tick the sections, and press **Save this list**. What a student already has stays with them until they bring it back.
 
+## Instrument record
+
+Everything STSO owns, with the total worth, for the files of the school and the club. Open **All Records** at the top left and choose **Instrument record**. The button **Instrument record and worth** in the stock report opens it too.
+
+- **Print the record** gives a page with the totals and room for three signatures, then every instrument with its price.
+- **Print the form** gives the school's own form, Lampiran 19 of the co-curriculum file: what there is and how many, without prices. Choose the year next to the button. Write the room and the place by hand.
+- **Save as Excel** gives the same lists, to change or to send on.
+
+Before you sign the first record, compare the prices with STSO's receipts. Age and wear are not taken off. To correct one, open **All Records**, then **Instruments**. What is written off is listed at the end and not counted.
+
+**Who paid for them** is not needed, but it helps when somebody asks. Press **Fill it in**, tick the instruments, press **Write who paid**, and choose STSO, PIBG, the school, the government or a gift. The year can be added too. Not sure? Leave it empty.
+
+What the government paid for, or what was given to the school, may also belong in the school's own asset register (KEW.PA). The school's asset officer knows.
+
 ## Good to know
 
 - **Approve** asks you to sign, and **Mark paid** and **Handed over** ask you to confirm, before anything is saved.

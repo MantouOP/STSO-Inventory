@@ -734,6 +734,20 @@
     }
   }
 
+  /** Pages that a screen makes itself. make gets what stso-slip.js has, and gives { pages, note }. */
+  async function printPages(title, make, options) {
+    try {
+      const file = await paper();
+      file.showPaper(title, async () => make(file), options);
+    } catch (error) {
+      complain(error);
+    }
+  }
+  /** Files made in the browser, such as Excel. */
+  const files = () => import(new URL('stso-files.js', here).href).catch(() => {
+    throw new Error('Could not make the file. Check the connection and try again.');
+  });
+
   // ---------- Pieces that the screens share ----------
   /**
    * Who does it. An account that is not on the Teachers list says so on the To do list, and
@@ -809,13 +823,14 @@
     return { set, get value() { return set.querySelector('input:checked')?.value || ''; } };
   }
 
-  // ---------- Screens of their own: the scanner (docs/SCANNER.md), Loan slips and Club loans ----------
+  // ---------- Screens of their own: the scanner (docs/SCANNER.md), Loan slips, Club loans and the Instrument record ----------
   // Each is a file next to this one, loaded when somebody opens it. It fills the screen and has an
   // address, so the phone's Back button closes it and a bookmark opens it.
   const SCREENS = {
     '#scan': ['stso-scan.js', 'openScanner', 'the scanner', '.stso-open-scan'],
     '#loan-slips': ['stso-records.js', 'openSlips', 'the loan slips', '.stso-open-slips'],
-    '#club-loans': ['stso-clubs.js', 'openClubs', 'the club loans', '.stso-open-clubs']
+    '#club-loans': ['stso-clubs.js', 'openClubs', 'the club loans', '.stso-open-clubs'],
+    '#instrument-record': ['stso-assets.js', 'openRecord', 'the instrument record', '.stso-open-record']
   };
   let screen = null; // the one that is open
 
@@ -834,7 +849,7 @@
         history.pushState({ stsoScreen: true }, '', hash);
       };
       screen = kit[start]({
-        element, button, ask, acting, field, choice, problem, dateTime, today: mytToday, signedLine, showSlip, showClubSlip, printReport,
+        element, button, ask, acting, field, choice, problem, dateTime, today: mytToday, signedLine, showSlip, showClubSlip, printReport, printPages, files,
         signKit, signPad, signWindow, choose: (...task) => openTask(...task),
         lendToClub(code) { // from the scanner. The address changes in place, so Back still leads Home
           history.replaceState(history.state, '', '#club-loans');
@@ -863,6 +878,7 @@
   const openScan = opener => openScreen('#scan', opener);
   const openSlips = opener => openScreen('#loan-slips', opener);
   const openClubs = opener => openScreen('#club-loans', opener);
+  const openRecord = opener => openScreen('#instrument-record', opener);
   const clubsNote = element('span', 'stso-task-count', 'Lend to another club, for example for a concert');
 
   /** What other clubs have, beside the Club loans button and on the list of what is out. */
@@ -1748,6 +1764,7 @@
     for (const [title, note, open] of [['Scan a label', 'Hand over, take back, count the store', openScan],
       ['Loan slips', 'Signatures and receipts, also of old loans', openSlips],
       ['Club loans', 'What other clubs have, and what stays at school', openClubs],
+      ['Instrument record', 'Every instrument and the total worth, to print for the school', openRecord],
       ['Student logins', 'Website passwords for members', openStudentLogins]]) {
       const link = button('stso-page-link', null, () => {
         const details = menu.parentElement;
@@ -1933,7 +1950,10 @@
     const refresh = button('stso-refresh', 'Refresh', load);
     refresh.setAttribute('aria-label', 'Refresh stock totals');
     const printBtn = button('stso-print', 'Print summary', () => window.print());
-    bar.append(status, details, refresh, printBtn);
+    // Used about once a year, so it stands here and in All Records, not among the big buttons.
+    const record = button('stso-print stso-open-record', 'Instrument record and worth', () => openRecord(record));
+    record.setAttribute('aria-haspopup', 'dialog');
+    bar.append(status, details, refresh, printBtn, record);
     content.append(bar);
 
     async function load(event) {

@@ -25,6 +25,10 @@ BEGIN
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
 
+    -- Who paid for an instrument, from 20_instrument_record.sql (child of INSTRUMENT)
+    drop_if_exists('DROP PACKAGE stso_assets');
+    drop_if_exists('DROP TABLE instrument_origin PURGE');
+
     -- Loans to clubs and the sections that stay at school, from 18_club_loans.sql
     -- (children of INSTRUMENT and SECTION)
     drop_if_exists('DROP PACKAGE stso_clubs');

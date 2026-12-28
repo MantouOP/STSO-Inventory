@@ -25,7 +25,7 @@ function el(name, ...inside) {
   const [tag, ...classes] = name.split('.');
   const node = document.createElement(tag);
   if (classes.length) node.className = classes.join(' ');
-  node.append(...inside.flat().filter((x) => x != null && x !== ''));
+  node.append(...inside.flat().filter((x) => x != null && x !== '' && x !== false));
   return node;
 }
 function drawing(viewBox, d, label) {
@@ -103,9 +103,11 @@ function picture(data) {
 }
 
 /** The title of a page, with the reference in its box on the right. */
-const topOf = (ref) => (ms, en, before) => el('div.paper-top', before, el('div.paper-title', inLang('ms', el('h2', ms)), el('p', en)),
-  el('dl.paper-ref', el('div', el('dt', both('No. rujukan', 'Reference')), el('dd', ref))));
+const topOf = (ref, name = ['No. rujukan', 'Reference']) => (ms, en, before) => el('div.paper-top', before, el('div.paper-title', inLang('ms', el('h2', ms)), el('p', en)),
+  el('dl.paper-ref', el('div', el('dt', both(...name)), el('dd', ref))));
 const wide = (n, node) => { node.colSpan = n; return node; };
+/** What pages are made of. The teachers' app makes the instrument record with it (apex/stso-assets.js). */
+export const pieces = { el, both, inLang, crest, facts, table, signature, topOf, wide, rm, now };
 /** How somebody signed: the drawing, or the name they typed. */
 const mark = (d, how, name) => (d ? ink(d, name) : how === 'Typed' ? el('span.paper-typed', name) : null);
 /** The words of an agreement side by side, as pieces of a page. */

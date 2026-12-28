@@ -56,6 +56,9 @@ const TEACHERS = [
     await p.fill('.stso-club-lend input[type="search"]', 'tuba');
     await press(p, 'summary:has-text("signs here")');
   }],
+  ['instrument record', '', async (p) => { await press(p, '.stso-live'); await press(p, '.stso-open-record'); await p.waitForSelector('.stso-assets-row'); }],
+  ['one section of the record', '#instrument-record', async (p) => { await press(p, '.stso-assets-row:has-text("Viola")'); await press(p, '.stso-tick >> nth=1'); }],
+  ['who paid for an instrument', '#instrument-record', async (p) => { await press(p, '.stso-assets-row:has-text("Oboe")'); await press(p, '.stso-tick.is-all'); await press(p, 'text=Write who paid'); }],
   ['the payments report', '?page=payments'],
 ];
 
