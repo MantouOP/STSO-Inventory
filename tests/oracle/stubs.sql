@@ -446,12 +446,13 @@ CREATE TABLE apex_application_authorization (
     application_id             NUMBER,
     authorization_scheme_name  VARCHAR2(255),
     scheme_type                VARCHAR2(255),
-    attribute_01               VARCHAR2(4000),
+    attribute_01               VARCHAR2(4000),   -- empty in 26.2, where the code stands in the next one
+    attributes                 CLOB,
     error_message              VARCHAR2(4000),
     caching                    VARCHAR2(255)
 );
 INSERT INTO apex_application_authorization
-VALUES (166554, 'Second sign-in step', 'PL/SQL Function Returning Boolean', 'RETURN stso_guard.page_allowed(:APP_PAGE_ID);',
+VALUES (166554, 'Second sign-in step', 'PL/SQL Function Returning Boolean', NULL, '{"plsql_function_body":"RETURN stso_guard.page_allowed(:APP_PAGE_ID);"}',
         'Open the first page and type your sign-in code.', 'Once per page view');
 CREATE TABLE apex_application_static_files (application_id NUMBER, file_name VARCHAR2(255), file_content BLOB);
 CREATE TABLE apex_application_page_regions (application_id NUMBER, page_id NUMBER, region_name VARCHAR2(255), html_dom_id VARCHAR2(255), region_source CLOB);

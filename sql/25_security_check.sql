@@ -12,7 +12,7 @@
 --
 -- Every setting that README.md and docs/TEACHER_SIGN_IN.md ask for has a line here, with
 -- the place where it is. A new setting needs one too, and a try in
--- tests/oracle/settings.sql.
+-- tests/oracle/settings_tests.sql.
 --
 -- What it cannot see: who else has the password of the workspace, of GitHub, of Vercel
 -- or of a teacher's email. README.md > "Keeping it safe" is about those.
@@ -110,10 +110,12 @@ DECLARE
     -- the worst mistake: page 1 is open before the code is typed, and all the others with it.
     PROCEDURE scheme IS
         c_from CONSTANT VARCHAR2(200) := ' FROM apex_application_authorization WHERE application_id = ' || c_app || ' AND LOWER(authorization_scheme_name) = ''second sign-in step''';
+        -- the code of the function: an attribute of its own, or since APEX 26 a part of all attributes
+        c_code CONSTANT VARCHAR2(200) := CASE WHEN sees('APEX_APPLICATION_AUTHORIZATION', 'ATTRIBUTES') THEN 'NVL(attribute_01, JSON_VALUE(attributes, ''$.plsql_function_body''))' ELSE 'attribute_01' END;
         v_bad  VARCHAR2(1000);
         PROCEDURE check_it (p_good IN VARCHAR2, p_words IN VARCHAR2) IS
         BEGIN
-            IF ask('SELECT COUNT(*)' || c_from || ' AND ' || p_good) = 0 THEN
+            IF NVL(ask('SELECT COUNT(*)' || c_from || ' AND ' || p_good), 0) = 0 THEN
                 v_bad := v_bad || ' ' || p_words;
             END IF;
         END check_it;
@@ -124,7 +126,7 @@ DECLARE
             say('LOOK', 'there is no "Second sign-in step". Make it under Shared Components > Authorization Schemes (docs/TEACHER_SIGN_IN.md).');
         ELSE
             check_it('UPPER(scheme_type) LIKE ''%FUNCTION RETURNING BOOLEAN%''', 'Scheme Type: PL/SQL Function Returning Boolean.');
-            check_it('REGEXP_REPLACE(LOWER(attribute_01), ''\s'') = ''returnstso_guard.page_allowed(:app_page_id);''', 'PL/SQL Function Body: RETURN stso_guard.page_allowed(:APP_PAGE_ID);');
+            check_it('REGEXP_REPLACE(LOWER(' || c_code || '), ''\s'') = ''returnstso_guard.page_allowed(:app_page_id);''', 'PL/SQL Function Body: RETURN stso_guard.page_allowed(:APP_PAGE_ID);');
             check_it('LOWER(caching) LIKE ''once per page view%''', 'Validate authorization scheme: Once per page view.');
             check_it('LOWER(error_message) LIKE ''open the first page%''', 'Error message: Open the first page and type your sign-in code.');
             yes(v_bad IS NULL, 'the scheme "Second sign-in step" asks stso_guard at every page', 'change the authorization scheme "Second sign-in step":' || v_bad);

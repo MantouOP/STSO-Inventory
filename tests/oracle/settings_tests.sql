@@ -105,6 +105,8 @@ BEGIN
         DBMS_LOB.WRITE(v_blob, 1, TO_NUMBER(REGEXP_SUBSTR(v_list, '\S+', 1, 2 * i)), HEXTORAW('00'));
     END LOOP;
 
+    SAVEPOINT files_are_in;
+
     -- ---------- everything right ----------
     run_25;
     g_always := g_look;
@@ -133,9 +135,14 @@ BEGIN
     -- ---------- the scheme itself ----------
     try('G3 no scheme',               'DELETE FROM apex_application_authorization', 'there is no "Second sign-in step"');
     try('G3 once per session',        'UPDATE apex_application_authorization SET caching = ''Once per session''', '"Second sign-in step": Validate authorization scheme: Once per page view.');
-    try('G3 another function',        'UPDATE apex_application_authorization SET attribute_01 = ''return true;''', '"Second sign-in step": PL/SQL Function Body: RETURN stso_guard.page_allowed(:APP_PAGE_ID);');
+    try('G3 another function',        'UPDATE apex_application_authorization SET attributes = ''{"plsql_function_body":"return true;"}''', '"Second sign-in step": PL/SQL Function Body: RETURN stso_guard.page_allowed(:APP_PAGE_ID);');
     try('G3 another type',            'UPDATE apex_application_authorization SET scheme_type = ''Is In Role or Group''', '"Second sign-in step": Scheme Type:');
     try('G3 another message',         'UPDATE apex_application_authorization SET error_message = ''No.''', '"Second sign-in step": Error message: Open the first page');
+
+    UPDATE apex_application_authorization SET attribute_01 = 'RETURN  stso_guard.page_allowed( :APP_PAGE_ID );' || CHR(10), attributes = NULL;
+    run_25;
+    yes('G3 the function where an older APEX has it', g_look.COUNT = g_always.COUNT, g_look.COUNT || ' lines');
+    ROLLBACK TO files_are_in;
 
     -- ---------- the files ----------
     try('G4 one file is missing',     'DELETE FROM apex_application_static_files WHERE file_name = ''stso-lists.js''', 'not there: stso-lists.js. Upload install/app-files.zip.');
