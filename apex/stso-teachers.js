@@ -1092,7 +1092,9 @@
     let stopping = false;
     let loadSeq = 0;
     let bulk = null; // { slips, skipped, classes, kept }
-    const drafts = new Map(); // member_id -> email typed in a "No login yet" row
+    let paste = null; // the window to paste a list, on top of this one
+    const drafts = new Map(); // member_id -> email in the box of a "No login yet" row
+    const fromList = new Map(); // member_id -> email that a pasted list put there. Another one in the box is typed
     const notes = new Map(); // member_id -> { mode, text, kind }
     const slips = new Map(); // member_id -> { slip, kept }
     const pinned = new Set(); // rows acted on stay in view until the filter changes
@@ -1157,6 +1159,9 @@
     const count = element('p', 'stso-logins-count');
     count.setAttribute('aria-live', 'polite');
     const classTip = element('p', 'stso-logins-tip');
+    const pasteGo = lbtn('Paste emails from a list', '', openPaste);
+    const fillRow = element('div', 'stso-logins-fill');
+    fillRow.append(classTip, pasteGo);
     const results = element('section', 'stso-bulk-result');
     results.setAttribute('aria-label', 'New logins');
     const list = element('div', 'stso-logins-list');
@@ -1259,8 +1264,10 @@
       const waiting = scope.filter(item => item.state === 'none').length;
       classTip.hidden = !waiting;
       classTip.textContent = className
-        ? 'To make many logins at once, type each email in its row, then press Create logins for all filled rows at the bottom.'
+        ? 'To make many logins at once, type each email in its row or paste them from a list. Then press Create logins for all filled rows at the bottom.'
         : 'To make logins for a whole class at once, choose the class first.';
+      fillRow.hidden = !items.some(item => item.state === 'none');
+      pasteGo.disabled = running;
       renderBulkBar();
     }
 
@@ -1709,6 +1716,58 @@
       renderAll('results');
     }
 
+    // ---------- The boxes, filled from a list out of Excel (stso-lists.js, docs/REAL_LISTS.md) ----------
+    // It only fills them. The logins are made with the same buttons as for an email that somebody types.
+    const inBox = item => tidyEmail(drafts.get(item.member_id));
+    const typed = item => !!inBox(item) && inBox(item) !== fromList.get(item.member_id);
+
+    async function openPaste() {
+      if (paste || running) return;
+      paste = 'loading';
+      try {
+        const { openLists } = await import(new URL('stso-lists.js', here).href);
+        if (!dlg.isConnected) return;
+        setStatus('');
+        paste = openLists({ element, button, problem }, () => {
+          paste = null;
+          pasteGo.focus();
+        }, {
+          tidyEmail, emailProblem, className, fill: fillBoxes,
+          classes: [...classSelect.options].map(option => option.value).filter(Boolean),
+          students: () => items.map(item => ({
+            id: item.member_id, name: item.name, class_name: item.class_name,
+            login: item.state !== 'none', email: item.email, box: inBox(item), typed: typed(item)
+          }))
+        });
+      } catch {
+        paste = null;
+        setStatus('Could not open the list. Check the connection and try again.', true);
+        status.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    /** rows: [{ id, email }]. A login, and an email that somebody typed, stay as they are.
+        Gives a Map of each class -> how many of its boxes were filled. */
+    function fillBoxes(rows) {
+      const emails = new Map(rows.map(row => [row.id, row.email]));
+      const classes = new Map();
+      for (const item of items) {
+        const id = item.member_id;
+        if (!emails.has(id) || item.state !== 'none' || typed(item)) continue;
+        drafts.set(id, emails.get(id));
+        fromList.set(id, emails.get(id));
+        notes.delete(id);
+        classes.set(item.class_name, (classes.get(item.class_name) || 0) + 1);
+      }
+      if (!classes.has(className)) className = classes.size === 1 ? [...classes.keys()][0] : '';
+      classSelect.value = className;
+      query = search.value = '';
+      filter = 'none';
+      pinned.clear();
+      renderAll();
+      return classes;
+    }
+
     function unshown() {
       return [...slips.values()].filter(entry => !entry.kept).length + (bulk && !bulk.kept ? bulk.slips.length : 0);
     }
@@ -1731,7 +1790,9 @@
     // The browser's Back button: close, or stay (and keep the address) if work would be lost.
     const onBack = () => {
       if (location.hash === LOGINS_HASH || !dlg.open) return;
-      if (!requestClose()) history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
+      if (paste?.close) { if (!paste.back()) paste.close(); } // only the window on top, or one step in it
+      else if (requestClose()) return;
+      history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
     };
     window.addEventListener('popstate', onBack);
     dlg.addEventListener('close', () => {
@@ -1744,6 +1805,7 @@
       items = [];
       bulk = null;
       drafts.clear();
+      fromList.clear();
       notes.clear();
       slips.clear();
       pinned.clear();
@@ -1754,9 +1816,9 @@
       if (opener?.isConnected) opener.focus();
     }, { once: true });
 
-    main.append(intro, status, tools, pills, count, classTip, results, list, bulkBar);
+    main.append(intro, status, tools, pills, count, fillRow, results, list, bulkBar);
     dlg.append(head, main);
-    results.hidden = bulkBar.hidden = classTip.hidden = true;
+    results.hidden = bulkBar.hidden = fillRow.hidden = true;
     document.body.append(dlg);
     root.classList.add('stso-modal-open');
     dlg.showModal();

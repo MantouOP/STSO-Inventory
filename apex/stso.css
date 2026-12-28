@@ -775,7 +775,8 @@ html.stso-modal-open { overflow: hidden; }
 /* An error sits between its label and the box, with a red bar (GOV.UK pattern). */
 .stso-login-msg.is-error { border-left: 5px solid var(--ut-palette-danger, #b91c1c); border-radius: 4px 10px 10px 4px; }
 .stso-logins-hint, .stso-logins-tip { margin: 0; color: var(--stso-muted); font-size: .92rem; }
-.stso-logins-tip { color: var(--stso-text); }
+.stso-logins-tip { flex: 1 1 20rem; color: var(--stso-text); }
+.stso-logins-fill { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .stso-logins-status { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--stso-raised); font-weight: 600; }
 .stso-logins-status.is-error { background: var(--ut-palette-danger-shade); color: var(--ut-palette-danger-text); }
 .stso-logins-tools { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; align-items: end; gap: 12px; }
@@ -1337,10 +1338,11 @@ details.stso-lists-group > * + * { margin-top: 10px; }
 .stso-lists table :is(th, td) { padding: 10px 14px; border-bottom: 1px solid var(--stso-rule); text-align: left; vertical-align: top; white-space: nowrap; }
 .stso-lists table th { background: var(--stso-raised); }
 .stso-lists table tbody tr:last-child td { border-bottom: 0; }
-.stso-lists-example-list table :is(th, td) { white-space: normal; }
+.stso-lists-example-list table :is(th, td) { padding-inline: 10px; }
+.stso-lists-example-list table :is(th, td):not(:last-child) { white-space: normal; }
 .stso-lists-wide th { position: sticky; top: 0; }
 .stso-lists-wide :is(th, td):first-child { width: 1%; color: var(--stso-muted); text-align: right; }
-.stso-lists-wide .has-why td:nth-child(3) { min-width: 14rem; font-weight: 700; white-space: normal; }
+.stso-lists-wide .has-why td:nth-child(3) { min-width: 14rem; font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
 .stso-lists-wide .is-instruments :is(th, td):nth-last-child(3) { text-align: right; }
 .stso-lists-wide .is-instruments td:last-child { min-width: 12rem; white-space: normal; }
 @media (max-width: 900px) { .stso-lists-first { grid-template-columns: minmax(0, 1fr); } }
@@ -1350,13 +1352,14 @@ details.stso-lists-group > * + * { margin-top: 10px; }
   .stso-lists-wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .stso-lists-wide tbody tr { position: relative; padding: 10px 14px 10px 62px; border-bottom: 1px solid var(--stso-rule); }
   .stso-lists-wide tbody tr:last-child { border-bottom: 0; }
-  .stso-lists .stso-lists-wide tbody td { display: inline; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; }
+  .stso-lists .stso-lists-wide tbody td { display: inline; min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .stso-lists-wide .has-why td:nth-child(3) { min-width: 0; }
   .stso-lists .stso-lists-wide tbody td:empty { display: none; }
   .stso-lists .stso-lists-wide tbody td:first-child { position: absolute; left: 0; width: 48px; text-align: right; }
-  .stso-lists .stso-lists-wide tbody :is(td:nth-child(2), .has-why td:nth-child(3)):not(:empty) { display: block; }
+  .stso-lists .stso-lists-wide tbody :is(td:nth-child(2), .has-why td:nth-child(3), .is-logins td:last-child):not(:empty) { display: block; }
   .stso-lists-wide .is-instruments td:nth-last-child(3)::before { content: 'RM'; }
-  .stso-lists-wide table:not(.has-why) td:nth-child(n+3):not(:empty) ~ td:not(:empty)::before { content: ', '; }
-  .stso-lists-wide .has-why td:nth-child(n+4):not(:empty) ~ td:not(:empty)::before { content: ', '; }
+  .stso-lists-wide table:not(.has-why, .is-logins) td:nth-child(n+3):not(:empty) ~ td:not(:empty)::before { content: ', '; }
+  .stso-lists-wide .has-why:not(.is-logins) td:nth-child(n+4):not(:empty) ~ td:not(:empty)::before { content: ', '; }
   .stso-lists-wide .is-instruments:is(table) td:nth-child(n+3):not(:empty) ~ td:nth-last-child(3):not(:empty)::before { content: ', RM'; }
 }
 .stso-lists-done { padding-top: 10px; }

@@ -38,8 +38,9 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Not installed yet (branch `feat/emails`, PR #12). Off until a teacher switches it on, after a test to a school mailbox. |
 | **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Not installed yet (branch `feat/request-care`, PR #13). No script or file of its own. |
 | **Real students and instruments, made-up ones out** | `sql/28`–`sql/30`, `apex/stso-lists.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1, and SQL Workshop by hand | Not installed yet (branch `feat/real-lists`, PR #14). `30` changes nothing until its first switch says TRUE. |
+| **MOE emails for the logins, from a list** | `apex/stso-lists.js`, `apex/stso-teachers.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1 | Not installed yet (branch `feat/logins-from-list`, PR #15). Needs no SQL. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` when the first students have signed in, `25` at any time. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 411 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 440 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, MOE emails from a list, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
 | **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11, #12, #13 and #14). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
@@ -47,6 +48,22 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-28 — The MOE emails for the logins come from a list, too
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/logins-from-list`, draft PR #15, on top of #14. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle: nothing new · APEX files [ ] · Vercel `web/`: nothing new
+- **Files Changed:** `apex/stso-lists.js`, `stso-teachers.js`, `stso-guard.js`, `stso.css`, `tests/e2e-logins.test.mjs` (new), `tests/lists.test.mjs`, `tests/buttons.test.mjs`, `docs/TEACHERS_GUIDE.md`, `docs/REAL_LISTS.md`, `docs/LOGIN_PLAN.md`, `README.md`, `AGENTS.md`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Every student needs a login with an MOE email, and teachers had to type about 160 of them. **Student logins** has a new button, **Paste emails from a list**. It opens the window of **Add a list** for a list with names, classes and MOE emails out of Excel or Word, of one class or of all.
+  - Before anything is filled in, the teacher sees how many emails can be used, which names are not in the app or are in another class, which lines are not clear (two emails for one student, one email for two), which emails are not from MOE, and who has a login already.
+  - Nothing is sent when a list is pasted: the emails only go into the boxes. An email that somebody typed and a student with a login are never changed. **Create logins for all filled rows** and everything after it are as they were, and `login_create` checks every email again. No new job, no new SQL.
+  - Names and classes are compared by the rule of `plain` in `sql/28`, so that whoever came in with **Add a list** is found again. A test keeps the two the same.
+- **Verification:**
+  - 440 browser and offline tests, 22 of them new: column heads in three languages, a parent's email and a password beside the MOE email, merged cells, a table for each class out of Word, a list of one class, 1,500 lines, a better list after a wrong one, Esc and the Back button, 360 to 1280 px, light and dark, Bigger Text, and an axe scan.
+  - The whole way in an installed Firefox 162, at 1280 px in light and at 390 px in dark, with a real Ctrl + V.
+  - Not tried: the live app, and a list of the school itself.
+- **For Mantou:** four files of `apex/` changed: `stso-lists.js`, `stso-teachers.js`, `stso-guard.js` and `stso.css`. Upload them to App 166554, and save `stso.css` once in the editor. No new file, no SQL, and the File URLs stay as they are. If #14 is not installed yet, step 3 of *Putting the new version live* takes them along.
 
 ### 2026-12-28 — The school's own lists come in, the made-up people go
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

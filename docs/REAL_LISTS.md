@@ -1,20 +1,21 @@
 # Real students and instruments in, made-up ones out
 
-The database came with made-up people for the course. Before STSO uses it, they go, and the school's own lists come in. A teacher copies the list of students, or of instruments, in Excel and pastes it in the teachers' app. The app shows what becomes of every line before anything is saved.
+The database came with made-up people for the course. Before STSO uses it, they go, and the school's own lists come in. A teacher copies the list of students, or of instruments, in Excel and pastes it in the teachers' app. The app shows what becomes of every line before anything is saved. The [MOE emails for the logins](#moe-emails-for-the-logins) come from a list in the same way.
 
 | Part | File |
 |---|---|
 | The rules, and the jobs `list_*` | `sql/28_real_lists.sql`: package `stso_lists`. It also makes the IC number and the phone number of a member optional |
 | **Add a list** in the teachers' app | `apex/stso-lists.js`, loaded by `apex/stso-teachers.js` only when a teacher opens it. It reads what was pasted and finds the columns |
+| **Paste emails from a list** under **Student logins** | The same window for the MOE emails. `apex/stso-teachers.js` opens it and puts the emails into its boxes. It needs no SQL |
 | The made-up rows out | `sql/30_remove_samples.sql`, run by hand in SQL Workshop |
-| Tests | `sql/29_real_lists_tests.sql`, `tests/oracle/samples_tests.sql` (what goes and what stays, also after an error), `tests/lists.test.mjs` (how a list is read), `tests/e2e-lists.test.mjs` (the screen). `tests/oracle/shapes.mjs` compares the answers with those of the practice page (`tests/teachers/mock-lists.js`) |
-| What a teacher reads | [TEACHERS_GUIDE.md](TEACHERS_GUIDE.md#add-a-list-of-students-or-instruments) |
+| Tests | `sql/29_real_lists_tests.sql`, `tests/oracle/samples_tests.sql` (what goes and what stays, also after an error), `tests/lists.test.mjs` (how a list is read, and who gets which email), `tests/e2e-lists.test.mjs` (the screen), `tests/e2e-logins.test.mjs` (emails for the logins). `tests/oracle/shapes.mjs` compares the answers with those of the practice page (`tests/teachers/mock-lists.js`) |
+| What a teacher reads | [Add a list](TEACHERS_GUIDE.md#add-a-list-of-students-or-instruments) and [Student logins](TEACHERS_GUIDE.md#student-logins) in the guide for teachers |
 
 Without `sql/28` both apps work as before, and **Add a list** says that it needs one more step.
 
 ## Try it
 
-`npm run demo`, then open <http://localhost:8081/tests/teachers/#add-list>. Copy any list with made-up names, or press **Get an empty list for Excel**.
+`npm run demo`, then open <http://localhost:8081/tests/teachers/#add-list>. Copy any list with made-up names, or press **Get an empty list for Excel**. For the emails, open <http://localhost:8081/tests/teachers/#student-logins> and press **Paste emails from a list**.
 
 ## Putting it live
 
@@ -26,7 +27,7 @@ This is step 7 of [Putting the new version live](../README.md#putting-the-new-ve
 4. **Take the people out.** Set `c_remove` at the top of the script to `TRUE` and run it again. The last line says `DONE`, or why nothing was changed.
 5. **The instruments** go only when STSO has its own list of them. Then set `c_instruments` to `TRUE` too and run the script again, **before** the new list is pasted: many codes are the same. An instrument that was changed in the meantime stays. Delete or correct it under **All Records > Instruments**.
 6. **Paste the lists** under **All Records > Add a list**: students, and instruments if they went.
-7. **Student logins** for the new students.
+7. **Student logins** for the new students. Their MOE emails can come from a list too, all classes at once: **Paste emails from a list**.
 
 The IC number and the phone number are optional in the database after `sql/28`. The page of APEX where one member is added or changed has a check of its own: App Builder > application 166554 > the form of Members > the items for the IC number and the phone number > Validation > **Value Required** off.
 
@@ -53,6 +54,27 @@ The IC number and the phone number are optional in the database after `sql/28`. 
 Capital letters, spaces, dots and hyphens make no difference: `SITI  AISYAH` is Siti Aisyah, `violin 01` is Violin-1. So the same list can be pasted again after a correction, and only what is new is added.
 
 All new lines are added, or none. The database looks at the whole list again before it saves. If another teacher added somebody in the meantime, nothing is saved, and the screen shows the new state. At most 500 lines at once.
+
+## MOE emails for the logins
+
+After **Add a list**, every new student still needs a login, and a login needs the MOE email. Teachers do not have to type about 160 of them: under **Student logins**, **Paste emails from a list** opens the same window as **Add a list**. It looks for a name, a class and an MOE email (E-mel, ID DELIMa, 电邮, …), never for the email of a parent or a password.
+
+**Nothing is sent when a list is pasted.** Student logins has every student with class and login already, so the browser compares by itself, and the emails only go into the boxes. The logins are made afterwards with the buttons that were there before, one class at a time (`login_create`, [`LOGIN_API.md`](LOGIN_API.md)). The database checks every email again.
+
+Names and classes are compared as above, by the rule of `plain` in `sql/28`: capital letters, spaces and signs make no difference. An email may be what the box takes: it ends in `@moe-dl.edu.my`, or it is only the part before that.
+
+| | When | What happens |
+|---|---|---|
+| To fill in | One student has this name and class, no login, and nobody typed an email | The email goes into the box |
+| Not in the app | Nobody has this name | Nothing |
+| In another class | The name is there, but in another class | Nothing. The screen says which class the app has |
+| Not clear | Two emails for one student, one email for two, the email of somebody else's login or box, or two students with the same name in one class | None of them is filled in |
+| Cannot be used | No name, no email, or not an MOE email | Nothing. "belum" or "x" is not taken for an email |
+| Somebody typed | Another email is in the box | It stays. The screen shows both |
+| Login already | The student has one, also when it is switched off | Nothing. The screen says so when the login has another email |
+| Nothing new | The box has this email, or the student is on a line above | Nothing |
+
+A second list can correct the first one: an email that came from a list, and that nobody changed since, may be replaced. There is no limit of 500 lines here, so the list of a whole school is fine.
 
 ## What the removal script keeps
 

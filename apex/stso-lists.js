@@ -2,6 +2,8 @@
    pastes them here. This file finds the columns and shows what becomes of every line; what is new
    and what is not, the database says (sql/28_real_lists.sql, docs/REAL_LISTS.md). Only the columns
    that are needed are sent. An IC number, a phone number or an address on the list stays here.
+   Student logins opens the same screen for a list with MOE emails. Then nothing is sent at all:
+   the emails only go into the boxes there.
    stso-teachers.js loads this file only when a teacher opens it. */
 import { screen } from './stso-guard.js';
 
@@ -91,7 +93,7 @@ const known = (cell, sections) => !!sectionOf(cell, sections).name;
 /* For each kind of list, what the database keeps. heads: how the head of its column can read. looks: a test for one
    cell. strict: the head alone is not enough, because "Instrument" can stand over Violin and over Yamaha V5.
    byHead: only the head can tell. different: every line has another one. number: under a head that we don't know, numbers
-   can be anything, for example the year when it was bought. */
+   can be anything, for example the year when it was bought. never: its own list in place of NEVER. */
 export const FIELDS = {
   students: [
     { id: 'name', label: 'Name', needed: 'names', heads: 'name,full name,student,student name,name of student,member,nama,nama penuh,nama murid,nama pelajar,nama ahli,murid,pelajar,ahli,\u59d3\u540d,\u540d\u5b57,\u5b66\u751f\u59d3\u540d',
@@ -114,12 +116,17 @@ export const FIELDS = {
   ]
 };
 /* Heads of columns that are never used, also when a word of the lists above is in them: "Nama ibu bapa". */
-const NEVER = 'no,bil,nombor,ic,kp,k p,mykad,mykid,kad pengenalan,telefon,tel,phone,hp,h p,mobile,handphone,alamat,address,email,e mail,emel,e mel,ibu,bapa,penjaga,waris,parent,parents,guardian,mother,father,jantina,gender,sex,'
-  + 'jawatan,post,position,saiz,size,baju,attire,tarikh,date,umur,age,kaum,race,agama,religion,tahun,year,paid,\u7535\u8bdd,\u5730\u5740,\u6027\u522b,\u5bb6\u957f,\u8eab\u4efd\u8bc1';
+const PARENTS = 'ibu,bapa,penjaga,waris,parent,parents,guardian,mother,father,\u5bb6\u957f';
+const NEVER = PARENTS + ',no,bil,nombor,ic,kp,k p,mykad,mykid,kad pengenalan,telefon,tel,phone,hp,h p,mobile,handphone,alamat,address,email,e mail,emel,e mel,jantina,gender,sex,'
+  + 'jawatan,post,position,saiz,size,baju,attire,tarikh,date,umur,age,kaum,race,agama,religion,tahun,year,paid,\u7535\u8bdd,\u5730\u5740,\u6027\u522b,\u8eab\u4efd\u8bc1';
+/* A list for Student logins has the MOE email where a list of students has the section. DELIMa is the Ministry's name for the account. */
+FIELDS.logins = FIELDS.students.map(field => (field.id !== 'section' ? field : { id: 'email', label: 'MOE email', needed: 'MOE emails',
+  heads: 'email,e mail,email address,student email,moe email,moe id,id moe,delima,delima id,id delima,emel,e mel,alamat emel,alamat e mel,emel murid,emel pelajar,\u7535\u90ae,\u7535\u5b50\u90ae\u4ef6,\u90ae\u7bb1',
+  never: PARENTS + ',guru,teacher,password,kata laluan,\u5bc6\u7801', looks: cell => /@moe-dl\.edu\.my$|^m-\d{5,}$/i.test(cell) }));
 const says = (head, list) => list.split(',').some(word => (/\p{Script=Han}/u.test(word) ? head.includes(word) : words(head).includes(' ' + word + ' ')));
 const is = (head, list) => list.split(',').some(word => plain(word) === plain(head));
 /** How much the head of a column speaks for a field: 4 it is its name, 3 its name is in it, below 0 it is something else. */
-const byHead = (head, field) => (!head ? 0 : is(head, field.heads) ? 4 : is(head, field.also || '-') ? 2 : says(head, NEVER) ? -9 : says(head, field.heads) ? 3 : 0);
+const byHead = (head, field) => (!head ? 0 : is(head, field.heads) ? 4 : is(head, field.also || '-') ? 2 : says(head, field.never || NEVER) ? -9 : says(head, field.heads) ? 3 : 0);
 
 /** Where the heads of the columns stand, and which column is what:
     { head: index of that row or -1, columns: { name: 1, class: 2, section: 'above' } }. A section or a class can
@@ -225,7 +232,7 @@ export function takeRows(rows, kind, found, sections, { means = new Map(), same 
     const get = id => {
       const column = columns[id];
       if (column === 'above') return title[id] || '';
-      if (typeof column === 'string') return column.slice(1); // '=Violin': the same for every line
+      if (typeof column === 'string') return column.slice(1); // '=Violin' or '=5 Bestari': the same for every line
       const cell = cells[column] || '';
       if (same && (id === 'section' || id === 'class' || id === 'form')) { last[id] = cell || last[id]; return last[id] || ''; }
       return cell;
@@ -233,7 +240,8 @@ export function takeRows(rows, kind, found, sections, { means = new Map(), same 
     const word = columns.section === 'above' && sectionOf(get('code'), sections).sure ? get('code') : get('section'); // "Piccolo" among the flutes
     const section = means.has(plain(word)) ? means.get(plain(word)) || word : sectionOf(word, sections).name || word;
     const both = (first, second) => [get(first), get(second)].filter(Boolean).join(' ');
-    out.push({ line, row: kind === 'students' ? [get('name').replace(/^[([]?\d{1,3} ?[.)\]:] ?(?=\D)/, ''), both('form', 'class'), section].map(without)
+    const who = () => [get('name').replace(/^[([]?\d{1,3} ?[.)\]:] ?(?=\D)/, ''), String(columns.class)[0] === '=' ? get('class') : both('form', 'class')].map(without);
+    out.push({ line, row: kind === 'students' ? [...who(), without(section)] : kind === 'logins' ? [...who(), get('email')]
       : [get('code'), section, both('brand', 'model'), get('serial'), columns.price === 'form' ? String(FORM_PRICES[section] || '') : price(get('price')), condition(get('condition')), get('remark')] });
   }
   return out;
@@ -266,33 +274,127 @@ export function pieces(rows) {
   return out;
 }
 
+/* ---------- MOE emails for Student logins ---------- */
+
+/** Only for comparing a name or a class, by the rule of plain in sql/28_real_lists.sql: whoever came in from a list is found again. */
+export const asOne = text => text.toUpperCase().replace(/[ .,;:'"`()/\\@_\-\u2018\u2019\u201c\u201d\u2013\u2014\u00a0]/g, '') || '?';
+/* What stands in the cell of somebody without an email. Without this, "belum" would become belum@moe-dl.edu.my. */
+const NO_EMAIL = /^(x+|xde|takde|belum|no|pending|0)?$/i;
+function sorted(list, key) {
+  const all = new Map();
+  for (const one of list) {
+    if (!all.has(key(one))) all.set(key(one), []);
+    all.get(key(one)).push(one);
+  }
+  return all;
+}
+
+/** What becomes of the emails on a list, before anything is filled in.
+    rows: [name, class, email] of every line. students: everybody in the app, [{ id, name, class_name, login, email, box, typed }].
+    login: there is one, and email is its email. box: what stands in the box now. typed: somebody typed it.
+    rule: tidyEmail and emailProblem of stso-teachers.js, so a list may have what the box takes, and nothing else.
+    Gives [{ state, why, id, email }]. {7} in why means row 7, as in sql/28_real_lists.sql. state:
+      fill   the email can go into the box of student id
+      gone   nobody in the app has this name
+      look   the name is there, but in another class
+      twice  two emails for one student or one email for two, and only a person can know which is right
+      bad    no name, or no MOE email
+      kept   somebody typed another email
+      login  has a login already
+      there  nothing to do: the box is filled in, or the student is on a line above */
+export function matchEmails(rows, students, { tidyEmail, emailProblem }) {
+  const key = (name, cls) => asOne(name) + '|' + asOne(cls);
+  const people = sorted(students, s => key(s.name, s.class_name));
+  const names = sorted(students, s => asOne(s.name));
+  const all = rows.map(([name, cls, cell], i) => {
+    const found = (name && people.get(key(name, cls))) || [];
+    const email = tidyEmail(cell);
+    return { n: i + 1, name, cell, email, good: !NO_EMAIL.test(cell) && !emailProblem(email), found, student: found.length === 1 ? found[0] : null };
+  });
+  const good = all.filter(row => row.good);
+  const own = sorted(good, row => row.student);
+  const same = sorted(good, row => row.email);
+  const held = new Map(students.filter(s => s.login || s.typed).map(s => [s.login ? s.email : s.box, s])); // the emails that stay where they are
+
+  function judge(row) {
+    const { name, cell, email, found, student } = row;
+    if (!name) return ['bad', 'There is no name.'];
+    if (!found.length) {
+      const others = names.get(asOne(name));
+      return others ? ['look', 'In the app: ' + [...new Set(others.map(s => s.class_name))].join(', ') + '.'] : ['gone'];
+    }
+    if (found.every(s => s.login)) return ['login', row.good && !found.some(s => s.email === email) ? 'Signs in with ' + found[0].email : ''];
+    if (!student) return ['twice', 'Two students in the app have this name and class.'];
+    if (student.typed) return [row.good && student.box !== email ? 'kept' : 'there', 'In the box: ' + student.box];
+    const mine = own.get(student) || [row];
+    const other = mine.find(one => one.email !== (row.good ? email : mine[0].email));
+    if (!row.good && (mine[0] === row || other)) {
+      return ['bad', NO_EMAIL.test(cell) ? 'There is no email.' : cell.includes('@') && !/@moe-dl\.edu\.my$/i.test(cell) ? 'It does not end in @moe-dl.edu.my.' : 'This is not an email.'];
+    }
+    if (other) return ['twice', 'Line {' + other.n + '} has another email for this student.'];
+    if (mine[0] !== row) return ['there', 'This student is on line {' + mine[0].n + '} too.'];
+    const shared = same.get(email).find(one => (one.student ? one.student !== student : asOne(one.name) !== asOne(name)));
+    if (shared) return ['twice', 'Line {' + shared.n + '} has the same email.'];
+    const owner = held.get(email);
+    if (owner && owner !== student) return ['twice', 'This is the email of ' + owner.name + '.'];
+    return student.box === email ? ['there', 'In the box already.'] : ['fill'];
+  }
+  // A box that this list does not fill keeps its email, so nobody else can have that one. Then another box may stay as it is, and so on
+  let out;
+  let stay;
+  do {
+    out = all.map(judge);
+    const filled = new Set(all.filter((row, i) => out[i][0] === 'fill').map(row => row.student));
+    stay = students.filter(s => s.box && !filled.has(s) && !held.has(s.box));
+    for (const s of stay) held.set(s.box, s);
+  } while (stay.length);
+  return all.map((row, i) => ({ state: out[i][0], why: out[i][1] || '', id: row.student?.id, email: row.good ? row.email : row.cell }));
+}
+
 /* ---------- the screen ---------- */
 
 const KINDS = { Students: 'students', Instruments: 'instruments' };
 const count = (n, kind) => n + ' ' + (n === 1 ? kind.slice(0, -1) : kind);
 const lines = n => n + (n === 1 ? ' line' : ' lines');
 /* The columns of the tables on the screen, in the order of the rows */
-const SHOWN = { students: ['Name', 'Class', 'Section'], instruments: ['Code', 'Section', 'Brand', 'Serial number', 'Price (RM)', 'Condition', 'Remark'] };
+const SHOWN = { students: ['Name', 'Class', 'Section'], logins: ['Name', 'Class', 'MOE email'], instruments: ['Code', 'Section', 'Brand', 'Serial number', 'Price (RM)', 'Condition', 'Remark'] };
 const NEEDS = {
   students: 'Every student needs a name, a class and a section. Nothing else is read: IC numbers, phone numbers and addresses on your list stay on this computer.',
+  logins: 'Every student needs a name, a class and an MOE email. The part before @moe-dl.edu.my is enough. Your list stays on this computer: only the emails go into the boxes.',
   instruments: 'Every instrument needs a code and a section. The price can come from your list or from the borrowing form. Brand, serial number, condition and remark are kept when your list has them.'
 };
 /* A list as it can look, with made-up names */
 const EXAMPLE = {
   students: [['Name', 'Class', 'Section'], ['Lim Jia Hui', '5 Bestari', 'Violin'], ['Daniel Raj', '4 Cemerlang', 'Cello'], ['Siti Aisyah', '3 Dedikasi', 'Flute']],
+  logins: [['Name', 'Class', 'MOE email'], ['Lim Jia Hui', '5 Bestari', 'm-1234567'], ['Daniel Raj', '4 Cemerlang', 'm-2345678'], ['Siti Aisyah', '3 Dedikasi', 'm-3456789']],
   instruments: [['Code', 'Section', 'Price'], ['Violin-1', 'Violin', '700'], ['Violin-2', 'Violin', '700'], ['Cello-1', 'Cello', '3500']]
 };
-const ONE = { students: 'Only one student? Type a line: Lim Jia Hui, 5 Bestari, Violin', instruments: 'Only one instrument? Type a line: Cello-1, Cello, 3500' };
+const ONE = { students: 'Only one student? Type a line: Lim Jia Hui, 5 Bestari, Violin', logins: 'Only one student? Type the email in their row in Student logins.', instruments: 'Only one instrument? Type a line: Cello-1, Cello, 3500' };
+/* What becomes of the emails, in the order on the screen: state, title and note for n lines, folded away or not.
+   odd: how many of them have something to say. */
+const EMAILS = [
+  ['gone', n => [n + (n === 1 ? ' name is' : ' names are') + ' not in the app', 'Is the name spelled in another way in the app? Then correct your list and paste it again. Somebody new has to be added first, under All Records, Add a list.']],
+  ['look', n => [n + (n === 1 ? ' student is' : ' students are') + ' in another class in the app', 'Which class is right? Correct your list and paste it again, or change the class under All Records, Members.']],
+  ['twice', n => [lines(n) + (n === 1 ? ' is' : ' are') + ' not clear', 'Two emails for one student, or one email for two. Correct your list and paste it again, or type the right email in the row of the student.']],
+  ['bad', n => [lines(n) + ' cannot be used', 'An MOE email ends in @moe-dl.edu.my, and the part before it alone is enough. Correct your list and paste it again.']],
+  ['kept', n => [n + (n === 1 ? ' box keeps' : ' boxes keep') + ' the email that somebody typed', 'Your list has another one. Is the one on your list right? Then change it in the box.']],
+  ['login', (n, odd) => [n + (n === 1 ? ' has' : ' have') + ' a login already' + (odd ? ', ' + odd + ' with another email' : ''),
+    'Nothing changes for them.' + (odd ? ' Is the email on your list right? Then press Change email in the row of the student.' : '')], true],
+  ['there', n => [lines(n) + (n === 1 ? ' has' : ' have') + ' nothing new', ''], true]
+];
 /** An amount as people read it, and what is no amount as it is. */
 const amount = text => (/^\d+(\.\d+)?$/.test(text) ? Number(text).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : text);
 
-export function openLists(t, onClosed) {
+/** emails: from Student logins, for a list with MOE emails. { students, classes, className, tidyEmail, emailProblem, fill }.
+    students() is everybody, as matchEmails wants them. fill([{ id, email }]) puts the emails into the boxes there, and
+    gives a Map of each class -> how many it got. */
+export function openLists(t, onClosed, emails) {
   const { element: el, button, ask, choice } = t;
   let changed = false;
-  const page = screen(t, 'stso-lists', 'Add a list', 'Many students or instruments at once, copied from Excel', () => {
+  const page = screen(t, 'stso-lists', emails ? 'Emails from a list' : 'Add a list', emails ? 'Many MOE emails at once, copied from Excel' : 'Many students or instruments at once, copied from Excel', () => {
     if (changed) window.apex?.region('todo').refresh(); // the numbers on Home
     onClosed();
-  });
+  }, emails && 'logins');
   const lbtn = (words, variant, action) => button('stso-lbtn' + (variant ? ' ' + variant : ''), words, action);
   /** A table. rows: the heads first. The roles keep it a table for a screen reader when a phone shows its lines as blocks. */
   const tableOf = (rows, look = '') => {
@@ -304,8 +406,8 @@ export function openLists(t, onClosed) {
   page.main.append(body);
   page.dlg.addEventListener('cancel', event => { if (back) { event.preventDefault(); back(); } }); // Esc is one step back
 
-  let kind = 'students';
-  let here = null;   // what the database has: { students, instruments, sections }
+  let kind = emails ? 'logins' : 'students';
+  let here = emails && { sections: Object.keys(ALSO) }; // what the database has: { students, instruments, sections }
   let pasted = '';
   let back = null;   // one step back inside this screen
   let turn = 0;      // answers that come too late are not shown
@@ -329,7 +431,7 @@ export function openLists(t, onClosed) {
     back = null;
     turn += 1;
     const form = el('form', 'stso-lists-paste');
-    const what = choice('What is on your list?', Object.keys(KINDS), Object.keys(KINDS).find(name => KINDS[name] === kind));
+    const what = emails ? null : choice('What is on your list?', Object.keys(KINDS), Object.keys(KINDS).find(name => KINDS[name] === kind));
     const needs = el('p', 'stso-lists-note');
     const now = el('p', 'stso-lists-note');
     const aside = el('div', 'stso-lists-example-list');
@@ -342,15 +444,15 @@ export function openLists(t, onClosed) {
     go.type = 'submit';
     const empty = lbtn('Get an empty list for Excel', '', () => emptyList(empty));
     const acts = el('div', 'stso-lists-acts');
-    acts.append(go, empty);
+    acts.append(go, ...(emails ? [] : [empty]));
     const words = () => {
       needs.textContent = NEEDS[kind];
-      now.textContent = 'In the app now: ' + count(here[kind], kind) + '. Nothing is saved before you have seen what becomes of every line.';
+      now.textContent = emails ? 'Nothing is filled in before you have seen what becomes of every line.' : 'In the app now: ' + count(here[kind], kind) + '. Nothing is saved before you have seen what becomes of every line.';
       aside.replaceChildren(el('h3', '', 'It can look like this'), tableOf(EXAMPLE[kind]), el('p', 'stso-lists-note', 'More columns, other names for them in English, Malay or Chinese, and another order are fine.'), el('p', 'stso-lists-note', ONE[kind]));
     };
-    what.set.addEventListener('change', () => { kind = KINDS[what.value]; words(); });
+    what?.set.addEventListener('change', () => { kind = KINDS[what.value]; words(); });
     words();
-    form.append(what.set, needs, wrap, acts, now);
+    form.append(...(what ? [what.set] : []), needs, wrap, acts, now);
     form.addEventListener('submit', event => { event.preventDefault(); read(box); });
     box.addEventListener('input', event => { if (event.inputType === 'insertFromPaste') read(box); });
     const both = el('div', 'stso-lists-first');
@@ -398,8 +500,10 @@ export function openLists(t, onClosed) {
     let list = [];       // what goes to the database
     let sent = null;     // the same, as the fields of the job
     let fresh = 0;       // how many of them are new
+    let ready = [];      // the emails that can go into the boxes
     let stays = [];      // on the screen: the lines that stay out and need somebody
     if (kind === 'instruments' && !rows.slice(found.head + 1).some(row => row.cells[columns.price])) columns.price = 'form'; // the list has no prices
+    if (emails?.className && !('class' in columns)) columns.class = '=' + emails.className; // the class that is chosen in Student logins
     back = () => { paste(); page.say(''); };
 
     const first = column => rows.slice(found.head + 1).find(row => !titleOf(row, sections) && row.cells[column])?.cells[column] || '';
@@ -415,7 +519,7 @@ export function openLists(t, onClosed) {
     const bar = el('div', 'stso-logins-bulk');
     const sum = el('p', 'stso-bulk-note');
     sum.setAttribute('role', 'status');
-    const add = lbtn('', 'is-hot', save);
+    const add = lbtn('', 'is-hot', emails ? fillIn : save);
     bar.append(sum, lbtn('Paste another list', '', () => back()), add);
 
     title.textContent = 'Is this right?';
@@ -430,10 +534,11 @@ export function openLists(t, onClosed) {
       for (let column = 0; column < width; column += 1) if (heads[column] || first(column)) select.append(new Option(nameOf(column), String(column)));
       if (rows.some(row => titleOf(row, sections)?.[field.id])) select.append(new Option('In the lines between the names', 'above'));
       if (field.id === 'price') select.append(new Option('From the borrowing form', 'form'));
-      if (field.id === 'section') {
+      const whole = field.id === 'section' ? sections : emails && field.id === 'class' ? emails.classes : null;
+      if (whole) {
         const group = el('optgroup', '');
-        group.label = 'The whole list is one section';
-        for (const name of sections) group.append(new Option(name, '=' + name));
+        group.label = 'The whole list is one ' + field.id;
+        for (const name of whole) group.append(new Option(name, '=' + name));
         select.append(group);
       }
       select.value = String(columns[field.id] ?? '');
@@ -478,7 +583,7 @@ export function openLists(t, onClosed) {
       mark.type = 'checkbox';
       mark.checked = same = mixed && same;
       mark.addEventListener('change', () => { same = mark.checked; check(); });
-      tick.append(mark, el('span', '', 'An empty ' + (kind === 'students' ? 'class or section' : 'section') + ' is the same as in the line above'));
+      tick.append(mark, el('span', '', 'An empty ' + { students: 'class or section', logins: 'class', instruments: 'section' }[kind] + ' is the same as in the line above'));
       other.replaceChildren(...(odd.length ? [el('h3', '', 'Which section is meant?'), el('p', 'stso-lists-note', 'Your list has other names for these than the app.'), box] : []), ...(mixed ? [tick] : []));
       other.hidden = !odd.length && !mixed;
     }
@@ -513,9 +618,11 @@ export function openLists(t, onClosed) {
       stays = [];
       result.replaceChildren();
       sum.textContent = words;
-      add.textContent = 'Add';
+      add.textContent = emails ? 'Fill in' : 'Add';
       add.disabled = true;
     }
+    /** {7} in what is said about a line: row 7, as the number of its line in the list. */
+    const numbered = why => why.replace(/\{(\d+)\}/g, (all, other) => String(list[other - 1].line));
 
     async function check() {
       const mine = ++turn;
@@ -528,7 +635,8 @@ export function openLists(t, onClosed) {
       const missing = FIELDS[kind].filter(field => field.needed && columns[field.id] === undefined);
       if (missing.length) { idle('Choose the column with the ' + missing.map(field => field.needed).join(' and the one with the ') + '.'); return; }
       list = takeRows(rows, kind, found, sections, { means, same });
-      if (!list.length) { idle('There is no line with ' + (kind === 'students' ? 'a student' : 'an instrument') + ' in it.'); return; }
+      if (!list.length) { idle('There is no line with ' + (kind === 'instruments' ? 'an instrument' : 'a student') + ' in it.'); return; }
+      if (emails) { drawEmails(); return; }
       const parts = pieces(list.map(one => one.row));
       if (list.length > MOST || parts.length > 4) { idle('These are ' + lines(list.length) + '. That is too much at once: paste at most ' + MOST + ', and the rest afterwards.'); return; }
       sent = { x02: kind, x06: String(list.length) };
@@ -557,7 +665,7 @@ export function openLists(t, onClosed) {
       const marks = new Map();
       for (const { n, state, why } of answer.rows) {
         by[state].push(n - 1);
-        marks.set(n - 1, (why || 'Is here already.').replace(/\{(\d+)\}/g, (all, other) => String(list[other - 1].line)));
+        marks.set(n - 1, numbered(why || 'Is here already.'));
       }
       fresh = answer.new;
       stays = [];
@@ -583,12 +691,49 @@ export function openLists(t, onClosed) {
         const answer = await ask('list_save', { ...sent, x04: String(fresh) }, NOT_YET);
         changed = true;
         if (mine !== turn || !page.dlg.isConnected) return;
-        done(answer, stays);
+        here[kind] += answer.added;
+        done(answer.message, kind === 'students'
+          ? 'To let them use the website, open Student logins under All Records: type or paste their MOE emails there and print a slip for each.'
+          : 'Each of them can have a label with its own code. Committee members print the labels on the website, under Committee, Case labels.', stays);
       } catch (error) {
         if (mine !== turn) return;
         await check(); // perhaps somebody else added them, or they were saved and only the answer got lost
         page.say(error.message, true);
       }
+    }
+
+    /** What becomes of the emails. Nothing is asked: Student logins has everybody already. */
+    function drawEmails() {
+      const all = matchEmails(list.map(one => one.row), emails.students(), emails);
+      const by = Object.fromEntries(['fill', ...EMAILS.map(([state]) => state)].map(state => [state, []]));
+      const marks = new Map();
+      all.forEach(({ state, why, email }, i) => {
+        by[state].push(i);
+        if (why) marks.set(i, numbered(why));
+        list[i].row[2] = email; // with @moe-dl.edu.my, as it will stand in the box
+      });
+      by.login.sort((a, b) => marks.has(b) - marks.has(a)); // first those who sign in with another email
+      const parts = EMAILS.filter(([state]) => by[state].length).map(([state, words, folded]) => {
+        const odd = by[state].filter(i => marks.has(i)).length;
+        return { folded, box: group(...words(by[state].length, odd), by[state], odd ? marks : null, folded) };
+      });
+      stays = parts.filter(part => !part.folded).map(part => part.box);
+      ready = by.fill.map(i => all[i]);
+      const n = ready.length;
+      result.replaceChildren(...parts.map(part => part.box), ...(n ? [group(count(n, 'emails') + ' to fill in', '', by.fill)] : []));
+      const out = list.length - n - by.login.length - by.there.length;
+      sum.textContent = [n ? count(n, 'emails') + ' to fill in' : 'No email to fill in', ...(by.login.length ? [by.login.length + ' with a login already'] : []),
+        ...(by.there.length ? [by.there.length + ' with nothing new'] : []), ...(out ? [lines(out) + ' left out'] : [])].join(', ') + '. Nothing is filled in yet.';
+      add.textContent = n ? 'Fill in ' + count(n, 'emails') : 'Fill in';
+      add.disabled = !n;
+    }
+    function fillIn() {
+      const classes = emails.fill(ready);
+      const n = [...classes.values()].reduce((sum, one) => sum + one, 0);
+      done(count(n, 'emails') + (n === 1 ? ' is in its box now.' : ' are in the boxes now.'), 'No login is made yet. '
+        + (classes.size === 1 ? 'Go back and look at the emails of ' + [...classes.keys()][0]
+          : 'The emails are in ' + [...classes].map(([name, some]) => name + ' (' + some + ')').join(', ') + '. Go back, choose one of these classes and look at its emails')
+        + '. Then press Create logins for all filled rows.', stays);
     }
 
     body.replaceChildren(top, other, result, bar);
@@ -598,24 +743,24 @@ export function openLists(t, onClosed) {
     page.dlg.scrollTop = 0;
   }
 
-  // ---------- 3. added ----------
-  function done(answer, stays) {
-    here[kind] += answer.added;
+  // ---------- 3. added, or filled in ----------
+  function done(said, next, stays) {
     pasted = '';
-    back = () => { paste(); page.say(''); };
+    const again = () => { paste(); page.say(''); };
+    back = emails ? null : again; // after the emails, Esc leads to the boxes
     const box = el('section', 'stso-lists-part stso-lists-done');
-    const title = el('h3', '', answer.message);
+    const title = el('h3', '', said);
     title.tabIndex = -1;
     const acts = el('div', 'stso-lists-acts');
-    acts.append(lbtn('Paste another list', 'is-hot', () => back()), lbtn('Back to Home', '', () => page.dlg.close()));
-    box.append(title, el('p', '', kind === 'students'
-      ? 'To let them use the website, open Student logins under All Records: type their MOE email there and print a slip for each.'
-      : 'Each of them can have a label with its own code. Committee members print the labels on the website, under Committee, Case labels.'), acts);
+    const leave = lbtn(emails ? 'Back to Student logins' : 'Back to Home', emails ? 'is-hot' : '', () => page.dlg.close());
+    acts.append(lbtn('Paste another list', emails ? '' : 'is-hot', again));
+    acts[emails ? 'prepend' : 'append'](leave);
+    box.append(title, el('p', '', next), acts);
     body.replaceChildren(box, ...stays);
     title.focus();
     page.dlg.scrollTop = 0;
   }
 
-  start();
+  if (emails) { paste(); page.say(''); } else start();
   return { close: () => page.dlg.close(), back: () => { if (!back) return false; back(); return true; } };
 }

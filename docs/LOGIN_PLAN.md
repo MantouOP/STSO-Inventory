@@ -27,6 +27,7 @@ Teachers have their own sign-in: [TEACHER_SIGN_IN.md](TEACHER_SIGN_IN.md).
 | Button | What it does |
 |---|---|
 | **Create login** | The teacher types the MOE email. The system makes a temporary password and shows it once, with a slip to print |
+| **Paste emails from a list** | Fills in the MOE emails of many students from an Excel list, by name and class. It makes no login by itself. See [REAL_LISTS.md](REAL_LISTS.md#moe-emails-for-the-logins) |
 | **Create logins for all filled rows** | The same for a whole class, with one slip for each student |
 | **Reset password** | A new temporary password and a new slip. Signs the student out everywhere and ends a wait |
 | **Unlock** | Ends a wait, the password stays |
