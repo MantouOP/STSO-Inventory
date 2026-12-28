@@ -29,6 +29,9 @@ const COMMITTEE = [
   ['labels', '#/committee/labels', (p) => p.waitForSelector(label)],
   ['labels on A4', '#/committee/labels', async (p) => { await p.selectOption('#lb-way', 'sheet'); await p.waitForSelector('.sheets'); }],
   ['an instrument', '#/i/Violin-1'],
+  ['withdrawing a request', '#/my-request', (p) => press(p, '[data-action="withdraw"]')],
+  ['a request that is withdrawn', '#/my-request', async (p) => { await press(p, '[data-action="withdraw"]'); await press(p, '[data-action="withdraw-yes"]'); await p.waitForSelector('#req-gone'); }],
+  ['borrow while a request waits', '#/borrow', (p) => p.waitForSelector('.has-waiting')],
   ['the window of a label', '#/i/Violin-1', async (p) => { await press(p, '[data-action="label"]'); await p.waitForSelector('.label-view img[src]'); }],
 ];
 const tab = (name) => (p) => press(p, `.stso-tasks button:has-text("${name}")`);
@@ -39,6 +42,7 @@ const started = async (p) => { await p.fill('.stso-step .stso-code', 'STAR-T234'
 const signInPage = async (p) => { await p.evaluate(() => { location.hash = '#sign-in'; }); await p.waitForSelector('.stso-signin-list'); };
 const TEACHERS = [
   ['approve', '', tab('Approve Requests')], ['hand over', '', tab('Hand Over')], ['returns', '', tab('Return Instrument')], ['payments', '', tab('Record Payment')],
+  ['nobody came for it', '', async (p) => { await tab('Hand Over')(p); await press(p, '#todo-handover [data-todo="open"] >> nth=0'); }],
   ['stock report', '', async (p) => { await press(p, '.stso-live'); await p.waitForSelector('.stso-refresh:visible'); }],
   ['student logins', '', async (p) => { await press(p, '.stso-open-logins'); await p.waitForSelector('.stso-login-card'); }],
   ['scanner', '', (p) => scan(p)],

@@ -12,7 +12,8 @@
 --                    and the website routes below
 --
 -- ORDS routes added to module stso.api (form-encoded POST, JSON answers):
---   auth/login  auth/change-password  auth/logout  me/data  me/request  me/payment-proof
+--   auth/login  auth/change-password  auth/logout
+--   me/data  me/request  me/withdraw  me/payment-proof
 -- The old routes in 09 and 12 are not touched and keep working.
 --
 -- Run order on oracleapex.com: 09_rest_api.sql (random values and the limit on
@@ -101,6 +102,13 @@ CREATE TABLE member_session (
      WHERE table_name = 'MEMBER_ACCOUNT' AND column_name = 'WRONG_SINCE';
     IF v_count = 0 THEN
         EXECUTE IMMEDIATE 'ALTER TABLE member_account ADD wrong_since NUMBER(6) DEFAULT 0 NOT NULL';
+    END IF;
+
+    -- How many requests this student has withdrawn today (stso_auth.withdraw_request)
+    SELECT COUNT(*) INTO v_count FROM user_tab_columns
+     WHERE table_name = 'MEMBER_ACCOUNT' AND column_name = 'WITHDRAWN_DAY';
+    IF v_count = 0 THEN
+        EXECUTE IMMEDIATE 'ALTER TABLE member_account ADD (withdrawn_day DATE, withdrawn_count NUMBER(3) DEFAULT 0 NOT NULL)';
     END IF;
 
     -- How many rounds a new password hash gets on this database (stso_auth.tune)
@@ -208,6 +216,11 @@ CREATE OR REPLACE PACKAGE stso_auth AS
                                   o_loan_id   OUT NUMBER,
                                   o_due       OUT DATE,
                                   o_error     OUT VARCHAR2);
+    -- The student takes back a request that no teacher has decided yet
+    PROCEDURE withdraw_request   (p_member_id IN  NUMBER,
+                                  p_loan_id   IN  NUMBER,
+                                  o_status    OUT PLS_INTEGER,   -- 200, 400 or 404
+                                  o_error     OUT VARCHAR2);
 
     -- -----------------------------------------------------------------
     -- ORDS handlers: each api_* function does the work (and the COMMIT or
@@ -220,6 +233,7 @@ CREATE OR REPLACE PACKAGE stso_auth AS
     FUNCTION api_data            (p_token IN VARCHAR2) RETURN PLS_INTEGER;   -- read-only, no COMMIT
     FUNCTION api_request         (p_token IN VARCHAR2, p_codes IN VARCHAR2,
                                   p_due_month IN VARCHAR2, p_remark IN VARCHAR2) RETURN PLS_INTEGER;
+    FUNCTION api_withdraw        (p_token IN VARCHAR2, p_loan_id IN VARCHAR2) RETURN PLS_INTEGER;
     FUNCTION api_payment_proof   (p_token IN VARCHAR2, p_loan_id IN VARCHAR2, p_amount_rm IN VARCHAR2,
                                   p_reference IN VARCHAR2, p_receipt IN VARCHAR2) RETURN PLS_INTEGER;
     PROCEDURE write_result;
@@ -234,6 +248,7 @@ CREATE OR REPLACE PACKAGE BODY stso_auth AS
     c_remember_days   CONSTANT PLS_INTEGER := 30;
     c_max_sessions    CONSTANT PLS_INTEGER := 10;    -- browsers of one member; the oldest one signs out
     c_temp_days       CONSTANT PLS_INTEGER := 7;     -- a printed slip is risky; a teacher can reset it
+    c_withdrawals     CONSTANT PLS_INTEGER := 5;     -- requests that one student can withdraw on one day
     -- An own password: 12 to 64 characters, with letters, not an easy guess.
     -- The same rules and list are in web/js/password.js; tests/password.test.mjs
     -- checks that the two lists match. Compared on the letters only, so
@@ -1171,7 +1186,7 @@ END;]'
            AND status = 'Pending';
         IF v_waiting IS NOT NULL THEN
             o_error := 'Your request ' || v_waiting || ' is still waiting for a teacher. '
-                    || 'Ask the teacher to decide it before you send another.';
+                    || 'To ask for something else, withdraw it under My Request first.';
             RETURN;
         END IF;
         SELECT COUNT(*) INTO v_held
@@ -1222,6 +1237,63 @@ END;]'
                 o_error := 'Something went wrong on the server. Nothing was sent. Try again in a minute.';
             END IF;
     END submit_request_for;
+
+    -- The request goes, and with it its instruments, its signatures and an email that has not
+    -- been sent (all ON DELETE CASCADE). The activity log keeps who withdrew what, and when.
+    -- It does not commit.
+    PROCEDURE withdraw_request (p_member_id IN  NUMBER,
+                                p_loan_id   IN  NUMBER,
+                                o_status    OUT PLS_INTEGER,
+                                o_error     OUT VARCHAR2)
+    IS
+        v_today   DATE := TRUNC(now_myt);
+        v_status  loan.status%TYPE;
+        v_codes   VARCHAR2(400);
+    BEGIN
+        -- Locked until the end: a teacher who decides it now does so before this, or not at all.
+        BEGIN
+            SELECT status INTO v_status
+              FROM loan
+             WHERE loan_id   = p_loan_id
+               AND member_id = p_member_id
+               FOR UPDATE;
+        EXCEPTION
+            WHEN NO_DATA_FOUND THEN
+                o_status := 404;
+                o_error  := 'You have no request with that number.';
+                RETURN;
+        END;
+        o_status := 400;
+        IF v_status <> 'Pending' THEN
+            o_error := CASE v_status
+                           WHEN 'Approved' THEN 'A teacher has already approved request ' || p_loan_id
+                                                || '. If you do not need it any more, tell an orchestra teacher.'
+                           WHEN 'Rejected' THEN 'A teacher has already turned down request ' || p_loan_id || ', so there is nothing to withdraw.'
+                           ELSE 'Request ' || p_loan_id || ' is closed, so there is nothing to withdraw.'
+                       END;
+            RETURN;
+        END IF;
+
+        -- One request at a time keeps the teachers' list short. Withdrawing opens the way
+        -- to the next one, so that has a limit of its own.
+        UPDATE member_account
+           SET withdrawn_count = CASE WHEN withdrawn_day = v_today THEN withdrawn_count + 1 ELSE 1 END,
+               withdrawn_day   = v_today
+         WHERE member_id = p_member_id
+           AND (withdrawn_day IS NULL OR withdrawn_day <> v_today OR withdrawn_count < c_withdrawals);
+        IF SQL%ROWCOUNT = 0 THEN
+            o_error := 'You have withdrawn ' || c_withdrawals || ' requests today, and that is the most for one day. '
+                    || 'Ask an orchestra teacher to turn this one down.';
+            RETURN;
+        END IF;
+
+        SELECT LISTAGG(instrument_code, ',') WITHIN GROUP (ORDER BY instrument_code) INTO v_codes
+          FROM loan_item
+         WHERE loan_id = p_loan_id;
+        DELETE FROM loan WHERE loan_id = p_loan_id;
+        stso_todo.note('withdraw', p_member_id, p_kind => 'job', p_loan_id => p_loan_id, p_codes => v_codes);
+        o_status := 200;
+    END withdraw_request;
 
     -- =================================================================
     -- JSON for the website (APEX_JSON writes to the ORDS response)
@@ -1335,7 +1407,11 @@ END;]'
                        END AS "state",
                        TO_CHAR(o.due_date, 'YYYY-MM-DD')    AS "due_date",
                        m.full_name AS "holder", m.class_name AS "holder_class", o.loan_id AS "loan_id",
-                       TO_CHAR(o.borrow_date, 'YYYY-MM-DD') AS "borrow_date"
+                       TO_CHAR(o.borrow_date, 'YYYY-MM-DD') AS "borrow_date",
+                       (SELECT NULLIF(COUNT(DISTINCT l.member_id), 0)
+                          FROM loan_item li JOIN loan l ON l.loan_id = li.loan_id
+                         WHERE li.instrument_code = i.instrument_code
+                           AND l.status = 'Pending' AND l.member_id <> p_member_id) AS "asked"
                   FROM instrument i
                   JOIN section s           ON s.section_id = i.section_id
                   LEFT JOIN v_open_items o ON o.instrument_code = i.instrument_code
@@ -1359,12 +1435,16 @@ SELECT i.instrument_code AS "code", s.section_name AS "section", i.brand AS "bra
            WHEN i.condition_grade = 'Damaged'     THEN 'Damaged'
            ELSE 'Available'
        END AS "state",
-       TO_CHAR(o.due_date, 'YYYY-MM-DD') AS "due_date"
+       TO_CHAR(o.due_date, 'YYYY-MM-DD') AS "due_date",
+       (SELECT NULLIF(COUNT(DISTINCT l.member_id), 0)
+          FROM loan_item li JOIN loan l ON l.loan_id = li.loan_id
+         WHERE li.instrument_code = i.instrument_code
+           AND l.status = 'Pending' AND l.member_id <> :member_id) AS "asked"
   FROM instrument i
   JOIN section s           ON s.section_id = i.section_id
   LEFT JOIN v_open_items o ON o.instrument_code = i.instrument_code
  ORDER BY s.section_name, LENGTH(i.instrument_code), i.instrument_code]';
-            OPEN v_cur FOR v_sql USING v_today;
+            OPEN v_cur FOR v_sql USING v_today, p_member_id;
         END IF;
         APEX_JSON.WRITE('instruments', v_cur);
 
@@ -1403,8 +1483,9 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
        r.remark AS "remark", r.item_state AS "item_state",
        (SELECT rr.fee_rm FROM payment p JOIN rental_rate rr ON rr.rate_code = p.rate_code
          WHERE p.loan_id = r.loan_id) AS "fee_paid_rm",
-       (SELECT fee_rm FROM rental_rate WHERE FLOOR(MONTHS_BETWEEN(l.due_date, l.decision_date))
-         BETWEEN min_months AND max_months) AS "fee_due_rm",
+       CASE WHEN r.item_state <> 'Closed' THEN   -- Closed: nobody came for it
+           (SELECT fee_rm FROM rental_rate WHERE FLOOR(MONTHS_BETWEEN(l.due_date, l.decision_date))
+             BETWEEN min_months AND max_months) END AS "fee_due_rm",
 ]'
               || CASE WHEN v_proofs > 0 THEN q'[
        (SELECT pp.status FROM payment_proof pp WHERE pp.loan_id = r.loan_id) AS "proof_status",
@@ -1570,6 +1651,29 @@ SELECT r.loan_id AS "loan_id", r.instrument_code AS "instrument_code",
             reset_result('request');
             RETURN g_status;
     END api_request;
+
+    FUNCTION api_withdraw (p_token IN VARCHAR2, p_loan_id IN VARCHAR2) RETURN PLS_INTEGER IS
+        v_member NUMBER;
+        v_loan   NUMBER := TO_NUMBER(p_loan_id DEFAULT NULL ON CONVERSION ERROR);
+    BEGIN
+        reset_result('withdraw');
+        IF NOT signed_in(p_token, v_member) THEN
+            RETURN g_status;
+        END IF;
+        withdraw_request(v_member, v_loan, g_status, g_msg);
+        IF g_status = 200 THEN
+            COMMIT;
+        ELSE
+            ROLLBACK;
+        END IF;
+        RETURN g_status;
+    EXCEPTION
+        WHEN OTHERS THEN
+            ROLLBACK;
+            stso_todo.note_error('me/withdraw', SQLCODE, SQLERRM);
+            reset_result('withdraw');
+            RETURN g_status;
+    END api_withdraw;
 
     FUNCTION api_payment_proof (p_token IN VARCHAR2, p_loan_id IN VARCHAR2, p_amount_rm IN VARCHAR2,
                                 p_reference IN VARCHAR2, p_receipt IN VARCHAR2) RETURN PLS_INTEGER IS
@@ -1744,6 +1848,14 @@ BEGIN
     stso_auth.write_result;
 END;]');
     END IF;
+
+    -- The student takes back a request that no teacher has decided yet.
+    post_handler('me/withdraw', q'[
+BEGIN
+    :status_code := stso_auth.api_withdraw(:token, :loan_id);
+    OWA_UTIL.MIME_HEADER('application/json', TRUE);
+    stso_auth.write_result;
+END;]');
 
     -- DuitNow receipt for the signed-in member (same as POST payment-proof).
     post_handler('me/payment-proof', q'[

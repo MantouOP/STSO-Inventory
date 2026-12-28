@@ -6,7 +6,7 @@
 export function stateOf(loan) {
   if (loan.status === 'Pending') return ['Not decided yet', 'temp'];
   if (loan.status === 'Rejected') return ['Rejected', 'expired'];
-  if (loan.status === 'Closed') return ['Returned', 'active'];
+  if (loan.status === 'Closed') return loan.not_collected ? ['Not collected', 'expired'] : ['Returned', 'active'];
   return loan.out_now > 0 ? ['On loan', 'plain'] : ['To collect', 'temp'];
 }
 
@@ -44,7 +44,7 @@ export function openSlips(t, onClosed) {
     const line = button('stso-row stso-slip-row', null, () => t.showSlip(loan.loan_id));
     const who = el('span', '');
     who.append(el('b', '', loan.name), ', ' + loan.class_name);
-    const paid = ['Approved', 'Closed'].includes(loan.status) ? (loan.paid_date ? ' Fee paid ' + day(loan.paid_date) + '.' : ' Fee not paid.') : '';
+    const paid = ['Approved', 'Closed'].includes(loan.status) ? (loan.paid_date ? ' Fee paid ' + day(loan.paid_date) + '.' : loan.not_collected ? '' : ' Fee not paid.') : '';
     line.append(who, el('span', '', loan.codes || 'No instruments'), el('span', 'stso-login-badge is-' + colour, state),
       el('small', '', 'STSO' + loan.loan_id + ', sent ' + day(loan.request_date) + '.' + paid));
     return line;

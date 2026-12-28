@@ -121,7 +121,7 @@ BEGIN
     zt.ajax('guard_state');
     zt.same('the thief is asked for a code', zt.val('$.state'), 'code');
     FOR r IN (SELECT COLUMN_VALUE AS job
-                FROM sys.odcivarchar2list('todo_summary', 'approve', 'reject', 'handover', 'paid', 'return', 'proof_list', 'proof_image', 'proof_verify', 'proof_reject',
+                FROM sys.odcivarchar2list('todo_summary', 'approve', 'reject', 'handover', 'uncollected', 'paid', 'return', 'proof_list', 'proof_image', 'proof_verify', 'proof_reject',
                                          'login_list', 'login_create', 'login_reset', 'login_email', 'login_unlock', 'login_off', 'sign_list', 'sign_view', 'sign_approve',
                                          'sign_find', 'store_codes', 'store_find', 'store_repairs', 'store_damage', 'store_fixed', 'store_check', 'store_check_start',
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view', 'club_now', 'club_list', 'club_free',
@@ -136,7 +136,7 @@ BEGIN
             zt.yes('"' || r.job || '" gives the thief nothing', FALSE);
         END IF;
     END LOOP;
-    zt.same('54 ways to ask for something, and nothing comes back', v_n, 54);
+    zt.same('55 ways to ask for something, and nothing comes back', v_n, 55);
     v_html := stso_todo.render;
     zt.yes('the page has no name on it', INSTR(v_html, 'data-guard="code"') > 0 AND DBMS_LOB.GETLENGTH(v_html) < 250);
     zt.yes('the other pages stay shut', NOT stso_guard.page_allowed(2) AND NOT stso_guard.page_allowed(0));
@@ -244,7 +244,7 @@ BEGIN
 
     v_old := att.token(5, 'zt.zixuan@moe-dl.edu.my', v_temp);
     att.secret(v_old);
-    FOR r IN (SELECT COLUMN_VALUE AS route FROM sys.odcivarchar2list('me/data', 'me/request', 'me/signature', 'me/parent-signature', 'me/payment-proof')) LOOP
+    FOR r IN (SELECT COLUMN_VALUE AS route FROM sys.odcivarchar2list('me/data', 'me/request', 'me/withdraw', 'me/signature', 'me/parent-signature', 'me/payment-proof')) LOOP
         zt.field('token', v_old);
         zt.post(r.route, 403);
         zt.yes('  a first password opens nothing but the page to choose a new one', zt.val('$.must_change') = 'true' AND INSTR(zt.j, '"me"') = 0);
@@ -276,6 +276,12 @@ BEGIN
     zt.yes('  the slip of another student: nothing of it', INSTR(zt.j, 'Priya') + INSTR(zt.j, zt.ink) + INSTR(zt.j, v_code) = 0);
     zt.field('token', v_b);
     zt.field('loan_id', v_loan);
+    zt.post('me/withdraw', 404);
+    SELECT COUNT(*) INTO v_n FROM loan WHERE loan_id = v_loan AND status = 'Pending';
+    zt.yes('  the request of another student stays, and the answer is the one for a number that does not exist',
+           v_n = 1 AND zt.val('$.message') = 'You have no request with that number.');
+    zt.field('token', v_b);
+    zt.field('loan_id', v_loan);
     zt.field('terms', stso_sign.c_terms);
     zt.field('parent_name', 'Somebody Else');
     zt.field('parent_relation', 'Father');
@@ -302,7 +308,7 @@ BEGIN
 
     zt.part('Tokens that are not real');
     SELECT MAX(token_hash) INTO v_hash FROM member_session WHERE member_id = 8;
-    FOR r IN (SELECT COLUMN_VALUE AS route FROM sys.odcivarchar2list('me/data', 'me/request', 'me/signature', 'me/parent-signature', 'me/payment-proof', 'auth/change-password')) LOOP
+    FOR r IN (SELECT COLUMN_VALUE AS route FROM sys.odcivarchar2list('me/data', 'me/request', 'me/withdraw', 'me/signature', 'me/parent-signature', 'me/payment-proof', 'auth/change-password')) LOOP
         v_n := 0;
         FOR t IN (SELECT NULL AS bad FROM dual UNION ALL SELECT 'x' FROM dual UNION ALL SELECT RPAD('0', 64, '0') FROM dual UNION ALL SELECT v_a || '0' FROM dual
                   UNION ALL SELECT SUBSTR(v_a, 1, 63) FROM dual UNION ALL SELECT v_hash FROM dual UNION ALL SELECT ''' OR ''1''=''1' FROM dual
@@ -411,6 +417,7 @@ BEGIN
     v_token := att.token(8, att.priya, att.pass_);
     FOR f IN (SELECT 'me/data' AS route, 'token' AS fields FROM dual UNION ALL
               SELECT 'me/signature', 'token loan_id' FROM dual UNION ALL
+              SELECT 'me/withdraw', 'token loan_id' FROM dual UNION ALL
               SELECT 'me/parent-signature', 'token loan_id terms parent_name parent_relation parent_signature parent_agree' FROM dual UNION ALL
               SELECT 'me/payment-proof', 'token loan_id amount_rm reference_note receipt_data' FROM dual UNION ALL
               SELECT 'me/request', 'token codes due_month remark terms agree signature typed_name parent parent_name parent_relation parent_signature parent_agree' FROM dual UNION ALL
@@ -490,7 +497,7 @@ BEGIN
     SELECT TO_CHAR(MAX(loan_id)) INTO v_loan FROM loan;
     zt.g_quiet := TRUE;
     FOR r IN (SELECT COLUMN_VALUE AS job
-                FROM sys.odcivarchar2list('todo_summary', 'approve', 'reject', 'handover', 'paid', 'return', 'proof_list', 'proof_image', 'proof_verify', 'proof_reject',
+                FROM sys.odcivarchar2list('todo_summary', 'approve', 'reject', 'handover', 'uncollected', 'paid', 'return', 'proof_list', 'proof_image', 'proof_verify', 'proof_reject',
                                          'login_list', 'login_create', 'login_reset', 'login_email', 'login_unlock', 'sign_list', 'sign_view', 'sign_approve',
                                          'sign_find', 'store_codes', 'store_find', 'store_repairs', 'store_damage', 'store_fixed', 'store_check', 'store_check_start',
                                          'store_check_tick', 'store_check_finish', 'store_check_cancel', 'store_check_view', 'club_now', 'club_list', 'club_free',
@@ -567,7 +574,7 @@ BEGIN
       FROM user_ords_handlers h JOIN user_ords_templates t ON t.id = h.template_id
      WHERE DBMS_LOB.INSTR(h.source, 'closed by 24_close_old_routes.sql') = 0;
     zt.same('all that is open to the internet', v_list, 'POST auth/change-password, POST auth/login, POST auth/logout, POST me/data, POST me/parent-signature, '
-            || 'POST me/payment-proof, POST me/request, POST me/signature');
+            || 'POST me/payment-proof, POST me/request, POST me/signature, POST me/withdraw');
     SELECT MAX(origins_allowed) INTO v_list FROM user_ords_modules;
     zt.same('from the browser only for our own website', v_list, 'https://stso-inventory.vercel.app');
 EXCEPTION

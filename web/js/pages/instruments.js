@@ -4,7 +4,7 @@
 
 import { esc, ICON, sectionIcon, plural } from '../ui.js';
 import { fmtDate } from '../rules.js';
-import { pageHead, dataNotice, skeleton, loading } from '../pieces.js';
+import { pageHead, dataNotice, skeleton, loading, askedBy } from '../pieces.js';
 import { redraw } from '../redraw.js';
 import { store as data } from '../api.js';
 import { byFamily, seatKind, seatMap } from '../seating.js';
@@ -46,6 +46,7 @@ function card(i, said = false) { // said: the page has already told that the who
       <h3 class="inst-code"><a href="#/i/${encodeURIComponent(i.code)}">${esc(i.code)}</a></h3>
       <p class="inst-meta">${esc(i.brand)}, ${esc(String(i.condition).toLowerCase())}</p>
       ${i.remark ? `<p class="inst-meta">${esc(i.remark)}</p>` : ''}
+      ${free && i.asked ? `<p class="inst-meta">${askedBy(i.asked)}</p>` : ''}
       ${free || (said && i.state === 'Available') ? '' : stateLine(i)}
     </div>
     ${free ? `<a class="btn primary" href="#/borrow?code=${encodeURIComponent(i.code)}">Borrow<span class="sr-only"> ${esc(i.code)}</span></a>` : ''}

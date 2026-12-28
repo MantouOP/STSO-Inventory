@@ -11,6 +11,7 @@ export const KINDS = [
   ['received', 'Request received', 'When a student asks for an instrument'],
   ['approved', 'Approved', 'When you approve it, with the fee and what to do next'],
   ['declined', 'Not approved', 'When you turn it down, with your reason'],
+  ['lapsed', 'Not collected', 'When you press Not collected, because nobody came'],
   ['receipt', 'Receipt not accepted', 'When you turn down a payment receipt'],
   ['due', 'Goes back soon', 'A week before and a day before, counted to a school day'],
   ['late', 'Late', 'A day after the date, then every week, 4 times in all'],

@@ -14,7 +14,7 @@ Students get an email when something happens with their loan: the request has ar
 
 ## Look at them now
 
-`npm run demo`, then open <http://localhost:8081/tests/teachers/#emails>. It shows all nine, exactly as the database writes them.
+`npm run demo`, then open <http://localhost:8081/tests/teachers/#emails>. It shows all ten, exactly as the database writes them.
 
 ## Which emails there are
 
@@ -23,12 +23,15 @@ Students get an email when something happens with their loan: the request has ar
 | Request received | When a student sends a request |
 | Approved | When a teacher approves it: the fee, how to collect it, and whether a parent still has to sign |
 | Not approved | When a teacher turns it down, with the reason |
+| Not collected | When a teacher presses **Not collected**, because nobody came for anything on the request. If a part was collected, no email goes out: the loan goes on with that part |
 | Receipt not accepted | When a teacher turns down a DuitNow receipt, with the reason |
 | Goes back soon | A week before and a day before. If the last day is a Saturday or Sunday, it counts to the Friday before |
 | Late | One day after the last day, then every week, four times in all |
 | Returned | When everything of a request is back |
 | First password | When a student has chosen their own password, also after a teacher's reset |
 | New password | Every time a student changes it later, so that nobody else can do that unnoticed |
+
+The first two also say how to change your mind: withdraw a request that still waits, or tell a teacher that you don't need the instrument any more. When a request is withdrawn, its line in the outbox goes too, and no email about it goes out any more.
 
 One reminder covers everything a student has to bring back on that day. An instrument that came back in the meantime is left out. If nothing is left, the reminder doesn't go out.
 
@@ -89,6 +92,7 @@ Keep them short, in plain English, and about one thing. The subject starts with 
 ## How they are made
 
 - One column, 600 px wide, tables and inline styles only, so that Gmail and Outlook show the same. Nothing is loaded except the pictures from `/assets/mail/`: no font, no script, no counting of who opened it.
+- Colours are written as `background-color`, never as `background` in short. Some mail programs take the short form out, together with the style block, and white numbers would then stand on white (tested).
 - `web/vercel.json` lets other websites show the pictures of that folder, because a mail program in the browser is another website. This is true for that folder only (tested).
 - Each email has a plain-text version with the same words.
 - The sender's name and address are in `mail_setting`, not in the code.
@@ -108,7 +112,7 @@ Keep them short, in plain English, and about one thing. The subject starts with 
 
 A line of `items`: `mail_id`, `kind`, `name`, `class_name`, `loan_id`, `for_date` (`YYYY-MM-DD`, only for reminders), `made_on` (`YYYY-MM-DD HH24:MI`), `state`, `problem`. A value that is empty can be missing.
 
-- `kind`: `received`, `approved`, `declined`, `receipt`, `due`, `late`, `returned`, `welcome`, `password`, and `test`, which has no name.
+- `kind`: `received`, `approved`, `declined`, `lapsed` (not collected), `receipt`, `due`, `late`, `returned`, `welcome`, `password`, and `test`, which has no name.
 - `state`: `waiting`, `given` (the hosting has it), `sent` (the mail server took it), `failed`, `dropped` (not needed any more, for example because the emails were switched off).
 
 `mail_list` and `mail_look` only read. The others are written into the activity log. The student website learns from `me.emails` whether emails are on ([LOGIN_API.md](LOGIN_API.md)).

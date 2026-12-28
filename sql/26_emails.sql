@@ -78,14 +78,24 @@ CREATE TABLE mail_out (
     problem    VARCHAR2(400),
     CONSTRAINT pk_mail_out        PRIMARY KEY (mail_id),
     CONSTRAINT uq_mail_out_once   UNIQUE (once_key),
-    CONSTRAINT ck_mail_out_kind   CHECK (kind IN ('welcome', 'password', 'received', 'approved', 'declined', 'receipt',
-                                                  'due', 'late', 'returned', 'test')),
+    CONSTRAINT ck_mail_out_kind   CHECK (kind IN ('welcome', 'password', 'received', 'approved', 'declined', 'lapsed',
+                                                  'receipt', 'due', 'late', 'returned', 'test')),
     CONSTRAINT ck_mail_out_state  CHECK (state IN ('waiting', 'given', 'sent', 'failed', 'dropped')),
     CONSTRAINT ck_mail_out_member CHECK (member_id IS NOT NULL OR kind = 'test'),
     CONSTRAINT fk_mail_out_member FOREIGN KEY (member_id) REFERENCES member (member_id) ON DELETE CASCADE,
     CONSTRAINT fk_mail_out_loan   FOREIGN KEY (loan_id)   REFERENCES loan (loan_id)     ON DELETE CASCADE
 )~';
         EXECUTE IMMEDIATE 'CREATE INDEX ix_mail_out_state ON mail_out (state, next_try)';
+    END IF;
+
+    -- An outbox from before 'lapsed' was one of the kinds
+    SELECT COUNT(*) INTO v_n FROM user_constraints
+     WHERE constraint_name = 'CK_MAIL_OUT_KIND' AND search_condition_vc LIKE '%''lapsed''%';
+    IF v_n = 0 THEN
+        EXECUTE IMMEDIATE 'ALTER TABLE mail_out DROP CONSTRAINT ck_mail_out_kind';
+        EXECUTE IMMEDIATE q'~
+ALTER TABLE mail_out ADD CONSTRAINT ck_mail_out_kind
+    CHECK (kind IN ('welcome', 'password', 'received', 'approved', 'declined', 'lapsed', 'receipt', 'due', 'late', 'returned', 'test'))~';
     END IF;
 END;
 /
@@ -269,7 +279,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
 
     PROCEDURE notice (p_bold IN VARCHAR2, p IN VARCHAR2) IS
     BEGIN
-        h('<p style="margin:0 0 18px;padding:14px 18px;background:#ffefbf;border-radius:14px;font-size:17px;line-height:25px;color:#000000;"><b>'
+        h('<p style="margin:0 0 18px;padding:14px 18px;background-color:#ffefbf;border-radius:14px;font-size:17px;line-height:25px;color:#000000;"><b>'
           || esc(p_bold) || '</b> ' || esc(p) || '</p>');
         t(p_bold || ' ' || p);
         t;
@@ -296,7 +306,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
 
     PROCEDURE step (p_no IN PLS_INTEGER, p_bold IN VARCHAR2, p IN VARCHAR2) IS
     BEGIN
-        h('<tr><td width="32" valign="top" style="width:32px;padding:0 14px 16px 0;"><div class="seat" style="width:32px;height:32px;border-radius:16px;background:#000000;color:#ffffff;'
+        h('<tr><td width="32" valign="top" style="width:32px;padding:0 14px 16px 0;"><div class="seat" style="width:32px;height:32px;border-radius:16px;background-color:#000000;color:#ffffff;'
           || c_font || 'font-size:16px;line-height:32px;font-weight:800;text-align:center;">' || p_no || '</div></td>');
         h('<td class="ink" valign="top" style="padding:3px 0 16px;' || c_font || 'font-size:17px;line-height:25px;color:#000000;"><b>' || esc(p_bold)
           || '</b><br><span class="soft" style="color:#53534d;">' || esc(p) || '</span></td></tr>');
@@ -311,7 +321,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
 
     PROCEDURE button (p IN VARCHAR2, p_page IN VARCHAR2) IS
     BEGIN
-        h(c_table || ' style="margin:8px 0 22px;"><tr><td bgcolor="#ffc629" style="background:#ffc629;border-radius:14px;">');
+        h(c_table || ' style="margin:8px 0 22px;"><tr><td bgcolor="#ffc629" style="background-color:#ffc629;border-radius:14px;">');
         h('<a href="' || c_site || p_page || '" style="display:inline-block;padding:16px 28px;' || c_font
           || 'font-size:18px;line-height:24px;font-weight:800;color:#000000;text-decoration:none;border-radius:14px;">' || esc(p) || '</a></td></tr></table>');
         t(p || ': ' || c_site || p_page);
@@ -321,9 +331,9 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
     -- The case label of an instrument: its name and its number, as big as on the case.
     -- Behind a single one are the seats of the orchestra, seen from above.
     PROCEDURE case_label (p_kind IN VARCHAR2, p_code1 IN VARCHAR2, p_code2 IN VARCHAR2) IS
-        v_paper VARCHAR2(7)  := CASE p_kind WHEN 'late' THEN '#ad1218' WHEN 'declined' THEN '#ecece7' WHEN 'returned' THEN '#1a1202' ELSE '#ffc629' END;
+        v_paper VARCHAR2(7)  := CASE WHEN p_kind = 'late' THEN '#ad1218' WHEN p_kind IN ('declined', 'lapsed') THEN '#ecece7' WHEN p_kind = 'returned' THEN '#1a1202' ELSE '#ffc629' END;
         v_ink   VARCHAR2(7)  := CASE p_kind WHEN 'late' THEN '#ffffff' WHEN 'returned' THEN '#ffc629' ELSE '#000000' END;
-        v_seats VARCHAR2(20) := CASE WHEN p_kind IN ('late', 'declined') THEN 'seats' WHEN p_kind = 'returned' THEN 'dark' ELSE 'gold' END;
+        v_seats VARCHAR2(20) := CASE WHEN p_kind IN ('late', 'declined', 'lapsed') THEN 'seats' WHEN p_kind = 'returned' THEN 'dark' ELSE 'gold' END;
 
         PROCEDURE cell (p_code IN VARCHAR2, p_second IN BOOLEAN) IS
             v_no   VARCHAR2(20) := REGEXP_SUBSTR(p_code, '[0-9]+$');
@@ -354,7 +364,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
         h('<tr><td class="side" bgcolor="#ffc629" style="background-color:#ffc629;padding:44px 32px 42px;">');
         h(c_table || ' aria-hidden="true"><tr>');
         FOR i IN 1 .. 8 LOOP
-            h('<td style="padding-right:10px;"><div style="width:22px;height:22px;border-radius:11px;background:#000000;font-size:1px;line-height:1px;">&nbsp;</div></td>');
+            h('<td style="padding-right:10px;"><div style="width:22px;height:22px;border-radius:11px;background-color:#000000;font-size:1px;line-height:1px;">&nbsp;</div></td>');
         END LOOP;
         h('</tr></table></td></tr>');
     END password_dots;
@@ -381,20 +391,20 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
         h('.h1 { font-size:27px !important; line-height:32px !important; }');
         h('}');
         h('@media (prefers-color-scheme:dark) {');
-        h('.page { background:#000000 !important; }');
+        h('.page { background-color:#000000 !important; }');
         h('.ink { color:#ffffff !important; }');
         h('.soft { color:#bcbcb2 !important; }');
         h('.line { border-color:#34342f !important; }');
-        h('.seat { background:#ffc629 !important; color:#000000 !important; }');
+        h('.seat { background-color:#ffc629 !important; color:#000000 !important; }');
         h('}');
         h('</style>');
         h('</head>');
-        h('<body class="page" style="margin:0;padding:0;background:#ffffff;">');
+        h('<body class="page" style="margin:0;padding:0;background-color:#ffffff;">');
         h('<div style="display:none;max-height:0;overflow:hidden;opacity:0;">' || esc(p_peek) || '</div>');
-        h(c_table || ' class="page" width="100%" bgcolor="#ffffff" style="background:#ffffff;"><tr><td align="center">');
+        h(c_table || ' class="page" width="100%" bgcolor="#ffffff" style="background-color:#ffffff;"><tr><td align="center">');
         h('<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->');
         h(c_table || ' width="100%" style="max-width:600px;text-align:left;' || c_font || '">');
-        h('<tr><td class="side" bgcolor="#000000" style="background:#000000;padding:14px 32px;">');
+        h('<tr><td class="side" bgcolor="#000000" style="background-color:#000000;padding:14px 32px;">');
         h(c_table || '><tr>');
         h('<td width="44" style="width:44px;"><img src="' || c_site || 'assets/mail/crest.png" width="44" height="44" alt="" style="display:block;border:0;"></td>');
         h('<td style="padding-left:12px;' || c_font || 'font-size:16px;line-height:21px;color:#ffffff;"><b style="font-size:20px;font-weight:900;">STSO</b><br>Sam Tet Symphony Orchestra</td>');
@@ -502,7 +512,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             fact('Request', p.loan_id || ', sent on ' || long_date(p.asked_on));
             rows_end;
             button('Open My Request', '#/my-request');
-            small('Changed your mind? Tell an orchestra teacher, so that somebody else can have ' || v_it || '.');
+            small('Changed your mind? Withdraw the request under My Request, so that somebody else can have ' || v_it || '.');
 
         WHEN 'approved' THEN
             begin_with(v_what || v_is || 'approved until ' || long_date(p.due),
@@ -518,6 +528,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             step(CASE WHEN p.paid_on IS NULL THEN 3 ELSE 2 END, 'Bring ' || v_it || ' back by ' || long_date(p.due), 'We remind you a week before.');
             rows_end;
             button('Open My Request', '#/my-request');
+            small('You do not need ' || v_it || ' any more? Tell an orchestra teacher, so that somebody else can have ' || v_it || '.');
 
         WHEN 'declined' THEN
             begin_with('your request for ' || v_what || ' was not approved', 'You can ask for another instrument at any time.');
@@ -528,6 +539,17 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                 quote(p.reason);
             END IF;
             para('You can ask for another instrument at any time.');
+            button('See what is free', '#/instruments');
+
+        WHEN 'lapsed' THEN
+            begin_with(v_what || v_is || 'no longer reserved for you', 'Your request is closed, because ' || CASE WHEN v_two THEN 'they were' ELSE 'it was' END || ' not collected.');
+            headline(v_what || v_is || 'no longer reserved for you.');
+            para(v_hi || 'a teacher approved your request ' || p.loan_id || ', but ' || v_what || CASE WHEN v_two THEN ' were' ELSE ' was' END
+                 || ' not collected. Your request is closed now.' || CASE WHEN p.paid_on IS NULL THEN ' There is nothing to pay.' END);
+            IF p.paid_on IS NOT NULL THEN
+                notice('You have paid already.', 'Talk to an orchestra teacher about ' || CASE WHEN p.fee IS NULL THEN 'the fee' ELSE 'the ' || rm(p.fee) END || '.');
+            END IF;
+            para('Do you still want ' || v_it || '? Send a new request while ' || CASE WHEN v_two THEN 'they are' ELSE 'it is' END || ' free.');
             button('See what is free', '#/instruments');
 
         WHEN 'receipt' THEN
@@ -602,6 +624,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
             WHEN 'received' THEN v.needs_parent := TRUE;
             WHEN 'approved' THEN v.code1 := 'Cello-2'; v.code2 := 'Violin-7';
             WHEN 'declined' THEN v.reason := 'This violin is needed for the concert in March. Please choose another one.';
+            WHEN 'lapsed'   THEN NULL;
             WHEN 'receipt'  THEN v.reason := 'The picture is too dark to read the amount.';
             WHEN 'due'      THEN v.today := v.due - 7;
             WHEN 'late'     THEN v.today := v.due + 3;
@@ -639,8 +662,15 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
                                           WHEN p_old = 'Pending' AND p_new = 'Approved'  THEN 'approved'
                                           WHEN p_old = 'Pending' AND p_new = 'Rejected'  THEN 'declined'
                                           WHEN p_old = 'Approved' AND p_new = 'Closed'   THEN 'returned' END;
+        v_n    PLS_INTEGER;
     BEGIN
         IF v_kind IS NOT NULL AND is_on = 'Y' THEN
+            IF v_kind = 'returned' THEN
+                SELECT COUNT(borrow_date) INTO v_n FROM loan_item WHERE loan_id = p_loan_id;
+                IF v_n = 0 THEN   -- closed without anybody coming for it
+                    v_kind := 'lapsed';
+                END IF;
+            END IF;
             add_line(v_kind, p_member_id, p_loan_id, NULL, v_kind || ':' || p_loan_id);
         END IF;
     EXCEPTION
@@ -766,6 +796,7 @@ CREATE OR REPLACE PACKAGE BODY stso_mail AS
            AND CASE p_out.kind WHEN 'received' THEN v_loan.status = 'Pending'
                                WHEN 'approved' THEN v_loan.status = 'Approved' AND v_n > 0
                                WHEN 'declined' THEN v_loan.status = 'Rejected'
+                               WHEN 'lapsed'   THEN v_loan.status = 'Closed' AND o_mail.taken_on IS NULL
                                WHEN 'returned' THEN v_loan.status = 'Closed' AND o_mail.back_on IS NOT NULL END;
     END facts;
 

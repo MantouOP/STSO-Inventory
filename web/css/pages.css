@@ -156,6 +156,7 @@
 .pick-words { display: grid; padding: 12px 0; }
 .pick-code { font-weight: 800; font-size: 1.125rem; }
 .pick-meta, .pick-note { color: var(--muted); font-size: var(--fs-sm); }
+.pick-asked { font-size: var(--fs-sm); font-weight: 700; }
 .pick-check { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line-strong); color: transparent; }
 .pick-check svg { width: 18px; height: 18px; stroke-width: 3; }
 .pick:hover { border-color: var(--ink); }
@@ -293,7 +294,9 @@
 .req-state { font-stretch: var(--wide); font-weight: 850; font-size: clamp(1.625rem, 1.2rem + 2vw, 2.5rem); line-height: 1.05; letter-spacing: -0.035em; color: var(--t); margin-top: 6px; text-wrap: balance; }
 .req-text { max-width: 56ch; }
 .req-paid { display: flex; gap: 8px; align-items: center; padding: 16px 24px; color: var(--free); font-weight: 700; }
-.req-slip { padding: 16px 24px 20px; }
+.req-slip { display: flex; flex-wrap: wrap; gap: 10px; padding: 16px 24px 20px; }
+.req-ask:focus { outline-offset: -3px; }
+.req-ask-acts { display: flex; flex-wrap: wrap; gap: 10px; }
 .req-item + .req-slip { border-top: 1px solid var(--line); }
 
 .tracker { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, auto); column-gap: 8px; }
@@ -347,6 +350,7 @@
   .duitnow-grid { grid-template-columns: minmax(0, 1fr); }
   .duitnow-qr { max-width: 250px; margin-inline: auto; }
   .req-head, .req-item, .req-slip, .duitnow-sum, .duitnow-body { padding-inline: 18px; }
+  .req-card > .notice { margin-inline: 18px; }
   .sent-actions .btn { width: 100%; }
 }
 

@@ -167,8 +167,10 @@ table.data { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   .data thead { display: none; }
   .data tr { padding: 14px 0; border-bottom: 1px solid var(--line-strong); }
   .data tbody tr:hover { background: none; }
-  .data td, .data td:first-child { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); gap: 12px; padding: 5px 0; border: 0; }
+  .data td, .data td:first-child { display: grid; grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; border: 0; }
   .data td::before { content: attr(data-label); color: var(--muted); }
+  .data td > * { grid-column: 2; justify-self: start; } /* the second line of a cell too, not under the label */
+  .data td:empty { display: none; }
 }
 
 /* ---------------------------------------------------------------- loading */

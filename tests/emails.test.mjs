@@ -137,6 +137,33 @@ describe('the emails in a browser', () => {
     });
   }
 
+  it('still reads well where a mail program takes part of the design out', async (t) => {
+    if (!browser) { if (process.env.CI) throw new Error(why); t.skip(why); return; }
+    // Gmail's own connector left this of a real one: no style block, no classes, no "background:" in short.
+    const cleaned = (html) => html.replace(/<style>[\s\S]*?<\/style>/, '').replace(/ class="[^"]*"/g, '').replace(/([";])background:[^;"]*;?/g, '$1');
+    const page = await browser.newPage({ viewport: { width: 360, height: 700 } });
+    t.after(() => page.close());
+    for (const [kind, { html }] of Object.entries(MAILS)) {
+      await page.setContent(cleaned(html).replaceAll(LABEL_SITE, `http://127.0.0.1:${site.address().port}/`));
+      const seen = await page.evaluate(() => {
+        const rgb = (c) => c.match(/[\d.]+/g).map(Number);
+        const light = (c) => rgb(c).slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const paper = (e) => { for (let p = e; p; p = p.parentElement) { const c = getComputedStyle(p).backgroundColor; if (rgb(c)[3] !== 0) return c; } return 'rgb(255, 255, 255)'; };
+        const pale = [];
+        const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) {
+          const e = words.currentNode.parentElement;
+          if (!words.currentNode.data.trim() || !e.checkVisibility()) continue;
+          const [a, b] = [light(getComputedStyle(e).color), light(paper(e))].sort((x, y) => y - x);
+          if ((a + 0.05) / (b + 0.05) < 4.5) pale.push(words.currentNode.data);
+        }
+        return { pale, wide: document.documentElement.scrollWidth };
+      });
+      assert.deepEqual(seen.pale, [], `${kind}: words that nobody can see`);
+      assert.ok(seen.wide <= 360, `${kind} is ${seen.wide} wide`);
+    }
+  });
+
   it('another website cannot show anything but the pictures of the emails', async (t) => {
     if (!browser) { if (process.env.CI) throw new Error(why); t.skip(why); return; }
     const ctx = await browser.newContext();

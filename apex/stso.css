@@ -467,7 +467,7 @@ html { scroll-padding-top: 6.5rem; }
 .stso-dashboard .todo-h { font: 800 1.65rem/1.2 var(--stso-display); font-stretch: 118%; }
 .stso-dashboard .todo-who { margin: 0; }
 .stso-dashboard .todo-card .todo-main:has(.todo-fee) { grid-column: 1 / -1; }
-.stso-dashboard .todo :is(.todo-fee, .todo-meta, .todo-label, .todo-warn, .todo-remark) { font-size: .9rem; }
+.stso-dashboard .todo :is(.todo-fee, .todo-meta, .todo-label, .todo-warn, .todo-also, .todo-wait, .todo-remark) { font-size: .9rem; }
 .stso-dashboard .todo :is(.todo-select, .todo-input, .t-Button) {
   min-height: 46px;
   min-width: 0;
@@ -637,7 +637,13 @@ html { scroll-padding-top: 6.5rem; }
 .todo-items { margin: .5rem 0 0; padding: 0; list-style: none; color: var(--stso-text); font-size: .9rem; line-height: 1.5; }
 .todo-remark { display: block; color: var(--stso-muted); font-size: .9rem; }
 .todo-warn { margin: .625rem 0 0; padding: .5rem .75rem; border-radius: 8px; list-style: none; background: var(--ut-palette-warning-shade); color: var(--ut-palette-warning-text); font-size: .9rem; line-height: 1.45; }
+/* others who asked for the same instrument, and how long one waits to be collected */
+.todo-also { margin: .625rem 0 0; padding: .5rem .75rem; border-radius: 8px; list-style: none; background: var(--stso-raised); color: var(--stso-text); font-size: .9rem; line-height: 1.45; }
+.todo-also li + li { margin-top: .25rem; }
+.todo-wait { margin: .5rem 0 0; color: var(--ut-palette-warning-text); font-size: .9rem; line-height: 1.45; }
+.todo-ask { margin: 0; max-width: 44rem; color: var(--stso-text); font-size: 1rem; line-height: 1.5; }
 .todo-acts, .todo-panel-acts { display: flex; flex-wrap: wrap; gap: .5rem; }
+.todo-acts.is-last { grid-column: 1 / -1; justify-content: flex-end; }
 .todo-fee { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; margin-top: .5rem; color: var(--ut-palette-warning-text); font-size: .9rem; }
 .todo-fee.is-paid { color: var(--ut-palette-success-text); }
 .todo-rows { grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; }

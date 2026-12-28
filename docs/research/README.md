@@ -56,13 +56,13 @@ State of 25 December 2026. "Built" means in the repository and tested, not that 
 | 1 Calm screens, light and dark theme | 9 Privacy notices in three languages and the parent's signature are there, the school's approvals are not | 6 Moving off oracleapex.com, and 7 nightly copies: the team decided to wait |
 | 2 Home starts with the student's own instruments | 11 Student logins has a window of its own, not a page | 25 Messages from the website on a phone |
 | 3 Paying by DuitNow, with the QR as a picture and the error beside its field | 12 Malay words on the slips and in the record, not on the teachers' screens | 27 Signing in with a DELIMa Google account |
-| 4 Clearer words and tables | 14 Two teachers cannot approve the same instrument. "Not collected" and a later return date for students are missing | 28 A payment gateway |
+| 4 Clearer words and tables | 14 Two teachers cannot approve the same instrument, and one that nobody collected is freed with a button. A later return date for students is missing | 28 A payment gateway |
 | 5 Bigger text and buttons for teachers | 15 Repairs with a log of damage. The condition is not written down at every hand-over | |
 | 8 The student login, now measured on the database itself | 18 A reminder text to copy into WhatsApp. Emails go out by themselves (23), WhatsApp messages do not | |
 | 10 Borrow with a bar that stays in view | 20 Tests, code scanning, pinned actions and an error log are there, uptime monitoring and a test copy of the database are not | |
 | 13 The website as an app on the phone | 21 Receipts are kept again. No import of a class list | |
 | 16 Activity log | 22 Teachers' guide, `SECURITY.md`, a plan for leaks and practice versions of both apps. No guide for students | |
-| 17 Loan slips, club loan slips and the instrument record on paper | 26 Stock check with the scanner. No waiting list | |
+| 17 Loan slips, club loan slips and the instrument record on paper | 26 Stock check with the scanner. Everybody sees how many asked for an instrument, but there is no waiting list | |
 | 19 Browser rules, own fonts, 30 idle minutes, sign out on every device | | |
 | 23 Emails to students through APEX, with reminders before the date and after it. If the hosting really delivers them to MOE mailboxes is still to be tried | | |
 | 24 Labels with a QR code, for sheets and a label printer | | |

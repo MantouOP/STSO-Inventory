@@ -609,6 +609,238 @@ EXCEPTION
 END;
 /
 
+DECLARE
+    v_today  DATE := TRUNC(stso_auth.now_myt);
+    v_due    DATE := LAST_DAY(ADD_MONTHS(TRUNC(stso_auth.now_myt), 2));
+    v_haziq  VARCHAR2(64);
+    v_code   VARCHAR2(20);
+    v_second VARCHAR2(20);
+    v_class  VARCHAR2(20);
+    v_text   VARCHAR2(4000);
+    v_loan   NUMBER;
+    v_other  NUMBER;
+    v_n      PLS_INTEGER;
+    v_html   CLOB;
+    c_receipt CONSTANT VARCHAR2(400) := 'data:image/jpeg;base64,' || TRANSLATE(UTL_RAW.CAST_TO_VARCHAR2(UTL_ENCODE.BASE64_ENCODE(
+                                            HEXTORAW('FFD8FF' || RPAD('E0', 180, '01') || 'FFD9'))), 'A' || CHR(10) || CHR(13), 'A');
+
+    FUNCTION day (p_day IN DATE) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN TO_CHAR(p_day, 'FMDD Mon YYYY', 'NLS_DATE_LANGUAGE=ENGLISH');
+    END day;
+
+    FUNCTION token (p_email IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        zt.field('email', p_email);
+        zt.field('password', 'cello strings 9');
+        zt.post('auth/login', 200);
+        RETURN zt.val('$.token');
+    END token;
+
+    -- an instrument that nobody has, and that nobody asked for
+    FUNCTION free_one (p_but IN VARCHAR2 DEFAULT '-') RETURN VARCHAR2 IS
+        v VARCHAR2(20);
+    BEGIN
+        SELECT MIN(i.instrument_code) INTO v
+          FROM instrument i
+         WHERE i.condition_grade = 'Good' AND i.remark IS NULL AND i.instrument_code <> p_but
+           AND stso_todo.club_with(i.instrument_code) IS NULL
+           AND stso_todo.stays_at_school(i.instrument_code) = 'N'
+           AND NOT EXISTS (SELECT 1 FROM loan_item li JOIN loan l ON l.loan_id = li.loan_id
+                            WHERE li.instrument_code = i.instrument_code AND li.return_date IS NULL
+                              AND l.status IN ('Pending', 'Approved'));
+        RETURN v;
+    END free_one;
+
+    -- Priya asks on the website
+    PROCEDURE ask_for (p_codes IN VARCHAR2, p_status IN PLS_INTEGER DEFAULT 201) IS
+    BEGIN
+        zt.field('token', zt.tok);
+        zt.field('codes', p_codes);
+        zt.field('due_month', TO_CHAR(v_due, 'YYYY-MM'));
+        zt.field('terms', stso_sign.c_terms);
+        zt.field('agree', '1');
+        zt.field('signature', zt.ink);
+        zt.field('parent', 'later');
+        zt.post('me/request', p_status);
+        IF p_status = 201 THEN
+            v_loan := zt.val('$.loan_id');
+        END IF;
+    END ask_for;
+
+    -- Somebody asked on paper, and the teacher typed it in
+    PROCEDURE typed_in (p_member IN NUMBER, p_code IN VARCHAR2, p_second IN VARCHAR2 DEFAULT NULL) IS
+    BEGIN
+        INSERT INTO loan (member_id, due_date) VALUES (p_member, v_due) RETURNING loan_id INTO v_other;
+        INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_other, p_code);
+        IF p_second IS NOT NULL THEN
+            INSERT INTO loan_item (loan_id, instrument_code) VALUES (v_other, p_second);
+        END IF;
+        COMMIT;
+    END typed_in;
+
+    PROCEDURE withdraw (p_token IN VARCHAR2, p_loan IN VARCHAR2, p_status IN PLS_INTEGER, p_message IN VARCHAR2) IS
+    BEGIN
+        zt.field('token', p_token);
+        zt.field('loan_id', p_loan);
+        zt.post('me/withdraw', p_status);
+        zt.same('  with this message', zt.val('$.message'), p_message);
+    END withdraw;
+
+    FUNCTION asked (p_code IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN zt.val('$.instruments[*]?(@.code == "' || p_code || '").asked');
+    END asked;
+
+    FUNCTION on_slip (p_code IN VARCHAR2) RETURN VARCHAR2 IS
+    BEGIN
+        RETURN zt.val('$.items[*]?(@.instrument_code == "' || p_code || '").not_collected');
+    END on_slip;
+
+    FUNCTION of_loan (p_loan IN NUMBER) RETURN VARCHAR2 IS   -- "Approved: Violin-1 out, Violin-3 waiting"
+        v VARCHAR2(400);
+    BEGIN
+        SELECT l.status || ': ' || LISTAGG(li.instrument_code || CASE WHEN li.return_date IS NOT NULL THEN ' back' WHEN li.borrow_date IS NOT NULL THEN ' out' ELSE ' waiting' END, ', ')
+                                   WITHIN GROUP (ORDER BY li.instrument_code)
+          INTO v
+          FROM loan l JOIN loan_item li ON li.loan_id = l.loan_id
+         WHERE l.loan_id = p_loan
+         GROUP BY l.status;
+        RETURN v;
+    END of_loan;
+BEGIN
+    zt.part('Two students want the same instrument, and one changes her mind');
+    v_haziq := token('zt.haziq@moe-dl.edu.my');
+    zt.tok  := token('zt.priya@moe-dl.edu.my');
+    v_code  := free_one;
+    ask_for(v_code);
+    typed_in(9, v_code);
+    SELECT class_name INTO v_class FROM member WHERE member_id = 9;
+    zt.field('token', zt.tok);
+    zt.post('me/data', 200);
+    zt.show('me/data');
+    zt.same('she sees that one other student asked for it, and not who', asked(v_code) || ' ' || INSTR(zt.j, 'Yap Jun Hao'), '1 0');
+    zt.field('token', v_haziq);
+    zt.post('me/data', 200);
+    zt.same('for everybody else it is two', asked(v_code), '2');
+    zt.yes('and nothing where nobody waits', asked(free_one) IS NULL);
+    v_html := stso_todo.render;
+    zt.yes('the teacher sees on each request who else wants it, and who asked first',
+           INSTR(v_html, '<ul class="todo-also"><li>Yap Jun Hao, ' || v_class || ', asked for ' || v_code || ' later: request ' || v_other || ', sent ' || day(v_today) || '.</li></ul>') > 0
+           AND INSTR(v_html, '<ul class="todo-also"><li>Priya a&#x2F;p Raj Kumar, 4 Amanah, asked for ' || v_code || ' earlier: request ' || v_loan || ', sent ' || day(v_today) || '.</li></ul>') > 0);
+
+    ask_for(free_one, 400);
+    zt.same('one request at a time', zt.val('$.message'),
+            'Your request ' || v_loan || ' is still waiting for a teacher. To ask for something else, withdraw it under My Request first.');
+    withdraw(NULL, v_loan, 401, 'Please sign in again.');
+    withdraw(v_haziq, v_loan, 404, 'You have no request with that number.');
+    withdraw(zt.tok, 'abc', 404, 'You have no request with that number.');
+    withdraw(zt.tok, v_loan, 200, NULL);
+    zt.show('me/withdraw');
+    SELECT (SELECT COUNT(*) FROM loan WHERE loan_id = v_loan) + (SELECT COUNT(*) FROM loan_item WHERE loan_id = v_loan)
+         + (SELECT COUNT(*) FROM loan_agreement WHERE loan_id = v_loan) + (SELECT COUNT(*) FROM loan_agreement_item WHERE loan_id = v_loan) INTO v_n FROM dual;
+    zt.same('nothing of it is left, also not the signature', v_n, 0);
+    withdraw(zt.tok, v_loan, 404, 'You have no request with that number.');
+    v_text := 'Request ' || v_loan || ' is not there any more. The student may have withdrawn it. The list has been refreshed.';
+    zt.ajax('sign_approve', v_loan, NULL, zt.ink2);
+    zt.same('a teacher who still has it on the screen', zt.val('$.message'), v_text);
+    zt.ajax('reject', v_loan, NULL, 'x');
+    zt.same('hears why', zt.val('$.message'), v_text);
+    zt.yes('and the other request stands alone', INSTR(stso_todo.render, ', asked for ' || v_code) = 0);
+    zt.ajax('reject', v_other, NULL, 'x');
+
+    zt.part('Approved, and nobody comes');
+    -- Trumpet-2, which another teacher approved for her above, 16 days ago by now
+    SELECT MAX(loan_id) INTO v_loan FROM loan WHERE member_id = 8 AND status = 'Approved';
+    UPDATE loan SET request_date = v_today - 17, decision_date = v_today - 16 WHERE loan_id = v_loan;
+    COMMIT;
+    v_html := stso_todo.render;
+    zt.yes('the list says how long, and asks before it does anything',
+           INSTR(v_html, '<p class="todo-wait">Waiting to be collected for 16 days.</p>') > 0
+           AND INSTR(v_html, 'Did nobody come for <b>Trumpet-2</b>, or is it not needed any more? It becomes free for others, and request ' || v_loan || ' ends as not collected.</p>') > 0);
+    zt.same('how long only where it is long', REGEXP_COUNT(v_html, 'todo-wait'), 1);
+    zt.ajax('uncollected', v_loan);
+    zt.show('uncollected');
+    zt.same('not collected', zt.val('$.message') || ' ' || of_loan(v_loan), 'Trumpet-2 is no longer reserved. Request ' || v_loan || ' is closed. Closed: Trumpet-2 waiting');
+    zt.ajax('uncollected', v_loan);
+    zt.same('once', zt.val('$.ok') || ' ' || zt.val('$.message'), 'false Nothing on request ' || v_loan || ' is waiting to be collected. The list has been refreshed.');
+    zt.ajax('handover', v_loan, 'Trumpet-2');
+    zt.same('it cannot be handed over after that', zt.val('$.message'), 'Trumpet-2 on request ' || v_loan || ' is not waiting to be handed over. The list has been refreshed.');
+    zt.ajax('uncollected', '999999');
+    zt.same('a request that is not there', zt.val('$.message'), 'That request is not there any more. The list has been refreshed.');
+    zt.field('token', zt.tok);
+    zt.post('me/data', 200);
+    zt.show('me/data');
+    v_text := '$.requests[*]?(@.loan_id == ' || v_loan || ').';
+    zt.same('the student sees it, with nothing to pay', zt.val(v_text || 'item_state') || ', ' || zt.val(v_text || 'fee_due_rm') || ', ' || zt.val(v_text || 'remark'),
+            'Closed, , Not collected by ' || day(v_today));
+    zt.same('and everybody can ask for it', zt.val('$.instruments[*]?(@.code == "Trumpet-2").state'), 'Available');
+    zt.ajax('sign_view', v_loan);
+    zt.show('sign_view');
+    zt.same('the slip says it', zt.val('$.status') || ' ' || on_slip('Trumpet-2'), 'Closed 1');
+    zt.ajax('sign_find', NULL, NULL, 'stso' || v_loan);
+    zt.show('sign_find');
+    zt.same('and the list of slips', zt.val('$.items[0].loan_id') || ' ' || zt.val('$.items[0].not_collected'), v_loan || ' 1');
+
+    zt.part('A part of a loan that nobody comes for');
+    v_code   := free_one;
+    v_second := free_one(v_code);
+    ask_for(v_code || ',' || v_second);
+    zt.ajax('sign_approve', v_loan, NULL, zt.ink2);
+    withdraw(zt.tok, v_loan, 400, 'A teacher has already approved request ' || v_loan || '. If you do not need it any more, tell an orchestra teacher.');
+    zt.field('token', zt.tok);
+    zt.field('loan_id', v_loan);
+    zt.field('amount_rm', '10');
+    zt.field('receipt_data', c_receipt);
+    zt.post('me/payment-proof', 200);
+    zt.ajax('uncollected', v_loan);
+    zt.same('a receipt that waits comes first', zt.val('$.message') || ' ' || of_loan(v_loan),
+            'Review the submitted DuitNow receipt first. Approved: ' || v_code || ' waiting, ' || v_second || ' waiting');
+    FOR p IN (SELECT proof_id, revision FROM payment_proof WHERE loan_id = v_loan) LOOP
+        zt.ajax('proof_verify', v_loan, p.proof_id, p.revision);
+    END LOOP;
+    zt.ajax('handover', v_loan, v_code);
+    v_html := stso_todo.render;
+    zt.yes('the question about the other one', INSTR(v_html, 'Did nobody come for <b>' || v_second || '</b>, or is it not needed any more? It becomes free for others and comes off request '
+           || v_loan || '. The fee is already paid. That stays in the records.</p>') > 0);
+    zt.ajax('uncollected', v_loan);
+    zt.same('comes off the loan', zt.val('$.message') || ' ' || of_loan(v_loan),
+            v_second || ' is no longer reserved. The rest of request ' || v_loan || ' stays on loan. Approved: ' || v_code || ' out');
+    SELECT remark INTO v_text FROM loan_item WHERE loan_id = v_loan;
+    zt.same('and the record says so', v_text, v_second || ' not collected by ' || day(v_today));
+    zt.ajax('sign_view', v_loan);
+    zt.show('sign_view');
+    zt.same('the signed slip has both, and says which one was not collected',
+            zt.val('$.items.size()') || ' ' || on_slip(v_second) || ' ' || on_slip(v_code) || ' ' || zt.val('$.changed') || ' ' || zt.val('$.signature'), '2 1  false ' || zt.ink);
+    zt.ajax('return', v_loan, v_code, NULL, NULL, 'Good');
+    zt.yes('the loan ends when the rest is back', zt.val('$.message') LIKE '%so the loan is closed.');
+
+    typed_in(12, v_code, v_second);
+    zt.ajax('approve', v_other);
+    zt.ajax('handover', v_other, v_code);
+    zt.ajax('return', v_other, v_code, NULL, NULL, 'Good');
+    zt.same('one is back, the other was never collected', of_loan(v_other), 'Approved: ' || v_code || ' back, ' || v_second || ' waiting');
+    zt.ajax('uncollected', v_other);
+    zt.same('then this ends the loan', zt.val('$.message') || ' ' || of_loan(v_other), v_second || ' is no longer reserved. Request ' || v_other || ' is closed. Closed: ' || v_code || ' back');
+
+    typed_in(12, v_code, v_second);
+    zt.ajax('approve', v_other);
+    zt.ajax('store_damage', NULL, v_second, 'It fell over');
+    zt.same('it breaks before anybody comes', zt.val('$.ok'), 'true');
+    zt.ajax('handover', v_other, v_second);
+    zt.same('so nobody can have it', zt.val('$.message') || ' ' || of_loan(v_other), v_second || ' is damaged, so it stays here. Have it repaired first, or press Not collected. Approved: '
+            || v_code || ' waiting, ' || v_second || ' waiting');
+    zt.yes('and the list says why', INSTR(stso_todo.render, ', damaged</span><button type="button" class="t-Button t-Button--hot" data-todo="handover" data-loan="' || v_other || '" data-code="' || v_second || '"') > 0);
+    zt.ajax('uncollected', v_other);
+    zt.same('and the loan can still be ended', zt.val('$.message') || ' ' || of_loan(v_other), v_code || ' and ' || v_second || ' are no longer reserved. Request ' || v_other
+            || ' is closed. Closed: ' || v_code || ' waiting, ' || v_second || ' waiting');
+    zt.ajax('store_fixed', NULL, v_second, 'Glued', NULL, 'Good');
+    zt.same('repaired', zt.val('$.ok'), 'true');
+EXCEPTION
+    WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
+END;
+/
+
 BEGIN
     zt.part('Logins, the committee and the old forms');
     zt.ajax('login_list');

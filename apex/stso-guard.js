@@ -553,6 +553,7 @@ export function openSignIn(t, onClosed) {
 /* ---------- Activity ---------- */
 const plural = codes => (codes.includes(',') ? 'the instruments ' : '') + codes;
 /** One line of the log in words. The name of the teacher stands before it. */
+const listed = codes => (codes || 'an instrument').split(',').join(' and ');
 const SENTENCES = {
   in_code: l => 'signed in with a code' + (l.detail ? ' on ' + l.detail : ''),
   in_device: l => 'signed in on a remembered computer' + (l.detail ? ', ' + l.detail : ''),
@@ -570,6 +571,8 @@ const SENTENCES = {
   sign_approve: l => 'approved and signed request ' + l.loan_id + ofStudent(l),
   reject: l => 'turned down request ' + l.loan_id + ofStudent(l),
   handover: l => 'handed over ' + l.codes + (l.person ? ' to ' + l.person : ''),
+  uncollected: l => 'freed ' + listed(l.codes) + ', not collected, from request ' + l.loan_id + ofStudent(l),
+  withdraw: l => (l.person || 'A student') + ' withdrew request ' + l.loan_id + ' for ' + listed(l.codes),
   paid: l => 'marked the fee of request ' + l.loan_id + ' as paid' + ofStudent(l),
   return: l => 'took back ' + l.codes + (l.person ? ' from ' + l.person : ''),
   proof_verify: l => 'checked the receipt for request ' + l.loan_id + ofStudent(l),
@@ -649,7 +652,7 @@ export function openActivity(t, onClosed) {
   function row(line) {
     const p = el('p', 'stso-log-row is-' + (['locked', 'blocked', 'device_old', 'student_locked', 'turn_off'].includes(line.what) ? 'look' : line.kind));
     const words = el('span', '');
-    if (line.what === 'student_locked') words.append(sentence(line)); // nobody of the teachers did this
+    if (['student_locked', 'withdraw'].includes(line.what)) words.append(sentence(line)); // nobody of the teachers did this
     else words.append(el('b', '', line.who || 'Somebody'), ' ' + sentence(line));
     p.append(el('time', '', line.at.slice(11)), words);
     return p;

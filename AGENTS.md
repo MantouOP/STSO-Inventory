@@ -61,6 +61,9 @@ Use gold accents for the student site and royal blue for the teachers’ app in 
    - Teacher actions (`login_*` jobs) run only through `stso_todo.ajax` on authenticated App 166554 page 1. `13` creates its tables only if missing and leaves ORDS untouched unless `stso_auth` compiled (error `-20309`). Tests live in `14_login_tests.sql`, not `07`.
 9. **Loan Item States (`v_loan_register` & `web/js/model.js`):**
    - An `Approved` loan item with `borrow_date IS NULL` and `return_date IS NULL` has `item_state = 'Approved'` (UI badge: `"To collect"`), **not** `'Out'` or `'Overdue'`. Only handed-over items (`borrow_date IS NOT NULL`, `return_date IS NULL`) appear in the `"Loan record"` slip or count as `'Overdue'`.
+   - `item_state = 'Closed'` means approved, and nobody came for it (`Closed` with `borrow_date IS NULL`). Both apps say **Not collected**, and nothing has to be paid. A teacher does that with `stso_todo.not_collected`. A loan has one status for all its instruments, so when a part was collected, only the rest is taken off it.
+   - One request at a time waits for a teacher. A student can withdraw it (`me/withdraw`) until it is answered, 5 a day. Whatever works on a loan locks its row first, so that a teacher and a student never both win.
+   - Members see how many others asked for an instrument (`asked`), never who. Teachers and the committee see the names.
 10. **Case labels (`web/js/labels.js`, `roll.js`, `crest.js`):**
    - Every label carries the black plate with the crest and STSO, so cases are not mixed up with other orchestras' at competitions. Do not remove it or make it smaller.
    - Pictures for the small label printer are pure black and white at 203 dpi, at most 48 mm (384 dots) wide, with nothing within 1 mm of the edge.

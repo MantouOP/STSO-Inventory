@@ -42,6 +42,8 @@ These are requests that members sent through the borrowing form on the website. 
 
 A yellow note warns you when an instrument is already lent or damaged, when it stays at school, when the member would hold more than 2 instruments, or when the return month has already passed.
 
+**Two students want the same instrument?** Then each request says who else asked for it, and who asked first. You decide. After you approve one, reject the other with the reason, for example "Violin-7 went to somebody who asked earlier". Students see how many others asked, but not who.
+
 Under the instruments you see who has **signed** the loan agreement and when: the student, and a parent or guardian if the student is under 18. Press **See or print the slip** for the whole slip on STSO's letterhead: the instruments with their prices, the return date, the fee and the signatures, with the agreement in Malay and English on the back. If the request changed after it was signed, the slip says so. Requests from before this was added have no signature.
 
 - **Approve**: a window opens where you sign for STSO. Draw your signature with your finger or the mouse, or press **Type my name instead**. Then press **Sign and approve**. The instruments move to *Instruments to hand over*. For the next request, **Use my last signature** saves you drawing it again. It is forgotten when you close the page.
@@ -51,12 +53,17 @@ Your signature fills the teacher's box on the slip, and STSO keeps it permanentl
 
 If a rule does not allow the approval (for example, the instrument is already lent), the app explains why and the request stays unchanged.
 
+A student can withdraw a request until you answer it. Then it is gone from your list, and the app says so if you still have it on the screen.
+
 ### 2. Hand Over
 
 These are approved requests whose instruments have not been collected yet.
 
 - If the student pays now, check the amount and press **Mark paid**.
 - **Handed over**: press this when the member takes the instrument. Look at the signatures on the card first. If one is missing, press **Print the slip to sign** and have it signed on paper before the instrument leaves. Keep the paper.
+- **Not collected…**: for an instrument that nobody came for, or that the student doesn't need any more. Until you press it, nobody else can have it. After 14 days the card says how long it has been waiting. The app asks once, then the instrument is free again and the request ends as *Not collected*. The student has nothing to pay. A fee that was paid already stays in the records. If one of two instruments was collected, only the other one comes off the request.
+
+An instrument that broke after the approval cannot be handed over. The app says so: have it repaired first, or press **Not collected**.
 
 ### 3. Return Instrument
 
@@ -73,7 +80,7 @@ If the student paid with DuitNow, press **View receipt**, compare it with the ba
 
 ## Loan slips
 
-Press **Loan slips** next to **Scan a label** to find the slip of any loan again, also one that ended long ago. Type a name, a class, an instrument or the number on the slip, in any order: `lim 5 bestari` or `violin-7`. Press a line to see the slip with its signatures and its payment receipt, and to print it.
+Press **Loan slips** next to **Scan a label** to find the slip of any loan again, also one that ended long ago. Type a name, a class, an instrument or the number on the slip, in any order: `lim 5 bestari` or `violin-7`. Press a line to see the slip with its signatures and its payment receipt, and to print it. A loan that nobody came for says *Not collected*. A request that the student withdrew has no slip any more.
 
 ## Scan a label
 
@@ -155,7 +162,7 @@ You never see a student's own password, and you never need it.
 
 Students can get an email when something happens with their loan, so that nobody has to keep looking at the website:
 
-- when their request has arrived, when you approve it or turn it down, and when you could not accept a receipt
+- when their request has arrived, when you approve it or turn it down, when nobody collected the instrument, and when you could not accept a receipt
 - a week before and a day before an instrument has to go back, and once a week when it is late, four times at most
 - when everything is back, and when their password was changed
 
@@ -174,11 +181,11 @@ An email that did not arrive changes nothing about the loan. Everything also sta
 
 ## Who did what
 
-Open **All Records**, then **Activity**. It lists what every teacher did and when: approvals, payments, returns, changed records and sign-ins. Nobody can change this list. It is kept for two years.
+Open **All Records**, then **Activity**. It lists what every teacher did and when: approvals, payments, returns, changed records and sign-ins. A request that a student withdrew is there too. Nobody can change this list. It is kept for two years.
 
 ## Good to know
 
-- **Approve** asks you to sign, and **Mark paid** and **Handed over** ask you to confirm, before anything is saved.
+- **Approve** asks you to sign, and **Mark paid**, **Handed over** and **Not collected** ask you to confirm, before anything is saved.
 - After every button, the list updates itself and a green message at the top confirms what was saved.
 - A decision cannot be undone in the app. If you press the wrong button, tell the committee so they can correct the record.
 - Two teachers may open the list at the same time. If someone else has already dealt with a job, the app tells you and refreshes the list.

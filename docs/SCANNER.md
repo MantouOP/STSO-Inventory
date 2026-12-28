@@ -58,7 +58,7 @@ With `18_club_loans.sql` installed ([CLUB_LOANS.md](CLUB_LOANS.md)), `school_onl
 |---|---|---|
 | `free` | In the store | Lend to a club; report damage |
 | `waiting` | Somebody asked for it | Open the request; report damage |
-| `collect` | Approved, not collected | Hand over (with the fee and the signature) |
+| `collect` | Approved, waiting to be collected | Hand over (with the fee and the signature) |
 | `out`, `late` | With a student | Take back, with its condition and a note |
 | `club` | With another club | Take back (`club_back`), with its condition and a note; its slip |
 | `damaged` | Cannot be lent | Mark repaired |

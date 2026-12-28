@@ -12,6 +12,7 @@ import { day, daysBetween } from './rules.js';
 function reqKind(r) {
   if (r.status === 'Pending') return 'Waiting';
   if (r.status === 'Rejected') return 'Rejected';
+  if (r.items.every((l) => l.state === 'Closed')) return 'Not collected';
   if (r.status === 'Closed' || r.items.every((l) => l.state === 'Returned')) return 'Returned';
   if (r.items.some((l) => l.state === 'Overdue')) return 'Overdue';
   if (r.items.some((l) => l.state === 'Out')) return 'Out';
@@ -35,6 +36,7 @@ export function build(d) {
       price: i.price_rm ?? null, remark: i.remark || '', state: i.state, holder: i.holder || club, holderClass: club ? 'Other clubs' : i.holder_class || null,
       loanId: i.loan_id || null, borrow: day(i.borrow_date), due: day(i.due_date),
       club, stays: stays.has(i.section), free: i.state === 'Available' && !stays.has(i.section),
+      asked: i.asked || 0, // how many other students wait for an answer about it
     };
   });
   instruments.forEach((i) => {
@@ -117,6 +119,6 @@ export function groupRequests(items) {
     if (!by.has(it.loan_id)) { by.set(it.loan_id, []); groups.push(by.get(it.loan_id)); }
     by.get(it.loan_id).push(it);
   });
-  const isOpen = (g) => g.some((it) => !['Returned', 'Rejected'].includes(it.item_state));
+  const isOpen = (g) => g.some((it) => !['Returned', 'Rejected', 'Closed'].includes(it.item_state));
   return { open: groups.filter(isOpen), past: groups.filter((g) => !isOpen(g)) };
 }

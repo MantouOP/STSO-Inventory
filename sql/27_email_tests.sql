@@ -103,7 +103,7 @@ BEGIN
 
     -- The words, with the made-up student of the preview
     FOR r IN (SELECT COLUMN_VALUE AS kind
-                FROM sys.odcivarchar2list('welcome', 'password', 'received', 'approved', 'declined', 'receipt', 'due', 'late', 'returned')) LOOP
+                FROM sys.odcivarchar2list('welcome', 'password', 'received', 'approved', 'declined', 'lapsed', 'receipt', 'due', 'late', 'returned')) LOOP
         stso_mail.sample(r.kind, v_subject, v_text, v_html);
         yes('E01 ' || r.kind || ': ' || v_subject,
             v_subject LIKE 'STSO: %' AND LENGTH(v_subject) < 78
@@ -208,6 +208,24 @@ BEGIN
     yes('E30 the student gets a proof', v_subject = 'STSO: ' || v_code || ' is back, thank you' AND has(v_text, 'Fee: RM') AND has(v_text, ', paid on '));
     stso_mail.queue_reminders(v_last - 7);
     same('E31 and no reminder any more', waiting, 'returned');
+
+    -- Approved, and nobody comes for it
+    DELETE FROM mail_out WHERE member_id = v_member;
+    ask_for(v_code);
+    stso_todo.approve(v_loan, v_teacher);
+    stso_todo.not_collected(v_loan, v_to);   -- which instruments are free again
+    same('E31a not collected', v_to || ': ' || waiting, v_code || ': approved lapsed received');
+    look('approved');
+    yes('E31b nobody is asked to collect it any more', v_to IS NULL);
+    look('lapsed');
+    yes('E31c the student hears it, and pays nothing', v_subject = 'STSO: ' || v_code || ' is no longer reserved for you'
+        AND has(v_text, 'There is nothing to pay.') AND NOT has(v_text, 'RM'));
+    ask_for(v_code);
+    stso_todo.approve(v_loan, v_teacher);
+    stso_todo.mark_paid(v_loan);
+    stso_todo.not_collected(v_loan, v_to);
+    look('lapsed');
+    yes('E31d or talks to a teacher about the fee', has(v_text, 'You have paid already. Talk to an orchestra teacher about the RM') AND NOT has(v_text, 'nothing to pay'));
 
     -- Not approved, with a reason that tries to be HTML and a second header
     ask_for(v_code);

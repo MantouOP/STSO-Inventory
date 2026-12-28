@@ -104,6 +104,7 @@ export const EXTRA = [
 
 // [loan_id, member, instrument, status, requested, decided, decided_by, borrowed, due, returned, remark, fee paid]
 export const LOANS = [
+  [18, "Lee Kai Wen", "Trumpet-2", "Pending", "2026-12-11", null, null, null, "2027-04-30", null, null, false],
   [16, "Hafiz bin Osman", "Trumpet-2", "Pending", "2026-12-09", null, null, null, "2027-06-30", null, null, false],
   [14, "Siti Aisyah binti Kamal", "Flute-2", "Rejected", "2026-12-07", "2026-12-09", "Wong Kah Hoe", null, "2027-02-28", null, "Rejected: Flute-2 is booked for the school concert", false],
   [13, "Low Pei Shan", "Viola-1", "Pending", "2026-12-04", null, null, null, "2027-06-30", null, null, false],
@@ -121,6 +122,7 @@ export const LOANS = [
   [2, "Tan Zi Xuan", "Violin-1", "Closed", "2026-02-02", "2026-02-03", "Wong Kah Hoe", "2026-02-04", "2026-03-31", "2026-03-30", null, true],
   [3, "Yap Jun Hao", "Cello-4", "Closed", "2026-01-10", "2026-01-12", "Tan Mei Ling", "2026-01-13", "2026-12-31", "2026-10-30", "Returned early before SPM", true],
   [1, "Lim Jia Hui", "Violin-6", "Closed", "2026-01-05", "2026-01-07", "Tan Mei Ling", "2026-01-08", "2026-06-30", "2026-06-26", null, true],
+  [17, "Muhammad Haziq bin Rahman", "Clarinet-2", "Closed", "2026-05-04", "2026-05-05", "Wong Kah Hoe", null, "2026-07-31", null, "Not collected by 2026-05-19", false],
   [15, "Muhammad Haziq bin Rahman", "Clarinet-1", "Closed", "2026-02-10", "2026-02-11", "Tan Mei Ling", "2026-02-12", "2026-04-30", "2026-04-28", null, true],
   // Loans that fill the year: [instrument, who (index in EXTRA), asked, due, returned]
   ...[

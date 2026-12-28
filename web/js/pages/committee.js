@@ -16,8 +16,8 @@ import { askToPrint, NO_PRINTER } from '../slip.js';
 const TABS = [['overview', 'Overview'], ['requests', 'Requests'], ['onloan', 'On loan'], ['register', 'Loan register'], ['instruments', 'Instruments'], ['labels', 'Case labels']];
 const C = { tab: 'overview', q: '', filter: 'all', from: '' };
 
-const STATE_LABEL = { Pending: 'Waiting', Approved: 'To collect', Out: 'Out', Overdue: 'Overdue', Returned: 'Returned', Rejected: 'Rejected', Closed: 'Closed' };
-const TONE = { Pending: 'wait', Waiting: 'wait', Approved: 'go', 'To collect': 'go', Out: 'have', 'On loan': 'have', Overdue: 'late', Returned: 'done', Rejected: 'no', Closed: 'done', Available: 'free', 'At school': 'done', Damaged: 'fix', 'Written off': 'no' };
+const STATE_LABEL = { Pending: 'Waiting', Approved: 'To collect', Out: 'Out', Overdue: 'Overdue', Returned: 'Returned', Rejected: 'Rejected', Closed: 'Not collected' };
+const TONE = { Pending: 'wait', Waiting: 'wait', Approved: 'go', 'To collect': 'go', Out: 'have', 'On loan': 'have', Overdue: 'late', Returned: 'done', Rejected: 'no', Closed: 'no', 'Not collected': 'no', Available: 'free', 'At school': 'done', Damaged: 'fix', 'Written off': 'no' };
 const pill = (label) => `<span class="pill tone-${TONE[label] || 'done'}">${esc(STATE_LABEL[label] || label)}</span>`;
 const d = (iso) => (iso ? `<span class="nowrap">${fmtDate(iso)}</span>` : '<span class="quiet">–</span>');
 /** Available means free to borrow. What is in the store but not lent to students is At school. */
@@ -49,7 +49,7 @@ function overview(m) {
     <div class="right-now" role="group" aria-label="Right now">
       ${jump('onloan', '', m.c.overdue, m.c.overdue === 1 ? 'is overdue' : 'are overdue', m.c.overdue ? 'late' : '')}
       ${jump('requests', 'Waiting', m.waiting.length, 'waiting for a teacher', m.waiting.length ? 'wait' : '')}
-      ${jump('onloan', '', m.toCollect.length, 'approved, not collected', '')}
+      ${jump('onloan', '', m.toCollect.length, 'waiting to be collected', '')}
       ${jump('onloan', '', m.out.length, 'out with members', '')}
       ${m.withClubs.length ? jump('onloan', '', m.withClubs.length, 'with other clubs', '') : ''}
       ${jump('instruments', 'Available', m.c.free, `free of ${m.c.active}`, '')}
@@ -106,11 +106,18 @@ function requestsRows(m) {
   return m.reqs.filter((r) => (C.filter === 'all' || r.kind === C.filter || (C.filter === 'Approved' && ['Approved', 'Out', 'Overdue'].includes(r.kind)))
     && match(C.q, r.member, r.cls, r.id, ...r.items.map((l) => l.code)));
 }
+/** Who else waits for the same instrument. */
+function alsoAsked(m, r) {
+  if (r.kind !== 'Waiting') return '';
+  const codes = r.items.map((l) => l.code).filter((code) => m.waiting.some((o) => o !== r && o.items.some((l) => l.code === code)));
+  const what = codes.length < r.items.length ? codes.join(' and ') : codes.length > 1 ? 'them' : 'it';
+  return codes.length ? `<br><span class="quiet">others asked for ${esc(what)} too</span>` : '';
+}
 function requests(m) {
   const list = requestsRows(m);
-  return tools('q-req', 'Search name, class or instrument', [['all', 'All'], ['Waiting', 'Waiting'], ['Approved', 'Approved'], ['Rejected', 'Rejected'], ['Returned', 'Returned']], 'requests')
+  return tools('q-req', 'Search name, class or instrument', [['all', 'All'], ['Waiting', 'Waiting'], ['Approved', 'Approved'], ['Rejected', 'Rejected'], ['Returned', 'Returned'], ['Not collected', 'Not collected']], 'requests')
     + table(['Request', 'Member', 'Instruments', 'Asked', 'Return by', 'Status', 'Decided by'], list.map((r) => [
-      `<b>${esc(r.id)}</b>`, `<b>${esc(r.member)}</b><br><span class="quiet">${esc(r.cls)}</span>`, esc(r.items.map((l) => l.code).join(', ')),
+      `<b>${esc(r.id)}</b>`, `<b>${esc(r.member)}</b><br><span class="quiet">${esc(r.cls)}</span>`, `${esc(r.items.map((l) => l.code).join(', '))}${alsoAsked(m, r)}`,
       d(r.request), d(r.due), pill(r.kind === 'Waiting' ? 'Pending' : r.kind), r.decidedBy ? `${esc(r.decidedBy)}<br><span class="quiet">${d(r.decided)}</span>` : '<span class="quiet">–</span>',
     ]), 'No requests match.');
 }
@@ -132,7 +139,7 @@ function registerRows(m) {
   return m.loans.filter((l) => (C.filter === 'all' || l.state === C.filter) && match(C.q, l.id, l.member, l.cls, l.code, l.section, l.brand, l.remark, l.bSign, l.rSign));
 }
 function register(m) {
-  return tools('q-reg', 'Search the register', [['all', 'All'], ['Pending', 'Waiting'], ['Approved', 'To collect'], ['Out', 'Out'], ['Overdue', 'Overdue'], ['Returned', 'Returned'], ['Rejected', 'Rejected']], 'loan-register')
+  return tools('q-reg', 'Search the register', [['all', 'All'], ['Pending', 'Waiting'], ['Approved', 'To collect'], ['Out', 'Out'], ['Overdue', 'Overdue'], ['Returned', 'Returned'], ['Rejected', 'Rejected'], ['Closed', 'Not collected']], 'loan-register')
     + table(['Loan', 'Member', 'Instrument', 'Asked', 'Handed over', 'Return by', 'Returned', 'Status', 'Remark'], registerRows(m).map((l) => [
       esc(l.id), `<b>${esc(l.member)}</b><br><span class="quiet">${esc(l.cls)}</span>`, `<b>${esc(l.code)}</b><br><span class="quiet">${esc(l.brand)}</span>`,
       d(l.request), l.borrow ? `${d(l.borrow)}<br><span class="quiet">${esc(l.bSign)}</span>` : '<span class="quiet">–</span>', d(l.due),
@@ -164,7 +171,7 @@ function csv(kind) {
       onloanRows(m).map((l) => [l.code, l.brand, l.member, l.cls, l.borrow, l.bSign, l.due, STATE_LABEL[l.state], l.daysOver || '']));
   } else if (kind === 'loan-register') {
     downloadCSV(`stso-loan-register-${stamp}.csv`, ['Loan', 'Member', 'Class', 'Instrument', 'Section', 'Brand', 'Status', 'Item state', 'Asked', 'Decided by', 'Decided on', 'Handed over', 'Hand-over signed', 'Return by', 'Returned', 'Return signed', 'Remark'],
-      registerRows(m).map((l) => [l.id, l.member, l.cls, l.code, l.section, l.brand, l.status, l.state, l.request, l.decidedBy, l.decided, l.borrow, l.bSign, l.due, l.ret, l.rSign, l.remark]));
+      registerRows(m).map((l) => [l.id, l.member, l.cls, l.code, l.section, l.brand, l.status, l.state === 'Closed' ? STATE_LABEL.Closed : l.state, l.request, l.decidedBy, l.decided, l.borrow, l.bSign, l.due, l.ret, l.rSign, l.remark]));
   } else {
     downloadCSV(`stso-instruments-${stamp}.csv`, ['Instrument', 'Section', 'Brand', 'Condition', 'Value (RM)', 'Status', 'Held by', 'Class', 'Return by', 'Remark'],
       instrumentRows(m).map((i) => [i.code, i.section, i.brand, i.condition, i.price, shown(i), i.holder, i.club ? 'Another club' : i.holderClass, i.due, i.remark]));
@@ -204,7 +211,7 @@ export default {
   reset() { Object.assign(C, { tab: 'overview', q: '', filter: 'all' }); },
   render: ({ parts }) => {
     // An address can name the tab, for example #/committee/labels.
-    if (parts[0] && parts[0] !== C.from) { C.from = parts[0]; if (TABS.some(([k]) => k === parts[0])) C.tab = parts[0]; }
+    if (parts[0] && parts[0] !== C.from) { C.from = parts[0]; if (TABS.some(([k]) => k === parts[0])) Object.assign(C, { tab: parts[0], q: '', filter: 'all' }); }
     if (!parts[0]) C.from = '';
     return dashboard();
   },

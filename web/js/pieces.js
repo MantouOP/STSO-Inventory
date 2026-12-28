@@ -1,6 +1,6 @@
 /* Building blocks used by several pages. */
 
-import { esc, ICON, money, $ } from './ui.js';
+import { esc, ICON, money, plural, $ } from './ui.js';
 import { TZ } from './rules.js';
 import { call } from './api.js';
 import { loanSlip, showPaper } from './slip.js';
@@ -68,7 +68,10 @@ export const slipPrices = (items) => ['If lost or damaged', items.map((i) => `<b
 
 /** A parent or guardian still has to sign this slip (docs/LOGIN_API.md, me/signature). */
 export const waitsForParent = (slip) => !!slip.signed_at && !slip.adult && !slip.parent_signed_at
-  && ['Pending', 'Approved'].includes(slip.status) && slip.items.some((i) => !i.borrow_date);
+  && ['Pending', 'Approved'].includes(slip.status) && slip.items.some((i) => !i.borrow_date && !i.not_collected);
+
+/** Others who wait for an answer about the same instrument. Who they are is nobody's business here. */
+export const askedBy = (n) => `${plural(n, 'student has', 'students have')} asked for it`;
 
 /** Opens the printed slip of one of the student's own requests, with a Print button. */
 export function openSlip(loanId) {
@@ -77,7 +80,8 @@ export function openSlip(loanId) {
       throw err.auth ? err : new Error('Could not get your slip. Check your internet, then try again.');
     });
     if (!slip.ok) throw new Error(slip.message || 'Could not get your slip. Try again in a few minutes.');
-    const note = !slip.signed_at ? 'You did not sign this one on the website. Print it, sign it, and give it to a teacher.'
+    const note = !['Pending', 'Approved'].includes(slip.status) ? '' // over: nothing to sign any more
+      : !slip.signed_at ? 'You did not sign this one on the website. Print it, sign it, and give it to a teacher.'
       : waitsForParent(slip) ? 'A parent or guardian still has to sign, here or in My Request.' : '';
     return { pages: loanSlip(slip), note };
   });

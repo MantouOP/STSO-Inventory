@@ -142,7 +142,8 @@ export function loanSlip(s) {
     ? [mark(s.teacher_signature, s.teacher_how, s.teacher_name) || el('span.paper-note', 'Telah ditandatangani. Tandatangan disimpan oleh STSO. / Signed. STSO keeps the signature.'),
       s.teacher_name, when(s.teacher_signed_at), el('p.paper-note', "Aplikasi guru STSO / STSO teachers' app")]
     : [null, decided ? s.decided_by : null];
-  const paid = s.paid_date ? `dibayar / paid ${when(s.paid_date)}` : s.receipt ? 'resit sedang disemak / receipt being checked' : 'belum dibayar / not paid yet';
+  const nobody = s.items.length > 0 && s.items.every((i) => i.not_collected); // the loan ended without anybody coming for it
+  const paid = s.paid_date ? `dibayar / paid ${when(s.paid_date)}` : s.receipt ? 'resit sedang disemak / receipt being checked' : nobody ? 'tidak perlu dibayar / nothing to pay' : 'belum dibayar / not paid yet';
 
   const front = el('article.paper', letterhead(),
     top('Slip Peminjaman Instrumen', 'Instrument Loan Slip'),
@@ -168,7 +169,7 @@ export function loanSlip(s) {
       signature('Tandatangan guru', 'Teacher, for STSO', ...teacher)),
     el('h3.paper-sub', both('Untuk kegunaan guru', 'For the teacher')),
     table('is-log', [['Kod', 'Code'], ['Tarikh diambil', 'Collected on'], ['T/t peminjam', 'Borrower signs'], ['Tarikh dipulangkan', 'Returned on'], ['Keadaan', 'Condition'], ['T/t guru', 'Teacher signs']],
-      s.items.map((i) => [el('b', i.instrument_code), when(i.borrow_date), '', when(i.return_date), '', i.return_date ? el('span.paper-gloss', i.returned_to || '') : '']),
+      s.items.map((i) => [el('b', i.instrument_code), i.not_collected ? el('span.paper-gloss', 'Tidak diambil / not collected') : when(i.borrow_date), '', when(i.return_date), '', i.return_date ? el('span.paper-gloss', i.returned_to || '') : '']),
       el('tfoot', el('tr', wide(2, el('th', both('Bayaran sewa', 'Rental fee'), ` ${rm(s.fee_rm)}`)), wide(3, el('td', both('Diterima pada', 'Received on'), ' ', s.paid_date ? el('b', when(s.paid_date)) : '',
           s.paid_date && receipt ? ` DuitNow${proof ? ', muka surat / page 3' : ''}` : '')),
         el('td', s.paid_date && receipt && receipt.checked_by ? el('span.paper-gloss', receipt.checked_by) : '')))),

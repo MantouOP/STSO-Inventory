@@ -19,7 +19,7 @@ table.data { display: table; }
 .data tbody { display: table-row-group; }
 .data tr { display: table-row; break-inside: avoid; }
 .data thead { display: table-header-group; }
-.data td, .data td:first-child { display: table-cell; }
+.data td, .data td:first-child, .data td:empty { display: table-cell; }
 .data td::before { display: none; }
 .data th, .data td { padding: 4px 6px; font-size: 9pt; }
 .pill { border: 1px solid #000; padding: 0 6px; font-size: 9pt; }
@@ -27,7 +27,8 @@ table.data { display: table; }
 
 /* stickers: a page with no margin, at true size */
 @page labels { size: A4 portrait; margin: 0; }
-.sheets { page: labels; display: block; container-type: normal; }
+body:has(.sheets) { page: labels; } /* not only the sheets: Firefox starts a new page where the kind of page changes, and that one was empty */
+.sheets { display: block; container-type: normal; }
 .print-area:has(.sheets) { display: block; }
 .print-area:has(.sheets) .print-head { display: none; }
 .sheet { --mm: 1mm; outline: 0; break-after: page; break-inside: avoid; }
