@@ -11,9 +11,11 @@ GRANT CREATE SESSION, CREATE TABLE, CREATE VIEW, CREATE SEQUENCE,
       CREATE PROCEDURE, CREATE TRIGGER, CREATE TYPE, CREATE JOB TO stso;
 GRANT EXECUTE ON sys.dbms_crypto TO stso;
 
--- So that samples_tests.sql can run a script of sql/ with other switches.
+-- So that a test can read a script and run it with other switches, or with a mistake in it.
 CREATE DIRECTORY stso_sql AS '/repo/sql';
+CREATE DIRECTORY stso_install AS '/repo/install';
 GRANT READ ON DIRECTORY stso_sql TO stso;
+GRANT READ ON DIRECTORY stso_install TO stso;
 
 -- APEX keeps the signed-in user in this context. stubs.sql fills it.
 CREATE CONTEXT apex$session USING stso.stub_session;

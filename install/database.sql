@@ -70,12 +70,12 @@ DECLARE
             v_why := CASE WHEN SQLCODE = -24344 THEN why(p_line, p_type, p_name) ELSE SUBSTR(DBMS_UTILITY.FORMAT_ERROR_STACK, 1, 1000) END;
             ROLLBACK;
             RAISE_APPLICATION_ERROR(-20990, 'STOPPED in part ' || v_part || ' of ' || c_parts || ', ' || v_what || ' (' || v_file
-                || ', the statement in line ' || p_line || '). ' || CASE WHEN v_part = 1 THEN 'Nothing before it was done' ELSE 'Parts 1 to ' || (v_part - 1) || ' are in' END
-                || ', nothing after it was done. Oracle says: ' || v_why);
+                || ', the statement in line ' || p_line || '). ' || CASE v_part WHEN 1 THEN NULL WHEN 2 THEN 'Part 1 is in. ' ELSE 'Parts 1 to ' || (v_part - 1) || ' are in. ' END
+                || 'Nothing after this statement was done. Oracle says: ' || v_why);
     END run;
 BEGIN
-    SELECT COUNT(*) INTO v_n FROM user_tables WHERE table_name IN ('MEMBER', 'TEACHER', 'INSTRUMENT', 'LOAN', 'LOAN_ITEM', 'PAYMENT', 'MEMBER_ACCOUNT');
-    IF v_n < 7 THEN
+    SELECT COUNT(*) INTO v_n FROM user_tables WHERE table_name IN ('MEMBER', 'TEACHER', 'INSTRUMENT', 'LOAN', 'LOAN_ITEM', 'PAYMENT');
+    IF v_n < 6 THEN
         RAISE_APPLICATION_ERROR(-20990, 'STOPPED before part 1, nothing was changed: this is not the database of STSO. Choose its schema at the top right of the page Run Script.');
     END IF;
 

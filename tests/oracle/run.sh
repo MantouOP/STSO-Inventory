@@ -116,6 +116,9 @@ run sql/27_email_tests.sql           "Email tests" tests
 run tests/oracle/mail_tests.sql      "Emails, from the click to the mailbox" tests
 mail_answers=$last
 run sql/25_security_check.sql        "The security check, before 24"
+run tests/oracle/settings_tests.sql  "It names every setting that is wrong" tests
+run tests/oracle/install_tests.sql   "Step 2 in one file, its errors, and the way back" tests
+run sql/22_teacher_sign_in.sql       "The second sign-in step after the way back"
 run sql/24_close_old_routes.sql      "The old routes closed"
 
 echo "The migrations again, as when a new version comes out:"
@@ -134,10 +137,10 @@ run tests/oracle/leftover_tests.sql  "Nothing is left" tests
 echo "From the start again, with the production-size data of 11, and without the right to have a job:"
 docker exec -i "$BOX" sqlplus -S -L "/ as sysdba" <<< $'ALTER SESSION SET CONTAINER = FREEPDB1;\nREVOKE CREATE JOB FROM stso;\nEXIT'
 run run_all.sql                      "The graded design, 00 to 07" tests
-for f in 09_rest_api 11_prod_seed_data 10_teacher_todo 12_payment_proofs 13_student_login 15_loan_signature 16_store_checks 18_club_loans 20_instrument_record \
-         22_teacher_sign_in 26_emails 28_real_lists; do
-  run "sql/$f.sql" "With more data"
-done
+run sql/09_rest_api.sql              "With more data"
+run sql/11_prod_seed_data.sql        "With more data"
+run install/database.sql             "Step 2 in one file, on a new database"
+run sql/22_teacher_sign_in.sql       "With more data"
 run sql/07_tests.sql                 "Tests" tests
 run sql/10_committee_tests.sql       "Committee tests" tests
 run sql/14_login_tests.sql           "Login tests" tests
