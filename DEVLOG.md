@@ -41,7 +41,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **MOE emails for the logins, from a list** | `apex/stso-lists.js`, `apex/stso-teachers.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1 | Not installed yet (branch `feat/logins-from-list`, PR #15). Needs no SQL. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` when the first students have signed in, `25` at any time. |
 | **One file, one zip, and a way back** | `install/`, made by `npm run build` | SQL Workshop and App `166554`, by hand | Not used yet (branch `feat/simple-install`, PR #16). Made from what the repository has, for #8 to #15 together. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 451 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, MOE emails from a list, the files for going live, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 452 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, MOE emails from a list, the files for going live, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
 | **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11, #12, #13 and #14). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
@@ -49,6 +49,22 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 ---
 
 ## Log Entries (Newest First)
+
+### 2026-12-28 — Old lines of the activity log go after two years, inside APEX too
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `fix/activity-clean-up`, draft PR #19. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle [ ], with `install/database.sql` and `22` · APEX and Vercel: nothing new
+- **Files Changed:** `sql/22_teacher_sign_in.sql`, `sql/28_real_lists.sql`, `install/database.sql` (built), `tests/oracle/tidy_tests.sql` (new), `tests/oracle/run.sh`, `tests/oracle/setup.sql`, `tests/sql-rules.test.mjs`, `AGENTS.md`, `docs/TEACHER_SIGN_IN.md`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - The privacy notice says that a line of the activity log is deleted after two years. Inside APEX that would never have happened: `stso_log.tidy` in `22` named our schema with `USER`, and there `USER` is `APEX_PUBLIC_USER`. Oracle refused (ORA-00942), and the clean-up kept quiet. It takes the current schema now. No line was kept too long, because `22` is not live yet.
+  - A clean-up that fails says so under **Activity > Errors**, and `25` counts it. The teacher still gets in.
+  - `28` had the same word where it compiles what it changed. That fits the two views that stayed invalid in the trial on a real APEX. `install/database.sql` compiles everything at its end anyway, so it only matters when `28` is run alone.
+- **Why no test saw it:** the Oracle tests connected only as our schema, where `USER` is right. `tidy_tests.sql` connects as another user, as APEX does. A new rule looks for `USER` in every script, also inside strings.
+- **Verification:**
+  - With the old word the new Oracle test fails with the ORA-00942 of the real APEX, and with the new one it passes. The rule names both places in the old scripts.
+  - Every Oracle test on GitHub, and 452 browser and offline tests, one of them new.
+  - **Not tried:** that a line really goes. Oracle goes by the day it wrote the line, and lets go of none before 365 days.
+- **For Mantou:** nothing extra. Steps 2 and 4 of *Putting the new version live* run the corrected scripts, once this is in `main`.
 
 ### 2026-12-28 — Going live is one file, one zip and one list, and every step has a way back
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
