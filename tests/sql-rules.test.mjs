@@ -11,11 +11,12 @@ const read = (f) => readFileSync(new URL(f, DIR), 'utf8').replace(/\r\n/g, '\n')
 const TESTS = ['07_tests.sql', '10_committee_tests.sql', '14_login_tests.sql', '17_sign_and_store_tests.sql', '19_club_tests.sql', '21_instrument_record_tests.sql', '23_teacher_sign_in_tests.sql', '27_email_tests.sql', '29_real_lists_tests.sql'];
 const CLOSE = { '[': ']', '{': '}', '(': ')', '<': '>' };
 
+const blank = (s) => s.replace(/[^\n]/g, ' ');
+
 /** The SQL with comments and string contents blanked out. Line numbers stay the same. */
-function code(sql) {
+function code(sql, inString = blank) {
   let out = '';
   let i = 0;
-  const blank = (s) => s.replace(/[^\n]/g, ' ');
   while (i < sql.length) {
     const two = sql.slice(i, i + 2);
     let end = -1;
@@ -24,13 +25,13 @@ function code(sql) {
     else if (/[qQ]/.test(sql[i]) && sql[i + 1] === "'" && !/\w/.test(sql[i - 1] || '')) {
       const close = (CLOSE[sql[i + 2]] || sql[i + 2]) + "'";
       end = sql.indexOf(close, i + 3) + 2;
-      out += "q'" + blank(sql.slice(i + 2, end - 1)) + "'";
+      out += "q'" + inString(sql.slice(i + 2, end - 1)) + "'";
       i = end;
       continue;
     } else if (sql[i] === "'") {
       let j = i + 1;
       while (j < sql.length && !(sql[j] === "'" && sql[j + 1] !== "'")) j += sql[j] === "'" ? 2 : 1;
-      out += "'" + blank(sql.slice(i + 1, j)) + "'";
+      out += "'" + inString(sql.slice(i + 1, j)) + "'";
       i = j + 1;
       continue;
     }
@@ -57,6 +58,19 @@ describe('SQL rules (AGENTS.md)', () => {
         assert.fail(`${f}:${where(c, m.index)} uses ${m[1]}. Use TRUNC(CAST(SYS_EXTRACT_UTC(SYSTIMESTAMP) AS DATE) + 8/24) for today in MYT.`);
       }
     }
+  });
+
+  it('USER never stands for our schema: in APEX it is APEX_PUBLIC_USER', () => {
+    const word = '(?<![\\w$.:&])USER(?![\\w$])';
+    const found = new Set();
+    for (const f of [...FILES, '../install/way-back-first.sql', '../install/database.sql', '../install/way-back.sql']) {
+      const sql = read(f).replaceAll("'APP_USER'), USER)", "'APP_USER'), NULL)");   // as the last word on who did something it may stay
+      const hits = [...code(sql).matchAll(new RegExp(word, 'gi'))];
+      // EXECUTE IMMEDIATE runs what is in a string. The two made files hold whole scripts in strings, and those are looked at here anyway.
+      if (!/(database|way-back)\.sql$/.test(f)) hits.push(...code(sql, (s) => s).matchAll(new RegExp(word, 'g')));
+      for (const m of hits) found.add(`${f}:${where(sql, m.index)}`);
+    }
+    assert.deepEqual([...found], [], "Take the schema from SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA').");
   });
 
   it('SQL inside a package calls no function that only the package body knows', () => {

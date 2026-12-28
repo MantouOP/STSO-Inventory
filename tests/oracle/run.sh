@@ -27,8 +27,8 @@ done
 echo "Oracle is up after ${SECONDS}s."
 docker exec "$BOX" sqlplus -S -L "/ as sysdba" @/repo/tests/oracle/setup.sql "$PASS"
 
-# run <script> <what for> [tests]: one script in a new session, then a look at what is
-# broken. The script has to commit its own work. When a script that builds something
+# run <script> <what for> [tests] [user]: one script in a new session, then a look at what
+# is broken. The script has to commit its own work. When a script that builds something
 # fails, the rest makes no sense and is left out.
 run() {
   local log start=$SECONDS verdict
@@ -45,7 +45,7 @@ SET LINESIZE 32767
 SET PAGESIZE 50000
 SET LONG 100000
 SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
-CONNECT stso/"$PASS"@//localhost/FREEPDB1
+CONNECT ${4:-stso}/"$PASS"@//localhost/FREEPDB1
 @$1
 @tests/oracle/check.sql
 PROMPT Reached the end.
@@ -111,6 +111,7 @@ run sql/22_teacher_sign_in.sql       "The teachers' second sign-in step"
 run sql/23_teacher_sign_in_tests.sql "Second sign-in step tests" tests
 run tests/oracle/guard_tests.sql     "The second step, button by button" tests
 guard_answers=$last
+run tests/oracle/tidy_tests.sql      "Old lines of the logs, in a session like APEX's" tests stub_page
 run sql/26_emails.sql                "Emails to students"
 run sql/27_email_tests.sql           "Email tests" tests
 run tests/oracle/mail_tests.sql      "Emails, from the click to the mailbox" tests

@@ -323,6 +323,7 @@ CREATE OR REPLACE PACKAGE BODY stso_log AS
         v_now    DATE := now_myt;
         v_n      PLS_INTEGER;
         v_kept   PLS_INTEGER;
+        v_id     NUMBER;
     BEGIN
         DELETE FROM error_log WHERE at_time < v_now - c_error_days;
         COMMIT;
@@ -335,7 +336,8 @@ CREATE OR REPLACE PACKAGE BODY stso_log AS
                     v_kept := 0;
             END;
             IF v_kept > 0 THEN
-                EXECUTE IMMEDIATE 'BEGIN DBMS_IMMUTABLE_TABLE.DELETE_EXPIRED_ROWS(USER, ''ACTIVITY_LOG'', :before, :n); END;'
+                -- Not USER: in APEX the session belongs to APEX_PUBLIC_USER.
+                EXECUTE IMMEDIATE 'BEGIN DBMS_IMMUTABLE_TABLE.DELETE_EXPIRED_ROWS(SYS_CONTEXT(''USERENV'', ''CURRENT_SCHEMA''), ''ACTIVITY_LOG'', :before, :n); END;'
                     USING IN CAST(v_now - c_keep_days AS TIMESTAMP WITH TIME ZONE), OUT v_n;
             ELSE
                 EXECUTE IMMEDIATE 'DELETE FROM activity_log WHERE at_time < :before' USING v_now - c_keep_days;
@@ -343,8 +345,9 @@ CREATE OR REPLACE PACKAGE BODY stso_log AS
         END IF;
         COMMIT;
     EXCEPTION
-        WHEN OTHERS THEN   -- cleaning up must never stop anybody from signing in
+        WHEN OTHERS THEN   -- cleaning up must never stop anybody from signing in, but it says so under Errors
             ROLLBACK;
+            v_id := error('stso_log.tidy', SQLCODE, SQLERRM, DBMS_UTILITY.FORMAT_ERROR_BACKTRACE);
     END tidy;
 
 END stso_log;
