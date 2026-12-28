@@ -52,18 +52,20 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `feat/real-lists`, draft PR #14, on top of #13. Not merged, not deployed.
 - **Deployment Sync:** Git [x] (branch only) · Oracle SQL `28` and `30` [ ] · APEX files [ ] · Vercel `web/` [ ] (privacy notice)
-- **Files Changed:** `sql/28_real_lists.sql`, `sql/29_real_lists_tests.sql`, `sql/30_remove_samples.sql` and `apex/stso-lists.js` are new. `sql/00`, `10`, `22`, `25`, `apex/stso-teachers.js`, `stso-guard.js`, `stso-files.js` = `web/js/files.js`, `stso.css`, `web/js/pages/privacy.js`, `tests/`, `docs/`, `README.md`, `AGENTS.md`, `DEVLOG.md`
+- **Files Changed:** `sql/28_real_lists.sql`, `sql/29_real_lists_tests.sql`, `sql/30_remove_samples.sql` and `apex/stso-lists.js` are new. `sql/00`, `10`, `22`, `25`, `apex/stso-teachers.js`, `stso-scan.js`, `stso-guard.js`, `stso-files.js` = `web/js/files.js`, `stso.css`, `web/js/model.js`, `web/js/pages/login.js` and `privacy.js`, `tests/`, `docs/`, `README.md`, `AGENTS.md`, `DEVLOG.md`
 - **Summary & Rationale:**
   - **Add a list** (All Records): a teacher copies the students or the instruments in Excel and pastes them. The app finds the columns, shows which lines are new, which are there already and which it cannot read, and why. Only then a button saves them, all or none. Pasting the same list again adds nobody twice.
   - Only the columns that are needed leave the computer. IC numbers, phone numbers and addresses on a list are never sent. A number in the same cell as a name is taken out first.
   - The IC number and the phone number of a student are optional now: STSO's own form asks for a name and a class. The 8-table design and its tests are as they were. The privacy notice says so in three languages.
   - **`30_remove_samples.sql`** takes the course's made-up students, teachers, loans and, if wanted, instruments out. First it only lists them. It keeps every row that was changed or that something real depends on, and all or nothing goes. The list says who has a login that somebody used, because a real person may have tried the website with it.
+  - **STSO's own stock check of 2023** was the first real list to go through it, on a PC and not in the live app. It is a Word document with a table for each section. It showed what an invented list had not: titles above the heads of a table, "Saxophone" as a title without being a section, notes between the tables, a second line in a cell, and an empty price column beside another one with numbers. All of that is right now, and tested with invented lines.
+  - **The school's own numbers work as codes too**, for example `V7`, `A.Sax 1` or `STSO/V/12`: on the labels, in the scanner, on the page after a scan and in the order on the student website (V2 before V10).
 - **Verification:**
-  - 411 browser and offline tests, 34 of them new: what Excel, Google Sheets and Word copy, column heads in three languages, merged cells, a wrong paste, the same list twice, a broken connection, another teacher who was quicker, 360 to 1280 px and an axe scan. The practice page answers with the words of `sql/28` (tested).
-  - The 14 tests of the screen also in an installed Firefox.
+  - 417 browser and offline tests, 40 of them new: what Excel, Google Sheets and Word copy, column heads in three languages, merged cells, a wrong paste, the same list twice, a broken connection, another teacher who was quicker, 360 to 1280 px and an axe scan. The practice page answers with the words of `sql/28` (tested).
+  - The 16 tests of the screen also in an installed Firefox.
   - Every script and every test on a real Oracle in GitHub Actions, on the sample data and on the production-size data. `30` runs there in every way: as a list, with an error in the middle, after a run that was cut off, only the people, the instruments too, and once more.
   - The steps for going live again, on a throw-away Oracle that started as `208b8b6` and had been used ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52191998097)): the live website and app kept working after every script, nothing was lost, a real teacher and a real student with a loan stayed when the made-up ones went, the lists came in, and the result is the same as a new installation.
-  - Not tried: the live database, the live app, and a list of the school itself.
+  - Not tried: the live database, the live app, and a list of the school's students.
 - **For Mantou:** step 2 of *Putting the new version live* has `28` at the end, and step 7 is new: [docs/REAL_LISTS.md](docs/REAL_LISTS.md#putting-it-live). *Check* and *Close the old routes* are steps 8 and 9 now. One more file for App 166554: `stso-lists.js`, not in the File URLs. On the APEX form of Members, switch **Value Required** off for the IC number and the phone number.
 
 ### 2026-12-28 — No empty page after the label sheets in Firefox
