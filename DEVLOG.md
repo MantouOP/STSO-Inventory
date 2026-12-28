@@ -38,9 +38,10 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Not installed yet (branch `feat/emails`, PR #12). Off until a teacher switches it on, after a test to a school mailbox. |
 | **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Not installed yet (branch `feat/request-care`, PR #13). No script or file of its own. |
 | **Real students and instruments, made-up ones out** | `sql/28`–`sql/30`, `apex/stso-lists.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1, and SQL Workshop by hand | Not installed yet (branch `feat/real-lists`, PR #14). `30` changes nothing until its first switch says TRUE. |
+| **MOE emails for the logins, from a list** | `apex/stso-lists.js`, `apex/stso-teachers.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1 | Not installed yet (branch `feat/logins-from-list`, PR #15). Needs no SQL. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` when the first students have signed in, `25` at any time. |
-| **One file, one zip, and a way back** | `install/`, made by `npm run build` | SQL Workshop and App `166554`, by hand | Not used yet (branch `feat/simple-install`, PR #16). Made from what the repository has, for #8 to #14 together. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 429 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, the files for going live, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **One file, one zip, and a way back** | `install/`, made by `npm run build` | SQL Workshop and App `166554`, by hand | Not used yet (branch `feat/simple-install`, PR #16). Made from what the repository has, for #8 to #15 together. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 451 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, MOE emails from a list, the files for going live, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
 | **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11, #12, #13 and #14). A teacher should read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
@@ -51,9 +52,9 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ### 2026-12-28 — Going live is one file, one zip and one list, and every step has a way back
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
-- **Commit / Status:** branch `feat/simple-install`, draft PR #16, on top of #14. Not merged, not deployed.
-- **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new. It is another way to bring in what #8 to #14 have.
-- **Files Changed:** `install/`, `tests/install.test.mjs`, `tests/oracle/install_tests.sql`, `settings_tests.sql` and `wrong_list_tests.sql` are new. `sql/25_security_check.sql`, one comment in `sql/30`, `tests/oracle/`, `tests/e2e-lists.test.mjs`, `package.json`, `.gitattributes`, `.github/workflows/oracle.yml`, `README.md`, `AGENTS.md`, `DEVLOG.md`, `docs/TEACHER_SIGN_IN.md`, `docs/EMAILS.md`, `docs/REAL_LISTS.md`
+- **Commit / Status:** branch `feat/simple-install`, draft PR #16, on top of #15. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle, APEX and Vercel: nothing new. It is another way to bring in what #8 to #15 have.
+- **Files Changed:** `install/`, `tests/install.test.mjs`, `tests/oracle/install_tests.sql`, `settings_tests.sql` and `wrong_list_tests.sql` are new. `sql/25_security_check.sql`, one comment in `sql/30`, `tests/oracle/`, `package.json`, `.gitattributes`, `.github/workflows/oracle.yml`, `README.md`, `AGENTS.md`, `DEVLOG.md`, `docs/TEACHER_SIGN_IN.md`, `docs/EMAILS.md`, `docs/REAL_LISTS.md`
 - **Summary & Rationale:**
   - **One file for the database.** `install/database.sql` has the ten scripts of step 2. It stops at the first error and names the script, its line and what Oracle says. SQL Workshop itself goes on after an error, so a mistake in the middle was easy to miss.
   - **One zip for the app.** `install/app-files.zip` has all 18 files, also `stso.min.css`. APEX unpacks it. Nothing is uploaded one by one or saved in the editor any more.
@@ -64,11 +65,29 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
   - **On a real APEX 26.2.0 with ORDS** that GitHub started for a few hours and threw away ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52261816091)): a script clicked through steps 1 to 4, 7 and 8 and their ways back in a browser, on a small copy of the app with made-up people. The file takes 6 seconds, the zip 8. The backup is back in 8 seconds, the exported file in 4, `way-back.sql` takes 3. Then a teacher worked in the version before, and after going in again nobody needed a new start code. `25` named the scheme, the session times and the files that were not right, and called them right after they were.
   - **That trial found what the stand-ins could not:** two views stayed invalid after the scripts, so the file compiles everything at its end now. `USER` is `APEX_PUBLIC_USER` in SQL Workshop. It takes no second script with the same name, and **Unload Data** leaves the receipts out without saying so.
   - **Go-live rehearsal ([log](https://github.com/MantouOP/STSO-Inventory/actions/runs/52270850025)):** a database that was used like the live one went in, back, in again, was used with emails and a club loan, went back, in, got the school's own lists, closed the old routes, went back and in once more. Each time every table was compared: nothing lost. After each way back all 50 packages and routes were letter for letter those of `208b8b6`. At the end the database is the same as a new installation.
+  - The trial and the rehearsal ran before #15 came in. #15 has no SQL, and its four files of the app go in with the zip like the others.
   - **On every push with new SQL:** 33 checks that make one setting wrong at a time, 16 on the one file, its errors and the way back, 12 on a wrong list. They run the statements out of the documents.
   - **The website's way back**, in a browser on a PC with a stand-in for the database: `208b8b6` shows at once at the same address, also without a signal, and the student stays signed in.
-  - 429 browser and offline tests, 11 of them new.
-  - **Not tried:** the live database and the live app with their own settings and limits, **Add a list** and the emails inside a real APEX (only on the stand-ins), real emails, and Vercel's rollback button.
-- **For Mantou:** follow *Putting the new version live* in [README.md](README.md#putting-the-new-version-live). It has 8 steps now. Step 4 ends with the list of what is left.
+  - 451 browser and offline tests, 11 of them new.
+  - **Not tried:** the live database and the live app with their own settings and limits, **Add a list**, **Paste emails from a list** and the emails to students inside a real APEX (only on the stand-ins), real emails, and Vercel's rollback button.
+- **For Mantou:** follow *Putting the new version live* in [README.md](README.md#putting-the-new-version-live). It has 8 steps now. The four files that #15 names are in the zip. Step 4 ends with the list of what is left.
+
+### 2026-12-28 — The MOE emails for the logins come from a list, too
+- **Author / Agent:** Chew Wei Jian (+ Claude Code)
+- **Commit / Status:** branch `feat/logins-from-list`, draft PR #15, on top of #14. Not merged, not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle: nothing new · APEX files [ ] · Vercel `web/`: nothing new
+- **Files Changed:** `apex/stso-lists.js`, `stso-teachers.js`, `stso-guard.js`, `stso.css`, `tests/e2e-logins.test.mjs` (new), `tests/lists.test.mjs`, `tests/e2e-lists.test.mjs`, `tests/buttons.test.mjs`, `docs/TEACHERS_GUIDE.md`, `docs/REAL_LISTS.md`, `docs/LOGIN_PLAN.md`, `README.md`, `AGENTS.md`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Every student needs a login with an MOE email, and teachers had to type about 160 of them. **Student logins** has a new button, **Paste emails from a list**. It opens the window of **Add a list** for a list with names, classes and MOE emails out of Excel or Word, of one class or of all.
+  - Before anything is filled in, the teacher sees how many emails can be used, which names are not in the app or are in another class, which lines are not clear (two emails for one student, one email for two), which emails are not from MOE, and who has a login already.
+  - Nothing is sent when a list is pasted: the emails only go into the boxes. An email that somebody typed and a student with a login are never changed. **Create logins for all filled rows** and everything after it are as they were, and `login_create` checks every email again. No new job, no new SQL.
+  - Names and classes are compared by the rule of `plain` in `sql/28`, so that whoever came in with **Add a list** is found again. A test keeps the two the same.
+- **Verification:**
+  - 440 browser and offline tests, 22 of them new: column heads in three languages, a parent's email and a password beside the MOE email, merged cells, a table for each class out of Word, a list of one class, 1,500 lines, a better list after a wrong one, Esc and the Back button, 360 to 1280 px, light and dark, Bigger Text, and an axe scan.
+  - The whole way in an installed Firefox 162, at 1280 px in light and at 390 px in dark, with a real Ctrl + V.
+  - An older test, the empty list for Excel, failed twice on a busy computer: it looked for words that the button shows for 4 seconds only, after reading the file. It looks for both together now.
+  - Not tried: the live app, and a list of the school itself.
+- **For Mantou:** four files of `apex/` changed: `stso-lists.js`, `stso-teachers.js`, `stso-guard.js` and `stso.css`. Upload them to App 166554, and save `stso.css` once in the editor. No new file, no SQL, and the File URLs stay as they are. If #14 is not installed yet, step 3 of *Putting the new version live* takes them along.
 
 ### 2026-12-28 — The school's own lists come in, the made-up people go
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

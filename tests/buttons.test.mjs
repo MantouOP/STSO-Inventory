@@ -45,6 +45,13 @@ const looked = async (p) => {
   await press(p, 'text=Look at the list');
   await press(p, '.stso-lists-group summary');
 };
+/** Pastes emails into Student logins: one for an empty box, one for somebody with a login, and many for names that are not there. */
+const emails = async (p) => {
+  await press(p, '.stso-logins-fill button');
+  await p.fill('.stso-lists textarea', ['Name\tClass\tEmail', 'Alicia Tan\t5 Dinamik\tm-1', 'Ahmad Faris\t4 Cemerlang\tm-2', ...Array.from({ length: 20 }, (_, i) => `Murid ${'abcdefghijklmnopqrst'[i]}\t1 Amanah\tm-${i + 3}`)].join('\n'));
+  await press(p, 'text=Look at the list');
+  await press(p, '.stso-lists-group summary');
+};
 const signInPage = async (p) => { await p.evaluate(() => { location.hash = '#sign-in'; }); await p.waitForSelector('.stso-signin-list'); };
 const TEACHERS = [
   ['approve', '', tab('Approve Requests')], ['hand over', '', tab('Hand Over')], ['returns', '', tab('Return Instrument')], ['payments', '', tab('Record Payment')],
@@ -87,6 +94,9 @@ const SIGN_IN = [
   ['adding a list', '#add-list', (p) => p.waitForSelector('.stso-lists textarea')],
   ['what becomes of a list', '#add-list', (p) => looked(p)],
   ['a list that was added', '#add-list', async (p) => { await looked(p); await press(p, '.stso-lists .stso-logins-bulk .is-hot'); await p.waitForSelector('.stso-lists-done'); }],
+  ['pasting emails', '#student-logins', async (p) => { await press(p, '.stso-logins-fill button'); await p.waitForSelector('.stso-lists textarea'); }],
+  ['what becomes of the emails', '#student-logins', (p) => emails(p)],
+  ['emails that are in the boxes', '#student-logins', async (p) => { await emails(p); await press(p, '.stso-lists .stso-logins-bulk .is-hot'); await p.waitForSelector('.stso-lists-done'); }],
 ];
 
 describe('every button does something', { concurrency: 3 }, () => {

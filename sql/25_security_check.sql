@@ -26,10 +26,10 @@ DECLARE
     -- What is in install/app-files.zip, each file with its size. "npm run build" writes this list.
     c_files CONSTANT VARCHAR2(2000) :=
         'archivo.woff2 90104 sam-tet.webp 41964 stso-assets.js 32987 stso-clubs.js 23572 ' ||
-        'stso-files.js 10375 stso-guard.js 36657 stso-lists.js 39384 stso-mail.js 10848 ' ||
+        'stso-files.js 10375 stso-guard.js 36679 stso-lists.js 50980 stso-mail.js 10848 ' ||
         'stso-mark.png 36959 stso-qr.js 7848 stso-records.js 4464 stso-scan.js 66370 ' ||
-        'stso-sign.js 5391 stso-slip.js 33821 stso-teachers.js 92795 stso-theme.js 2680 ' ||
-        'stso.css 102119 stso.min.css 85755 ';
+        'stso-sign.js 5391 stso-slip.js 33821 stso-teachers.js 95669 stso-theme.js 2680 ' ||
+        'stso.css 102511 stso.min.css 86110 ';
     TYPE t_lines IS TABLE OF VARCHAR2(4400) INDEX BY PLS_INTEGER;
     v_todo  t_lines;                     -- what says LOOK, for the list at the end
     v_look  PLS_INTEGER := 0;            -- how many of them

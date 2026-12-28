@@ -5,7 +5,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FIELDS, FORM_PRICES, MOST, condition, dataOf, findColumns, otherWords, pieces, price, readTable, sectionOf, takeRows } from '../apex/stso-lists.js';
+import { FIELDS, FORM_PRICES, MOST, asOne, condition, dataOf, findColumns, matchEmails, otherWords, pieces, price, readTable, sectionOf, takeRows } from '../apex/stso-lists.js';
 import { sheets } from '../apex/stso-assets.js';
 import { judge, lists, sections } from './teachers/mock-lists.js';
 import { items } from './teachers/mock-store.js';
@@ -221,6 +221,109 @@ describe('reading a list', () => {
     for (const { id } of FIELDS.students.filter((f) => f.id !== 'form')) assert.ok(member.includes(keeps[id]), id);
     for (const { id } of FIELDS.instruments.filter((f) => f.id !== 'model')) assert.ok(instrument.includes(keeps[id]), id);
     for (const word of ['ic_no', 'phone_no', 'address', 'committee_post']) assert.ok(!Object.values(keeps).includes(word));
+  });
+});
+
+describe('the MOE emails for Student logins', () => {
+  // The rule for an email stands once, in stso-teachers.js: a list may have what the box takes
+  const teachers = read('apex/stso-teachers.js');
+  const part = (from, to) => teachers.slice(teachers.indexOf(from), teachers.indexOf(to, teachers.indexOf(from)));
+  const rule = new Function(`${part('const LOGIN_DOMAIN', 'const LOGIN_SITE')} ${part('function tidyEmail', '// Server dates')} return { tidyEmail, emailProblem };`)();
+  const LIM = ['Lim Jia Hui', '5 Bestari'];
+
+  it('finds them under many heads, and never takes those of the parents or a password', () => {
+    for (const head of ['Email', 'E-mail', 'MOE email', 'Email address', 'Student email', 'MOE ID', 'DELIMa', 'DELIMa ID', 'Emel', 'E-MEL', 'Alamat emel', 'EMEL MURID', 'ID DELIMa', 'ID DELIMA (EMEL KPM)', '\u7535\u90ae', '\u5b66\u751f\u7535\u5b50\u90ae\u4ef6', 'DELIMa \u90ae\u7bb1']) {
+      for (const email of ['m-1234567@moe-dl.edu.my', 'limjiahui']) {
+        const { found, list } = take('logins', `Bil\tNama\tEmel ibu bapa\tKelas\tKata laluan DELIMa\t${head}\tAlamat\n1\tLim Jia Hui\tibu@example.com\t5 Bestari\tRahsia12\t${email}\t1, Jalan Satu`);
+        assert.deepEqual(found, { head: 0, columns: { name: 1, class: 3, email: 5 } }, head);
+        assert.deepEqual(list, [{ line: 2, row: [...LIM, email] }], head);
+      }
+    }
+    assert.equal(take('logins', 'Nama\tKelas\tEmel ibu\nLim Jia Hui\t5 Bestari\tibu@example.com').columns.email, undefined);
+    assert.equal(take('logins', 'Nama\tKelas\tEmel peribadi\tID DELIMa\nLim Jia Hui\t5 Bestari\tlim@example.com\tm-1234567').columns.email, 3, 'the MOE email comes first');
+    assert.equal('email' in take('students', 'Nama\tKelas\tSeksyen\tEmel\nLim Jia Hui\t5 Bestari\tViolin\tm-1234567').columns, false, 'Add a list still leaves emails out');
+  });
+
+  it('finds them without heads, and a class that stands somewhere else', () => {
+    const email = 'm-1234567';
+    assert.deepEqual(plainRows('logins', `1\tLim Jia Hui\t5 Bestari\tibu@example.com\t${email}`), [[1, ...LIM, email]]);
+    assert.deepEqual(plainRows('logins', `limjiahui@moe-dl.edu.my\tLim Jia Hui\t5 Bestari`), [[1, ...LIM, 'limjiahui@moe-dl.edu.my']]);
+    assert.deepEqual(plainRows('logins', `Nama\tID DELIMa\n5 Bestari\nLim Jia Hui\t${email}`), [[3, ...LIM, email]], 'above its lines');
+    assert.deepEqual(plainRows('logins', `Nama\tTingkatan\tKelas\tEmel\nLim Jia Hui\t5\tBestari\t${email}`), [[2, ...LIM, email]], 'in two columns');
+    const rows = readTable(`Nama\tTingkatan\tEmel\nLim Jia Hui\t5\t${email}`);
+    assert.deepEqual(takeRows(rows, 'logins', { head: 0, columns: { name: 0, form: 1, class: '=5 Bestari', email: 2 } }, ALL)[0].row, [...LIM, email], 'one class for the whole list');
+    assert.deepEqual(plainRows('logins', `Nama\tKelas\tEmel\nLim Jia Hui (100101-08-1234)\t5 Bestari\tm-0123456789`), [[2, ...LIM, 'm-0123456789']], 'an IC number is cut off, an email is not');
+    // Out of Word: for each class a title and a table
+    const { found, list, loose } = take('logins', `ID DELIMa ahli 2027\n5 BESTARI\nNama\tID DELIMa\nLim Jia Hui\t${email}\nKoh Jun Wei\tm-2\n*seorang lagi belum ada\nKumpulan B\nNama\tID DELIMa\nAlicia Tan\tm-3`);
+    assert.deepEqual(found.columns, { name: 0, email: 1, class: 'above' });
+    assert.deepEqual(list.map(({ line, row }) => [line, ...row]), [[4, 'Lim Jia Hui', '5 BESTARI', email], [5, 'Koh Jun Wei', '5 BESTARI', 'm-2'], [9, 'Alicia Tan', '', 'm-3']], 'nobody ends up in the class before');
+    assert.deepEqual(loose, [{ line: 6, text: '*seorang lagi belum ada' }]);
+  });
+
+  it('compares names and classes as sql/28 does', () => {
+    const [signs] = plsql(read('sql/28_real_lists.sql').match(/c_signs CONSTANT VARCHAR2\(\d+\) := (.+);$/m)[1], {});
+    assert.ok(signs.length > 20, signs);
+    for (const sign of signs) assert.equal(asOne(`a${sign}b`), 'AB', sign);
+    for (const other of ['1', '+', '&', '*', '!', '\u9648']) assert.equal(asOne(`a${other}b`), `A${other}B`, other);
+    assert.equal(asOne('Kumaran a/l Muthu'), asOne('KUMARAN A L. MUTHU'));
+    assert.equal(asOne(' - '), '?');
+  });
+
+  /** state, or state: why, of every line. students: [name, class, more]. */
+  const say = (students, rows) => matchEmails(rows, students.map(([name, class_name, more], i) => ({ id: i + 1, name, class_name, login: false, email: '', box: '', typed: false, ...more })), rule)
+    .map(({ state, why }) => state + (why ? `: ${why}` : ''));
+
+  it('fills the box of a student who has no login, by name and class', () => {
+    const students = [{ id: 7, name: 'Lim Jia Hui', class_name: '5 Bestari', login: false, email: '', box: '', typed: false }];
+    for (const [cell, email] of [['m-1234567@moe-dl.edu.my', 'm-1234567@moe-dl.edu.my'], ['M-1234567', 'm-1234567@moe-dl.edu.my'], ['LimJiaHui@MOE-DL.edu.my', 'limjiahui@moe-dl.edu.my']]) {
+      assert.deepEqual(matchEmails([['LIM JIA-HUI', '5BESTARI', cell]], students, rule), [{ state: 'fill', why: '', id: 7, email }]);
+    }
+  });
+
+  it('says which names are not in the app, and which are in another class', () => {
+    const students = [LIM, ['Daniel Raj', '4 Cemerlang'], ['Daniel Raj', '1 Amanah']];
+    assert.deepEqual(say(students, [['Lim Jia Hwee', '5 Bestari', 'm-1'], ['Lim Jia Hui', '4 Bestari', 'm-2'], ['Daniel Raj', '', 'm-3'], ['', '5 Bestari', 'm-4']]),
+      ['gone', 'look: In the app: 5 Bestari.', 'look: In the app: 4 Cemerlang, 1 Amanah.', 'bad: There is no name.']);
+  });
+
+  it('takes no other email, and no word that means there is none', () => {
+    const cells = { '': 'There is no email.', belum: 'There is no email.', X: 'There is no email.', 'lim@gmail.com': 'It does not end in @moe-dl.edu.my.', 'lim@moe-dl.edu.my.com': 'It does not end in @moe-dl.edu.my.', 'lim jia@moe-dl.edu.my': 'This is not an email.', 'tiada emel': 'This is not an email.', '@moe-dl.edu.my': 'This is not an email.' };
+    for (const [cell, why] of Object.entries(cells)) assert.deepEqual(say([LIM], [[...LIM, cell]]), [`bad: ${why}`], cell);
+  });
+
+  it('leaves two emails for one student, and one email for two, to a person', () => {
+    const students = [LIM, ['Daniel Raj', '4 Cemerlang'], ['Tan Zi Xuan', '3 Amanah', { login: true, email: 'tan@moe-dl.edu.my' }], ['Yap Jun Hao', '3 Amanah', { box: 'yap@moe-dl.edu.my', typed: true }], ['Goh Kai Le', '1 Amanah'], ['Goh Kai Le', '1 Amanah']];
+    assert.deepEqual(say(students, [[...LIM, 'm-1'], [...LIM, 'm-2'], [...LIM, 'm-1']]), ['twice: Line {2} has another email for this student.', 'twice: Line {1} has another email for this student.', 'twice: Line {2} has another email for this student.']);
+    assert.deepEqual(say(students, [[...LIM, 'm-1'], ['Daniel Raj', '4 Cemerlang', 'M-1'], ['Nobody Here', '1 Amanah', 'm-1']]), ['twice: Line {2} has the same email.', 'twice: Line {1} has the same email.', 'gone']);
+    assert.deepEqual(say(students, [[...LIM, 'm-1'], ['Nobody Here', '1 Amanah', 'm-1']]), ['twice: Line {2} has the same email.', 'gone'], 'also when the other one is not in the app');
+    assert.deepEqual(say(students, [[...LIM, 'tan'], ['Daniel Raj', '4 Cemerlang', 'yap']]), ['twice: This is the email of Tan Zi Xuan.', 'twice: This is the email of Yap Jun Hao.']);
+    assert.deepEqual(say(students, [['Goh Kai Le', '1 Amanah', 'm-5']]), ['twice: Two students in the app have this name and class.']);
+  });
+
+  it('takes a student who is there twice with the same email once', () => {
+    assert.deepEqual(say([LIM], [[...LIM, 'm-1'], [...LIM, 'm-1@moe-dl.edu.my'], [...LIM, ''], ['Lim Jia Hui', '4 Bestari', 'm-1']]),
+      ['fill', 'there: This student is on line {1} too.', 'there: This student is on line {1} too.', 'look: In the app: 5 Bestari.']);
+  });
+
+  it('never touches a login or an email that somebody typed', () => {
+    const login = { login: true, email: 'lim@moe-dl.edu.my' };
+    assert.deepEqual(say([[...LIM, login]], [[...LIM, 'lim'], [...LIM, 'm-1'], [...LIM, '']]), ['login', 'login: Signs in with lim@moe-dl.edu.my', 'login']);
+    const typed = { box: 'lim@moe-dl.edu.my', typed: true };
+    assert.deepEqual(say([[...LIM, typed]], [[...LIM, 'm-1'], [...LIM, 'lim'], [...LIM, '']]), ['kept', 'there', 'there'].map((state) => `${state}: In the box: lim@moe-dl.edu.my`));
+  });
+
+  it('lets a better list correct the one before it', () => {
+    const before = [[...LIM, { box: 'm-1@moe-dl.edu.my' }], ['Daniel Raj', '4 Cemerlang', { box: 'm-2@moe-dl.edu.my' }]];
+    assert.deepEqual(say(before, [[...LIM, 'm-2'], ['Daniel Raj', '4 Cemerlang', 'm-1']]), ['fill', 'fill'], 'two that were mixed up');
+    assert.deepEqual(say(before, [[...LIM, 'm-1']]), ['there: In the box already.']);
+    assert.deepEqual(say(before, [[...LIM, 'm-2']]), ['twice: This is the email of Daniel Raj.'], 'whose box this list does not change');
+  });
+
+  it('never puts an email into a second box, also when the first one stays because of this list', () => {
+    const before = [['Goh Kai Le', '1 Amanah'], ['Daniel Raj', '4 Cemerlang', { box: 'm-2@moe-dl.edu.my' }], [...LIM, { box: 'm-1@moe-dl.edu.my' }]];
+    // Lim keeps m-1, because the new list has two emails there. So Daniel cannot have m-1 and keeps m-2, and Goh cannot have that
+    assert.deepEqual(say(before, [['Goh Kai Le', '1 Amanah', 'm-2'], ['Daniel Raj', '4 Cemerlang', 'm-1'], [...LIM, 'm-8'], [...LIM, 'm-9']]),
+      ['twice: This is the email of Daniel Raj.', 'twice: This is the email of Lim Jia Hui.', 'twice: Line {4} has another email for this student.', 'twice: Line {3} has another email for this student.']);
   });
 });
 

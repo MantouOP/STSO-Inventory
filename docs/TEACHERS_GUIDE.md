@@ -156,7 +156,7 @@ A student needs a name, a class and a section. **IC numbers, phone numbers and a
 
 Only one new student? Type a line into the box: `Lim Jia Hui, 5 Bestari, Violin`. No list yet? Press **Get an empty list for Excel** and fill it in. At most 500 lines at once.
 
-New students need a login next.
+New students need a login next. Does your list have their MOE emails too? Then **Student logins** reads the same list.
 
 ## Student logins
 
@@ -166,7 +166,23 @@ Every student needs a login for the website. Open **All Records** at the top lef
 2. Type the student's MOE email. The part before `@moe-dl.edu.my` is enough.
 3. Press **Create login**, print the slip and hand it to the student. The password on it is shown only once and works for 7 days. The student then chooses their own.
 
-For a whole class, type every email in its row, then press **Create logins for all filled rows** at the bottom. You get a slip for each student.
+For a whole class, choose the class, type every email in its row, then press **Create logins for all filled rows** at the bottom. You get a slip for each student.
+
+**Are the emails in an Excel list?** Then you don't have to type them. One list can have all the classes.
+
+1. Press **Paste emails from a list**.
+2. In Excel or Word, mark all of the list, with the names of the columns, and press Ctrl + C. Click in the box in the app and press Ctrl + V. The list needs the name, the class and the MOE email of each student. The email is also called ID DELIMa.
+3. **Is this right?** Look at the columns the app found, and at what becomes of every line. Then press the blue button, for example **Fill in 28 emails**.
+4. The emails are in the boxes now. No login is made yet. Choose a class, look at its emails and press **Create logins for all filled rows**, as above. Then choose the next class.
+
+A login that is there already never changes, and an email that somebody typed stays in its box. Some lines stay out, and the app says why:
+
+- **Not in the app**: the name is spelled in another way there, or the student is new. New students come in with [Add a list](#add-a-list-of-students-or-instruments) first.
+- **In another class in the app**: correct the class in your list, or under **All Records**, **Members**.
+- **Not clear**: two emails for one student, or one email for two students. Find out which one is right.
+- **Cannot be used**: there is no email, or it does not end in `@moe-dl.edu.my`.
+
+Correct your list and paste all of it again. What is in the boxes already is not filled in twice. When you close **Student logins**, the boxes are empty again: paste the list once more to go on another day. Whoever has a login by then stays out.
 
 | When | Press |
 |---|---|
