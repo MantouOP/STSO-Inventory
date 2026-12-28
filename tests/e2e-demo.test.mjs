@@ -169,7 +169,10 @@ describe('student website in demo mode', () => {
   it('a case label opens its instrument, signed in or not', async (t) => {
     const page = await open(t);
     if (!page) return;
+    await page.goto(`${base}/?demo#/i/Piccolo`);
+    assert.match(await page.textContent('.scanned'), /STSO instrument.*belongs to Sam Tet Symphony Orchestra.*office/s, 'also when the code has no number');
     await page.goto(`${base}/?demo#/i/Violin-7`);
+    await page.waitForSelector('.scanned b:text-is("Violin-7")');
     assert.match(await page.textContent('.scanned'), /Violin-7.*belongs to Sam Tet Symphony Orchestra.*office/s, 'a stranger is told where to take it');
     await page.click('[data-action="demo-fill"][data-i="0"]');
     await page.click('#l-submit');

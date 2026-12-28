@@ -160,7 +160,7 @@ function newCodes(n) {
   line(stamp(), 'sign', 'codes_new');
   return now.me.codes.map((c) => c.code);
 }
-const READS = /^(todo_summary|proof_(list|image)|login_list|sign_(list|view|find)|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list|mail_(list|look))$/;
+const READS = /^(todo_summary|proof_(list|image)|login_list|sign_(list|view|find)|store_(codes|find|repairs|check|check_view|check_tick)|club_(now|list|free|slip)|asset_list|mail_(list|look)|list_(start|check))$/;
 
 /** Writes a job in the log when it changed something. about: the student of a login job. */
 export function noted(d, answer, about) {
@@ -169,7 +169,8 @@ export function noted(d, answer, about) {
   line(stamp(), 'job', d.x01, { ...(loan ? { loan_id: loan, person: LOANS.find((l) => l.loan === loan)?.name } : {}), ...(about ? { person: about } : {}),
     ...(/^(handover|return|store_damage|store_fixed|club_lend|asset_note)$/.test(d.x01) && d.x03 ? { codes: d.x03 } : {}),
     ...(d.x01 === 'uncollected' ? { codes: answer.message.replace(/ (is|are) no longer.*/, '').replace(' and ', ',') } : {}), // the page does not send them
-    ...(/^club_/.test(d.x01) && Number(d.x02) ? { detail: `club loan ${d.x02}` } : {}) });
+    ...(/^club_/.test(d.x01) && Number(d.x02) ? { detail: `club loan ${d.x02}` } : {}),
+    ...(d.x01 === 'list_save' ? { detail: `${d.x04} ${d.x02}` } : {}) });
 }
 
 /** One job. Gives the answer, or undefined when the job is for somebody else and the step was done. */

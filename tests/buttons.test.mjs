@@ -39,6 +39,12 @@ const scan = async (p, name) => { await press(p, '.stso-open-scan'); await p.wai
 const type = async (p, code) => { await p.fill('.stso-type input', code); await press(p, `.stso-type-list button:text-is("${code}")`); await p.waitForSelector('.stso-found .stso-signed'); };
 const clubs = async (p) => { await press(p, '.stso-open-clubs'); await p.waitForSelector('.stso-club'); };
 const started = async (p) => { await p.fill('.stso-step .stso-code', 'STAR-T234'); await press(p, 'text=Go on'); await p.waitForSelector('.stso-way'); };
+/** Pastes a list with somebody who is there already, merged cells and many lines. */
+const looked = async (p) => {
+  await p.fill('.stso-lists textarea', ['Section\tName\tClass', 'Violin\tLim Jia Hui\t5 Bestari', ...Array.from({ length: 20 }, (_, i) => `${i % 5 ? '' : 'Cello'}\tMurid ${'abcdefghijklmnopqrst'[i]}\t1 Amanah`)].join('\n'));
+  await press(p, 'text=Look at the list');
+  await press(p, '.stso-lists-group summary');
+};
 const signInPage = async (p) => { await p.evaluate(() => { location.hash = '#sign-in'; }); await p.waitForSelector('.stso-signin-list'); };
 const TEACHERS = [
   ['approve', '', tab('Approve Requests')], ['hand over', '', tab('Hand Over')], ['returns', '', tab('Return Instrument')], ['payments', '', tab('Record Payment')],
@@ -78,6 +84,9 @@ const SIGN_IN = [
   ['a new page of codes', '', async (p) => { await signInPage(p); await press(p, 'text=New page of codes'); await p.fill('.stso-small .stso-code', 'PAGE-A234'); await press(p, 'text=Make the page'); await p.waitForSelector('.stso-small .stso-codes li'); }],
   ['activity', '', async (p) => { await p.evaluate(() => { location.hash = '#activity'; }); await p.waitForSelector('.stso-log-row'); }],
   ['emails', '#emails', async (p) => { await press(p, 'summary:has-text("Sender, for the person")'); await p.waitForSelector('.stso-mail-letter iframe[style]'); }],
+  ['adding a list', '#add-list', (p) => p.waitForSelector('.stso-lists textarea')],
+  ['what becomes of a list', '#add-list', (p) => looked(p)],
+  ['a list that was added', '#add-list', async (p) => { await looked(p); await press(p, '.stso-lists .stso-logins-bulk .is-hot'); await p.waitForSelector('.stso-lists-done'); }],
 ];
 
 describe('every button does something', { concurrency: 3 }, () => {
@@ -156,5 +165,5 @@ describe('every button does something', { concurrency: 3 }, () => {
   it('student website, as a student', async (t) => all(t, 0, STUDENT, onSite));
   it('student website, as a committee member', async (t) => all(t, 1, COMMITTEE, onSite));
   it("teachers' practice page", async (t) => all(t, null, TEACHERS, onTeachers, '.t-Body-contentInner, dialog'));
-  it("teachers' sign-in, activity and emails", async (t) => all(t, null, SIGN_IN, onTeachers, '.t-Body-contentInner, dialog'));
+  it("teachers' sign-in, activity, emails and lists", async (t) => all(t, null, SIGN_IN, onTeachers, '.t-Body-contentInner, dialog'));
 });

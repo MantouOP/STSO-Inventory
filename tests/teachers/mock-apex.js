@@ -9,10 +9,11 @@
    ?guard=start, code, phone or blocked for the second step of signing in (mock-guard.js).
    For the tests: window.mockLog (every job, message and question), window.mockNext (the next
    answer, 'network', or a function that gives every answer), window.mockYes (answers every question with OK). Made-up names only. */
-import { store, summary, keep, bringBack } from './mock-store.js';
+import { LOANS, store, summary, keep, bringBack } from './mock-store.js';
 import { todoList, lockedList, stockReport, PAGES } from './mock-todo.js';
 import { guard, guardState, noted, resetGuard, keepGuard, bringGuardBack, totp, stepNow, PRACTICE } from './mock-guard.js';
 import { mail, mailed, keepMail, bringMailBack } from './mock-mail.js';
+import { lists, sections } from './mock-lists.js';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuala_Lumpur' }).format(new Date());
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -27,7 +28,8 @@ for (const [cls, names] of Object.entries(classes)) {
     let state = states[i];
     if (cls === '5 Dinamik') state = i < 7 ? 'none' : states[i];
     if (location.search.includes('allnone')) state = 'none';
-    const row = { member_id: id, name, class_name: cls, post: posts[name] || null, email: null, state, locked_until: null, last_login: null };
+    const row = { member_id: id, name, class_name: cls, post: posts[name] || null, email: null, state, locked_until: null, last_login: null,
+      section: LOANS.find((l) => l.name === name)?.section || sections()[id % sections().length] };
     if (state !== 'none') row.email = 'm-' + (1000000 + id * 137) + '@moe-dl.edu.my';
     if (state === 'active' || state === 'locked') row.last_login = addDays(today, -(id % 9)) + ' 0' + (id % 9) + ':15';
     if (state === 'locked') row.locked_until = today + ' 14:32';
@@ -44,7 +46,7 @@ const RE = /^[a-z0-9._%+-]+@moe-dl\.edu\.my$/;
 function handle(d) {
   const job = d.x01; const m = db.find(r => r.member_id === Number(d.x02));
   if (job === 'todo_summary') return ok(summary());
-  if (job === 'login_list') return ok({ items: db.map(r => ({ ...r })) });
+  if (job === 'login_list') return ok({ items: db.map(({ section, ...r }) => r) });
   if (!job.startsWith('login_')) return no('Unknown job.');
   if (!m) return no('That member no longer exists. Refresh the list.');
   const slip = () => ({ name: m.name, class_name: m.class_name, email: m.email, temp_password: pw(), expires: addDays(today, 7) });
@@ -126,7 +128,7 @@ window.apex = {
         let next = window.mockNext;
         if (typeof next === 'function') next = next(data); else window.mockNext = null;
         if (next === 'network') { reject(new Error('net')); return; }
-        const answer = next || guard(data) || mail(data) || store(data) || handle(data);
+        const answer = next || guard(data) || mail(data) || lists(data, db) || store(data) || handle(data);
         if (!next) { noted(data, answer, data.x01.startsWith('login_') ? db.find((r) => r.member_id === Number(data.x02))?.name : null); mailed(data, answer); }
         save();
         resolve(JSON.parse(JSON.stringify(answer)));

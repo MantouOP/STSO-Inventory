@@ -78,7 +78,8 @@ test('QR codes have the standard\'s fixed parts and grow with the text', () => {
 test('a scanned label repeats back only a plain instrument code', () => {
   assert.equal(scannedCode('#/i/Violin-7'), 'Violin-7');
   assert.equal(scannedCode('#/i/DoubleBass-12'), 'DoubleBass-12');
-  for (const bad of ['#/i/<b>x</b>-1', '#/i/Violin-7/extra', '#/instruments/Violin', '#/i/', '', '#/i/call-0123456']) assert.equal(scannedCode(bad), '');
+  for (const own of ['V7', 'Fl 3', 'A.Sax 1', 'Basso. Proart 2']) assert.equal(scannedCode(`#/i/${encodeURIComponent(own)}`), own, 'as the school numbers them');
+  for (const bad of ['#/i/<b>x</b>-1', '#/i/Violin-7/extra', '#/instruments/Violin', '#/i/', '', '#/i/call-0123456', '#/i/call 012 3456', '#/i/Piccolo']) assert.equal(scannedCode(bad), '');
 });
 
 test('the service worker keeps exactly the site\'s own files, and never the demo', () => {

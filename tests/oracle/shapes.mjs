@@ -1,5 +1,5 @@
 // The browser tests run on pretend databases (tests/teachers/mock-store.js, mock-guard.js,
-// mock-mail.js and web/js/demo.js). This compares their answers with what the real database gave: the lines
+// mock-mail.js, mock-lists.js and web/js/demo.js). This compares their answers with what the real database gave: the lines
 // starting with JSON in the output of ajax_tests.sql, guard_tests.sql and mail_tests.sql. A pretend answer
 // may leave something out, but whatever it gives must also come from the real one,
 // under the same name, of the same kind and with dates written the same way.
@@ -121,6 +121,16 @@ post('mail_save', { x03: 'orchestra@school.example.my', x04: 'STSO', x06: 'offic
 post('mail_off');
 post('mail_on');
 post('mail_list');
+
+// Add a list: the same steps as in ajax_tests.sql.
+const { lists } = await import('../teachers/mock-lists.js');
+const pupils = [{ member_id: 1, name: 'Lim Jia Hui', class_name: '5 Bestari', section: 'Violin' }];
+const x03 = '["Test Satu","1 Test","Violin"],["Lim Jia Hui","5 Bestari","Cello"],["Lim Jia Hui","1 Test","Violin"],["","1 Test","Violin"]';
+for (const d of [{ x01: 'list_start' }, { x01: 'list_check', x02: 'students', x03, x06: '4' }, { x01: 'list_save', x02: 'students', x03, x04: '1', x06: '4' }]) {
+  const answer = lists(d, pupils);
+  if (!answer.ok) throw new Error(`The practice page did not take the list: ${answer.message}`);
+  note(pretend, d.x01, answer);
+}
 
 // The students' website: the demo, and the samples that the other tests use.
 const kept = new Map();

@@ -56,6 +56,8 @@ BEGIN
     SELECT COUNT(*), COUNT(CASE WHEN DBMS_LOB.INSTR(h.source, 'closed by 24_close_old_routes.sql') > 0 THEN 1 END) INTO v_n, v_closed
       FROM user_ords_handlers h JOIN user_ords_templates t ON t.id = h.template_id;
     yes('the old routes stay closed when 09 and 12 are run again', v_n = 19 AND v_closed = 10);
+    SELECT COUNT(*) INTO v_n FROM user_tab_columns WHERE table_name = 'MEMBER' AND column_name IN ('IC_NO', 'PHONE_NO') AND nullable = 'Y';
+    yes('a student still needs no IC number and no phone number', v_n = 2);
     SELECT COUNT(*) INTO v_n FROM hash_setting WHERE rounds >= CASE path WHEN 'CRYPTO' THEN 100000 ELSE 5000 END;
     yes('the password hash is still as strong as this database can', v_n = 1);
 

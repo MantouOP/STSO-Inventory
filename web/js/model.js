@@ -19,7 +19,7 @@ function reqKind(r) {
   return 'Approved';
 }
 
-const byNumber = (a, b) => (typeof a.no === 'number' && typeof b.no === 'number' ? a.no - b.no : String(a.no).localeCompare(String(b.no)));
+const byNumber = (a, b) => (typeof a.no === 'number' && typeof b.no === 'number' ? a.no - b.no : String(a.no).localeCompare(String(b.no), 'en', { numeric: true })); // V2 before V10
 
 export function build(d) {
   const today = day(d.summary.as_of);

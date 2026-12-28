@@ -130,18 +130,19 @@ function loginView() {
 
 /* Someone scanned the QR label on a case (#/i/Violin-7) and is not signed in.
    It may be a member, or a stranger who found the instrument. The code is
-   only repeated back; nothing about the instrument is looked up. */
+   only repeated back when it reads like one (Violin-7, V7, A.Sax 1); nothing
+   about the instrument is looked up. */
 export function scannedCode(hash) {
-  const hit = /^#\/i\/([A-Za-z][A-Za-z ]{1,24}-\d{1,3})$/.exec(decodeURIComponent(hash || ''));
+  const hit = /^#\/i\/([A-Za-z][A-Za-z ._-]{0,24}?\d{1,3})$/.exec(decodeURIComponent(hash || ''));
   return hit ? hit[1] : '';
 }
 function scanned() {
+  if (!location.hash.startsWith('#/i/')) return '';
   let code = '';
   try { code = scannedCode(location.hash); } catch { /* a broken address */ }
-  if (!code) return '';
   const section = code.replace(/-\d+$/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
   return `<div class="scanned"><span class="tile-icon" aria-hidden="true">${sectionIcon(section)}</span>
-    <div><b>${esc(code)}</b><p>This instrument belongs to Sam Tet Symphony Orchestra. <strong>Found it?</strong> Please call the school office on <a class="nowrap" href="tel:+60${OFFICE.replace(/\D/g, '').slice(1)}">${OFFICE}</a>, or bring it to SMJK Sam Tet, Ipoh. Members, sign in to see it.</p></div></div>`;
+    <div><b>${esc(code || 'STSO instrument')}</b><p>This instrument belongs to Sam Tet Symphony Orchestra. <strong>Found it?</strong> Please call the school office on <a class="nowrap" href="tel:+60${OFFICE.replace(/\D/g, '').slice(1)}">${OFFICE}</a>, or bring it to SMJK Sam Tet, Ipoh. Members, sign in to see it.</p></div></div>`;
 }
 
 /* Demo mode only (demo-flag.js): one-tap sample accounts. */

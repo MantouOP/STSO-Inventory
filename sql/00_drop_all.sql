@@ -26,6 +26,8 @@ BEGIN
     drop_if_exists('DROP VIEW v_stock_dashboard');
     drop_if_exists('DROP VIEW v_open_items');
 
+    drop_if_exists('DROP PACKAGE stso_lists');     -- 28_real_lists.sql
+
     -- Emails to students, from 26_emails.sql (children of MEMBER and LOAN)
     drop_if_exists('BEGIN DBMS_SCHEDULER.DROP_JOB(''STSO_MAIL_JOB'', force => TRUE); END;');
     drop_if_exists('DROP PACKAGE stso_mail');

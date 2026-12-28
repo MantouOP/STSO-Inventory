@@ -3,7 +3,7 @@
 -- website, on the throw-away database of tests/oracle/run.sh. The jobs
 -- behind them commit, so sql/14 and sql/17 cannot check them.
 --
--- Run by run.sh on the sample data, after zt.sql and every script in sql/ up to 20.
+-- Run by run.sh on the sample data, after zt.sql and every script in sql/ up to 20, and 28.
 -- The second sign-in step of the teachers (22) comes later: guard_tests.sql. APEX and
 -- ORDS are stand-ins (stubs.sql). Never run this on oracleapex.com.
 --
@@ -21,7 +21,7 @@ BEGIN
     FOR r IN (SELECT COLUMN_VALUE AS job
                 FROM sys.odcivarchar2list('proof_list', 'login_list', 'sign_list', 'sign_view', 'sign_approve', 'sign_find', 'store_codes', 'store_find', 'store_check',
                                          'club_now', 'club_list', 'club_free', 'club_lend', 'club_back', 'club_until', 'club_slip', 'club_sections',
-                                         'asset_list', 'asset_note')) LOOP
+                                         'asset_list', 'asset_note', 'list_start', 'list_check', 'list_save')) LOOP
         stub_session.sign_out;
         zt.ajax(r.job);
         zt.yes(r.job || ' is refused when signed out', zt.val('$.ok') = 'false' AND INSTR(zt.j, 'items') = 0);
@@ -39,6 +39,8 @@ BEGIN
     zt.same('a third', zt.val('$.message'), 'Unknown job.');
     zt.ajax('asset_nothing');
     zt.same('a fourth', zt.val('$.message'), 'Unknown job.');
+    zt.ajax('list_nothing');
+    zt.same('a fifth', zt.val('$.message'), 'Unknown job.');
     zt.ajax('nothing');
     zt.same('and one of the To do list', zt.val('$.message'), 'Unknown job.');
 EXCEPTION
@@ -606,6 +608,82 @@ EXCEPTION
     WHEN OTHERS THEN
         stub_session.sign_in('TAN.MEILING@STSO.EXAMPLE.COM');
         zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
+END;
+/
+
+DECLARE
+    v_members  NUMBER;
+    v_things   NUMBER;
+    v_n        NUMBER;
+    v_list     CONSTANT VARCHAR2(400) := '["Test Pertama","1 Test","Violin"],["Lim Jia Hui","5 Bestari","Violin"],["Lim Jia Hui","6 Test","Violin"],["Test Kedua","1 Test","Kazoo"],["Test Ketiga","1 Test","Cello"]';
+
+    -- "16 30": how many students and instruments there are now
+    FUNCTION now_there RETURN VARCHAR2 IS
+        v_a NUMBER;
+        v_b NUMBER;
+    BEGIN
+        SELECT COUNT(*) INTO v_a FROM member;
+        SELECT COUNT(*) INTO v_b FROM instrument;
+        RETURN (v_a - v_members) || ' ' || (v_b - v_things);
+    END now_there;
+BEGIN
+    zt.part('A list copied from Excel');
+    SELECT COUNT(*) INTO v_members FROM member;
+    SELECT COUNT(*) INTO v_things FROM instrument;
+    SELECT COUNT(*) INTO v_n FROM section;
+    zt.ajax('list_start');
+    zt.show('list_start');
+    zt.same('what there is now', zt.val('$.students') || ' ' || zt.val('$.instruments') || ' ' || zt.val('$.sections.size()'), v_members || ' ' || v_things || ' ' || v_n);
+
+    zt.ajax('list_check', 'students', v_list, NULL, NULL, '5');
+    zt.show('list_check');
+    zt.same('two are new', zt.val('$.new') || ' ' || zt.val('$.rows.size()'), '2 3');
+    zt.same('what becomes of the others, by their place on the list',
+            zt.val('$.rows[0].n') || zt.val('$.rows[0].state') || ' ' || zt.val('$.rows[1].n') || zt.val('$.rows[1].state') || ' ' || zt.val('$.rows[2].n') || zt.val('$.rows[2].state'), '2there 3look 4bad');
+    zt.same('with the reason', zt.val('$.rows[2].why'), 'There is no section Kazoo.');
+    zt.same('looking adds nobody', now_there, '0 0');
+
+    zt.ajax('list_save', 'students', v_list, '3', NULL, '5');
+    zt.same('somebody who saw three new ones', zt.val('$.message'), 'Something changed in the meantime, so nothing was added. Look at the list again.');
+    zt.ajax('list_save', 'students', v_list, NULL, NULL, '5');
+    zt.same('somebody who does not say how many', zt.val('$.ok'), 'false');
+    zt.same('add nobody', now_there, '0 0');
+
+    -- everything or nothing: the second of the two cannot be saved
+    EXECUTE IMMEDIATE 'CREATE TRIGGER zt_fails BEFORE INSERT ON member FOR EACH ROW WHEN (NEW.full_name = ''Test Ketiga'') BEGIN RAISE_APPLICATION_ERROR(-20001, ''No.''); END;';
+    zt.ajax('list_save', 'students', v_list, '2', NULL, '5');
+    zt.same('one that cannot be saved', zt.val('$.ok') || ': ' || now_there, 'false: 0 0');
+    EXECUTE IMMEDIATE 'DROP TRIGGER zt_fails';
+
+    zt.ajax('list_save', 'students', v_list, '2', NULL, '5');
+    zt.show('list_save');
+    zt.same('both are added', zt.val('$.message') || ' ' || now_there, '2 students added. 2 0');
+    zt.ajax('list_save', 'students', v_list, '2', NULL, '5');
+    zt.same('pressing twice adds nobody twice', zt.val('$.ok') || ': ' || now_there, 'false: 2 0');
+    zt.ajax('list_check', 'students', v_list, NULL, NULL, '5');
+    zt.same('and the list says so', zt.val('$.new') || ' ' || zt.val('$.rows.size()'), '0 5');
+
+    zt.ajax('list_check', 'instruments', '["Test-1","Violin","Yamaha","","700"],["Violin-1","Violin","Suzuki","","700"]', NULL, NULL, '5',
+            '["Test-2","Violin","","","700"]', '["Test-3","Violin","","",""]', '["Test-4","Violin","","","700"]');
+    zt.show('list_check');
+    zt.same('a long list comes in four pieces', zt.val('$.new') || ': ' || zt.val('$.rows[0].n') || ' ' || zt.val('$.rows[0].why') || ' ' || zt.val('$.rows[1].n') || ' ' || zt.val('$.rows[1].why'),
+            '3: 2 Is here as Yamaha, YV5-10231. 4 There is no price.');
+    zt.ajax('list_save', 'instruments', '["Test-1","Violin","Yamaha","","700"],["Violin-1","Violin","Suzuki","","700"]', '3', NULL, '5',
+            '["Test-2","Violin","","","700"]', '["Test-3","Violin","","",""]');
+    zt.same('when one of them is lost, nothing is saved', zt.val('$.message') || ' ' || now_there, 'The list did not arrive in one piece. Paste it again. 2 0');
+    zt.ajax('list_save', 'instruments', '["Test-1","Violin","Yamaha","","700"]', '1', NULL, '1');
+    zt.same('one instrument', zt.val('$.message') || ' ' || now_there, '1 instrument added. 2 1');
+    zt.ajax('list_check', 'teachers', '["Test-1","Violin"]', NULL, NULL, '1');
+    zt.same('a list of something else', zt.val('$.message'), 'Choose students or instruments first.');
+    zt.ajax('list_check', 'students', '["Test Keempat","1 Test","Violin"],["Test', NULL, NULL, '2');
+    zt.same('a list that was cut', zt.val('$.message'), 'The list did not arrive in one piece. Paste it again.');
+
+    DELETE FROM member WHERE class_name = '1 Test';
+    DELETE FROM instrument WHERE instrument_code = 'Test-1';
+    COMMIT;
+    zt.same('as before', now_there, '0 0');
+EXCEPTION
+    WHEN OTHERS THEN zt.yes('this part ran to its end: ' || SQLERRM || ' ' || DBMS_UTILITY.FORMAT_ERROR_BACKTRACE, FALSE);
 END;
 /
 

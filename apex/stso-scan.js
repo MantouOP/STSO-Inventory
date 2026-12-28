@@ -500,8 +500,9 @@ export function codeOf(text) {
   const from = said.indexOf('#/i/');
   if (from < 0) return /^[A-Za-z][A-Za-z ]{0,15}-\d{1,4}$/.test(said) ? said : '';
   try {
-    const code = decodeURIComponent(said.slice(from + 4)).trim();
-    return code.length <= 20 && /^[^/?#]+$/.test(code) ? code : '';
+    const [written] = /^[^/?#]*$/.exec(said.slice(from + 4)) || ['']; // a / that belongs to the code is written %2F
+    const code = decodeURIComponent(written).trim();
+    return code.length <= 20 ? code : '';
   } catch {
     return '';
   }

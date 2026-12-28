@@ -95,6 +95,7 @@ describe('label scanner: what the screen works with', () => {
   it('takes the instrument from our labels only', () => {
     assert.equal(codeOf(labelUrl('Violin-9')), 'Violin-9');
     assert.equal(codeOf(labelUrl('Baritone Sax-1')), 'Baritone Sax-1');
+    for (const own of ['V7', 'A.Sax 1', 'STSO/V/12']) assert.equal(codeOf(labelUrl(own)), own, 'as a school can number them');
     assert.equal(codeOf('https://an-older-address.example/#/i/Cello-2'), 'Cello-2', 'a label from before the address changed');
     assert.equal(codeOf(' Violin-9 '), 'Violin-9', 'a bare code');
     for (const other of ['', null, 'https://example.com/', 'WIFI:S:school;T:WPA;P:x;;', 'https://x.example/#/i/', 'https://x.example/#/i/%E0%A4%A',

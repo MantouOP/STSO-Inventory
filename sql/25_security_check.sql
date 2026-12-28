@@ -106,7 +106,8 @@ BEGIN
               SELECT 'STSO_STORE',    '16_store_checks.sql'      FROM dual UNION ALL
               SELECT 'STSO_CLUBS',    '18_club_loans.sql'        FROM dual UNION ALL
               SELECT 'STSO_ASSETS',   '20_instrument_record.sql' FROM dual UNION ALL
-              SELECT 'STSO_GUARD',    '22_teacher_sign_in.sql'   FROM dual) LOOP
+              SELECT 'STSO_GUARD',    '22_teacher_sign_in.sql'   FROM dual UNION ALL
+              SELECT 'STSO_LISTS',    '28_real_lists.sql'        FROM dual) LOOP
         yes(has(r.p), r.f || ' was run', r.f || ' was not run on this database.');
     END LOOP;
     SELECT COUNT(*), LISTAGG(LOWER(object_name), ', ' ON OVERFLOW TRUNCATE) WITHIN GROUP (ORDER BY object_name)
@@ -114,6 +115,15 @@ BEGIN
       FROM user_objects
      WHERE status <> 'VALID' AND object_type NOT LIKE 'MATERIALIZED%';
     yes(v_n = 0, 'everything compiles', 'does not compile: ' || v_text || '. Run its script again.');
+    SELECT COUNT(*), LISTAGG(LOWER(trigger_name), ', ' ON OVERFLOW TRUNCATE) WITHIN GROUP (ORDER BY trigger_name)
+      INTO v_n, v_text
+      FROM user_triggers
+     WHERE status <> 'ENABLED';
+    yes(v_n = 0, 'every rule of the database is switched on', 'switched off: ' || v_text || '. Switch it on again: ALTER TRIGGER its_name ENABLE;');
+    -- the first student of 04_sample_data.sql and of 11_prod_seed_data.sql
+    SELECT COUNT(*) INTO v_n FROM member
+     WHERE ic_no IN ('090314-08-0001', '130101-08-1000');
+    yes(v_n = 0, 'the made-up students are gone', 'the made-up students of the sample data are still here. 30_remove_samples.sql takes them out.');
 
     -- -----------------------------------------------------------------
     head('Passwords');
