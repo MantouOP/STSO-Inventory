@@ -148,6 +148,10 @@ BEGIN
     INSERT INTO payment (loan_id, paid_date) VALUES (v_loan, v_today);
     -- a made-up student with a login, a committee PIN and an email, and one who asked again
     EXECUTE IMMEDIATE 'INSERT INTO committee_access (member_id, pin_salt, pin_hash) SELECT 1, ''AB'', ''CD'' FROM dual WHERE NOT EXISTS (SELECT 1 FROM committee_access WHERE member_id = 1)';
+    INSERT INTO member_account (member_id, email, pw_salt, pw_hash, pw_rounds)
+        SELECT member_id, 'zt.sample' || member_id || '@moe-dl.edu.my', 'AB', 'CD', 1 FROM member
+         WHERE member_id IN (16, 17) AND member_id NOT IN (SELECT member_id FROM member_account);
+    UPDATE member_account SET last_login = CASE member_id WHEN 17 THEN v_today END WHERE member_id IN (16, 17);
     INSERT INTO loan (member_id, request_date, due_date) VALUES (13, v_today, LAST_DAY(ADD_MONTHS(v_today, 4))) RETURNING loan_id INTO v_n;
     INSERT INTO loan_item (loan_id, instrument_code) SELECT v_n, MAX(instrument_code) FROM instrument WHERE section_id = 5 AND condition_grade = 'Good' AND instrument_code <> v_code;
     COMMIT;
@@ -168,6 +172,8 @@ BEGIN
     yes('S04 a student whose name was changed stays', said('Stays: member ' || v_changed || ', with the IC number of a made-up student and another name.'));
     yes('S05 and one with a made-up name and no IC number', said('Stays: member ' || v_same || ', with the name of a made-up student and another IC number, or none.'));
     yes('S06 a loan that is newer than the sample data is pointed out', said('LOOK: these loans go too') AND said('loan ' || v_n || ' of ') AND said(', Chan Hao Ran, Pending: '));
+    yes('S38 the list says who has a login, and which one was used', REGEXP_LIKE(g_out, 'Foo Hui Min, [^:]+: ([0-9]+ loans?, )?a login' || CHR(10))
+        AND REGEXP_LIKE(g_out, 'Hafiz bin Osman, [^:]+: ([0-9]+ loans?, )?a login that somebody used' || CHR(10)));
     yes('S07 an instrument that was changed stays', said('Stays: Violin-4. It was changed since.'));
     yes('S08 and one that a real student has', said('Stays: ' || v_code || ', because of a loan that stays'));
     yes('S09 and one with a note about who paid', REGEXP_LIKE(g_out, 'Stays: Cello-2, because of [a-z, ]*a note about who paid for it[.]'));

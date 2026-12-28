@@ -282,12 +282,17 @@ DECLARE
             || many(rows_of('LOAN_AGREEMENT', 'loan_id', v_loans), 'signed slip') || ', '
             || many(rows_of('MEMBER_ACCOUNT', 'member_id', v_members), 'login') || ' and '
             || many(rows_of('MAIL_OUT', 'member_id', v_members), 'email') || '.');
-        FOR m IN (SELECT m.full_name, m.class_name, (SELECT COUNT(*) FROM loan l WHERE l.member_id = m.member_id) AS loans
+        -- A login that was used may mean a real person, who tried the website under a made-up name.
+        keep('MEMBER_ACCOUNT', 'member_id', 'a login', p_where => 'last_login IS NULL');
+        keep('MEMBER_ACCOUNT', 'member_id', 'a login that somebody used', p_where => 'last_login IS NOT NULL');
+        FOR m IN (SELECT m.member_id, m.full_name, m.class_name, (SELECT COUNT(*) FROM loan l WHERE l.member_id = m.member_id) AS loans
                     FROM member m
                    WHERE m.member_id IN (SELECT COLUMN_VALUE FROM TABLE(v_members))
                    ORDER BY m.full_name, m.member_id) LOOP
-            say('    ' || m.full_name || ', ' || m.class_name || CASE WHEN m.loans > 0 THEN ': ' || many(m.loans, 'loan') END);
+            v_line := CASE WHEN m.loans > 0 THEN ', ' || many(m.loans, 'loan') END || CASE WHEN v_why.EXISTS(m.member_id) THEN ', ' || v_why(m.member_id) END;
+            say('    ' || m.full_name || ', ' || m.class_name || CASE WHEN v_line IS NOT NULL THEN ': ' || SUBSTR(v_line, 3) END);
         END LOOP;
+        v_line := NULL;
         v_n := 0;
         FOR l IN (SELECT l.loan_id, l.request_date, l.status, m.full_name,
                          (SELECT LISTAGG(li.instrument_code, ', ') WITHIN GROUP (ORDER BY li.instrument_code) FROM loan_item li WHERE li.loan_id = l.loan_id) AS codes
