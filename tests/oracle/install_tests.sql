@@ -191,11 +191,17 @@ EXEC DBMS_SESSION.RESET_PACKAGE
 SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 
 -- ---------- and the new version once more ----------
+DECLARE
+    v_before PLS_INTEGER;
 BEGIN
+    -- The first time, 18 and 28 change what the views of 03 are built on. This does the same.
+    EXECUTE IMMEDIATE 'ALTER TABLE member MODIFY class_name VARCHAR2(21)';
+    EXECUTE IMMEDIATE 'ALTER TABLE member MODIFY class_name VARCHAR2(20)';
+    v_before := stub_install.broken;
     stub_session.sign_in('MAKER@STSO.EXAMPLE.COM', '7001', '4500');
     stub_install.run_it('database.sql', stub_install.read_file('database.sql'));
     stub_install.yes('N14 the new version goes in again', stub_install.g_err IS NULL AND INSTR(stub_install.g_out, 'Part 10 of 10') > 0 AND INSTR(stub_install.g_out, 'DONE. All 10 parts are in.') > 0 AND INSTR(stub_install.g_out, 'LOOK') = 0, stub_install.g_err);
-    stub_install.yes('N15 everything compiles', stub_install.broken = 0 AND stub_install.objects('STSO\_MAIL') = 1, stub_install.broken);
+    stub_install.yes('N15 everything compiles, also the views that did not before', v_before > 0 AND stub_install.broken = 0 AND stub_install.objects('STSO\_MAIL') = 1, v_before || ' before, ' || stub_install.broken || ' after');
     UPDATE apex_applications SET authorization_scheme = 'Second sign-in step';
     COMMIT;
 END;

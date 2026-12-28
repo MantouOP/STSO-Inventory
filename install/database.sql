@@ -8137,10 +8137,11 @@ BEGIN
 END;~');
     run(1183);
 
-    -- What was built on something that is new now
+    -- What was built on something that is new now. DBMS_DDL.ALTER_COMPILE takes no views.
     FOR r IN (SELECT object_type, object_name FROM user_objects WHERE status <> 'VALID') LOOP
         BEGIN
-            DBMS_DDL.ALTER_COMPILE(r.object_type, SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'), r.object_name);
+            EXECUTE IMMEDIATE 'ALTER ' || REPLACE(r.object_type, ' BODY') || ' ' || r.object_name || ' COMPILE'
+                || CASE WHEN r.object_type LIKE '% BODY' THEN ' BODY' END;
         EXCEPTION
             WHEN OTHERS THEN NULL;   -- the list below says it
         END;
