@@ -6,8 +6,9 @@
 -- second sign-in step, logins and emails. Afterwards 22 has to run again, as README.md
 -- says. Never run this on oracleapex.com.
 --
--- Every block ends with RESET_PACKAGE: a session forgets what it knows of a package when
--- another version comes in, and SQL Workshop starts a new one for every script.
+-- After every block RESET_PACKAGE, on its own because it empties DBMS_OUTPUT too: a session
+-- forgets what it knows of a package when another version comes in, and SQL Workshop starts
+-- a new one for every script.
 -- =====================================================================
 SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 
@@ -153,9 +154,10 @@ BEGIN
     stub_install.run_it('way-back.sql, and the app still asks for the second sign-in step', stub_install.read_file('way-back.sql'));
     stub_install.yes('N06 the teachers'' app has to go back first', stub_install.g_err LIKE 'ORA-20990: STOPPED in part 1 of 7, %ORA-20991: Put the teachers'' app back first%', stub_install.g_err);
     stub_install.yes('N07 and nothing was taken out', stub_install.objects('TRG\_IN\_%') = 8 AND stub_install.objects('STSO\_MAIL') = 1, stub_install.objects('TRG\_IN\_%'));
-    DBMS_SESSION.RESET_PACKAGE;
 END;
 /
+EXEC DBMS_SESSION.RESET_PACKAGE
+SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 
 -- ---------- the way back ----------
 DECLARE
@@ -170,9 +172,10 @@ BEGIN
     stub_install.yes('N10 what would stop the version before is gone', stub_install.objects('TRG\_IN\_%') + stub_install.objects('STSO\_MAIL') + stub_install.objects('STSO\_MAIL\_JOB') = 0);
     SELECT COUNT(*) INTO v_n FROM user_source WHERE name = 'STSO_TODO' AND LOWER(text) LIKE '%stso_guard%';
     stub_install.yes('N11 the packages are the ones of the version before', v_n = 0, v_n);
-    DBMS_SESSION.RESET_PACKAGE;
 END;
 /
+EXEC DBMS_SESSION.RESET_PACKAGE
+SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 DECLARE
     v_html CLOB;
     v_name VARCHAR2(200);
@@ -182,9 +185,10 @@ BEGIN
     stub_install.yes('N12 the teachers'' page opens with the password alone, as before', REGEXP_COUNT(v_html, '<article') > 0 AND INSTR(v_html, 'data-guard') = 0, SUBSTR(v_html, 1, 300));
     v_name := stub_install.student('zt.lim@moe-dl.edu.my', 'cello strings 9');
     stub_install.yes('N13 a password that was chosen in the new version still opens the website', v_name = 'Lim Jia Hui', v_name);
-    DBMS_SESSION.RESET_PACKAGE;
 END;
 /
+EXEC DBMS_SESSION.RESET_PACKAGE
+SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 
 -- ---------- and the new version once more ----------
 BEGIN
@@ -194,9 +198,10 @@ BEGIN
     stub_install.yes('N15 everything compiles', stub_install.broken = 0 AND stub_install.objects('STSO\_MAIL') = 1, stub_install.broken);
     UPDATE apex_applications SET authorization_scheme = 'Second sign-in step';
     COMMIT;
-    DBMS_SESSION.RESET_PACKAGE;
 END;
 /
+EXEC DBMS_SESSION.RESET_PACKAGE
+SET SERVEROUTPUT ON SIZE UNLIMITED FORMAT WRAPPED
 DECLARE
     v_name VARCHAR2(200);
     v_good PLS_INTEGER;
