@@ -259,6 +259,10 @@ describe("the teachers' screen Add a list", () => {
     await sum(page, '1 new, 1 in the app already. Nothing is saved yet.');
     await page.click(`${BAR} button:text-is("Add 1 student")`);
     await page.waitForSelector('.stso-lists-done h3:text-is("1 student added.")');
+    await page.click('text=Back to Home');
+    await page.waitForFunction(() => location.hash === '');
+    await page.evaluate(() => { location.hash = '#activity'; });
+    await page.waitForSelector('.stso-log-row:has-text("added 1 student from a list")');
     assert.deepEqual(page.problems, []);
   });
 
