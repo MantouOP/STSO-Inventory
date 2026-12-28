@@ -153,6 +153,7 @@ run sql/29_real_lists_tests.sql      "List tests" tests
 run sql/25_security_check.sql        "The security check"
 run tests/oracle/samples_tests.sql   "The made-up rows out" tests
 run sql/25_security_check.sql        "The security check, on what is left"
+run tests/oracle/wrong_list_tests.sql "A list that was wrong goes out again" tests
 
 if command -v node >/dev/null; then
   node tests/oracle/shapes.mjs "$answers" "$guard_answers" "$mail_answers" || bad=$((bad + 1))

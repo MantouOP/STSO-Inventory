@@ -14,8 +14,10 @@ GRANT EXECUTE ON sys.dbms_crypto TO stso;
 -- So that a test can read a script and run it with other switches, or with a mistake in it.
 CREATE DIRECTORY stso_sql AS '/repo/sql';
 CREATE DIRECTORY stso_install AS '/repo/install';
+CREATE DIRECTORY stso_docs AS '/repo/docs';
 GRANT READ ON DIRECTORY stso_sql TO stso;
 GRANT READ ON DIRECTORY stso_install TO stso;
+GRANT READ ON DIRECTORY stso_docs TO stso;
 
 -- APEX keeps the signed-in user in this context. stubs.sql fills it.
 CREATE CONTEXT apex$session USING stso.stub_session;

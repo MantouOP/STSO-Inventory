@@ -21,24 +21,22 @@ Without `sql/22` the app works as before, with the password only.
 
 ## Putting it live
 
-First add every real teacher under **All Records > Teachers**: a start code belongs to a name on that list. Then do these in one go, when no teacher is working: from step 1 on, nobody gets in without a start code.
+This is step 4 of [Putting the new version live](../README.md#putting-the-new-version-live): the database and the files of the app are the new ones already. First add every real teacher under **All Records > Teachers**: a start code belongs to a name on that list. Then do these in one go, when no teacher is working: from step 1 on, nobody gets in without a start code.
 
 1. SQL Workshop > SQL Scripts: run `sql/22_teacher_sign_in.sql`. Its tests (`23`) are for a test schema with the sample data, not for the live database.
 2. SQL Workshop > SQL Commands: `BEGIN stso_guard.print_start_codes; END;` prints one start code for every teacher on the Teachers list. Give each teacher only their own, by hand. Throw away the codes of the made-up teachers: [30_remove_samples.sql](REAL_LISTS.md#putting-it-live) takes them off the list later. A code works once, for 7 days. Do not put them on Discord, in an e-mail or in a WhatsApp group.
-3. App Builder > application 166554 > Shared Components > Static Application Files: upload `stso-guard.js`, `stso-qr.js`, `stso-teachers.js` and `stso.css`.
-4. App Builder > Shared Components > **Authorization Schemes** > Create > From scratch:
+3. App Builder > application 166554 > Shared Components > **Authorization Schemes** > Create > Next:
    - Name: `Second sign-in step`
-   - Scheme type: `PL/SQL Function Returning Boolean`
-   - PL/SQL function body: `RETURN stso_guard.page_allowed(:APP_PAGE_ID);`
-   - Error message: `Open the first page and type your sign-in code.`
-   - Validate authorization scheme: `Once per page view`
-5. App Builder > Shared Components > **Security Attributes** > Authorization: choose `Second sign-in step`, and switch **Run on Public Pages** off. Without this, the list on page 1 is closed but the pages under All Records can still be read with the password alone. Changing something there is refused in any case (triggers `trg_in_*`).
-6. The other settings in README.md > **Keeping it safe**.
-7. Run `sql/25_security_check.sql` and look at every line that says LOOK.
+   - Scheme Type: `PL/SQL Function Returning Boolean`
+   - PL/SQL Function Body: `RETURN stso_guard.page_allowed(:APP_PAGE_ID);`
+   - Identify error message displayed when scheme violated: `Open the first page and type your sign-in code.`
+   - Validate authorization scheme: `Once per page view`. APEX has `Once per session` chosen: with that, page 1 would open all the other pages too.
+4. App Builder > application 166554 > Shared Components > **Security Attributes** > Authorization Scheme: choose `Second sign-in step`, leave **Run on Public Pages** off, and press **Apply Changes**. Without this, the list on page 1 is closed but the pages under All Records can still be read with the password alone. Changing something there is refused in any case (triggers `trg_in_*`).
+5. Run `sql/25_security_check.sql`. On the page of results choose **Detail** and press **Go**: the last lines name everything that is not right yet, in the scheme, on the page of step 4, in the files, on the pages and in the workspace. Work through them and run it again, until only the lines are left that [README.md](../README.md#putting-the-new-version-live) allows at this step.
 
 **Every teacher needs an APEX account of their own.** Two people who share an account share the step, and the log cannot tell them apart.
 
-**Nobody can get in any more?** Whoever has the workspace password can always print a new start code: `BEGIN stso_guard.print_start_codes(3); END;` for teacher number 3. To take the step away altogether: remove the authorization scheme from the application, then `DROP PACKAGE stso_guard;`. The logs and everybody's set-up stay, and running `sql/22` again puts it back.
+**Nobody can get in any more?** Whoever has the workspace password can always print a new start code: `BEGIN stso_guard.print_start_codes(3); END;` for teacher number 3. To take the step away altogether: Security Attributes > Authorization Scheme: `- No application authorization required -`, then `DROP PACKAGE stso_guard;` in SQL Commands. The logs and everybody's set-up stay. Running `sql/22` again and choosing the scheme again puts it back.
 
 ## The rules
 

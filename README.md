@@ -397,24 +397,44 @@ A teacher's name appears by itself: from their start code with the [second sign-
 
 ## Putting the new version live
 
-These steps start from release `208b8b6`, which is live. Do them in order. The student website and the teachers' app keep working in between, and nobody's login, loan or signature is lost. Every script can be run again without losing anything, except the two that [must never run on live](#deployment-status).
+These steps start from release `208b8b6`, which is live. Do them in this order, and go on only when a step has worked. The student website and the teachers' app keep working in between, and nobody's login, loan or signature is lost. If something goes wrong, [the way back](#the-way-back) has a line for each step.
 
 **Student logins do not have to wait for this.** Logins, passwords and slips that teachers hand out before it stay good.
 
 **Before step 2, a teacher reads** the conditions for club loans (`C1` in [18_club_loans.sql](sql/18_club_loans.sql)) and the privacy notice (`#/privacy`). Once a club has signed, its conditions can only change as a new version.
 
-1. **Keep a copy.** In App Builder, export application 166554. In SQL Workshop > Utilities > Data Workshop, unload the tables. Keep both where only the people in charge can open them, never in this repository.
-2. **Database.** In SQL Workshop > SQL Scripts, run these in this order: `09_rest_api.sql`, `10_teacher_todo.sql`, `12_payment_proofs.sql`, `13_student_login.sql`, `15_loan_signature.sql`, `16_store_checks.sql`, `18_club_loans.sql`, `20_instrument_record.sql`, `28_real_lists.sql`. All but `18`, `20` and `28` ran before, in an older version.
-   - `13` measures this database and says how long a password hash takes. Nothing has to be tuned by hand.
-   - The error `-20309` or `-20409` means that a package did not compile. The website's routes are then as they were before.
+1. **Keep a copy.**
+   - The app: App Builder > application 166554 > **Utilities > Manage Backups > Create Backup**. With this copy the app is back in a minute.
+   - The app as a file: App Builder > application 166554 > **Export / Import > Export**.
+   - The data: SQL Workshop > **Utilities > Data Workshop > Unload Data**, one table after the other.
+
+   Keep the files where only the people in charge can open them, never in this repository.
+2. **Database.** In SQL Workshop > SQL Scripts, press **Upload** and choose [install/database.sql](install/database.sql). Press **Run** in its line, and **Run** once more. After about 10 seconds choose **Detail** on the page of results and press **Go**: the text at the end says `DONE. All 10 parts are in.`
+   - This one file is ten scripts. It stops at the first error and says `STOPPED`, in which script and line, and what Oracle says. Copy that text, then take the [way back](#the-way-back) of this step.
+   - If the workspace refuses the file because of its size, run the ten scripts one by one. Their names and their order stand at the top of the file.
    - Until step 3 is done, the teachers' app does not show the store value and the fees collected.
-3. **Teachers' app.** Upload every file of the list [above](#how-the-teachers-app-is-put-together), and save `stso.css` once in the editor. Look at the four lists, **All Records** and the stock report, in Light and in Dark.
-4. **Second sign-in step.** Follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): every real teacher on the Teachers page, `22_teacher_sign_in.sql`, a start code for each of them, and the authorization scheme. Choose a moment when no teacher is working. Then make the settings under [Keeping it safe](#keeping-it-safe).
-5. **Website.** Deploy `web/` to Vercel.
-6. **Emails.** Follow [docs/EMAILS.md](docs/EMAILS.md#putting-it-live): `26_emails.sql`, a test to yourself, a test to a school mailbox, then switch them on. This step can wait: everything else works without it.
+3. **Teachers' app.** In App Builder > application 166554 > Shared Components > Static Application Files, press **Create File**, choose [install/app-files.zip](install/app-files.zip), leave **Unzip File** on and press **Create**. All 18 files are in it, and they take the place of the old ones. Nothing has to be saved in the editor any more. Then look at the four lists, **All Records** and the stock report, in Light and in Dark.
+4. **Second sign-in step.** Choose a moment when no teacher is working, and follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): `22_teacher_sign_in.sql`, a start code for each teacher, and the authorization scheme. **Then one list has everything that is left:** run [25_security_check.sql](sql/25_security_check.sql) like the file of step 2. Its last lines name everything that is not right yet, and where it is. Work through them and run it again, until only these are left: the made-up students (step 7), the old routes and who may call them (step 8), and teachers who have not used their start code.
+5. **Website.** Deploy `web/` to Vercel ([how](#preview-the-student-website)). Open the privacy notice, then sign in as a student.
+6. **Emails.** Follow [docs/EMAILS.md](docs/EMAILS.md#putting-it-live): a test to yourself, a test to a school mailbox, then switch them on. This step can wait: everything else works without it.
 7. **Real students and instruments.** Follow [docs/REAL_LISTS.md](docs/REAL_LISTS.md#putting-it-live): `30_remove_samples.sql` first as a list and then with its switch, and the school's lists under **All Records > Add a list**. Real students who were added by hand before stay, with their logins and loans.
-8. **Check.** Run `25_security_check.sql` and look at every line that says LOOK. The routes of the first website are still open: that is step 9.
-9. **Close the old routes** as soon as the first students have signed in. Run `24_close_old_routes.sql`, then `25` again. The website has not used those routes since 27 December, and the teachers' app does not need them after step 3. `24` refuses while nobody has signed in. If the website has a new address by then, add it to `c_websites` in `24` first.
+8. **Close the old routes** as soon as the first students have signed in. Run `24_close_old_routes.sql`, then `25` again: now no line should say LOOK. The website has not used those routes since 27 December, and the teachers' app does not need them after step 3. `24` refuses while nobody has signed in. If the website has a new address by then, add it to `c_websites` in `24` first.
+
+### The way back
+
+Go back in the opposite order, and only as far as you need. **To have all of `208b8b6` again**, do the lines of steps 5, 3 and 2, in this order. No loan, login or signature is lost on the way, and nothing has to be deleted first: the new tables and columns stay, and the version before does not mind them. Never use `run_all.sql` or `00_drop_all.sql` for this.
+
+| Step | How to go back | What stays |
+|---|---|---|
+| 8 | Not needed: neither website uses the old routes. The website from before 27 December would need them: set `c_close` to `FALSE` at the top of `24`, run it, then `09_rest_api.sql` and `12_payment_proofs.sql` | The committee PINs are gone |
+| 7 | [A list that was wrong](docs/REAL_LISTS.md#the-way-back) can go out again. What `30` took out is only in the copy of step 1 | |
+| 6 | **All Records > Emails > Switch emails off** | The list of what went out |
+| 5 | Vercel > the STSO project > **Instant Rollback** in the box Production Deployment, to the deployment before. A new deployment goes live again only after you promote it there | Everybody stays signed in |
+| 4 | Only this step: Shared Components > Security Attributes > **Authorization Scheme** back to the empty choice, then `DROP PACKAGE stso_guard;` in SQL Workshop > SQL Commands. The password alone opens the app again | Everybody's phone and codes, and both logs |
+| 3 | App Builder > application 166554 > **Utilities > Manage Backups**: the menu at the end of the line of step 1 > **Restore** > **Restore Application**. That brings back the files, the settings and the scheme of step 4 together | |
+| 2 | Run [install/way-back.sql](install/way-back.sql) like `database.sql`. Its text ends with `DONE. The packages and routes of 208b8b6 are back.` While the app still asks for the second step it refuses: do the line of step 3 first. After step 8, run `24` once more afterwards | All tables, columns and lines |
+
+**In again later:** steps 2 and 3, then `22` and the authorization scheme. Teachers keep their phones and codes, so nobody needs a new start code.
 
 ## Keeping it safe
 

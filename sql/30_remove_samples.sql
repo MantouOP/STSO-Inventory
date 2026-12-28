@@ -29,7 +29,7 @@
 -- was cut off before that line, run it once more: it starts with switching the rule on.
 -- 25_security_check.sql looks at it too.
 --
--- Make a copy of the data first (README.md, "Putting the new version live", step 1).
+-- Make a copy of the data first (docs/REAL_LISTS.md, "Putting it live").
 -- Run in SQL Workshop > SQL Scripts. Safe to re-run. No ORDS calls. The output has names
 -- of teachers in it, so do not put it on GitHub or Discord.
 --

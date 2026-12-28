@@ -7,8 +7,9 @@
 --     OK     nothing to do
 --     LOOK   something to do or to look at, with what to do
 --     NOTE   only to know, or something this script cannot see
--- It ends with "Everything is fine" or with how many lines say LOOK. The output names
--- no student. It can name teachers, so do not put it on GitHub or Discord.
+-- It ends with "Everything is fine", or with all the lines that say LOOK once more: that is
+-- the list to work through. The output names no student. It can name teachers, so do not
+-- put it on GitHub or Discord.
 --
 -- Every setting that README.md and docs/TEACHER_SIGN_IN.md ask for has a line here, with
 -- the place where it is. A new setting needs one too, and a try in
@@ -29,12 +30,16 @@ DECLARE
         'stso-mark.png 36959 stso-qr.js 7848 stso-records.js 4464 stso-scan.js 66370 ' ||
         'stso-sign.js 5391 stso-slip.js 33821 stso-teachers.js 92795 stso-theme.js 2680 ' ||
         'stso.css 102119 stso.min.css 85755 ';
-    v_look  PLS_INTEGER := 0;
+    TYPE t_lines IS TABLE OF VARCHAR2(4400) INDEX BY PLS_INTEGER;
+    v_todo  t_lines;                     -- what says LOOK, for the list at the end
+    v_look  PLS_INTEGER := 0;            -- how many of them
+    v_head  VARCHAR2(400);               -- the heading they stand under
     v_n     PLS_INTEGER;
     v_text  VARCHAR2(4000);
 
     PROCEDURE head (p_text IN VARCHAR2) IS
     BEGIN
+        v_head := p_text;
         DBMS_OUTPUT.PUT_LINE(CHR(10) || p_text);
     END head;
 
@@ -42,6 +47,11 @@ DECLARE
     BEGIN
         IF p_kind = 'LOOK' THEN
             v_look := v_look + 1;
+            IF v_head IS NOT NULL THEN
+                v_todo(v_todo.COUNT + 1) := v_head;
+                v_head := NULL;
+            END IF;
+            v_todo(v_todo.COUNT + 1) := '  ' || v_look || '. ' || p_text;
         END IF;
         DBMS_OUTPUT.PUT_LINE('  ' || RPAD(p_kind, 7) || p_text);
     END say;
@@ -363,7 +373,10 @@ BEGIN
     END IF;
 
     DBMS_OUTPUT.PUT_LINE(CHR(10) || CASE WHEN v_look = 0 THEN 'Everything is fine.'
-                                         WHEN v_look = 1 THEN '1 line says LOOK.'
-                                         ELSE v_look || ' lines say LOOK.' END);
+                                         WHEN v_look = 1 THEN '1 line says LOOK:'
+                                         ELSE v_look || ' lines say LOOK. Here they are together:' END);
+    FOR i IN 1 .. v_todo.COUNT LOOP
+        DBMS_OUTPUT.PUT_LINE(v_todo(i));
+    END LOOP;
 END;
 /

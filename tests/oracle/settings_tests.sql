@@ -20,6 +20,8 @@ DECLARE
     v_list    VARCHAR2(2000);
     v_blob    BLOB;
     v_part    VARCHAR2(32767);
+    v_line    VARCHAR2(4000);
+    v_missed  VARCHAR2(4000);
 
     PROCEDURE yes (p_name IN VARCHAR2, p_true IN BOOLEAN, p_got IN VARCHAR2 DEFAULT NULL) IS
     BEGIN
@@ -159,6 +161,18 @@ BEGIN
     ROLLBACK;
     run_25;
     yes('G6 everything is as before', INSTR(g_out, 'not there: ') > 0);   -- the files were only here
+
+    -- ---------- the list at the end ----------
+    v_part := SUBSTR(g_out, INSTR(g_out, ' lines say LOOK. Here they are together:'));
+    v_line := g_look.FIRST;
+    WHILE v_line IS NOT NULL LOOP
+        IF INSTR(v_part, '. ' || v_line || CHR(10)) = 0 THEN
+            v_missed := v_missed || ' [' || v_line || ']';
+        END IF;
+        v_line := g_look.NEXT(v_line);
+    END LOOP;
+    yes('G7 the end repeats every line with LOOK, under its heading', v_missed IS NULL AND g_look.COUNT > 1 AND REGEXP_COUNT(v_part, '^  [0-9]+\. ', 1, 'm') = g_look.COUNT
+        AND INSTR(v_part, CHR(10) || 'The teachers'' app: its files, and its pages' || CHR(10) || '  ') > 0 AND INSTR(v_part, '  OK') = 0, v_missed || CHR(10) || v_part);
     DBMS_OUTPUT.PUT_LINE(CHR(10) || 'Result: ' || g_pass || ' passed, ' || g_fail || ' failed');
 EXCEPTION
     WHEN OTHERS THEN
