@@ -6,6 +6,7 @@
 
 import { ICON, esc, $, $$, readPref, savePref, toast } from './ui.js';
 import { TEACHER_APP, signOut } from './api.js';
+import { todayMYT } from './rules.js';
 import { setStage, stageOn } from './stage.js';
 
 export const NAV = [
@@ -50,8 +51,12 @@ function footer() {
       <img src="assets/stso-mark.png" width="72" height="72" alt="">
       <div><p class="foot-name">Sam Tet<br>Symphony Orchestra</p><p class="foot-sub">SMJK Sam Tet, Ipoh, Perak</p></div>
     </div>
-    <p class="foot-note">You only ever see your own requests. Passwords are stored scrambled, signatures are shown only to you and the teachers, and IC numbers, phone numbers and addresses never leave the school's database.</p>
-    <div class="foot-links"><a href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' App ${ICON.out}</a></div>
+    <p class="foot-note">Your signature, receipts and personal details are only for you and the orchestra's teachers.</p>
+    <div class="foot-links"><a href="#/privacy">Privacy notice</a><a href="${TEACHER_APP}" target="_blank" rel="noopener">Teachers' App ${ICON.out}</a></div>
+    <div class="foot-end">
+      <p>Built free of charge by a team of Universiti Malaya undergraduates: <b>Chew Wei Jian</b>, a former member of the orchestra who started the project, and <b>Emmanuel Heng Zi Teng</b>.</p>
+      <p>&copy; ${Math.max(2026, Number(todayMYT().slice(0, 4)))} Sam Tet Symphony Orchestra. All rights reserved.</p>
+    </div>
   </div>`;
 }
 

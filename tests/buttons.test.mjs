@@ -18,7 +18,7 @@ const label = '.roll-label img[src]';
 
 /* [name, address, what to do there first]. A student sees the first list, the President the second. */
 const STUDENT = [
-  ['home', '#/'], ['instruments', '#/instruments'], ['a section', '#/instruments/Violin'], ['an instrument', '#/i/Violin-1'], ['password', '#/password'],
+  ['home', '#/'], ['instruments', '#/instruments'], ['a section', '#/instruments/Violin'], ['an instrument', '#/i/Violin-1'], ['password', '#/password'], ['privacy notice', '#/privacy'],
   ['my request', '#/my-request', (p) => p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }))],
   ['borrow, step 1', '#/borrow'],
   ['borrow, step 2', '#/borrow', async (p) => { await pick(p); await next(p); await p.waitForSelector('.month'); }],

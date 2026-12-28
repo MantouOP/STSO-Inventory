@@ -148,8 +148,8 @@ html:not(.stage-on) #dust { display: none; }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } }
 
-/* Sign in and Choose your password: no menus to wander into */
-.gate .top-nav, .gate .tab-bar { display: none !important; }
+/* Sign in and Choose your password: no menus to wander into. Nor on a page read without signing in. */
+:is(.gate, .bare) :is(.top-nav, .tab-bar) { display: none !important; }
 
 /* ---------------------------------------------------------------- footer */
 
@@ -163,6 +163,8 @@ html:not(.stage-on) #dust { display: none; }
 .foot-links { display: grid; gap: 4px; }
 .foot-links a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; text-decoration-color: #ffc629; }
 .foot-links svg { width: 18px; height: 18px; }
+.foot-end { grid-column: 1 / -1; display: grid; gap: 8px; padding-top: 22px; border-top: 1px solid #34342f; color: #bcbcb2; font-size: var(--fs-sm); line-height: 1.5; }
+.foot-end b { color: #ffc629; white-space: nowrap; }
 @media (max-width: 900px) { .foot-inner { grid-template-columns: 1fr; padding: 36px 20px 40px; } }
 
 /* ---------------------------------------------------------------- toast and offline strip */
@@ -186,7 +188,7 @@ html:not(.stage-on) #dust { display: none; }
   .brand-mark { width: 42px; height: 42px; }
   .view { padding: 28px 20px 64px; }
   .site-footer { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
-  .gate .site-footer { padding-bottom: 0; }
+  :is(.gate, .bare) .site-footer { padding-bottom: 0; }
   .tab-bar {
     display: grid; grid-template-columns: repeat(var(--tabs, 4), minmax(min-content, 1fr));
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;

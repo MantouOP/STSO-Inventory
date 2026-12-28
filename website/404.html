@@ -15,7 +15,7 @@
 <body data-page="lost" class="lights-up">
   <header class="top">
     <a class="top-name" href="index.html"><img src="assets/stso-mark.png" alt="" width="40" height="40"><span>STSO</span></a>
-    <nav class="top-links" id="links" aria-label="Main"><a href="story.html" data-w="nav.story">Our story</a><a href="concerts.html" data-w="nav.concerts">Concerts</a><a href="join.html" data-w="nav.join">Join</a></nav>
+    <nav class="top-links" id="links" aria-label="Main"><a href="story.html" data-w="nav.story">Our story</a><a href="concerts.html" data-w="nav.concerts">Concerts</a><a href="join.html" data-w="nav.join">Join</a><a href="support.html" data-w="nav.support">Support us</a></nav>
     <div class="langs" id="langs" role="group" aria-label="Language"><a href="?lang=en" lang="en" hreflang="en">English</a><a href="?lang=zh" lang="zh-Hans" hreflang="zh">中文</a><a href="?lang=ms" lang="ms" hreflang="ms">Melayu</a></div>
     <button class="menu-btn" type="button" id="menu-btn" aria-haspopup="dialog" data-w="menu">Menu</button>
   </header>
@@ -26,8 +26,21 @@
       <p class="acts"><a class="btn" href="index.html" data-w="lost.home">Go to the home page</a></p></div>
   </main>
   <footer>
-    <p><b data-w="name">Sam Tet Symphony Orchestra</b><br><span data-w="place">SMJK Sam Tet, Ipoh, Perak, Malaysia</span></p>
-    <ul id="contact"></ul>
+    <div class="foot-top">
+      <div class="foot-who">
+        <img src="assets/stso-mark.png" alt="" width="64" height="64" loading="lazy">
+        <p><b data-w="name">Sam Tet Symphony Orchestra</b><br><span data-w="foot.at">SMJK Sam Tet<br>5, Jalan Gereja<br>30300 Ipoh, Perak, Malaysia</span></p>
+      </div>
+      <nav aria-labelledby="foot-pages"><h2 id="foot-pages" data-w="foot.pages">Pages</h2>
+        <ul><li><a href="index.html" data-w="nav.home">Home</a></li><li><a href="story.html" data-w="nav.story">Our story</a></li><li><a href="concerts.html" data-w="nav.concerts">Concerts</a></li><li><a href="join.html" data-w="nav.join">Join</a></li><li><a href="support.html" data-w="nav.support">Support us</a></li></ul></nav>
+      <div><h2 data-w="foot.contact">Contact</h2><ul id="contact"></ul></div>
+      <div><h2 data-w="foot.members">For members</h2><ul><li><a href="https://stso-inventory.vercel.app/" data-w="borrow.go">Borrow an instrument</a></li></ul></div>
+    </div>
+    <p class="foot-made" data-w="foot.made">Built free of charge by a team of Universiti Malaya undergraduates: <b>Chew Wei Jian</b>, a former member of the orchestra who started the project, and <b>Emmanuel Heng Zi Teng</b>.</p>
+    <div class="foot-end">
+      <p>© <span class="this-year">2026</span> <span data-w="foot.rights">Sam Tet Symphony Orchestra. All rights reserved.</span></p>
+      <ul><li><a href="privacy.html" data-w="foot.privacy">Privacy notice</a></li><li><a href="credits.html" data-w="foot.credits">Credits</a></li></ul>
+    </div>
   </footer>
   <script type="module" src="js/lost.js"></script>
 </body>

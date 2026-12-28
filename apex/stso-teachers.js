@@ -1877,9 +1877,23 @@
 
   let openTask = () => {}; // set by mount: shows one of the four lists, filtered
 
+  /** Who built this, at the end of every page. */
+  function addCredits(main) {
+    if (!main || document.querySelector('.stso-credits')) return;
+    const line = element('p', 'stso-credits', 'Built free of charge by a team of Universiti Malaya undergraduates: ');
+    line.append(element('b', '', 'Chew Wei Jian'), ', a former member of the orchestra who started the project, and ', element('b', '', 'Emmanuel Heng Zi Teng'), '. ');
+    const notice = element('a', '', 'Privacy notice');
+    notice.href = 'https://' + LOGIN_SITE + '/#/privacy';
+    notice.target = '_blank';
+    notice.rel = 'noopener';
+    line.append(notice);
+    main.after(line);
+  }
+
   function mount() {
     addTextControl();
     const main = document.querySelector('.t-Body-contentInner');
+    addCredits(main);
     const region = main?.querySelector('#todo');
     if (!region) return;
     let grid, previous, selected;

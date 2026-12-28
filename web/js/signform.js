@@ -67,7 +67,7 @@ export const parentForm = (S, student, cost) => `<div class="parent-form">
     ${agreeBox('parent', S, `I am the parent or guardian of ${esc(student)}. I have read this agreement and I agree to it.`, `If lost or damaged, I must pay up to ${esc(cost)}.`)}
   </div>`;
 
-export const signPrivacy = () => `<p class="privacy">${ICON.lock}<span>Only you and the teachers can see the signatures. STSO keeps the signed slip permanently, as a record of the loan.</span></p>`;
+export const signPrivacy = () => `<p class="privacy">${ICON.lock}<span>Only you and the teachers can see the signatures. STSO keeps the signed slip permanently, as a record of the loan. <a href="#/privacy">Read the privacy notice</a></span></p>`;
 
 /** Notes what is missing in S.bad. True when nothing is. */
 export function checkSigned(who, S, student) {

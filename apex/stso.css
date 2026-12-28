@@ -602,6 +602,11 @@ html { scroll-padding-top: 6.5rem; }
 .stso-print:hover { border-color: var(--stso-accent); color: var(--stso-accent-ink); }
 .todo .t-Button:disabled { opacity: .6; cursor: not-allowed; }
 .a-IRR-table th, .a-IRR-headerLink { white-space: nowrap; }
+/* who built this, at the end of every page */
+.stso-credits { margin: 12px 20px 28px; padding-top: 18px; border-top: 1px solid var(--stso-border); color: var(--stso-muted); font-size: 1rem; line-height: 1.55; }
+.stso-credits b { color: var(--stso-text); white-space: nowrap; }
+.stso-credits a { display: inline-block; min-height: 44px; padding: 10px 0; color: var(--stso-text); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+@media print { .stso-credits { display: none; } }
 .t-Footer-topButton { background: var(--stso-surface) !important; color: var(--stso-text) !important; border: 1px solid var(--stso-border) !important; }
 .stso-proof-badge { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 99px; background: var(--ut-palette-success-shade); color: var(--ut-palette-success-text); font-size: .9rem; font-weight: 700; }
 .stso-proof-badge.is-rejected { background: var(--ut-palette-danger-shade); color: var(--ut-palette-danger-text); }

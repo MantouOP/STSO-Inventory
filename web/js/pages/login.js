@@ -120,6 +120,7 @@ function loginView() {
         <p>Ask an orchestra teacher to reset it. They will give you a new temporary password.</p>
       </details>
       <p class="privacy">${ICON.lock}After 5 wrong tries, your account locks for 15 minutes.</p>
+      <p class="signin-alt"><a href="#/privacy">What we keep about you</a></p>
     </form>
     ${DEMO ? demoAccounts() : ''}
     </div>

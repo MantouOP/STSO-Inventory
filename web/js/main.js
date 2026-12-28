@@ -1,7 +1,7 @@
 /* Starts the site: draws the frame, and shows the page named in the address
    (#/borrow, #/my-request, ...) once someone is signed in. Without a session
    every address shows Sign in and keeps the address, so the student lands
-   where they meant to go afterwards.
+   where they meant to go afterwards. Only the privacy notice opens for everybody.
    Each page module exports { title, render(ctx), enter?, reset?, onAction?(name, el, e), onInput?, onChange?, onSubmit? }. */
 
 import { mountShell, markCurrent, updateShell } from './shell.js';
@@ -16,10 +16,11 @@ import status from './pages/status.js';
 import committee from './pages/committee.js';
 import { login, password } from './pages/login.js';
 import instrument from './pages/instrument.js';
+import privacy from './pages/privacy.js';
 import { DEMO } from './demo-flag.js';
 import { startApp } from './app.js';
 
-const PAGES = { home, instruments, i: instrument, borrow, 'my-request': status, committee, password };
+const PAGES = { home, instruments, i: instrument, borrow, 'my-request': status, committee, password, privacy };
 // Old addresses from the previous site keep working (and still ask for sign-in first).
 const ALIAS = {
   '': 'home', overview: 'home', login: 'home', 'sign-in': 'home', stock: 'instruments', form: 'borrow', request: 'borrow',
@@ -38,6 +39,7 @@ const goHome = () => history.replaceState(null, '', `${location.pathname}${locat
 /** The session gate: which page to show for this address right now. */
 function pick() {
   const r = route();
+  if (r.name === 'privacy') return { ...r, page: privacy, bare: !session.current || store.mustChange };
   if (!session.current) return { ...r, name: 'login', page: login, gate: true };
   if (store.mustChange) return { ...r, name: 'password', page: password, gate: true };
   if (r.name === 'committee' && !(store.me && store.me.committee)) {
@@ -63,6 +65,7 @@ export function render({ scroll = false } = {}) {
   view().innerHTML = page.render(ctx);
   view().dataset.page = r.name;
   document.body.classList.toggle('gate', !!r.gate);
+  document.body.classList.toggle('bare', !!r.bare); // an ordinary page, but nobody is signed in
   if (page.mount) page.mount(view(), ctx);
   markCurrent(r.name === 'i' ? 'instruments' : r.name);
   document.title = `${page.title(ctx)} | STSO Instruments`;

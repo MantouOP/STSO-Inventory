@@ -69,9 +69,22 @@ body.lights-up .top { background: none; color: #000; }
 :lang(zh) .menu nav a { letter-spacing: 0; }
 .menu .langs a { font-size: 1.1875rem; padding: 0 16px 0 0; }
 
-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 24px 60px; padding: 40px var(--pad) max(40px, env(safe-area-inset-bottom)); background: #000; color: #fff; border-top: 1px solid #3a3a35; }
-footer ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; }
-footer li a { display: inline-flex; align-items: center; min-height: 48px; font-weight: 700; }
+/* the end of every page: where, what else, who made it, and whose it is */
+footer { padding: clamp(44px, 5vw, 72px) var(--pad) max(28px, env(safe-area-inset-bottom)); background: #000; color: #fff; border-top: 1px solid #3a3a35; font-size: 1.0625rem; }
+.foot-top { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); gap: 36px clamp(24px, 4vw, 64px); }
+.foot-who { display: flex; gap: 18px; align-items: start; }
+.foot-who img { flex: none; border-radius: 50%; }
+.foot-who b { font-stretch: 118%; font-weight: 800; font-size: 1.25rem; line-height: 1.25; letter-spacing: -0.02em; }
+footer h2 { font-size: 1.0625rem; font-stretch: 100%; font-weight: 700; line-height: 1.3; letter-spacing: 0; color: #b9b4a4; margin-bottom: 4px; }
+footer ul { list-style: none; padding: 0; }
+.tel { white-space: nowrap; }
+footer li a { display: inline-block; padding: 9px 0; min-width: 48px; min-height: 44px; line-height: 1.55; font-weight: 700; text-decoration-color: transparent; }
+footer li a:hover { text-decoration-color: var(--orange); }
+.foot-made { margin-top: clamp(32px, 4vw, 56px); padding-top: 26px; border-top: 1px solid #3a3a35; max-width: none; font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem); line-height: 1.45; }
+.foot-made b { color: var(--gold); white-space: nowrap; }
+.foot-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 40px; margin-top: 18px; }
+.foot-end ul { display: flex; flex-wrap: wrap; gap: 0 28px; }
+@media (max-width: 899px) { .foot-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .foot-who { grid-column: 1 / -1; } }
 
 /* the seating plan drawings of past concerts */
 .art { display: block; }

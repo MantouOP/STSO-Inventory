@@ -422,3 +422,12 @@ body:not(.gate) .signin { min-height: 0; padding: 0; justify-items: start; align
 body:not(.gate) .podium-card { margin: 0; padding: 0; }
 body:not(.gate) .house { display: none; }
 .one section { margin-top: 44px; }
+
+/* The privacy notice: plain reading, with the questions on the left of the answers */
+.notice-page { max-width: 980px; }
+.notice-page .seg { display: flex; width: fit-content; margin: 14px 0 26px; }
+.notice-page .lead { max-width: 56ch; }
+.notice-page section { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 12px 44px; margin-top: 30px; padding-top: 28px; border-top: 1.5px solid var(--line); }
+.notice-page section p { max-width: 62ch; }
+.notice-page section p + p { margin-top: 12px; }
+@media (max-width: 760px) { .notice-page section { grid-template-columns: minmax(0, 1fr); } }

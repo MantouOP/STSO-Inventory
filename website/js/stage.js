@@ -32,6 +32,7 @@ export function makeStage(canvas, counts) {
     name: w.section.name, family: w.family, tier: families.indexOf(w.family), n: w.seats.length, w,
     level: 0, stroke: 0, note: { k: -1, t: 0, on: 0, pitch: 60 },
     show: 1, // how much of the section has joined the orchestra (the story page fills the stage with it)
+    least: 0, // how many are there from the start, whatever show says
     mid: [-Math.cos((w.from + w.to) / 2) * (w.r0 + w.r1) / 2 / R, 0, Math.sin((w.from + w.to) / 2) * (w.r0 + w.r1) / 2 / R],
   }));
   sections.forEach((s) => { s.mid[1] = tiers[s.tier].y; });
@@ -230,7 +231,7 @@ export function makeStage(canvas, counts) {
         if (empty && p === you) continue;
         const { s } = p;
         // A section fills up from its front row.
-        const here = (s.show >= 1 ? 1 : clamp(s.show * (s.n + 3) - p.i, 0, 3) / 3) * (you && s !== you.s ? 1 - crowd * clamp((last + 0.09 - away(p)) / 0.06) : 1);
+        const here = (s.show >= 1 || p.i < s.least ? 1 : clamp(s.show * (s.n + 3) - p.i, 0, 3) / 3) * (you && s !== you.s ? 1 - crowd * clamp((last + 0.09 - away(p)) / 0.06) : 1);
         if (here > 0) player(p, v.lights, clamp((intro * 1.5 - (p.r - 0.35) * 0.72) * 3.2) * here, still);
       }
       if (you) mark(you);
@@ -246,14 +247,15 @@ export function makeStage(canvas, counts) {
     const px = q.zoom * P(0, 1)[2];
     const b = still ? 0.25 : beat;
     const down = Math.abs(Math.cos(b * Math.PI)); const side = Math.sin(b * Math.PI) * 0.35;
-    ctx.fillStyle = '#ffc629'; ctx.strokeStyle = '#ffc629'; ctx.lineCap = 'round';
-    shape(() => { for (let i = 0; i < 24; i += 1) { const p = at(Math.cos(i / 24 * 2 * Math.PI) * u * 1.05, 0, Math.sin(i / 24 * 2 * Math.PI) * u * 1.05); ctx.lineTo(p[0], p[1]); } }, '#5d430a');
-    ctx.fillStyle = '#ffc629';
+    const lit = view.lights > 0.5; // black on the gold floor, like the players
+    ctx.strokeStyle = lit ? '#000' : '#ffc629'; ctx.lineCap = 'round';
+    shape(() => { for (let i = 0; i < 24; i += 1) { const p = at(Math.cos(i / 24 * 2 * Math.PI) * u * 1.05, 0, Math.sin(i / 24 * 2 * Math.PI) * u * 1.05); ctx.lineTo(p[0], p[1]); } }, lit ? '#e08a10' : '#5d430a');
+    ctx.fillStyle = lit ? '#000' : '#ffc629';
     const w = u * px;
     line(P(0, 0.2), P(0, 1.35), w * 0.42);
     line(P(-0.2, 1.4), P(-0.75, 1.3 + 0.45 * down), w * 0.14);
     line(P(0.2, 1.4), P(0.7 + side, 1.35 + 0.5 * down), w * 0.14);
-    ctx.strokeStyle = '#fff'; line(P(0.7 + side, 1.35 + 0.5 * down), P(1.05 + side * 1.8, 2 + 0.6 * down), Math.max(1.2, w * 0.05));
+    ctx.strokeStyle = lit ? '#000' : '#fff'; line(P(0.7 + side, 1.35 + 0.5 * down), P(1.05 + side * 1.8, 2 + 0.6 * down), Math.max(1.2, w * 0.05));
     const h = P(0, 1.95); ctx.beginPath(); ctx.arc(h[0], h[1], w * 0.27, 0, 7); ctx.fill();
   }
 
