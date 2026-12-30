@@ -89,7 +89,7 @@ In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inven
 
 ## Deployment status
 
-**Live since 29 December 2026:** release [fa443b7](https://github.com/MantouOP/STSO-Inventory/commit/fa443b7). The student website with the student login, signed loans, their printed slip, DuitNow receipts and the privacy notice, and the teachers' app with **Student logins**, the label scanner, damage reports and stock checks. New in this release: club loans, the instrument record, withdrawing a request, freeing what nobody collected, adding students and instruments from an Excel list, and filling in the MOE emails for their logins from a list. Emails to students are installed and switched off.
+**Live since 29 December 2026:** release [fa443b7](https://github.com/MantouOP/STSO-Inventory/commit/fa443b7), with the sign-in colour themes on the student website since 30 December and two display corrections in the teachers' app since 31 December. The student website with the student login, signed loans, their printed slip, DuitNow receipts and the privacy notice, and the teachers' app with **Student logins**, the label scanner, damage reports and stock checks. New in this release: club loans, the instrument record, withdrawing a request, freeing what nobody collected, adding students and instruments from an Excel list, and filling in the MOE emails for their logins from a list. Emails to students are installed and switched off.
 
 **Teachers must issue the first logins.** Nobody can use the student website without one. Before the first student signs a loan, a teacher reads the loan agreement (the last step of **Borrow** in the [demo](#try-it-without-oracle-demo-mode)): once somebody has signed, its words can only change as a new version. Then open **Student logins**, type each member's MOE email, press **Create logins for all filled rows**, print the slips and give each student only their own. A temporary password works for seven days. See [Sign in](#sign-in).
 
@@ -407,7 +407,7 @@ A teacher's name appears by itself: from their start code with the [second sign-
 
 ## Putting the new version live
 
-**Done on 29 December 2026 with `fa443b7`:** steps 1, 2, 3 and 5. **Left, in this order:** 4, 6, 7 and 8. Make a new copy before you go on, as in step 1: the first one has the app from before. Merge [#19](https://github.com/MantouOP/STSO-Inventory/pull/19) before step 4, because it corrects `22`.
+**Done on 29 December 2026 with `fa443b7`:** steps 1, 2, 3 and 5. **Left, in this order:** 4, 6, 7 and 8. Make a new copy before you go on, as in step 1: the earlier ones have the data from before. [#19](https://github.com/MantouOP/STSO-Inventory/pull/19), which corrects `22`, is merged. Step 3 was done again on 31 December for [#23](https://github.com/MantouOP/STSO-Inventory/pull/23).
 
 The steps start from release `208b8b6`, which was live before. Do them in this order, and go on only when a step has worked. The website and the teachers' app keep working in between, and no login, loan or signature is lost. If something goes wrong, there is [a way back](#the-way-back) for each step.
 
