@@ -30,7 +30,7 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | **ORDS REST API (stso.api)** | `sql/09`, `12`, `13`, `15` | `https://oracleapex.com/ords/stso-inventory/api/` | Installed again with `fa443b7` on 2026-12-29, with the new `me/withdraw`. `summary` gives no store value and no fees any more. Legacy endpoints remain installed until `24`. |
 | **Teachers' APEX theme** | `apex/`, `web/assets/fonts/archivo.woff2` | App `166554` | 18 files uploaded with `fa443b7` in one zip, also `stso.min.css`. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Installed with `fa443b7`. The four lists, the stock report and **All Records** opened, in Light and in Dark. |
-| **Student website** | `web/` | `https://stso-inventory.vercel.app` | All 61 public files matched `fa443b7`. No member has a login yet, so no student has signed in. |
+| **Student website** | `web/` | `https://stso-inventory.vercel.app` | All 61 public files matched `4b7480f` (PR #21) on 2026-12-30. On 2026-12-29 no member had a login yet, so no student had signed in. |
 | **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Installed with `208b8b6`, and again with `fa443b7`. Camera and signature capture still need a real-device check. |
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Installed with `fa443b7` (PR #8). The window opens. No club loan was made yet. |
 | **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Installed with `fa443b7` (PR #9). The window opens with every instrument. Nothing was printed or saved yet. |
@@ -50,10 +50,24 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-30 16:58 MYT — The sign-in themes are live: #21
+- **Author / Agent:** MantouOP (+ Claude Code)
+- **Commit / Status:** `4b7480f` on `main` is live on the student website. The database and the teachers' app stay on `fa443b7`. This entry: branch `docs/release-4b7480f`, no code changed.
+- **Deployment Sync:** Git [x] · Oracle SQL / ORDS: nothing new · APEX files: nothing new · Vercel `web/` [x]
+- **Files Changed:** `DEVLOG.md`
+- **Summary & Rationale:**
+  - #21 was reviewed, merged and deployed. Of what is live, only the student website changed.
+  - One fix went into #21 before the merge (`6cfd03a`). In Light, the focus ring of the crest link and of the **Display** button could hardly be seen on the red and green floors (about 1.4:1). It now has the floor's own text colour, at least 11:1. The test of the sign-in themes checks the ring with the Tab key.
+- **Verification:**
+  - All five checks on GitHub passed for `6cfd03a`, with the browser tests. `main` has the same files.
+  - **Website:** all 61 files are the same as in `web/`. On the live sign-in page the three themes, the focus ring and the remembered choice work in Light and in Dark, on a computer and at phone size, without an error.
+  - **Not tried:** a student's sign-in on the live website.
+- **Way back:** in Vercel, **Instant Rollback** to the deployment of 29 December. Nothing else has to go back.
+
 ### 2026-12-30 14:35 MYT — Student sign-in colour theme options (Gold, Velvet, Emerald)
 - **Author / Agent:** Zi Ying (+ Antigravity)
-- **Commit / Status:** branch `feat/login-colour-themes` on top of `main` (`29fb28a`), PR #21 opened against `main`. Not deployed.
-- **Deployment Sync:** Git [x] (branch only) · Oracle SQL / ORDS: nothing new · APEX files: nothing new · Vercel `web/` [ ]
+- **Commit / Status:** branch `feat/login-colour-themes` on top of `main` (`29fb28a`), PR #21 opened against `main`. Merged and live the same day: see the entry above.
+- **Deployment Sync:** Git [x] · Oracle SQL / ORDS: nothing new · APEX files: nothing new · Vercel `web/` [x]
 - **Files Changed:** `web/css/tokens.css`, `web/css/base.css`, `web/css/components.css`, `web/css/pages.css`, `web/js/shell.js`, `tests/e2e-demo.test.mjs`, `DEVLOG.md`
 - **Summary & Rationale:**
   - Added a **Sign-in theme** picker (**Gold**, **Velvet**, **Emerald**) inside the **Display** menu on the student sign-in gate (`body.gate`), alongside Light / Dark / Auto.
