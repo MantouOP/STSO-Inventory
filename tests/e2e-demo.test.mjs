@@ -388,6 +388,7 @@ describe('student website in demo mode', () => {
     await page.waitForSelector('#login-h');
     const look = () => page.evaluate(() => ({
       attr: document.documentElement.dataset.stsoLoginTheme,
+      accent: getComputedStyle(document.body).getPropertyValue('--gold').trim(),
       btn: getComputedStyle(document.querySelector('#l-submit')).backgroundColor,
       floor: getComputedStyle(document.body).backgroundColor,
     }));
@@ -397,8 +398,10 @@ describe('student website in demo mode', () => {
     await page.click('#display-btn');
     assert.equal(await page.locator('#login-theme-picker').isVisible(), true);
     await page.locator('#login-theme-picker label:has-text("Velvet")').click();
+    await page.waitForFunction((prev) => getComputedStyle(document.querySelector('#l-submit')).backgroundColor !== prev, gold.btn);
     const velvet = await look();
     assert.equal(velvet.attr, 'velvet');
+    assert.notEqual(velvet.accent, gold.accent);
     assert.notEqual(velvet.btn, gold.btn);
     assert.notEqual(velvet.floor, gold.floor);
     assert.match(await page.textContent('#toast'), /Velvet sign-in theme/);
@@ -409,8 +412,11 @@ describe('student website in demo mode', () => {
 
     await page.click('#display-btn');
     await page.locator('#login-theme-picker label:has-text("Emerald")').click();
+    await page.waitForFunction((prev) => getComputedStyle(document.querySelector('#l-submit')).backgroundColor !== prev, velvet.btn);
     const emerald = await look();
     assert.equal(emerald.attr, 'emerald');
+    assert.notEqual(emerald.accent, gold.accent);
+    assert.notEqual(emerald.accent, velvet.accent);
     assert.notEqual(emerald.btn, gold.btn);
     assert.notEqual(emerald.btn, velvet.btn);
     assert.notEqual(emerald.floor, velvet.floor);
