@@ -89,11 +89,11 @@ In the [teachers’ app](https://oracleapex.com/ords/r/stso-inventory/stso-inven
 
 ## Deployment status
 
-**Live since 27 December 2026:** release [208b8b6](https://github.com/MantouOP/STSO-Inventory/commit/208b8b6). The student website with the student login, signed loans, their printed slip and DuitNow receipts, and the teachers' app with **Student logins**, the label scanner, damage reports and stock checks.
+**Live since 29 December 2026:** release [fa443b7](https://github.com/MantouOP/STSO-Inventory/commit/fa443b7). The student website with the student login, signed loans, their printed slip, DuitNow receipts and the privacy notice, and the teachers' app with **Student logins**, the label scanner, damage reports and stock checks. New in this release: club loans, the instrument record, withdrawing a request, freeing what nobody collected, adding students and instruments from an Excel list, and filling in the MOE emails for their logins from a list. Emails to students are installed and switched off.
 
 **Teachers must issue the first logins.** Nobody can use the student website without one. Before the first student signs a loan, a teacher reads the loan agreement (the last step of **Borrow** in the [demo](#try-it-without-oracle-demo-mode)): once somebody has signed, its words can only change as a new version. Then open **Student logins**, type each member's MOE email, press **Create logins for all filled rows**, print the slips and give each student only their own. A temporary password works for seven days. See [Sign in](#sign-in).
 
-**Built and tested, not live yet:** club loans, the instrument record, the teachers' second sign-in step with the activity log, emails to students, adding students and instruments from an Excel list, filling in the MOE emails for their logins from a list, taking the made-up people out, the privacy notices, and the official website. [Putting the new version live](#putting-the-new-version-live) has the steps in order.
+**Built and tested, not live yet:** the teachers' second sign-in step with the activity log, taking the made-up people out, and the official website with its own privacy notice. Until the second step is in, **Teachers' sign-in** and **Activity** in the teachers' app say that `22_teacher_sign_in.sql` is missing. [Putting the new version live](#putting-the-new-version-live) has the steps that are left.
 
 The table at the top of [DEVLOG.md](DEVLOG.md#current-deployment--sync-status) says for each part what is where.
 
@@ -407,7 +407,9 @@ A teacher's name appears by itself: from their start code with the [second sign-
 
 ## Putting the new version live
 
-These steps start from release `208b8b6`, which is live. Do them in this order, and go on only when a step has worked. The website and the teachers' app keep working in between, and no login, loan or signature is lost. If something goes wrong, there is [a way back](#the-way-back) for each step.
+**Done on 29 December 2026 with `fa443b7`:** steps 1, 2, 3 and 5. **Left, in this order:** 4, 6, 7 and 8. Make a new copy before you go on, as in step 1: the first one has the app from before. Merge [#19](https://github.com/MantouOP/STSO-Inventory/pull/19) before step 4, because it corrects `22`.
+
+The steps start from release `208b8b6`, which was live before. Do them in this order, and go on only when a step has worked. The website and the teachers' app keep working in between, and no login, loan or signature is lost. If something goes wrong, there is [a way back](#the-way-back) for each step.
 
 **Student logins do not have to wait for this.** Logins, passwords and slips that teachers hand out before it stay good.
 
@@ -421,6 +423,7 @@ These steps start from release `208b8b6`, which is live. Do them in this order, 
    - It is ten scripts in one, and it stops at the first error. The line then says `STOPPED`, in which script, and what Oracle says. Copy that, and go [back](#the-way-back). The file can be run again at any time.
    - Until step 3 is done, the teachers' app does not show the store value and the fees collected.
    - SQL Workshop takes no second script with the same name: delete the old one in its list first.
+   - If oracleapex.com says *This site is experiencing technical difficulty* after **Run**, wait ten minutes and look at the results of the script before you run it again. It goes on without the page.
    - If the file is too big for the workspace, run the ten scripts one by one. Its first lines name them in their order.
 3. **Teachers' app.** App Builder > application 166554 > Shared Components > Static Application Files > **Create File** > [install/app-files.zip](install/app-files.zip) > **Create**. Leave **Unzip File** on. The 18 files take the place of the old ones, and nothing has to be saved in the editor any more. Look at the four lists, **All Records** and the stock report, in Light and in Dark.
 4. **Second sign-in step.** Choose a moment when no teacher is working, and follow [docs/TEACHER_SIGN_IN.md](docs/TEACHER_SIGN_IN.md#putting-it-live): `22_teacher_sign_in.sql`, the start codes, the authorization scheme. Then run [25_security_check.sql](sql/25_security_check.sql), choose **Detail** on the page of results and press **Go**. The last lines are **the one list** of everything in the app and the workspace that is not right yet, and where it is. Work through it and run it again, until only these are left: the made-up students (step 7), the old routes and who may call them (step 8), and teachers who have not used their start code.

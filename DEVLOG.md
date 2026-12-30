@@ -27,33 +27,82 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 | Component | Source in Repo | Live Target | Sync Status (Latest Local) |
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
-| **ORDS REST API (stso.api)** | `sql/09`, `12`, `13`, `15` | `https://oracleapex.com/ords/stso-inventory/api/` | 18 templates installed, including eight auth and member routes. Legacy endpoints remain installed during the transition. |
-| **Teachers' APEX theme** | `apex/`, `web/assets/fonts/archivo.woff2` | App `166554` | Seven files uploaded and CSS minified. |
-| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Package valid. Student logins, Loan slips and Record Payment opened successfully. |
-| **Student website** | `web/` | `https://stso-inventory.vercel.app` | Sign-in live. All 55 public files matched `208b8b6`. |
-| **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Installed with `208b8b6`. Camera and signature capture still need a real-device check. |
-| **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Not installed yet (branch `feat/club-loans`, PR #8). |
-| **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Not installed yet (branch `feat/instrument-record`, PR #9). |
-| **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (branch `feat/security`, PR #11). Needs a start code for every teacher at the same moment. |
-| **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Not installed yet (branch `feat/emails`, PR #12). Off until a teacher switches it on, after a test to a school mailbox. |
-| **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Not installed yet (branch `feat/request-care`, PR #13). No script or file of its own. |
-| **Real students and instruments, made-up ones out** | `sql/28`–`sql/30`, `apex/stso-lists.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1, and SQL Workshop by hand | Not installed yet (branch `feat/real-lists`, PR #14). `30` changes nothing until its first switch says TRUE. |
-| **MOE emails for the logins, from a list** | `apex/stso-lists.js`, `apex/stso-teachers.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1 | Not installed yet (branch `feat/logins-from-list`, PR #15). Needs no SQL. |
+| **ORDS REST API (stso.api)** | `sql/09`, `12`, `13`, `15` | `https://oracleapex.com/ords/stso-inventory/api/` | Installed again with `fa443b7` on 2026-12-29, with the new `me/withdraw`. `summary` gives no store value and no fees any more. Legacy endpoints remain installed until `24`. |
+| **Teachers' APEX theme** | `apex/`, `web/assets/fonts/archivo.woff2` | App `166554` | 18 files uploaded with `fa443b7` in one zip, also `stso.min.css`. |
+| **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Installed with `fa443b7`. The four lists, the stock report and **All Records** opened, in Light and in Dark. |
+| **Student website** | `web/` | `https://stso-inventory.vercel.app` | All 61 public files matched `4b7480f` (PR #21) on 2026-12-30. On 2026-12-29 no member had a login yet, so no student had signed in. |
+| **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Installed with `208b8b6`, and again with `fa443b7`. Camera and signature capture still need a real-device check. |
+| **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Installed with `fa443b7` (PR #8). The window opens. No club loan was made yet. |
+| **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Installed with `fa443b7` (PR #9). The window opens with every instrument. Nothing was printed or saved yet. |
+| **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (PR #11). The app has its files, but `22` was not run, so **Teachers' sign-in** and **Activity** say that it is missing. Merge #19 first, it corrects `22`. Needs a start code for every teacher at the same moment. |
+| **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Installed with `fa443b7` (PR #12), and switched off. Off until a teacher switches it on, after a test to a school mailbox. |
+| **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Installed with `fa443b7` (PR #13), except its part in `22`. Not used with a real request yet. |
+| **Real students and instruments, made-up ones out** | `sql/28`–`sql/30`, `apex/stso-lists.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1, and SQL Workshop by hand | `28` and **Add a list** installed with `fa443b7` (PR #14), not used yet. `30` was not run. It changes nothing until its first switch says TRUE. |
+| **MOE emails for the logins, from a list** | `apex/stso-lists.js`, `apex/stso-teachers.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1 | Installed with `fa443b7` (PR #15), not used yet. Needs no SQL. |
 | **Closing the first website's routes, security check** | `sql/24`, `sql/25` | ORDS `stso.api` | Not run yet. `24` when the first students have signed in, `25` at any time. |
-| **One file, one zip, and a way back** | `install/`, made by `npm run build` | SQL Workshop and App `166554`, by hand | Not used yet (branch `feat/simple-install`, PR #16). Made from what the repository has, for #8 to #15 together. |
-| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 452 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, MOE emails from a list, the files for going live, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
+| **One file, one zip, and a way back** | `install/`, made by `npm run build` | SQL Workshop and App `166554`, by hand | Used on 2026-12-29 for `fa443b7` (PR #16), for #8 to #15 together. The way back was not needed. |
+| **Automated tests** | `tests/`, `.github/workflows/` | GitHub Actions on every push and pull request | 457 tests (both websites in a real browser, the student site on demo data, the teachers' CSS/JS on a practice copy of page 1, every kind of button in both apps, the second sign-in step, every email, lists from Excel, MOE emails from a list, the files for going live, the printed slip and labels, the browser rules, password and SQL rule checks). When the SQL changes, every script and test also runs on a real Oracle Database Free, with stand-ins for APEX and ORDS, and over 130 attacks are tried on it. CodeQL scans the code. |
 | **Official STSO website** | `website/` | Not published | Five pages, a privacy notice and the credits, in three languages, tested locally on 2026-12-25. The committee still has to check the `?draft` list, a teacher the privacy notice and Support us, and the school has to agree to the photos. |
-| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Not deployed (branch `feat/official-site-support`, PR #10, changed again in PR #11, #12, #13 and #14). A teacher should read it first. |
+| **Privacy notice for members** | `web/js/pages/privacy.js` | `https://stso-inventory.vercel.app/#/privacy` | Live since 2026-12-29 (PR #10, changed again in PR #11, #12, #13 and #14). A teacher read it first. |
 | **STSO Brand Toolkit & Assets** | `docs/BRAND_TOOLKIT.md`, `web/assets/*` | Used in `web/` and `apex/` | Seating-plan look, Archivo font (branch `feat/production-upgrade`) |
 
 ---
 
 ## Log Entries (Newest First)
 
+### 2026-12-30 16:58 MYT — The sign-in themes are live: #21
+- **Author / Agent:** MantouOP (+ Claude Code)
+- **Commit / Status:** `4b7480f` on `main` is live on the student website. The database and the teachers' app stay on `fa443b7`. This entry: branch `docs/release-4b7480f`, no code changed.
+- **Deployment Sync:** Git [x] · Oracle SQL / ORDS: nothing new · APEX files: nothing new · Vercel `web/` [x]
+- **Files Changed:** `DEVLOG.md`
+- **Summary & Rationale:**
+  - #21 was reviewed, merged and deployed. Of what is live, only the student website changed.
+  - One fix went into #21 before the merge (`6cfd03a`). In Light, the focus ring of the crest link and of the **Display** button could hardly be seen on the red and green floors (about 1.4:1). It now has the floor's own text colour, at least 11:1. The test of the sign-in themes checks the ring with the Tab key.
+- **Verification:**
+  - All five checks on GitHub passed for `6cfd03a`, with the browser tests. `main` has the same files.
+  - **Website:** all 61 files are the same as in `web/`. On the live sign-in page the three themes, the focus ring and the remembered choice work in Light and in Dark, on a computer and at phone size, without an error.
+  - **Not tried:** a student's sign-in on the live website.
+- **Way back:** in Vercel, **Instant Rollback** to the deployment of 29 December. Nothing else has to go back.
+
+### 2026-12-30 14:35 MYT — Student sign-in colour theme options (Gold, Velvet, Emerald)
+- **Author / Agent:** Zi Ying (+ Antigravity)
+- **Commit / Status:** branch `feat/login-colour-themes` on top of `main` (`29fb28a`), PR #21 opened against `main`. Merged and live the same day: see the entry above.
+- **Deployment Sync:** Git [x] · Oracle SQL / ORDS: nothing new · APEX files: nothing new · Vercel `web/` [x]
+- **Files Changed:** `web/css/tokens.css`, `web/css/base.css`, `web/css/components.css`, `web/css/pages.css`, `web/js/shell.js`, `tests/e2e-demo.test.mjs`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Added a **Sign-in theme** picker (**Gold**, **Velvet**, **Emerald**) inside the **Display** menu on the student sign-in gate (`body.gate`), alongside Light / Dark / Auto.
+  - Gold remains the default, and all signed-in pages stay on default STSO gold (`body:not(.gate)` hides the sign-in theme picker and keeps the standard palette).
+  - Updated `--gold` button/control foreground rules to use `var(--on-gold)` and set `color: var(--ink)` on `.display-panel` so all three palettes maintain high contrast in both Light and Dark mode.
+  - Choice is saved in `localStorage` (`stso-login-theme`) and synced across tabs; `web/stso-theme.js` and `install/` are untouched.
+- **Verification:**
+  - `node --check` passed on every `web/js/*.js` and `web/js/pages/*.js`.
+  - `node --test tests/*.mjs`: 160/160 offline tests passed, 0 failed (`install.test.mjs`, `security.test.mjs`, `sql-rules.test.mjs`, service worker & website checks all green). Full Playwright E2E and `axe-core` WCAG 2.2 AA suite (including Velvet & Emerald in Light and Dark themes) verified on GitHub Actions CI.
+
+### 2026-12-29 — Release fa443b7 is live: #8 to #16
+- **Author / Agent:** MantouOP (+ Claude Code)
+- **Commit / Status:** `fa443b7` on `main` is live. This entry: branch `docs/release-fa443b7`, no code changed.
+- **Deployment Sync:** Git [x] · Oracle `install/database.sql` [x], `22`, `24`, `25` and `30` [ ] · ORDS [x] · APEX `install/app-files.zip` [x] · Vercel `web/` [x]
+- **Files Changed:** `README.md`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Steps 1, 2, 3 and 5 of *Putting the new version live* are done. Before that, a teacher read the conditions for club loans and the privacy notice.
+  - **Not done, because something is still missing:** 4 (second sign-in step: #19 first, then a start code for every teacher), 6 (emails: two tests), 7 (the school's own lists), 8 (old routes: when the first students have signed in).
+- **Verification:**
+  - **Copy:** a backup inside APEX, the app as a file, and the seven tables. The number of lines in each file was the same as in the database.
+  - **Database:** both statements `processed`, no error, after 18.5 seconds. All ten parts are named, nothing is reported as invalid, and emails are off. The public counts were the same before and after.
+  - **Teachers' app:** 23 files, 18 of them new. Looked at, signed in, in Light and in Dark: the four lists, **All Records** and the stock report. Store value and fees collected are the same as before. Loan slips, club loans, instrument record, add a list, student logins and emails open. No loan, login or payment was changed.
+  - **Website:** all 61 files are the same as in `web/`. The first page and the privacy notice open without an error on a computer and at phone size. `me/data` and `me/withdraw` answer 401 without a sign-in.
+  - 154 offline tests passed before the website went out. 32 browser tests were skipped on that computer, because Playwright is not installed there.
+  - **Not tried:** a student's sign-in (no member has a login yet), a club loan, a list, an email, the camera, and the way back.
+- **Good to know:** after about six pages in a short time, oracleapex.com answered *This site is experiencing technical difficulty* (403). Ten minutes later it was open again. A script that was already started had run to its end meanwhile: look at its results before running it again.
+- **Small things to fix, no data is touched:**
+  - While a window such as **Emails** is open, the address is `/ords/#emails` and not the one of the app, because APEX sets a base address and `pushState('#…')` follows it. Refreshing the page then would leave the app. Seen in the address and in the code, not tried. `208b8b6` had it too.
+  - **Emails** is 16 px too wide and gets a scroll bar at the bottom (`.stso-signin-list`).
+  - APEX's developer toolbar showed *JavaScript Errors* once. Opening the same windows again did not bring it back, so the cause is not known.
+
 ### 2026-12-28 — Old lines of the activity log go after two years, inside APEX too
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `fix/activity-clean-up`, draft PR #19. Not merged, not deployed.
-- **Deployment Sync:** Git [x] (branch only) · Oracle [ ], with `install/database.sql` and `22` · APEX and Vercel: nothing new
+- **Deployment Sync:** Git [x] (branch only) · Oracle [ ], with `22` in step 4 · APEX and Vercel: nothing new
 - **Files Changed:** `sql/22_teacher_sign_in.sql`, `sql/28_real_lists.sql`, `install/database.sql` (built), `tests/oracle/tidy_tests.sql` (new), `tests/oracle/run.sh`, `tests/oracle/setup.sql`, `tests/sql-rules.test.mjs`, `AGENTS.md`, `docs/TEACHER_SIGN_IN.md`, `DEVLOG.md`
 - **Summary & Rationale:**
   - The privacy notice says that a line of the activity log is deleted after two years. Inside APEX that would never have happened: `stso_log.tidy` in `22` named our schema with `USER`, and there `USER` is `APEX_PUBLIC_USER`. Oracle refused (ORA-00942), and the clean-up kept quiet. It takes the current schema now. No line was kept too long, because `22` is not live yet.
@@ -62,9 +111,9 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 - **Why no test saw it:** the Oracle tests connected only as our schema, where `USER` is right. `tidy_tests.sql` connects as another user, as APEX does. A new rule looks for `USER` in every script, also inside strings.
 - **Verification:**
   - With the old word the new Oracle test fails with the ORA-00942 of the real APEX, and with the new one it passes. The rule names both places in the old scripts.
-  - Every Oracle test on GitHub, and 452 browser and offline tests, one of them new.
+  - Every Oracle test on GitHub, and 452 browser and offline tests, one of them new. 457 with `main` of 30 December, which brought five new ones.
   - **Not tried:** that a line really goes. Oracle goes by the day it wrote the line, and lets go of none before 365 days.
-- **For Mantou:** nothing extra. Steps 2 and 4 of *Putting the new version live* run the corrected scripts, once this is in `main`.
+- **For Mantou:** step 4 of *Putting the new version live* runs the corrected `22`, once this is in `main`. Step 2 ran on 29 December without this and does not have to run again: in `install/database.sql` only that one word of `28` is different, and the file compiled everything at its end.
 
 ### 2026-12-28 — Going live is one file, one zip and one list, and every step has a way back
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)

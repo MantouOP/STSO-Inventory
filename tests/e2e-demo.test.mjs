@@ -381,6 +381,62 @@ describe('student website in demo mode', () => {
     clean(page);
   });
 
+  it('Sign-in theme switches between Gold, Velvet and Emerald on the login page only', async (t) => {
+    const page = await open(t);
+    if (!page) return;
+    await page.goto(`${base}/?demo#/`);
+    await page.waitForSelector('#login-h');
+    const look = () => page.evaluate(() => ({
+      attr: document.documentElement.dataset.stsoLoginTheme,
+      accent: getComputedStyle(document.body).getPropertyValue('--gold').trim(),
+      btn: getComputedStyle(document.querySelector('#l-submit')).backgroundColor,
+      floor: getComputedStyle(document.body).backgroundColor,
+    }));
+    const gold = await look();
+    assert.equal(gold.attr, 'gold');
+
+    await page.click('#display-btn');
+    assert.equal(await page.locator('#login-theme-picker').isVisible(), true);
+    await page.locator('#login-theme-picker label:has-text("Velvet")').click();
+    await page.waitForFunction((prev) => getComputedStyle(document.querySelector('#l-submit')).backgroundColor !== prev, gold.btn);
+    const velvet = await look();
+    assert.equal(velvet.attr, 'velvet');
+    assert.notEqual(velvet.accent, gold.accent);
+    assert.notEqual(velvet.btn, gold.btn);
+    assert.notEqual(velvet.floor, gold.floor);
+    assert.match(await page.textContent('#toast'), /Velvet sign-in theme/);
+
+    await page.reload();
+    await page.waitForSelector('#login-h');
+    assert.equal((await look()).attr, 'velvet', 'choice is remembered across reloads');
+    await page.focus('.brand');
+    await page.keyboard.press('Tab'); // the ring shows for the keyboard only
+    await page.waitForTimeout(100); // its colour fades in
+    assert.equal(await page.$eval('#display-btn', (e) => getComputedStyle(e).outlineColor), 'rgb(255, 255, 255)', 'the focus ring shows on the dark floor');
+
+    await page.click('#display-btn');
+    await page.locator('#login-theme-picker label:has-text("Emerald")').click();
+    await page.waitForFunction((prev) => getComputedStyle(document.querySelector('#l-submit')).backgroundColor !== prev, velvet.btn);
+    const emerald = await look();
+    assert.equal(emerald.attr, 'emerald');
+    assert.notEqual(emerald.accent, gold.accent);
+    assert.notEqual(emerald.accent, velvet.accent);
+    assert.notEqual(emerald.btn, gold.btn);
+    assert.notEqual(emerald.btn, velvet.btn);
+    assert.notEqual(emerald.floor, velvet.floor);
+
+    await page.click('#display-btn'); // close Display menu
+    await signInAs(page, 0);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--gold').trim()), '#ffc629', 'signed-in pages keep STSO gold');
+    await page.click('#display-btn');
+    assert.equal(await page.locator('#login-theme-picker').isVisible(), false, 'sign-in theme picker is hidden once signed in');
+
+    await page.click('#sign-out');
+    await page.waitForSelector('#login-h');
+    assert.equal((await look()).attr, 'emerald', 'sign-in theme returns on the login page');
+    clean(page);
+  });
+
   it('a new student must choose a password before anything else', async (t) => {
     const page = await open(t);
     if (!page) return;
@@ -1033,6 +1089,14 @@ describe('student website in demo mode', () => {
   describe('accessibility (axe-core, WCAG 2.2 AA)', { concurrency: 4 }, () => {
     const PAGES = [
       ['sign in', null, '#/'],
+      ['sign in, Velvet theme with menu open', null, '#/', async (page) => {
+        await page.click('#display-btn');
+        await page.locator('#login-theme-picker label:has-text("Velvet")').click();
+      }],
+      ['sign in, Emerald theme with menu open', null, '#/', async (page) => {
+        await page.click('#display-btn');
+        await page.locator('#login-theme-picker label:has-text("Emerald")').click();
+      }],
       ['privacy notice', null, '#/privacy'],
       ['home', 0, '#/'],
       ['home after wrong passwords, with the menu open', 0, '#/', async (page) => {
