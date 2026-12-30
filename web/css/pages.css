@@ -362,6 +362,7 @@ body.gate { background: var(--floor-b); }
 .gate .site-header { position: relative; background: transparent; border: 0; color: var(--floor-ink); }
 .gate .brand-sub { color: var(--floor-muted); }
 .gate .icon-btn { border-color: currentColor; }
+.gate :is(.brand, .icon-btn):focus-visible { outline-color: var(--floor-ink); } /* --go is too dark on the red and green floors */
 .gate .view { max-width: none; padding: 0; display: grid; }
 .signin { --podium-top: clamp(110px, 17dvh, 200px); position: relative; display: grid; justify-items: center; align-content: end; padding: 0 16px; min-height: calc(100dvh - 76px); color: var(--floor-ink); }
 .house { position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: -1; mask-image: linear-gradient(transparent, #000 100px); -webkit-mask-image: linear-gradient(transparent, #000 100px); }
@@ -385,7 +386,7 @@ html.stage-on .house .ring { animation: glow 5s ease-in-out infinite; animation-
 .login-card .notice p { flex-basis: 180px; }
 .login-card .field input { min-width: 0; }
 .scanned { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; align-items: center; margin-bottom: 26px; padding-bottom: 24px; border-bottom: 1px solid var(--line); }
-.scanned .tile-icon { width: 60px; height: 60px; border-radius: 50%; background: var(--gold); color: #000; }
+.scanned .tile-icon { width: 60px; height: 60px; border-radius: 50%; background: var(--gold); color: var(--on-gold); }
 .scanned .tile-icon svg { width: 34px; height: 34px; }
 .scanned b { font-stretch: var(--wide); font-weight: 850; font-size: 1.375rem; letter-spacing: -0.03em; }
 .scanned p { font-size: var(--fs-sm); color: var(--muted); }
@@ -402,7 +403,7 @@ html.stage-on .house .ring { animation: glow 5s ease-in-out infinite; animation-
 .check input { position: absolute; opacity: 0; width: 32px; height: 32px; margin: 0; left: 0; cursor: pointer; }
 .check-box { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 2px solid var(--line-strong); background: var(--surface-solid); color: transparent; }
 .check-box svg { width: 22px; height: 22px; stroke-width: 3; }
-.check input:checked + .check-box { background: var(--gold); border-color: var(--gold); color: #000; }
+.check input:checked + .check-box { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
 .check input:focus-visible + .check-box { outline: 3px solid var(--go); outline-offset: 3px; }
 .check-text { display: grid; font-weight: 700; line-height: 1.35; }
 .check-text small { font-weight: 450; color: var(--muted); font-size: var(--fs-sm); }
