@@ -362,6 +362,7 @@ body.gate { background: var(--floor-b); }
 .gate .site-header { position: relative; background: transparent; border: 0; color: var(--floor-ink); }
 .gate .brand-sub { color: var(--floor-muted); }
 .gate .icon-btn { border-color: currentColor; }
+.gate :is(.brand, .icon-btn):focus-visible { outline-color: var(--floor-ink); } /* --go is too dark on the red and green floors */
 .gate .view { max-width: none; padding: 0; display: grid; }
 .signin { --podium-top: clamp(110px, 17dvh, 200px); position: relative; display: grid; justify-items: center; align-content: end; padding: 0 16px; min-height: calc(100dvh - 76px); color: var(--floor-ink); }
 .house { position: absolute; inset: 0; overflow: clip; pointer-events: none; z-index: -1; mask-image: linear-gradient(transparent, #000 100px); -webkit-mask-image: linear-gradient(transparent, #000 100px); }

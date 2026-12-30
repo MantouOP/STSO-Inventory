@@ -409,6 +409,10 @@ describe('student website in demo mode', () => {
     await page.reload();
     await page.waitForSelector('#login-h');
     assert.equal((await look()).attr, 'velvet', 'choice is remembered across reloads');
+    await page.focus('.brand');
+    await page.keyboard.press('Tab'); // the ring shows for the keyboard only
+    await page.waitForTimeout(100); // its colour fades in
+    assert.equal(await page.$eval('#display-btn', (e) => getComputedStyle(e).outlineColor), 'rgb(255, 255, 255)', 'the focus ring shows on the dark floor');
 
     await page.click('#display-btn');
     await page.locator('#login-theme-picker label:has-text("Emerald")').click();
