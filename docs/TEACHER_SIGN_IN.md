@@ -95,7 +95,7 @@ Codes, keys and start codes are in the answer only once, right when they are mad
 - `job`: every action of the app that changes something, with the job's own name (`approve`, `handover`, `uncollected`, `paid`, …). One line comes from a student: `withdraw`, when they take back a request on the website. It has their number in `member_id` and nobody in `who`.
 - `record`: a line added, changed or deleted on the pages under All Records. It names the boxes that were changed, never what was in them.
 
-It holds no name, e-mail, phone number, IC number or address of a student, only their number: the app looks up the name when it shows the line. Nobody can change or delete a line, also not in SQL Workshop: it is an immutable table where Oracle allows one, otherwise the trigger `trg_activity_log_keep` refuses (-20820). Lines are deleted after two years, by `stso_log.tidy` when a teacher signs in. Both privacy notices say so: change them when this number changes.
+It holds no name, e-mail, phone number, IC number or address of a student, only their number: the app looks up the name when it shows the line. Nobody can change or delete a line, also not in SQL Workshop: it is an immutable table where Oracle allows one, otherwise the trigger `trg_activity_log_keep` refuses (-20820). Lines are deleted after two years, by `stso_log.tidy` when a teacher signs in. If that fails, **Activity > Errors** says why. Both privacy notices say so: change them when this number changes.
 
 **`error_log`**: errors that nobody expected, 90 days. Texts between quotes and long numbers are taken out first. The app answers with a short sentence and a number, and **Activity > Errors** shows what it was.
 

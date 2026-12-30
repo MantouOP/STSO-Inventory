@@ -33,7 +33,7 @@ BEGIN
     IF v_n > 0 THEN
         DBMS_OUTPUT.PUT_LINE('A member needs no IC number and no phone number any more.');
         BEGIN
-            DBMS_UTILITY.COMPILE_SCHEMA(USER, compile_all => FALSE);   -- what reads these columns, now instead of at the next click
+            DBMS_UTILITY.COMPILE_SCHEMA(SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA'), compile_all => FALSE);   -- what reads these columns, now instead of at the next click
         EXCEPTION
             WHEN OTHERS THEN NULL;   -- Oracle does it by itself later
         END;
