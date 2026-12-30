@@ -50,6 +50,19 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-30 20:45 MYT — Fix APEX `<base>` hash URL bug and Emails 16 px list overflow
+- **Author / Agent:** Zi Ying (+ Antigravity)
+- **Commit / Status:** branch `fix/apex-display-bugs` on top of `main` (`a722da2`), PR opened against `main`. Not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle SQL / ORDS: `sql/25_security_check.sql` updated by build (no schema/package change) · APEX `install/app-files.zip` [ ] · Vercel `web/`: nothing new
+- **Files Changed:** `apex/stso-teachers.js`, `apex/stso.css`, `install/app-files.zip`, `sql/25_security_check.sql`, `tests/e2e-emails.test.mjs`, `AGENTS.md`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - **APEX `<base>` URL fix:** Oracle APEX sets `<base href="/ords/">`, so relative `history.pushState(..., '', '#emails')` / `replaceState(..., '', '#club-loans')` rewrote the address to `/ords/#emails`, causing a refresh to leave the app. Added `pageUrl(hash = '') => location.pathname + location.search + hash` and used it for all screen and Student logins `pushState`/`replaceState` calls in `apex/stso-teachers.js`.
+  - **Emails 16 px overflow fix:** Added `margin: 0;` to `.stso-signin-list`, `.stso-steps`, and `.stso-codes` in `apex/stso.css` so APEX Universal Theme's default `ul`/`ol` left margin (`16px`) no longer pushes `width: 100%` lists 16 px past the container.
+  - **Install bundle & roster:** Rebuilt `install/app-files.zip` and `sql/25_security_check.sql` via `node install/build.mjs`, and added Zi Ying (`@ZiYing-Bot`) to the Module & Bot Roster in `AGENTS.md`.
+- **Verification:**
+  - `node --check` passed on every `apex/*.js`.
+  - `node --test tests/*.mjs`: all 160 offline tests passed (`install.test.mjs`, `security.test.mjs`, `sql-rules.test.mjs` all green). Added a browser regression test in `tests/e2e-emails.test.mjs` covering `<base href="/ords/">` + Universal Theme `ul, ol { margin: 0 0 8px 16px; }` for GitHub Actions CI.
+
 ### 2026-12-30 16:58 MYT — The sign-in themes are live: #21
 - **Author / Agent:** MantouOP (+ Claude Code)
 - **Commit / Status:** `4b7480f` on `main` is live on the student website. The database and the teachers' app stay on `fa443b7`. This entry: branch `docs/release-4b7480f`, no code changed.

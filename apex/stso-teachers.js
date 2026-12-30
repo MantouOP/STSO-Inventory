@@ -882,6 +882,7 @@
     '#sign-in': ['stso-guard.js', 'openSignIn', 'Teachers\u2019 sign-in', '.stso-menu summary'],
     '#activity': ['stso-guard.js', 'openActivity', 'the activity list', '.stso-menu summary']
   };
+  const pageUrl = (hash = '') => location.pathname + location.search + hash;
   let screen = null; // the one that is open
 
   /** first: what the screen starts with, for example an instrument to lend. */
@@ -896,13 +897,13 @@
         const top = document.querySelector('.paper-view[open], .stso-sign[open]');
         if (top) top.close(); // Only the window on top
         else if (!screen?.back?.()) { screen?.close?.(); return; } // or one step back inside the screen
-        history.pushState({ stsoScreen: true }, '', hash);
+        history.pushState({ stsoScreen: true }, '', pageUrl(hash));
       };
       screen = kit[start]({
         element, button, ask, send, acting, field, choice, problem, dateTime, today: mytToday, signedLine, showSlip, showClubSlip, printReport, printPages, printSheet, files,
         signKit, signPad, signWindow, choose: (...task) => openTask(...task),
         lendToClub(code) { // from the scanner. The address changes in place, so Back still leads Home
-          history.replaceState(history.state, '', '#club-loans');
+          history.replaceState(history.state, '', pageUrl('#club-loans'));
           screen.close();
           openScreen('#club-loans', undefined, code);
         }
@@ -912,14 +913,14 @@
         root.classList.remove('stso-modal-open');
         if (location.hash === hash) {
           if (history.state?.stsoScreen) history.back();
-          else history.replaceState(history.state, '', location.pathname + location.search);
+          else history.replaceState(history.state, '', pageUrl());
         }
         if (opener?.isConnected) opener.focus();
       }, first);
       window.addEventListener('popstate', onBack);
       paper().catch(() => {}); // So a slip opens at the first press, also when the server is far away
       root.classList.add('stso-modal-open');
-      if (location.hash !== hash) history.pushState({ stsoScreen: true }, '', hash);
+      if (location.hash !== hash) history.pushState({ stsoScreen: true }, '', pageUrl(hash));
     } catch {
       screen = null;
       complain(new Error('Could not open ' + what + '. Check the connection and try again.'));
@@ -1792,14 +1793,14 @@
       if (location.hash === LOGINS_HASH || !dlg.open) return;
       if (paste?.close) { if (!paste.back()) paste.close(); } // only the window on top, or one step in it
       else if (requestClose()) return;
-      history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
+      history.pushState({ stsoLogins: true }, '', pageUrl(LOGINS_HASH));
     };
     window.addEventListener('popstate', onBack);
     dlg.addEventListener('close', () => {
       window.removeEventListener('popstate', onBack);
       if (location.hash === LOGINS_HASH) {
         if (history.state?.stsoLogins) history.back();
-        else history.replaceState(history.state, '', location.pathname + location.search);
+        else history.replaceState(history.state, '', pageUrl());
       }
       loadSeq++;
       items = [];
@@ -1822,7 +1823,7 @@
     document.body.append(dlg);
     root.classList.add('stso-modal-open');
     dlg.showModal();
-    if (location.hash !== LOGINS_HASH) history.pushState({ stsoLogins: true }, '', LOGINS_HASH);
+    if (location.hash !== LOGINS_HASH) history.pushState({ stsoLogins: true }, '', pageUrl(LOGINS_HASH));
     title.focus();
     load().then(ok => { if (ok) renderAll(); });
   }
