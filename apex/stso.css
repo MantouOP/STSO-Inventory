@@ -1239,7 +1239,7 @@ label.stso-tick { cursor: pointer; }
 .stso-way:disabled { opacity: .6; cursor: progress; }
 :is(.stso-way, .stso-plain, .stso-other > summary, .stso-key > summary, .stso-errors > summary, .stso-step .t-Button, .stso-small .t-Button, .stso-step .stso-tick input):focus-visible { outline: 3px solid var(--stso-accent); outline-offset: 3px; border-radius: 12px; }
 /* three steps to connect a phone */
-.stso-steps { display: grid; gap: 22px; width: 100%; padding: 0; list-style: none; counter-reset: step; }
+.stso-steps { display: grid; gap: 22px; width: 100%; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .stso-steps > li { position: relative; display: grid; justify-items: start; gap: 8px; padding-left: 46px; counter-increment: step; }
 .stso-steps > li::before { content: counter(step); position: absolute; top: -3px; left: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--stso-accent-soft); color: var(--stso-accent-ink); font: 800 1.05rem/1 var(--stso-display); }
 .stso-steps > li > b { font-size: 1.1rem; }
@@ -1248,7 +1248,7 @@ label.stso-tick { cursor: pointer; }
 .stso-qr svg { display: block; width: 100%; height: auto; fill: #0f172a; }
 .stso-key code { display: block; margin-top: 8px; padding: 12px 14px; border-radius: 10px; background: var(--stso-ground); color: var(--stso-text); font: 700 1.1rem/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 /* the codes, shown once */
-.stso-codes { columns: 2; column-gap: 34px; width: 100%; max-width: 30rem; padding: 0; list-style: none; counter-reset: code; }
+.stso-codes { columns: 2; column-gap: 34px; width: 100%; max-width: 30rem; margin: 0; padding: 0; list-style: none; counter-reset: code; }
 .stso-codes li { display: flex; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--stso-rule); break-inside: avoid; counter-increment: code; font: 700 1.2rem/1.3 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .stso-codes li::before { content: counter(code); min-width: 1.5rem; color: var(--stso-muted); font: 600 1rem/1.3 var(--a-base-font-family); text-align: right; }
 .stso-step.is-in .stso-ticket { pointer-events: none; }
@@ -1272,7 +1272,7 @@ label.stso-tick { cursor: pointer; }
 .stso-facts dt { color: var(--stso-muted); }
 .stso-facts dd { margin: 0; font-weight: 700; }
 .stso-signin-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.stso-signin-list { display: grid; width: 100%; padding: 0; list-style: none; }
+.stso-signin-list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
 .stso-signin-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 14px 0; border-top: 1px solid var(--stso-rule); }
 .stso-signin-list li:last-child { border-bottom: 1px solid var(--stso-rule); }
 .stso-signin-list small { grid-column: 1 / -1; color: var(--stso-muted); font-size: 1rem; }

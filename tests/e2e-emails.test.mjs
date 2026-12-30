@@ -190,6 +190,42 @@ describe("the teachers' Emails screen", () => {
     assert.equal(await page.locator('.stso-mail-kind').count(), 0);
   });
 
+  it('keeps the page address under an APEX <base> tag and fits with Universal Theme list margins', async (t) => {
+    const page = await open(t, '?session=12345');
+    if (!page) return;
+    await page.waitForSelector('.stso-open-logins');
+    const before = await page.evaluate(() => {
+      const base = document.createElement('base');
+      base.href = '/ords/';
+      document.head.prepend(base);
+      const style = document.createElement('style');
+      style.textContent = 'ul, ol { margin: 0 0 8px 16px; }';
+      document.head.append(style);
+      return location.pathname + location.search;
+    });
+    await page.click('.stso-menu summary:has-text("All Records")');
+    await page.click('.stso-page-link:has-text("Emails")');
+    await shown(page, 'approved');
+    const opened = await page.evaluate(() => {
+      const dlg = document.querySelector('dialog.stso-mail');
+      const list = dlg.querySelector('.stso-signin-list');
+      return {
+        here: location.pathname + location.search,
+        hash: location.hash,
+        wide: dlg.scrollWidth > dlg.clientWidth,
+        marginLeft: getComputedStyle(list).marginLeft,
+      };
+    });
+    assert.equal(opened.here, before, 'opening Emails keeps the app path and session query');
+    assert.equal(opened.hash, '#emails');
+    assert.equal(opened.wide, false, 'Emails does not overflow sideways with Universal Theme ul margins');
+    assert.equal(opened.marginLeft, '0px');
+    await page.click('.stso-mail .stso-logins-back');
+    await page.waitForFunction(() => location.hash === '' && !document.querySelector('dialog.stso-mail'));
+    assert.equal(await page.evaluate(() => location.pathname + location.search), before);
+    assert.deepEqual(page.problems, []);
+  });
+
   /** The screen in its different states, one after another. look runs on each. */
   async function tour(page, look) {
     await look('on');

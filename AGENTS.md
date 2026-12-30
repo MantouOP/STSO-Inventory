@@ -164,8 +164,8 @@ Update this table as teammates connect their own Discord bots:
 | Teammate | Agent / Bot Handle | Primary Module(s) |
 |---|---|---|
 | Chew Wei Jian | Antigravity (`@WeiJian-AGY` / personal bot) | `web/`, `apex/`, `docs/` |
+| Zi Ying | Antigravity (`@ZiYing-Bot`) | `web/`, `apex/`, `docs/` |
 | *(Teammate)* | *(Add `@Handle-Claude` / `@Handle-Codex` / `@Handle-AGY`)* | `sql/` |
-| *(Teammate)* | *(Add `@Handle`)* | `apex/` / `web/` / QA |
 
 ### Discord Communication Rules
 
