@@ -20,6 +20,12 @@ export const NAV = [
 const shown = (me) => NAV.filter((n) => !n.committee || (me && me.committee));
 
 const TEXT_KEY = 'stso-text-lg';
+const LOGIN_THEME_KEY = 'stso-login-theme';
+const LOGIN_THEMES = [
+  { id: 'gold', label: 'Gold' },
+  { id: 'velvet', label: 'Velvet' },
+  { id: 'emerald', label: 'Emerald' },
+];
 
 function header() {
   return `<div class="bar">
@@ -34,6 +40,15 @@ function header() {
         <div id="account-slot"></div>
         <p class="panel-label">Colour</p>
         <div id="stso-theme-slot"></div>
+        <div class="login-theme-group">
+          <p class="panel-label" id="login-theme-label">Sign-in theme</p>
+          <div class="login-theme-picker" id="login-theme-picker" role="radiogroup" aria-labelledby="login-theme-label">
+            ${LOGIN_THEMES.map((t) => `<label title="${t.label}">
+              <input type="radio" name="stso-login-theme" value="${t.id}">
+              <span><i class="swatch swatch-${t.id}" aria-hidden="true"></i>${t.label}</span>
+            </label>`).join('')}
+          </div>
+        </div>
         <p class="panel-label">Text size</p>
         <button class="switch" type="button" id="text-size-btn" aria-pressed="false"><span class="switch-track"><span class="switch-dot"></span></span>Larger text</button>
         <p class="panel-label">Effects</p>
@@ -93,6 +108,14 @@ export function updateShell(me) {
   document.body.classList.toggle('signed-in', !!me);
 }
 
+function applyLoginTheme(value, announce) {
+  const chosen = LOGIN_THEMES.find((t) => t.id === value) || LOGIN_THEMES[0];
+  document.documentElement.dataset.stsoLoginTheme = chosen.id;
+  const input = $(`#login-theme-picker input[value="${chosen.id}"]`);
+  if (input) input.checked = true;
+  if (announce) toast(`${chosen.label} sign-in theme`);
+}
+
 function applyTextSize(large, announce) {
   document.documentElement.classList.toggle('text-lg', large);
   const b = $('#text-size-btn');
@@ -103,6 +126,16 @@ function applyTextSize(large, announce) {
 export function mountShell() {
   $('#site-header').innerHTML = header();
   $('#site-footer').innerHTML = footer();
+
+  applyLoginTheme(readPref(LOGIN_THEME_KEY, 'gold'), false);
+  $('#login-theme-picker').addEventListener('change', (e) => {
+    const value = e.target.value;
+    savePref(LOGIN_THEME_KEY, value);
+    applyLoginTheme(value, true);
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === LOGIN_THEME_KEY || e.key === null) applyLoginTheme(e.newValue, false);
+  });
 
   applyTextSize(readPref(TEXT_KEY, '0') === '1', false);
   $('#text-size-btn').addEventListener('click', () => {

@@ -71,7 +71,7 @@ html.stage-on .seats .seat.free { animation: glow 4.5s ease-in-out infinite; ani
 .btn.wide { width: 100%; }
 .btn.ghost { border-color: transparent; }
 .btn.ghost:hover { background: var(--surface-2); color: var(--ink); border-color: transparent; }
-.btn.primary { background: var(--gold); color: #000; border-color: var(--gold); font-weight: 800; }
+.btn.primary { background: var(--gold); color: var(--on-gold); border-color: var(--gold); font-weight: 800; }
 .btn.primary:hover { background: var(--gold-lo); border-color: var(--gold-lo); }
 .btn[disabled] { opacity: 0.5; cursor: not-allowed; transform: none; }
 .btn svg { width: 1.2em; height: 1.2em; }

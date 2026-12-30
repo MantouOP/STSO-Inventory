@@ -50,6 +50,20 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-30 14:35 MYT — Student sign-in colour theme options (Gold, Velvet, Emerald)
+- **Author / Agent:** Zi Ying (+ Antigravity)
+- **Commit / Status:** branch `feat/login-colour-themes` on top of `main` (`fa443b7`), PR opened against `main`. Not deployed.
+- **Deployment Sync:** Git [x] (branch only) · Oracle SQL / ORDS: nothing new · APEX files: nothing new · Vercel `web/` [ ]
+- **Files Changed:** `web/css/tokens.css`, `web/css/base.css`, `web/css/components.css`, `web/css/pages.css`, `web/js/shell.js`, `tests/e2e-demo.test.mjs`, `DEVLOG.md`
+- **Summary & Rationale:**
+  - Added a **Sign-in theme** picker (**Gold**, **Velvet**, **Emerald**) inside the **Display** menu on the student sign-in gate (`body.gate`), alongside Light / Dark / Auto.
+  - Gold remains the default, and all signed-in pages stay on default STSO gold (`body:not(.gate)` hides the sign-in theme picker and keeps the standard palette).
+  - Updated `--gold` button/control foreground rules to use `var(--on-gold)` and set `color: var(--ink)` on `.display-panel` so all three palettes maintain high contrast in both Light and Dark mode.
+  - Choice is saved in `localStorage` (`stso-login-theme`) and synced across tabs; `web/stso-theme.js` and `install/` are untouched.
+- **Verification:**
+  - `node --check` passed on every `web/js/*.js` and `web/js/pages/*.js`.
+  - `node --test tests/*.mjs`: 160/160 offline tests passed, 0 failed (`install.test.mjs`, `security.test.mjs`, `sql-rules.test.mjs`, service worker & website checks all green). Browser E2E and `axe-core` WCAG 2.2 AA tests (including new Velvet & Emerald cases in `tests/e2e-demo.test.mjs`) were skipped locally because Playwright is not installed in this checkout and will run on GitHub Actions CI.
+
 ### 2026-12-28 — Going live is one file, one zip and one list, and every step has a way back
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
 - **Commit / Status:** branch `feat/simple-install`, draft PR #16, on top of #15. Not merged, not deployed.

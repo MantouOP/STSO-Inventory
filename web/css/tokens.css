@@ -117,6 +117,80 @@
   --shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.35);
 }
 
+/* Optional colour themes for the sign-in gate only (Display > Sign-in theme).
+   Signed-in pages always keep the default STSO gold palette above. */
+[data-stso-login-theme="velvet"] body.gate {
+  --gold: #f47189;
+  --gold-hi: #ff9eb0;
+  --gold-lo: #ff8fa3;
+  --gold-ink: #f47189;
+  --on-gold: #000;
+
+  --floor-a: #5c1020;
+  --floor-b: #1e050a;
+  --floor-flat: #380912;
+  --floor-ink: #fff;
+  --floor-muted: #f2c6ce;
+  --seat: #f47189;
+  --seat-ring: rgba(244, 113, 137, 0.55);
+  --riser: rgba(244, 113, 137, 0.22);
+  --seat-glow: 0 0 10px rgba(244, 113, 137, 0.55);
+}
+
+[data-stso-theme="light"][data-stso-login-theme="velvet"] body.gate {
+  --gold: #a61b34;
+  --gold-hi: #c42542;
+  --gold-lo: #821226;
+  --gold-ink: #000;
+  --on-gold: #fff;
+
+  --floor-a: #9e1b32;
+  --floor-b: #6b0f20;
+  --floor-flat: #861529;
+  --floor-ink: #fff;
+  --floor-muted: #ffe0e5;
+  --seat: #ffd0d8;
+  --seat-ring: rgba(255, 208, 216, 0.65);
+  --riser: rgba(255, 208, 216, 0.2);
+  --seat-glow: none;
+}
+
+[data-stso-login-theme="emerald"] body.gate {
+  --gold: #4ade9d;
+  --gold-hi: #7ef0bd;
+  --gold-lo: #2cc782;
+  --gold-ink: #4ade9d;
+  --on-gold: #000;
+
+  --floor-a: #0d4a34;
+  --floor-b: #051c13;
+  --floor-flat: #093223;
+  --floor-ink: #fff;
+  --floor-muted: #bcead7;
+  --seat: #4ade9d;
+  --seat-ring: rgba(74, 222, 157, 0.55);
+  --riser: rgba(74, 222, 157, 0.22);
+  --seat-glow: 0 0 10px rgba(74, 222, 157, 0.55);
+}
+
+[data-stso-theme="light"][data-stso-login-theme="emerald"] body.gate {
+  --gold: #0a6b48;
+  --gold-hi: #10855a;
+  --gold-lo: #075237;
+  --gold-ink: #000;
+  --on-gold: #fff;
+
+  --floor-a: #0d6646;
+  --floor-b: #07442d;
+  --floor-flat: #0b5a3d;
+  --floor-ink: #fff;
+  --floor-muted: #d6f7e8;
+  --seat: #b8f2da;
+  --seat-ring: rgba(184, 242, 218, 0.65);
+  --riser: rgba(184, 242, 218, 0.2);
+  --seat-glow: none;
+}
+
 html.text-lg {
   --fs: 1.3125rem;           /* 21px */
   --fs-sm: 1.1875rem;

@@ -21,7 +21,7 @@ button { cursor: pointer; }
 p { margin: 0; }
 h1, h2, h3 { margin: 0; line-height: 1.1; text-wrap: balance; }
 b, strong { font-weight: 700; }
-::selection { background: var(--gold); color: #000; }
+::selection { background: var(--gold); color: var(--on-gold); }
 
 :focus-visible { outline: 3px solid var(--go); outline-offset: 3px; border-radius: 6px; }
 [tabindex="-1"]:focus { outline: none; }
@@ -34,7 +34,7 @@ b, strong { font-weight: 700; }
 .skip-link {
   position: fixed; left: 16px; top: -80px; z-index: 100;
   padding: 14px 20px; border-radius: var(--r);
-  background: var(--gold); color: #000; font-weight: 700; text-decoration: none;
+  background: var(--gold); color: var(--on-gold); font-weight: 700; text-decoration: none;
 }
 .skip-link:focus { top: 16px; }
 .quiet { color: var(--muted); }
@@ -107,7 +107,7 @@ html:not(.stage-on) #dust { display: none; }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .display-panel {
   position: absolute; right: 0; top: calc(100% + 12px); width: min(340px, calc(100vw - 32px));
-  padding: 20px; border-radius: var(--r-lg); background: var(--surface-solid); border: 1.5px solid var(--line-strong);
+  padding: 20px; border-radius: var(--r-lg); background: var(--surface-solid); color: var(--ink); border: 1.5px solid var(--line-strong);
   box-shadow: var(--shadow); display: grid; gap: 10px; z-index: 60;
   max-height: calc(100dvh - 110px); overflow-y: auto; overscroll-behavior: contain;
   transform-origin: top right; animation: pop 0.2s var(--ease);
@@ -123,21 +123,29 @@ html:not(.stage-on) #dust { display: none; }
 .account-actions { display: grid; gap: 8px; padding: 6px 0 16px; border-bottom: 1px solid var(--line); }
 .account-actions .btn { justify-content: flex-start; }
 
-/* Light / Dark / Auto picker from stso-theme.js */
-.stso-theme-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--r); background: var(--surface-2); }
-.stso-theme-picker label { position: relative; cursor: pointer; }
-.stso-theme-picker input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
-.stso-theme-picker span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 10px; font-weight: 600; font-size: 1rem; }
-.stso-theme-picker input:checked + span { background: var(--gold); color: #000; }
-.stso-theme-picker input:focus-visible + span { outline: 3px solid var(--go); outline-offset: 2px; }
+/* Light / Dark / Auto picker from stso-theme.js, and sign-in theme picker */
+.stso-theme-picker, .login-theme-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--r); background: var(--surface-2); }
+.stso-theme-picker label, .login-theme-picker label { position: relative; cursor: pointer; }
+.stso-theme-picker input, .login-theme-picker input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.stso-theme-picker span, .login-theme-picker span { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 10px; font-weight: 600; font-size: 1rem; }
+.stso-theme-picker input:checked + span, .login-theme-picker input:checked + span { background: var(--gold); color: var(--on-gold); }
+.stso-theme-picker input:focus-visible + span, .login-theme-picker input:focus-visible + span { outline: 3px solid var(--go); outline-offset: 2px; }
 .stso-theme-picker svg { width: 22px; height: 22px; }
+
+.login-theme-group { display: grid; gap: 10px; }
+body:not(.gate) .login-theme-group { display: none; }
+.swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 35%, transparent); flex: none; }
+.login-theme-picker input:checked + span .swatch { border-color: currentColor; }
+.swatch-gold { background: #ffc629; }
+.swatch-velvet { background: #b91c3b; }
+.swatch-emerald { background: #0f7a53; }
 
 .switch { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 4px; border: 0; background: none; font-weight: 600; text-align: left; }
 .switch:disabled { opacity: 0.6; cursor: not-allowed; }
 .switch-track { width: 54px; height: 32px; border-radius: 999px; border: 2px solid var(--line-strong); position: relative; transition: background 0.2s, border-color 0.2s; flex: none; }
 .switch-dot { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--line-strong); transition: transform 0.25s var(--ease), background 0.2s; }
 .switch[aria-pressed="true"] .switch-track { background: var(--gold); border-color: var(--gold); }
-.switch[aria-pressed="true"] .switch-dot { transform: translateX(22px); background: #000; }
+.switch[aria-pressed="true"] .switch-dot { transform: translateX(22px); background: var(--on-gold); }
 
 /* ---------------------------------------------------------------- main view */
 
