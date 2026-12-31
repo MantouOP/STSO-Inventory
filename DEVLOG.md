@@ -28,13 +28,13 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 |---|---|---|---|
 | **Oracle Schema, Triggers, Views & Tests** | `sql/01`–`sql/07`, `sql/10_committee_tests.sql` | `oracleapex.com` SQL Workshop (`stso-inventory`) | All 40 core and 15 committee tests passed on 2026-12-14. All eight original table checksums matched. |
 | **ORDS REST API (stso.api)** | `sql/09`, `12`, `13`, `15` | `https://oracleapex.com/ords/stso-inventory/api/` | Installed again with `fa443b7` on 2026-12-29, with the new `me/withdraw`. `summary` gives no store value and no fees any more. Legacy endpoints remain installed until `24`. |
-| **Teachers' APEX theme** | `apex/`, `web/assets/fonts/archivo.woff2` | App `166554` | 18 files uploaded with `fa443b7` in one zip, also `stso.min.css`. |
+| **Teachers' APEX theme** | `apex/`, `web/assets/fonts/archivo.woff2` | App `166554` | 18 files uploaded with `a6ebe87` in one zip on 2026-12-31 (PR #23), also `stso.min.css`. All 18 matched the repo. |
 | **Teachers' To do list** | `sql/10_teacher_todo.sql`, `docs/TEACHERS_GUIDE.md` | App `166554` page 1 | Installed with `fa443b7`. The four lists, the stock report and **All Records** opened, in Light and in Dark. |
 | **Student website** | `web/` | `https://stso-inventory.vercel.app` | All 61 public files matched `4b7480f` (PR #21) on 2026-12-30. On 2026-12-29 no member had a login yet, so no student had signed in. |
 | **Signed loans, printed slip, label scanner, stock check** | `sql/15`, `sql/16`, `apex/stso-scan.js`, `apex/stso-slip.js`, `apex/stso-sign.js`, `apex/stso-records.js`, `docs/SCANNER.md` | APEX App `166554` and `web/` | Installed with `208b8b6`, and again with `fa443b7`. Camera and signature capture still need a real-device check. |
 | **Club loans, and sections that stay at school** | `sql/18`, `sql/19`, `apex/stso-clubs.js`, `docs/CLUB_LOANS.md` | APEX App `166554` and `web/` | Installed with `fa443b7` (PR #8). The window opens. No club loan was made yet. |
 | **Instrument record** | `sql/20`, `sql/21`, `apex/stso-assets.js`, `apex/stso-files.js`, `docs/INSTRUMENT_RECORD.md` | APEX App `166554` | Installed with `fa443b7` (PR #9). The window opens with every instrument. Nothing was printed or saved yet. |
-| **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (PR #11). The app has its files, but `22` was not run, so **Teachers' sign-in** and **Activity** say that it is missing. Merge #19 first, it corrects `22`. Needs a start code for every teacher at the same moment. |
+| **Second sign-in step for teachers, activity log** | `sql/22`, `sql/23`, `apex/stso-guard.js`, `apex/stso-qr.js`, `docs/TEACHER_SIGN_IN.md` | APEX App `166554`, all pages | Not installed yet (PR #11). The app has its files, but `22` was not run, so **Teachers' sign-in** and **Activity** say that it is missing. #19, which corrects `22`, is merged. Needs a start code for every teacher at the same moment. |
 | **Emails to students** | `sql/26`, `sql/27`, `apex/stso-mail.js`, `web/assets/mail/`, `docs/EMAILS.md` | APEX App `166554` page 1, and APEX's own mail function | Installed with `fa443b7` (PR #12), and switched off. Off until a teacher switches it on, after a test to a school mailbox. |
 | **Withdrawing, who else asked, not collected** | `sql/10`, `13`, `15`, `22`, `26`, six files of `apex/`, `web/` | ORDS `stso.api`, APEX App `166554` page 1 and `web/` | Installed with `fa443b7` (PR #13), except its part in `22`. Not used with a real request yet. |
 | **Real students and instruments, made-up ones out** | `sql/28`–`sql/30`, `apex/stso-lists.js`, `docs/REAL_LISTS.md` | APEX App `166554` page 1, and SQL Workshop by hand | `28` and **Add a list** installed with `fa443b7` (PR #14), not used yet. `30` was not run. It changes nothing until its first switch says TRUE. |
@@ -50,10 +50,24 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ## Log Entries (Newest First)
 
+### 2026-12-31 00:32 MYT — The teachers' app has the two display corrections: #23
+- **Author / Agent:** MantouOP (+ Claude Code)
+- **Commit / Status:** `install/app-files.zip` of `a6ebe87` is in app 166554. The database stays on `fa443b7`, the student website on `4b7480f` (nothing in `web/` changed since). This entry: branch `docs/app-files-a6ebe87`, no code changed.
+- **Deployment Sync:** Git [x] · Oracle SQL / ORDS: nothing run · APEX files [x] · Vercel `web/`: nothing new
+- **Files Changed:** `DEVLOG.md`, `README.md`
+- **Summary & Rationale:**
+  - #23 and #19 were merged on 2026-12-30. Only step 3 of the README was done again, after a new backup of the app.
+  - The part of #19 in `22_teacher_sign_in.sql` goes in with step 4. In `28_real_lists.sql` only one word differs, so step 2 was not run again.
+- **Verification:**
+  - All checks on GitHub passed for `a6ebe87`. The 18 live files are the same as in the zip.
+  - Signed in, reading only: a refresh keeps the **Emails** window open, it is no longer too wide (also at 390 px), **Back** works in **Emails** and **Student logins**, and the four lists open.
+  - **Not tried:** a real phone, and the other windows.
+- **Way back:** App Builder > Utilities > Manage Backups > the backup of 2026-12-31 > **Restore Application**.
+
 ### 2026-12-30 20:45 MYT — Fix APEX `<base>` hash URL bug and Emails 16 px list overflow
 - **Author / Agent:** Zi Ying (+ Antigravity)
-- **Commit / Status:** branch `fix/apex-display-bugs` on top of `main` (`a722da2`), PR opened against `main`. Not deployed.
-- **Deployment Sync:** Git [x] (branch only) · Oracle SQL / ORDS: `sql/25_security_check.sql` updated by build (no schema/package change) · APEX `install/app-files.zip` [ ] · Vercel `web/`: nothing new
+- **Commit / Status:** branch `fix/apex-display-bugs` on top of `main` (`a722da2`), PR #23. Merged and live: see the top entry.
+- **Deployment Sync:** Git [x] · Oracle SQL / ORDS: `sql/25_security_check.sql` updated by build (no schema/package change) · APEX `install/app-files.zip` [x] · Vercel `web/`: nothing new
 - **Files Changed:** `apex/stso-teachers.js`, `apex/stso.css`, `install/app-files.zip`, `sql/25_security_check.sql`, `tests/e2e-emails.test.mjs`, `AGENTS.md`, `DEVLOG.md`
 - **Summary & Rationale:**
   - **APEX `<base>` URL fix:** Oracle APEX sets `<base href="/ords/">`, so relative `history.pushState(..., '', '#emails')` / `replaceState(..., '', '#club-loans')` rewrote the address to `/ords/#emails`, causing a refresh to leave the app. Added `pageUrl(hash = '') => location.pathname + location.search + hash` and used it for all screen and Student logins `pushState`/`replaceState` calls in `apex/stso-teachers.js`.
@@ -114,8 +128,8 @@ Chronological log of all schema, PL/SQL, ORDS REST API, Oracle APEX, and website
 
 ### 2026-12-28 — Old lines of the activity log go after two years, inside APEX too
 - **Author / Agent:** Chew Wei Jian (+ Claude Code)
-- **Commit / Status:** branch `fix/activity-clean-up`, draft PR #19. Not merged, not deployed.
-- **Deployment Sync:** Git [x] (branch only) · Oracle [ ], with `22` in step 4 · APEX and Vercel: nothing new
+- **Commit / Status:** branch `fix/activity-clean-up`, PR #19. Merged on 2026-12-30. Its part in `22` is not in the database yet.
+- **Deployment Sync:** Git [x] · Oracle [ ], with `22` in step 4 · APEX and Vercel: nothing new
 - **Files Changed:** `sql/22_teacher_sign_in.sql`, `sql/28_real_lists.sql`, `install/database.sql` (built), `tests/oracle/tidy_tests.sql` (new), `tests/oracle/run.sh`, `tests/oracle/setup.sql`, `tests/sql-rules.test.mjs`, `AGENTS.md`, `docs/TEACHER_SIGN_IN.md`, `DEVLOG.md`
 - **Summary & Rationale:**
   - The privacy notice says that a line of the activity log is deleted after two years. Inside APEX that would never have happened: `stso_log.tidy` in `22` named our schema with `USER`, and there `USER` is `APEX_PUBLIC_USER`. Oracle refused (ORA-00942), and the clean-up kept quiet. It takes the current schema now. No line was kept too long, because `22` is not live yet.
